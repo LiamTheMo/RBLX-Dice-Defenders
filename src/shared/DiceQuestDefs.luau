@@ -59,7 +59,7 @@ local RARITY = {
 RARITY.C.Rarity, RARITY.R.Rarity, RARITY.E.Rarity = "Common", "Rare", "Epic"
 RARITY.L.Rarity, RARITY.M.Rarity, RARITY.S.Rarity = "Legendary", "Mythic", "Secret"
 
--- { id, die name, quest names (3 or 4) }: the 64 dice in roster order.
+-- { id, die name, quest names (3 or 4) }: the 72 dice in roster order.
 local ROSTER = {
 	{ "C01", "Manacite", "Shard Spark", "Gem Glow", "Brimming Core" },
 	{ "C02", "Flurry", "Quick Hands", "Blur of Blades", "Razor Rush" },
@@ -117,16 +117,22 @@ local ROSTER = {
 	{ "L06", "Phantom", "Haunt", "Linked Souls", "Phantom Rite" },
 	{ "L07", "Sealcube", "Seal Placed", "Locked Cube", "Broken Seal" },
 	{ "L08", "Arbiter", "Judge's Gavel", "Fair Verdict", "Final Ruling" },
+	{ "L09", "Gavel", "Court Opens", "Full Bench", "Final Judgment" },
+	{ "L10", "Massfall", "Heavy Star", "Critical Mass", "Event Horizon" },
+	{ "L11", "Framelock", "Frame One", "Final Cut", "Second Take" },
 	{ "M01", "Dreadwing", "Wing Beat", "Dread Peak", "Dragon Descent", "Skyfall" },
 	{ "M02", "Solstice", "Dawn Strike", "Sun Peak", "Eclipse", "High Noon" },
 	{ "M03", "Hellrush", "Hell Gate", "Rush Hour", "Inferno Form", "Hellbent" },
 	{ "M04", "Twin Void", "Void Walker", "Twin Peak", "Two Become One", "Void Eternal" },
 	{ "M05", "Joker", "Opening Trick", "Full House", "Wild Hand", "Last Laugh" },
 	{ "M06", "Growth", "First Sprout", "Tall Canopy", "Deep Roots", "Evergreen" },
+	{ "M07", "Nullblade", "First Contract", "Lone Hunter", "Heaven Cut", "Unbound Blade" },
+	{ "M08", "Maelstrom", "Spirit Catch", "Rising Spiral", "Eye of the Storm", "Endless Parade" },
 	{ "S01", "Abductor", "Tractor Beam", "Mothership Peak", "Abduction", "Total Takeover" },
 	{ "S02", "Ruinshrine", "Shrine Awakens", "Ruin Peak", "Desecration", "Shrine of Ruin" },
 	{ "S03", "Revenant", "Shadow Roll", "Sovereign Peak", "Arise", "Monarch Reborn" },
 	{ "S04", "Sanguine", "First Blood", "Crimson Peak", "Red Ascension", "Blood Eternal" },
+	{ "S05", "Soulbound", "The Ring", "Vow Peak", "Queen Unveiled", "Forever Bound" },
 }
 
 -- Hand-written wording for the showcase dice: [id] = { [slot] = text }. Same conditions as the template.
@@ -185,7 +191,7 @@ local SHOWCASE = {
 
 local DiceQuestDefs = {}
 
-DiceQuestDefs.Ids = {} -- the 66 ids in roster order
+DiceQuestDefs.Ids = {} -- the 72 ids in roster order
 local BY_ID = {}
 for _, row in ROSTER do
 	local id = row[1]
@@ -302,8 +308,6 @@ function DiceQuestDefs.Progress(id: string, slot: number, s: any): number
 		value = s.Pip or 0
 	elseif slot == 3 and rarityOf(id).Level then
 		value = s.Level or 1
-	elseif slot == 3 then
-		value = s.Evo or 0
 	else
 		value = s.Evo or 0
 	end

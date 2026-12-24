@@ -1,6 +1,6 @@
 -- Reward cell: the one look every menu gives a reward (the Play menu's chips, the match Summary tiles): a rarity cell with its
 -- soft glow, the amount top left, the icon centred, the name bottom right. Chip = { Kind = "Coin" | "Gem" | "Xp" | "Die" | "Item" |
--- "RandomDie" | "TraitCrystal", Id?, Text = "250", Label? (overrides the name),
+-- "RandomDie" | "TraitCrystal" | "Pass", Id?, Text = "250", Label? (overrides the name),
 -- Badge? = "80%" (its drop chance, top right) }.
 
 local UiKit = require(script.Parent.UiKit)
@@ -13,6 +13,7 @@ local Draw = require(script.Parent.QuestLog.Draw)
 local Sprites = require(script.Parent.Sprites)
 local BagSprites = require(script.Parent.Bag.BagSprites)
 local QuestLogic = require(script.Parent.QuestLog.QuestLogic)
+local ShopSprites = require(script.Parent.Shop.ShopSprites)
 
 local Q = Draw.Q
 local make = UiKit.make
@@ -42,6 +43,8 @@ function RewardCell.Art(chip)
 		return BagSprites["RandomDie" .. tostring(chip.Id)] or Sprites.Icon.Roll, nil
 	elseif chip.Kind == "TraitCrystal" then
 		return Sprites.TraitCrystal
+	elseif chip.Kind == "Pass" then -- a game pass (admin gifts): its shop badge
+		return ShopSprites[tostring(chip.Id)] or Sprites.Gem
 	elseif chip.Kind == "Enemy" then
 		return "" -- the caller draws the portrait
 	elseif chip.Kind == "Weapon" then

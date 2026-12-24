@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local NameTagLogic = require(ReplicatedStorage.Shared.NameTagLogic)
+local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local TitleFx = require(script.Parent.TitleFx)
 
 local PlayerNameTags = {}
@@ -49,6 +50,7 @@ local function refreshText(player: Player, gui: BillboardGui)
 		TitleFx.apply(titleLabel, id)
 	end
 	if nameLabel then
+		nameLabel.AutoLocalize = false -- a name is never translated
 		nameLabel.Text = NameTagLogic.nameText(player.DisplayName, player.Name)
 	end
 end
@@ -126,7 +128,7 @@ function PlayerNameTags.Start()
 		end
 		local keep = NameTagLogic.visibleSet(distances)
 		for i, gui in owners do
-			gui.Enabled = keep[i] == true
+			gui.Enabled = keep[i] == true and SettingsLogic.get("nameTags")
 		end
 	end)
 end

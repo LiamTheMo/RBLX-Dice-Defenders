@@ -11,25 +11,21 @@ local Stages = require(Server.Config.Stages)
 local Inventory = require(Server.Config.Inventory)
 local Dice = require(Server.Config.Dice)
 
-local WANT = { Grunt = 3, Runner = 2, Brute = 2, Boss = 3 }
+local WANT = { Grunt = 3, Runner = 3, Brute = 3, Boss = 3 }
 
-test("World 1 has 12 variants; other worlds have 10; unique ids and existing boss abilities", function()
+test("every world has its full variant list; unique ids and existing boss abilities", function()
 	expectEq(Worlds.Count, 4, "four worlds")
 	local seen = {}
 	for w = 1, Worlds.Count do
 		local info = Worlds.Info[w]
 		expectEq(info.Id, w, "id " .. w)
-		for role, n in WANT do
-			expectEq(
-				#(info.ByRole[role] or {}),
-				if w <= 2 and (role == "Runner" or role == "Brute") then n + 1 else n, -- worlds 1 and 2 have three of each
-				`world {w} {role}`
-			)
+		for role in WANT do
+			expectEq(#(info.ByRole[role] or {}), WANT[role], `world {w} {role}`)
 		end
 		for _, v in info.ById do
 			expect(not seen[v.Id], "unique " .. v.Id)
 			seen[v.Id] = true
-			expect(v.Id:sub(1, 2) == "W" .. w, "id prefix " .. v.Id)
+			expect(v.Id:sub(1, 2) == "W" .. w or table.find(info.Raid or {}, v), "id prefix " .. v.Id)
 			expect(v.Scale > 0 and #v.Name > 0 and #v.Model > 0, "fields " .. v.Id)
 			expect(Worlds.Looks[v.Id] == v, "flat index " .. v.Id)
 		end
@@ -49,9 +45,13 @@ test("only world 4 is the event, and it is locked by default", function()
 	end
 	expect(Worlds.Info[4].Event == true, "world 4 is the event")
 	expect(not FeatureLocks.CanAccess("World4", false), "off for players by default")
-	expect(not FeatureLocks.CanAccess("World3", false), "world 3 is unfinished: admins only")
+	expect(FeatureLocks.CanAccess("World3", false), "world 3 is open to players")
 	expect(FeatureLocks.CanAccess("Challenges", false) and FeatureLocks.CanAccess("Ranger", false), "both are open")
 	expect(not FeatureLocks.CanAccess("Raids", false), "raids are unfinished: admins only")
+	expect(not FeatureLocks.CanAccess("UpdateLog03", false), "the unreleased update's log: admins only")
+	for _, rel in require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.UpdateLog.UpdateLogData) do
+		expect(rel.Lock == nil or FeatureLocks.Definitions[rel.Lock] ~= nil, rel.Name .. " names a real lock")
+	end
 end)
 
 test("stages and materials exist for all four worlds", function()
@@ -66,8 +66,8 @@ test("stages and materials exist for all four worlds", function()
 	expectEq(Inventory.Items.FpMat5.Name, "Crescent Core", "world 2 keeps its ids, new names")
 end)
 
-test("Layout worlds: 1, 2 and 3 are themselves, 4 borrows a map until its own exists", function()
-	for w, want in { 1, 2, 3, 2 } do
+test("Layout worlds: every world plays on its own map", function()
+	for w, want in { 1, 2, 3, 4 } do
 		Layout.SetWorld(w)
 		expectEq(Layout.World(), want, "layout of " .. w)
 	end
@@ -88,11 +88,7 @@ test("Worlds.Look is deterministic, stays in its role pool, and uses every varia
 			for _ in got do
 				n += 1
 			end
-			expectEq(
-				n,
-				WANT[role] + (if w <= 2 and (role == "Runner" or role == "Brute") then 1 else 0),
-				`all {role} variants of world {w} appear`
-			)
+			expectEq(n, WANT[role], `all {role} variants of world {w} appear`)
 		end
 	end
 	expectEq(Worlds.Look(9, "Grunt", nil, 1, 1), nil, "unknown world")

@@ -15,13 +15,13 @@ local function id(step)
 	return if step then step.Id else nil
 end
 
-test("the table is ordered summon, merge, hearts, speed, cast; every step has a Text", function()
+test("the table is ordered summon, match, merge, hearts, speed, cast; every step has a Text", function()
 	local ids = {}
 	for _, step in OnboardingSteps.Steps do
 		table.insert(ids, step.Id)
 		expect(type(step.Text) == "string", step.Id .. " has text")
 	end
-	expectEq(table.concat(ids, ","), "Summon,Merge,Hearts,Speed,Cast", "order")
+	expectEq(table.concat(ids, ","), "Summon,Match,Merge,Hearts,Speed,Cast", "order")
 end)
 
 test("steps run in order as the match snapshot moves on", function()
@@ -29,11 +29,15 @@ test("steps run in order as the match snapshot moves on", function()
 	expectEq(id(OnboardingSteps.Pick(snap(), state, 0)), "Summon", "first summon")
 	expectEq(id(OnboardingSteps.Pick(snap({ Summons = 1 }), state, 0)), "Summon", "one summon is not enough")
 	local two = { { T = "C01", P = 1 }, false, { T = "C02", P = 1 } }
-	expectEq(id(OnboardingSteps.Pick(snap({ Summons = 2, Board = two }), state, 0)), nil, "no match yet: nothing shown")
+	expectEq(
+		id(OnboardingSteps.Pick(snap({ Summons = 2, Board = two }), state, 0)),
+		"Match",
+		"no match yet: keep summoning"
+	)
 	two[4] = { T = "C02", P = 2 }
 	expectEq(
 		id(OnboardingSteps.Pick(snap({ Summons = 3, Board = two }), state, 0)),
-		nil,
+		"Match",
 		"same die, other pip: no match"
 	)
 	two[5] = { T = "C01", P = 1 }
@@ -45,21 +49,21 @@ test("steps run in order as the match snapshot moves on", function()
 		"hearts wait 4 s into the wave"
 	)
 	expectEq(
-		id(OnboardingSteps.Pick(snap({ Merges = 1, Wave = 1, Speed = { Mine = false } }), state, 14.5)),
+		id(OnboardingSteps.Pick(snap({ Merges = 1, Wave = 1, Speed = { Mine = 1 } }), state, 14.5)),
 		"Hearts",
 		"hearts window"
 	)
 	expectEq(
-		id(OnboardingSteps.Pick(snap({ Merges = 1, Wave = 1, Speed = { Mine = false } }), state, 20)),
+		id(OnboardingSteps.Pick(snap({ Merges = 1, Wave = 1, Speed = { Mine = 1 } }), state, 20)),
 		"Speed",
 		"then speed"
 	)
-	local step, finished = OnboardingSteps.Pick(snap({ Merges = 1, Wave = 2, Speed = { Mine = true } }), state, 21)
-	expect(step == nil and not finished, "cast waits until a die can cast")
+	local step = OnboardingSteps.Pick(snap({ Merges = 1, Wave = 2, Speed = { Mine = 2 } }), state, 21)
+	expect(step == nil and not state.over, "cast waits until a die can cast")
 end)
 
 test("cast shows when a die can cast, and finishes the sequence once it was cast", function()
-	local state = { done = { Summon = true, Merge = true, Hearts = true, Speed = true } }
+	local state = { done = { Summon = true, Match = true, Merge = true, Hearts = true, Speed = true } }
 	local ready = snap({ Moves = { { Tap = true, TapPip = 7, Pip = 7, CdLeft = 0 } } })
 	expectEq(id(OnboardingSteps.Pick(ready, state, 0)), "Cast", "ready star")
 	local cooling = snap({ Moves = { { Tap = true, TapPip = 7, Pip = 7, CdLeft = 5 } } })
@@ -67,19 +71,40 @@ test("cast shows when a die can cast, and finishes the sequence once it was cast
 	expect(step == nil and finished, "cast happened: finished")
 	local notYet = snap({ Moves = { { Tap = true, TapPip = 7, Pip = 3, CdLeft = 0 } } })
 	expectEq(
-		id(OnboardingSteps.Pick(notYet, { done = { Summon = true, Merge = true, Hearts = true, Speed = true } }, 0)),
+		id(
+			OnboardingSteps.Pick(
+				notYet,
+				{ done = { Summon = true, Match = true, Merge = true, Hearts = true, Speed = true } },
+				0
+			)
+		),
 		nil,
 		"pip too low"
 	)
 end)
 
-test("the match ending after the required steps finishes it without the cast", function()
-	local state = { sawPlaying = true, done = { Summon = true, Merge = true, Hearts = true, Speed = true } }
-	local _, finished = OnboardingSteps.Pick(snap({ Phase = "Ended" }), state, 0)
-	expect(finished, "finished at the end of the match")
-	local early = { sawPlaying = true, done = { Summon = true } }
-	local _, notYet = OnboardingSteps.Pick(snap({ Phase = "Ended" }), early, 0)
-	expect(not notYet, "an early exit keeps the steps for the next match")
+test("saved at the first merge, so a rejoin never repeats it; the rest of that run still gets its steps", function()
+	local state = { sawPlaying = true, done = { Summon = true, Match = true } }
+	local _, early = OnboardingSteps.Pick(snap({ Summons = 3 }), state, 0)
+	expect(not early, "nothing learned yet")
+	local merged = snap({ Summons = 3, Merges = 1, Wave = 1 })
+	local _, save = OnboardingSteps.Pick(merged, state, 10)
+	expect(save, "the first merge saves")
+	state.sent, merged.Onboarded = true, true
+	local step, again = OnboardingSteps.Pick(merged, state, 15)
+	expectEq(id(step), "Hearts", "the run goes on with its steps")
+	expect(not again, "sent once")
+	expectEq(id(OnboardingSteps.Pick(merged, {}, 15)), nil, "a rejoin shows nothing")
+end)
+
+test("the first run ending saves it, whatever was done; leaving before a merge does not", function()
+	local state = { sawPlaying = true, done = { Summon = true } }
+	local _, save = OnboardingSteps.Pick(snap({ Phase = "Ended" }), state, 0)
+	expect(save, "the first run is over")
+	state.sent = true
+	expectEq(id(OnboardingSteps.Pick(snap(), state, 0)), nil, "the second run shows nothing")
+	local _, left = OnboardingSteps.Pick(snap({ Phase = "Lobby" }), { sawPlaying = true, done = { Summon = true } }, 0)
+	expect(not left, "left before learning to merge: the next run teaches it")
 	local _, lobby = OnboardingSteps.Pick(snap({ Phase = "Lobby" }), {}, 0)
 	expect(not lobby, "never finishes before a match was played")
 end)
@@ -98,9 +123,27 @@ test("skip finishes at once; an Onboarded profile and a Duel never show a step",
 	local unknown = snap()
 	unknown.Onboarded = nil
 	expectEq(id(OnboardingSteps.Pick(unknown, {}, 0)), nil, "an unknown flag shows nothing")
-	local sent = { sent = true }
-	expect(
-		select(2, OnboardingSteps.Pick(snap(), sent, 0)) == false and id(OnboardingSteps.Pick(snap(), sent, 0)) == nil,
-		"after the send, quiet"
+	expect(select(2, OnboardingSteps.Pick(snap(), { skipped = true, sent = true }, 0)) == false, "a skip is sent once")
+end)
+
+test("an admin clears the flag: the steps start over on the next run, never inside the running one", function()
+	local state = { skipped = true, sent = true }
+	OnboardingSteps.Pick(snap({ Phase = "Lobby", Onboarded = true }), state, 0)
+	expectEq(id(OnboardingSteps.Pick(snap({ Phase = "Lobby" }), state, 0)), nil, "nothing in the lobby")
+	local step, save = OnboardingSteps.Pick(snap(), state, 0)
+	expect(id(step) == "Summon" and not save, "the next run starts at the first step")
+
+	state = { saved = true, over = true, sawPlaying = true }
+	local mid = snap({ Summons = 5, Merges = 2, Wave = 3 })
+	step, save = OnboardingSteps.Pick(mid, state, 0)
+	expect(step == nil and not save, "mid-run: waits")
+	step, save = OnboardingSteps.Pick(snap({ Phase = "Ended" }), state, 0)
+	expect(step == nil and not save, "that run ending does not use it up")
+	step, save = OnboardingSteps.Pick(snap(), state, 0)
+	expect(id(step) == "Summon" and not save, "the run after it shows them")
+	expectEq(
+		id(OnboardingSteps.Pick(snap(), { saved = true, over = true }, 0)),
+		"Summon",
+		"cleared right as a run starts"
 	)
 end)

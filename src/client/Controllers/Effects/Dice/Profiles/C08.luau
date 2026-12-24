@@ -1,101 +1,107 @@
 --!strict
--- Feral: compact red and blue cuts based on its current model and move markers.
-local B = require(script.Parent.Parent.W1CommonsBuild)
-local em = B.em
-local RED, LIGHT, BLUE = "#D83A4D", "#C9E8FF", "#3977A4"
-local RAMP = { LIGHT, RED, BLUE }
+-- C08 Feral: red and blue triple claws, crossed cuts and a storm of slashes
+-- (props: tools/dice_props/C08.py, mockup: Assets/Models/Dice/_overhaul_v3/W2/C08_Feral/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local function cut(id: string, width: number, count: number)
-	return {
-		name = id,
-		dur_ms = 350,
-		layers = {
-			em(id .. "_slash", "FLASH", "ThinStreak", "low", 0, 250, width, { LIGHT, RED, RED }, "outCubic", "linearOut", {
-				count = 1, lifetime = 0.25, size_start = width * 0.55, rot = { 45, 45 }, z_offset = 3, neon = true,
-				rot_speed = if id == "ambush" then { -250, -250 } else nil,
-			}),
-			em(id .. "_cross", "FLASH", "ThinStreak", "full", 30, 220, width * 0.8, { LIGHT, BLUE, BLUE }, "outCubic", "linearOut", {
-				count = 1, lifetime = 0.22, size_start = width * 0.45, rot = { -45, -45 }, rot_speed = if id == "ambush" then { 250, 250 } else nil, z_offset = 3, neon = true,
-			}),
-			em(id .. "_chips", "SPARKS", "ThinStreak", "full", 20, 300, 0.8, RAMP, "linearOut", "linearOut", {
-				count = count, lifetime = 0.3, speed_range = { 3, 7 }, spread = 120, drag = 4,
-				orient = "VelocityParallel", neon = true,
-			}),
+local function claws(side: number)
+	return keys(
+		{
+			{ 0, { x = side * 4, y = 0.6, roll = side * 0.5, s = 1.1 } },
+			{ 0.45, { x = side * 0.5, roll = 0, s = 1.25 }, "in" },
+			{ 1, { x = side * -1.4, roll = side * -0.4 } },
 		},
-	}
+		0.1,
+		0.65
+	)
+end
+local function rake(s: number, dir: number)
+	return keys(
+		{
+			{ 0, { x = dir * 2.6, y = 2.2, roll = dir * 0.5, s = s * 0.8 } },
+			{ 0.45, { x = 0, y = 0.3, s = s }, "in" },
+			{ 1, { x = dir * -1.6, y = -0.8 } },
+		},
+		0.08,
+		0.55
+	)
 end
 
-local function charge()
-	local beat = cut("charge", 3.2, 4)
-	local streaks = beat.layers[3]
-	streaks.texture = "FxTex_L01_SpeedBundle2"
-	streaks.tier = "low"
-	streaks.size_studs = { 2.7, 2.7, 2.7 }
-	streaks.speed_range = { 9, 14 }
-	streaks.spread = 16
-	streaks.emit_dir = "Front"
-	streaks.aim = true
-	streaks.drag = 7
-	return beat
-end
-
-local flightRibbon = B.flightRibbon("c08", { RED, LIGHT, BLUE }, 0.24)
-flightRibbon.dur_ms = 300
-
-local C08 = {
-	schema = 2,
+return PropBuild.die({
 	id = "C08",
 	name = "Feral",
-	palette = { hot = LIGHT, mid = RED, cool = BLUE },
-	moveBeats = { scissor = { 1 }, ambush = { 2 }, gore = { 3 }, charge = { 4 } },
+	palette = { cool = "#3977A4", hot = "#C9E8FF", mid = "#D83A4D" },
+	moveBeats = { ambush = { 2 }, charge = { 4 }, gore = { 3 }, scissor = { 1 } },
+	fx = { chip = "W2ShardA", star = "Star4" },
+	ability = { "scissor", "ambush", "gore", "charge" },
 	beats = {
 		idle = {
-			dur_ms = 2000, loop = true,
-			layers = {
-				em("idle_fang_arc", "RING", "W1WindRing", "low", 0, 2000, 4.75, { RED, BLUE, RED }, "snap", "snap", {
-					rate = 0.7, lifetime = 1.4, size_start = 4.65, orient = "VelocityPerpendicular", emit_dir = "Top",
-					speed = 0.01, att_offset = { 0, -1.9, 0 }, rot_speed = { 50, 50 },
-					alpha_keys = { { 0, 1 }, { 0.2, 0.35 }, { 0.7, 0.45 }, { 1, 1 } }, neon = true, hold = true,
-				}),
-				em("idle_glint", "GLOW", "SoftGlow", "low", 0, 2000, 1.0, RAMP, "easeOut", "snap", {
-					rate = 0.8, lifetime = 1.5, att_offset = { 0, 2, 0 },
-					alpha_keys = { { 0, 1 }, { 0.5, 0.65 }, { 1, 1 } }, neon = false,
-				}),
+			{ "red", "FerClawR", hover({ y = 0.4, s = 0.75 }, { orbit = 3.4, laps = 1, bob = 0.2 }) },
+			{ "blue", "FerClawB", hover({ y = 0.4, s = 0.75 }, { orbit = 3.4, laps = 1, bob = 0.2, phase = 0.5 }) },
+			seconds = 5,
+		},
+		summon = {
+			{
+				"cross",
+				"FerCross",
+				keys(
+					{ { 0, { y = 1, z = -2.4, s = 0.4 } }, { 0.35, { s = 1.25 }, "back" }, { 1, { s = 1.35 }, "line" } },
+					0.06,
+					0.6
+				),
 			},
+			seconds = 0.9,
 		},
-		fire = {
-			dur_ms = 200,
-			layers = {
-				em("fire_glint", "FLASH", "CounterX", "low", 0, 180, 1.2, RAMP, "outCubic", "linearOut", {
-					count = 1, lifetime = 0.18, att_offset = { 0, 2, 0 }, neon = true,
-				}),
+		merge = (function()
+			local l, r = P.pair("FerClawB", "FerClawR", claws)
+			return { l, r, seconds = 0.9 }
+		end)(),
+		flight = { { "claws", "FerShot", P.shot(0.8, 3) }, seconds = 0.3, kind = "aim" },
+		hit = { { "claws", "FerClawR", rake(0.75, 1) }, seconds = 0.38 },
+		scissor = { { "red", "FerClawR", rake(1.05, 1) }, { "blue", "FerClawB", rake(1.05, -1) }, seconds = 0.4 },
+		ambush = {
+			{
+				"claws",
+				"FerShot",
+				keys(
+					{ { 0, { y = 6, lean = -math.pi / 2, s = 1.3 } }, { 0.4, { y = 0.8 }, "in" }, { 1, { y = 0.2 } } },
+					0.08,
+					0.55
+				),
 			},
+			seconds = 0.4,
 		},
-		flight = {
-			dur_ms = 300,
-			layers = {
-				em("flight_cut", "TRAIL", "ThinStreak", "low", 0, 300, 1.8, { LIGHT, RED, RED }, "linearOut", "linearOut", {
-					count = 1, aim = true, rate = 16, lifetime = 0.15, speed = 0.5, emit_dir = "Front", orient = "VelocityParallel", locked_to_part = true, neon = true,
-				}),
-				em("flight_second_edge", "TRAIL", "ThinStreak", "full", 0, 300, 1.65, { LIGHT, BLUE, BLUE }, "linearOut", "linearOut", {
-					count = 1, rate = 14, lifetime = 0.14, speed = 0.5, emit_dir = "Front", aim = true,
-					orient = "VelocityParallel", att_offset = { 0, 0.36, 0 }, locked_to_part = true, neon = true,
-				}),
-				flightRibbon,
+		gore = {
+			{
+				"cross",
+				"FerCross",
+				keys(
+					{ { 0, { y = 0.4, s = 0.3 } }, { 0.35, { s = 0.9 }, "back" }, { 1, { s = 1 }, "line" } },
+					0.06,
+					0.5
+				),
 			},
+			seconds = 0.4,
 		},
-		hit = { normal = cut("hit", 2.0, 2), heavy = cut("heavy", 2.6, 3), boss = cut("boss", 3.0, 4) },
-		ability = {
-			cut("scissor", 2.3, 3),
-			cut("ambush", 2.5, 3),
-			{ name = "gore", dur_ms = 350, layers = {
-					em("gore_marks", "FLASH", "ClawMark", "low", 0, 350, 2.7, { LIGHT, RED, RED }, "outCubic", "linearOut", { count = 1, lifetime = 0.35, size_start = 1.8, neon = true })
-				} },
-			charge(),
+		-- Ultimate: a storm of red and blue cuts.
+		charge = {
+			{
+				"storm",
+				"FerStorm",
+				keys(
+					{
+						{ 0, { x = 1.8, y = 2.2, s = 0.8 } },
+						{ 0.4, { x = 0, y = 0.8, s = 1.1 } },
+						{ 1, { x = -1, y = 0.2, s = 1.2 }, "line" },
+					},
+					0.08,
+					0.55
+				),
+			},
+			{ "cross", "FerCross", P.pop(0.4, 0.95, { at = 0.3 }) },
+			seconds = 0.45,
 		},
-		merge = B.merge("c08", RAMP, LIGHT, "ThinStreak", "W1WindRing"),
-		summon = B.summon("c08", RAMP, "ThinStreak", "CrossSwords"),
 	},
-}
-
-return C08
+})

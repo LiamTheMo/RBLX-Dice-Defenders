@@ -166,3 +166,24 @@ test("shard: one shard of the die's rarity becomes one spare copy of an owned di
 	rejected(p, "NotOwned", "Tablet", "C06", 1, "die not owned")
 	rejected(p, "UnknownItem", "Tablet", "Nope", 1, "unknown die")
 end)
+
+test("Use: a potion adds 30 minutes each to what is left, and only its own timer", function()
+	local now = 1_000_000
+	Bag.Now = function()
+		return now
+	end
+	local p = profile()
+	p.Items.PotionRoll, p.Items.PotionShard = 4, 1
+	expect(Bag.Act(p, "Use", "PotionRoll", 1), "used")
+	expectEq(p.RollPotionUntil, now + 1800, "30 minutes from now")
+	now += 600
+	expect(Bag.Act(p, "Use", "PotionRoll", 2), "two more")
+	expectEq(p.RollPotionUntil, 1_000_000 + 3 * 1800, "stacked on the time left")
+	expectEq(p.Items.PotionRoll, 1, "three spent")
+	expectEq(p.TabletPotionUntil, 0, "the Shard Potion is untouched")
+	local ok, code = Bag.Act(p, "Use", "PotionShard", 2)
+	expect(not ok and code == "Insufficient" and p.TabletPotionUntil == 0, "never more than owned")
+	expect(Bag.Act(p, "Use", "PotionShard", 1), "shard potion")
+	expectEq(p.TabletPotionUntil, now + 1800, "its own timer")
+	Bag.Now = os.time
+end)

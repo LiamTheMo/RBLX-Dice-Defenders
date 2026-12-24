@@ -9,7 +9,10 @@ return {
 	S01 = entry(
 		"Beam 100%, pulls target back 5% every 3s (Boss 1%). Every 12th hit: lift, pull 30% (never Boss), +200%."
 	),
-	S02 = entry("Slash volley: the target and 2 behind, 50%, all bleed 15%/s for 3s."),
+	S02 = entry("Slash volley: the target takes 100% and 2 behind 25%, all bleed 8%/s for 3s."),
 	S03 = entry("Shadow bolt. Every 15th hit: 10% current health from all enemies (bosses 2.5%)."),
 	S04 = entry("Slash hits the front enemy and pierces 2 more for 40%."),
+	S05 = entry(
+		"Sworn blade 100%. Tap (45s cd): the queen arrives, all dice +80% damage 10s, strongest enemy takes 800%."
+	),
 }

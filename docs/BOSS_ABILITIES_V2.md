@@ -1,6 +1,6 @@
 # Boss abilities V2 (12 bosses, 4 worlds)
 
-Status 2026-12-15: server rules, data, specs and placeholder client visuals are built; **nothing is verified in Studio** (see section 7). Bosses are not tied to abilities: every boss runs a **kit** (`src/shared/BossKits.luau`, phases of ability ids) and every ability is an entry of the **library** (`src/shared/BossAbilityLib.luau`). How to change them: [BOSS_ABILITY_AUTHORING.md](BOSS_ABILITY_AUTHORING.md). Original homages only (no licensed names). Boss looks and names: [ENEMY_ROSTER_V2.md](ENEMY_ROSTER_V2.md), [WORLD_REPLACEMENT.md](WORLD_REPLACEMENT.md).
+Status 2026-12-15: server rules, data, specs and placeholder client visuals are built; **nothing is verified in Studio** (see section 7). Bosses are not tied to abilities: every boss runs a **kit** (`src/shared/BossKits.luau`, phases of ability ids) and every ability is an entry of the **library** (`src/shared/BossAbilityLib.luau`). How to change them: [BOSS_ABILITY_AUTHORING.md](BOSS_ABILITY_AUTHORING.md). Original homages only (no licensed names). Boss looks and names: [ENEMY_ROSTER_V2.md](_archive/ENEMY_ROSTER_V2.md), [WORLD_REPLACEMENT.md](WORLD_REPLACEMENT.md).
 
 ## 1. Model in one page
 
@@ -31,12 +31,13 @@ Anchors: `Route` (on the lane, 4.5 studs ahead of the boss; players reach it fro
 | DrumSkin | Drum Roll (W2) | 4 | Cancel, Socket | boss stunned 1.5 s, 3% boss HP | lane speed x1.5 for 5 s |
 | Thread | Web Trap (W2) | 3 | Persist 8 s, Cell | frees dice, 10 MP | 2 Runners spawn |
 | CocoonThread | Cocoon Weave (W2) | 5 | Cancel, Route | 4% boss HP | boss shield +20% (cap 30%) |
-| Talisman | Curse Talisman (W3) | 3 | Persist 10 s, Cell | frees dice, 4% boss HP | 2 dice lose a pip |
-| BeamPylon | Abduction Beam (W3) | 4 | Persist 8 s, Socket | frees dice, 15 MP | lane speed x1.25 for 3 s |
-| ShieldNode | Shield Grid (W3) | 5 | Cancel, Socket | 20 MP | boss and lane shielded |
-| Capacitor | Spiral Charge (W3) | 4 | Cancel, Route | boss stunned 2.5 s, 5% boss HP | 4 top dice silenced 5 s |
-| Eyeball | Engulf (W3) | 4 | Cancel, Route | 3% boss HP | lane heals 20% and is shielded |
-| Eye | Gaze Lock (W3) | 3 | Persist 6 s, Cell | frees dice, 10 MP | (the silence runs out) |
+| HairKnot | Hair Snare (W3) | 3 | Persist 9 s, Cell | frees dice, 4% boss HP | 2 dice lose a pip |
+| TollLantern | Ember Toll (W3) | 4 | Persist 7 s, Socket | lifts the brands, 3% boss HP, 10 MP | the 2 branded dice lose a pip |
+| SpiralCoin | Tunnel Howl (W3) | 5 | Cancel, Route | boss stunned 2.5 s, 4% boss HP | 4 dice silenced 5 s, 2 Runners |
+| PhantomHat | Hat Trick (W3) | 4 | Persist 9 s, Socket | frees dice, 3% boss HP, 10 MP | 2 dice lose a pip |
+| HexBrooch | Grand Finale (W3) | 5 | Cancel, Route | boss stunned 2.5 s, 4% boss HP | 4 dice slowed 6 s, lane speed x1.35 for 5 s |
+| FateEye | Fate Spiral (W3) | 4 | Persist 6 s, Cell | lifts the marks, 3% boss HP | the 3 marked dice lose a pip |
+| VoidCore | Singularity (W3) | 5 | Cancel, Socket | boss stunned 2.5 s, 4% boss HP | 3 pairs of dice swapped, 3 silenced 5 s |
 | BarrierTalisman | Domain Barrier (W4) | 5 | Persist 12 s, Socket | frees 5 dice, 5% boss HP | lane speed x1.3 for 6 s |
 | Vent | Magma Vent (W4) | 4 | Persist 10 s, Cell | frees dice | 2 dice lose a pip |
 | CoolingRune | Eruption (W4) | 5 | Cancel, Socket | 20 MP, 3% boss HP | 4 dice lose 1 to 2 pips |
@@ -61,14 +62,14 @@ A boss that is *dead* (hp <= 0) keeps its kept objects: they still expire (OnExp
 | Ability (object) | Mode | Keep | Reason |
 |---|---|---|---|
 | BroodSac (EggSac) | Persist | yes | eggs still hatch on expiry unless broken; the sac does not need the boss |
-| FrostSeal (IceCrystal), GravityHymn (GravityRune), RibbonBind (Ribbon), WebTrap (Thread), HairSnare (HairKnot), EmberToll (TollLantern), AbductionBeam (BeamPylon), GazeLock (Eye), DomainBarrier (BarrierTalisman), MagmaVent (Vent), RootBind (Root) | Persist | yes | a seal / slow on dice: freed by break or timeout; OnExpire effects (Haste, Heal, Summon) act on the lane |
+| FrostSeal (IceCrystal), GravityHymn (GravityRune), RibbonBind (Ribbon), WebTrap (Thread), HairSnare (HairKnot), EmberToll (TollLantern), HatTrick (PhantomHat), FateSpiral (FateEye), DomainBarrier (BarrierTalisman), MagmaVent (Vent), RootBind (Root) | Persist | yes | a seal / slow on dice: freed by break or timeout; OnExpire effects (Haste, Heal, Summon) act on the lane |
 | VowMark (OathSeal), HellfireMeteor (MeteorCore) | Persist | yes | the cast mark still strikes unless its seal is broken |
 | WarChant (RitualTotem) | Persist | yes | the ward / rush on allies stays until the totem breaks or times out |
 | Chrysalis (Chrysalis) | Persist | no | Regen only heals the boss: nothing to heal when dead |
 | ParryStance (ParrySword) | Persist | no | the boss's own guard (quarter damage + reflect) |
-| GateBulwark, WarBanner, DrumRoll, CocoonWeave, ShieldGrid, SpiralCharge, Engulf, Eruption, Bloom | Cancel | no | the channel is cancelled with the boss: the cast never comes; dice freed |
+| GateBulwark, WarBanner, DrumRoll, CocoonWeave, TunnelHowl, GrandFinale, Singularity, Eruption, Bloom | Cancel | no | the channel is cancelled with the boss: the cast never comes; dice freed |
 
-Known gap (not new): the legacy `Shuffle` op in an `OnExpire` list is ignored by `Prims.Run` (only Match runs legacy ops), so Talisman / Vent expiry does nothing; and the client does not rebuild objects from the snapshot's `BossObjects` on reconnect.
+Known gap (not new): the legacy `Shuffle` op in an `OnExpire` list is ignored by `Prims.Run` (only Match runs legacy ops), so Talisman / Vent expiry does nothing; and the client does not rebuild standing objects on reconnect.
 
 ## 3. World 1, Rift Dungeon (Solo Leveling homage; looks W1B1 to W1B3)
 
@@ -189,7 +190,7 @@ Beats: `B.DrumRoll.windup` drum ring pulses, `.object` drum skin on a paver, `.b
 Beats: `B.WebTrap.cast` red threads drop onto 3 dice, `.break` threads snap; `B.Spiderlings.cast` spiderlings pour from the legs; `B.CocoonWeave.windup` threads spin a cocoon, `.cancel` it unravels.
 
 ## 5. World 3, Spiral Town (Dandadan homage; looks W3B1 to W3B3, variants reused)
-Kits HighwayHag / CoreMothership / BlackMound (names: Highway Hag, Core Mothership, Black Mound; the Worlds names are older, section 8).
+Kits HighwayHag / CrimsonAcrobat / VoidSeer, named like their models.
 
 ### 5.1 Highway Hag (road yokai) - dash, hair, toll fire, howl
 | Ability | Phase | Telegraph | Does | Hits |
@@ -199,27 +200,31 @@ Kits HighwayHag / CoreMothership / BlackMound (names: Highway Hag, Core Mothersh
 | EmberToll | 2, 3 | 1.2 / 2.0 s | the 2 top dice are branded and lose a pip after 7 s; TollLantern (Persist, Socket, 4 hits); break = brands lifted + 3% boss damage + 10 MP | board |
 | TunnelHowl | 3 (sig.) | 3.0 / 3.8 s | SpiralCoin (Cancel, Route, 5 hits); break = howl cancelled, 2.5 s stun + 4% boss damage; landed = 4 dice silenced 5 s + 2 Runners at x2 HP | board |
 
-Highway Hag has her own model, clips and effects module (`Effects/Boss/HighwayHagFx.luau`); storyboards in `Assets/Models/Enemies/_v2/W3B1_HighwayHag/vfx_concepts`. Her sounds are borrowed from older bosses until her own are recorded.
+Highway Hag has her own model, clips and effects module (`Effects/Boss/HighwayHagFx.luau`); storyboards in `Assets/Models/Enemies/_v2/W3B1_HighwayHag/vfx_concepts`.
 
-### 5.2 Core Mothership (alien ship) - abduction and machines
+### 5.2 Crimson Acrobat (circus ghost) - ribbons, hat, curtain
 | Ability | Phase | Telegraph | Does | Hits |
 |---|---|---|---|---|
-| AbductionBeam | 1-3 (sig.) | 1.2 / 2.0 s | swaps 2 pairs of dice and seals 2 for 8 s; BeamPylon (Persist, Socket, 4 hits) | board |
-| DroneDeploy | 2, 3 | 1.0 / 1.8 s | 4 Runners at 70% HP | lane |
-| ShieldGrid | 2, 3 | 3.0 / 3.8 s | boss +15% shield, lane shielded 50%; ShieldNode (cancel, Socket, 5 hits) | boss, lane |
-| SpiralCharge | 3 | 4.0 / 4.8 s | silences the 4 top dice 5 s; Capacitor (cancel, Route, 4 hits) | board |
-Beats: `B.AbductionBeam.windup` teal beam cone lowers, `.cast` two dice lift and swap, `.object` pylon; `B.SpiralCharge.windup` pink spiral gathers, `.cancel` spiral collapses; `B.ShieldGrid.cast` hex grid flashes.
+| CrimsonPirouette | 1-3 | 1.2 / 2.0 s | a ribbon cuts one column (silenced 5 s) and 1 pair of dice swaps | board |
+| TrapezeVault | 1-3 | 1.0 / 1.8 s | somersaults 14% of the route ahead; enemies within 16 studs get a 30% shield | lane |
+| HatTrick | 2, 3 | 1.2 / 2.0 s | the 2 top dice vanish into her hat (silenced 9 s); PhantomHat (Persist, Socket, 4 hits); break = freed + 3% boss damage + 10 MP; unbroken = 2 dice lose a pip | board |
+| GrandFinale | 3 (sig.) | 3.0 / 3.8 s | HexBrooch (Cancel, Route, 5 hits); break = finale cancelled, 2.5 s stun + 4% boss damage; landed = 4 dice at half speed 6 s and the lane runs x1.35 for 5 s | board |
 
-### 5.3 Black Mound (giant black mass with eyes)
+Own model, clips and effects module (`Effects/Boss/CrimsonAcrobatFx.luau`); storyboards in `Assets/Models/Enemies/_v2/W3B2_CrimsonAcrobat/vfx_concepts`.
+
+### 5.3 Void Seer (martial artist of the void) - palm, echoes, fate, black hole
 | Ability | Phase | Telegraph | Does | Hits |
 |---|---|---|---|---|
-| EyeBloom | 1-3 (sig.) | 1.0 / 1.8 s | 3 Grunts at 90% HP bloom out | lane |
-| GazeLock | 2, 3 | 1.2 / 2.0 s | 3 random dice sealed 6 s; Eye (Persist, Cell, 3 hits) | board |
-| SpiralWail | 2, 3 | 1.0 / 1.8 s | 3 dice lose 1 pip | board |
-| Engulf | 3 | 3.0 / 3.8 s | lane healed 20% and shielded 30%; Eyeball (cancel, Route, 4 hits) | lane |
-Beats: `B.GazeLock.cast` pink eyes open over 3 dice, `.break` eye pops; `B.Engulf.windup` black tide swells, `.cancel` tide recedes.
+| VoidPalm | 1-3 | 1.0 / 1.8 s | one palm strike silences a row for 5 s | board |
+| EchoStep | 1-3 | 1.0 / 1.8 s | dashes 14% of the route ahead; he and enemies within 16 studs take 40% less damage for 4 s | lane |
+| FateSpiral | 2, 3 | 1.2 / 2.0 s | 3 random dice are marked and lose a pip after 6 s; FateEye (Persist, Cell, 4 hits); break = marks lifted + 3% boss damage | board |
+| Singularity | 3 (sig.) | 3.0 / 3.8 s | VoidCore (Cancel, Socket, 5 hits); break = cancelled, 2.5 s stun + 4% boss damage; landed = 3 pairs of dice swap and 3 are silenced 5 s | board |
 
-## 6. World 4, Cursed City (Jujutsu Kaisen homage, event world; looks W4B1 to W4B3)
+Own model, clips and effects module (`Effects/Boss/VoidSeerFx.luau`); storyboards in `Assets/Models/Enemies/_v2/W3B3_VoidSeer/vfx_concepts`.
+
+All three borrow sounds from older bosses until the ones in [W3_BOSS_SOUNDS_TODO.md](W3_BOSS_SOUNDS_TODO.md) exist.
+
+## 6. World 4, Cursed School (Jujutsu Kaisen homage, event world; looks W4B1 to W4B3)
 Kits PatchworkCalamity / EmberColossus / GroveTitan (roster: Patchwork Calamity, Ember Colossus, Grove Titan).
 
 ### 6.1 Patchwork Calamity - barrier domain

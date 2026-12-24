@@ -5,7 +5,6 @@
 --   Relics    (1 per die)  die-specific, dropped only by Ranger levels (EvoMats.Relic says where and how often).
 -- Challenges (Config/Challenges) drop the stones; Ranger (Config/Ranger) drops relics. Ids key saved counts: never reuse.
 -- Every number is *tune*: Amounts is the whole cost table, Relic.Chance the whole grind.
-local FeatureLocks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)
 
 local EvoMats = {}
 
@@ -29,6 +28,14 @@ local RELICS = {
 	L06 = { "Phantom", "Stray Soul", "a spirit that slipped out of its body", "smoke grey + ghost white" },
 	L07 = { "Sealcube", "Prison Eye", "the eye of a cube that seals anyone it sees", "gold + deep blue" },
 	L08 = { "Arbiter", "Adapting Wheel", "an eight-spoke wheel that turns after every hit", "emerald + white" },
+	L09 = { "Gavel", "Judge's Gavel", "a gavel that has never let the guilty walk", "walnut brown + brass" },
+	L10 = { "Massfall", "Star Core", "a pebble that weighs as much as a star", "rose pink + white glow" },
+	L11 = {
+		"Framelock",
+		"Last Film Reel",
+		"a reel where every second has the same number of frames",
+		"cyan + film black",
+	},
 	M01 = { "Dreadwing", "Dragon's Wrath", "a fang from the dragon that burned nations", "black + ember orange" },
 	M02 = {
 		"Solstice",
@@ -40,10 +47,18 @@ local RELICS = {
 	M04 = { "Twin Void", "Void Blindfold", "it hides eyes that see the infinite", "violet + black, two-tone" },
 	M05 = { "Joker", "Wild Card", "a card that shows whatever face you need", "hot pink + black, gold star" },
 	M06 = { "Growth", "World Seed", "a seed that never stops growing", "leaf green + warm gold glow" },
+	M07 = {
+		"Nullblade",
+		"Broken Chain Link",
+		"a link of the endless chain that bound a hunter's spear",
+		"dark steel + jade green",
+	},
+	M08 = { "Maelstrom", "Spirit Orb", "a black orb that tastes of everything it swallowed", "indigo + black swirl" },
 	S01 = { "Abductor", "Saucer Beacon", "it calls the mothership down", "toxic teal + lilac" },
 	S02 = { "Ruinshrine", "Cursed Finger", "a finger of the king of curses", "ruby + cracked stone grey" },
 	S03 = { "Revenant", "Shadow Crown", "the crown of the monarch of shadows", "black + purple flame" },
 	S04 = { "Sanguine", "Knight's Plume", "the red plume of the blood-red commander", "crimson + gold trim" },
+	S05 = { "Soulbound", "Promise Ring", "a silver ring that still holds its promise", "silver + soft violet glow" },
 }
 EvoMats.RelicDice = table.freeze({
 	"L01",
@@ -54,16 +69,22 @@ EvoMats.RelicDice = table.freeze({
 	"L06",
 	"L07",
 	"L08",
+	"L09",
+	"L10",
+	"L11",
 	"M01",
 	"M02",
 	"M03",
 	"M04",
 	"M05",
 	"M06",
+	"M07",
+	"M08",
 	"S01",
 	"S02",
 	"S03",
 	"S04",
+	"S05",
 })
 
 -- Essence stones: ONE shape (a jagged glowing crystal shard), so only the colour tells them apart.
@@ -98,9 +119,16 @@ for _, die in EvoMats.RelicDice do
 		info[4]
 	)
 end
+items.EmperorHeart = mat(
+	"Emperor's Heart",
+	"Secret",
+	"The still-beating heart of the Hex Emperor. Dropped by the raid. Used for Ruinshrine's second evolution.",
+	"black crystal heart + crimson glow"
+)
 EvoMats.Items = table.freeze(items)
 
--- Which materials each evolvable die spends: Violet, its Legendary stones, and (Mythic / Secret) Prismatic. Every Legendary set is unique.
+-- Which materials each evolvable die spends: Violet, its Legendary stones, and (Mythic / Secret) Prismatic. Ten pairs and ten triples exist, so at most two dice
+-- share a set; the relic is always the die's own.
 local function recipe(legendary, prismatic: boolean?)
 	return table.freeze({
 		Epic = EvoMats.Pools.Epic,
@@ -118,16 +146,22 @@ EvoMats.Recipe = table.freeze({
 	L06 = recipe({ AZ, JA }),
 	L07 = recipe({ PE, CR }),
 	L08 = recipe({ AZ, CR }),
+	L09 = recipe({ AM, JA }),
+	L10 = recipe({ JA, CR }),
+	L11 = recipe({ PE, AZ }),
 	M01 = recipe({ AM, JA, CR }, true),
 	M02 = recipe({ AM, PE, AZ }, true),
 	M03 = recipe({ AM, AZ, CR }, true),
 	M04 = recipe({ PE, AZ, JA }, true),
 	M05 = recipe({ PE, AZ, CR }, true),
 	M06 = recipe({ AM, AZ, JA }, true),
+	M07 = recipe({ AM, PE, CR }, true),
+	M08 = recipe({ PE, AZ, JA }, true),
 	S01 = recipe({ AM, PE, JA }, true),
 	S02 = recipe({ AZ, JA, CR }, true),
 	S03 = recipe({ PE, JA, CR }, true),
 	S04 = recipe({ AM, PE, CR }, true),
+	S05 = recipe({ AM, PE, AZ }, true),
 })
 
 -- Cost per rarity and stage: Epic = Violet, Legendary = of EACH of the die's Legendary stones, Mythic = Prismatic, Relic = its own relics.
@@ -140,9 +174,11 @@ EvoMats.Amounts = table.freeze({
 	Secret = table.freeze({ row(40, 10, 3, 5), row(68, 16, 6, 8) }),
 })
 
--- Where a die's relic drops: a Ranger level (1..3) of the die's own world, one independent roll per clear. Legendary relics: level 1,
--- Mythic: 2, Secret: 3 (World 2 has three dice and no Secret, so they take one level each). While a world is locked its dice can still be
--- rolled, so their relics drop in World 1; they move home by themselves when FeatureLocks opens the world.
+-- Evolutions that need the raid: this item replaces the die's relic at that stage (Config/Raids pays it: 3 on the week's first clear, then 1). *tune*
+EvoMats.Raid = table.freeze({ S02 = table.freeze({ Stage = 2, Id = "EmperorHeart", Amount = 12 }) })
+
+-- Where a die's relic drops: every Ranger level of the world the die is themed on, one independent roll per clear, with a slightly better
+-- chance each level. A locked world's relics wait until FeatureLocks opens it.
 local HOME = {
 	L03 = 2,
 	L04 = 2,
@@ -155,27 +191,23 @@ local HOME = {
 	S01 = 3,
 	L07 = 4,
 	L08 = 4,
+	L09 = 4,
+	L10 = 4,
+	L11 = 4,
 	M04 = 4,
+	M07 = 4,
+	M08 = 4,
 	S02 = 4,
+	S05 = 4,
 } -- the rest: World 1
-local LEVEL = { L04 = 2, M02 = 3 }
-local function relic(die: string, level: number, chance: number)
-	local home = HOME[die] or 1
-	local lock = FeatureLocks.Definitions["World" .. home]
-	return table.freeze({
-		Id = "Relic" .. die,
-		World = if lock and lock.Locked then 1 else home,
-		Level = if lock and lock.Locked then level else LEVEL[die] or level,
-		Chance = chance,
-	})
-end
+local CHANCE = { -- [rarity letter of the die id] = chance at Ranger level 1, 2, 3
+	L = table.freeze({ 0.25, 0.3, 0.35 }),
+	M = table.freeze({ 0.1, 0.12, 0.14 }),
+	S = table.freeze({ 0.03, 0.04, 0.05 }),
+}
 local relics = {}
 for _, die in EvoMats.RelicDice do
-	local kind = string.sub(die, 1, 1)
-	relics[die] = if kind == "L"
-		then relic(die, 1, 0.25)
-		elseif kind == "M" then relic(die, 2, 0.12)
-		else relic(die, 3, 0.05)
+	relics[die] = table.freeze({ Id = "Relic" .. die, World = HOME[die] or 1, Chance = CHANCE[string.sub(die, 1, 1)] })
 end
 EvoMats.Relic = table.freeze(relics)
 
@@ -204,7 +236,12 @@ function EvoMats.Cost(die: string, rarity: string, stage: number): { { Id: strin
 	if r.Mythic and a.Mythic then
 		table.insert(lines, { Id = r.Mythic, Amount = a.Mythic })
 	end
-	table.insert(lines, { Id = EvoMats.Relic[die].Id, Amount = a.Relic })
+	local raid = EvoMats.Raid[die]
+	if raid and raid.Stage == stage then
+		table.insert(lines, { Id = raid.Id, Amount = raid.Amount })
+	else
+		table.insert(lines, { Id = EvoMats.Relic[die].Id, Amount = a.Relic })
+	end
 	return lines
 end
 

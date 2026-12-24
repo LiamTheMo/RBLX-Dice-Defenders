@@ -1,7 +1,7 @@
 -- Quest Log detail panel, one template for all three tabs: title, a scrolling body (kind-specific widgets) and, for quests, a pinned CLAIM strip.
 -- Detail.new(slot) -> :Show(model|nil) :OnAction(cb(state, model)) :Destroy. Code-drawn (plan D1); the slot is the detail panel's interior.
 -- model = { Kind = "Quest" | "Achievement" | "Mastery", Title, Name, Icon (QuestSprites key), Action = { Label, State, Enabled }, Body }
---   Quest Body = { Desc, Progress, Goal, Gold, Gems? }. State = Claim | Claimed | Progress.
+--   Quest Body = { Desc, Progress, Goal, Chips = QuestLogic.rewardChips }. State = Claim | Claimed | Progress.
 --   Achievement Body = { Desc, Progress, Goal, Badge, Rewards = Catalog reward lines }; the button sits in its reward box.
 --   Mastery Body = a QuestLogic.masteryRows row; the CLAIM button sits under the description while a milestone is claimable (a real claim action).
 -- Design px. Heights are scroll-origin offsets measured on the mockups (origin = 48 px below the panel top). Under 430 px tall the hero art is
@@ -180,6 +180,13 @@ function Detail.new(parent, panel)
 		TextTruncate = Enum.TextTruncate.None,
 	})
 	local resetText = { Daily = nil, Weekly = nil }
+	-- The category word hugs its text and the timer follows it: again when a phone enlarges the word after the layout.
+	local function placeKind()
+		local kw = Parts.measure(qKind.Text, qKind.TextSize) + 6
+		qKind.Size = UDim2.fromOffset(kw, 26)
+		qTimer.Frame.Position = UDim2.fromOffset(4 + kw + 8, 20)
+	end
+	table.insert(conns, qKind:GetPropertyChangedSignal("TextSize"):Connect(placeKind))
 
 	-- Achievement kind --------------------------------------------------------------------------------------------
 	local ach = kind("Achievement")
@@ -341,20 +348,16 @@ function Detail.new(parent, panel)
 		local pw = panelW()
 		local done = m.Action ~= nil and m.Action.State == "Claim"
 		-- category label + "Resets in" pill
-		qKind.Text = (m.Section or "Story") .. " Quest"
-		qKind.TextColor3 = if m.Section == "Daily"
-			then Color3.fromRGB(90, 200, 255)
-			elseif m.Section == "Weekly" then Color3.fromRGB(255, 170, 60)
-			else Color3.fromRGB(190, 135, 255)
-		local kw = Kit.measure(qKind.Text, 14) + 6
-		qKind.Size = UDim2.fromOffset(kw, 26)
-		qKind.AnchorPoint, qKind.Position = V2(0, 0.5), UDim2.fromOffset(4, 20)
 		local resets = if m.Section then resetText[m.Section] else nil
-		qTimer.Frame.Visible = resets ~= nil and resets ~= ""
+		local timed = resets ~= nil and resets ~= ""
+		qKind.Text = if timed then m.Section else (m.Section or "Story") .. " Quest" -- phones enlarge it: no room beside the timer
+		qKind.TextColor3 = Kit.SectionColor[m.Section] or Kit.Soft
+		placeKind()
+		qKind.AnchorPoint, qKind.Position = V2(0, 0.5), UDim2.fromOffset(4, 20)
+		qTimer.Frame.Visible = timed
 		if resets then
 			qTimer:Set("Resets in", resets)
 		end
-		qTimer.Frame.Position = UDim2.fromOffset(4 + kw + 8, 20)
 		-- title, description
 		qName.Text = m.Name or ""
 		qName.TextColor3 = Color3.new(1, 1, 1)
@@ -392,11 +395,14 @@ function Detail.new(parent, panel)
 		qHelp.Text = if done
 			then "Quest complete. Claim your rewards below."
 			elseif m.Action.State == "Claimed" then "Rewards claimed."
-			else (b.Goal - b.Progress) .. " more to go."
+			else QuestLogic.format(b.Goal - b.Progress) .. " more to go." .. (if m.Section == "Endless"
+				then " Starts again after each claim."
+				else "")
 		qHelp.Size = UDim2.fromOffset(BW - 28, 24)
 		qHelp.AnchorPoint, qHelp.Position = V2(0, 0.5), UDim2.fromOffset(14, boxTop + 92)
 		-- rewards: heading + the shared square cells
-		local side, gap = 92, 14
+		local gap = 14
+		local side = math.min(92, math.floor((BW - 36 - 3 * gap) / 4)) -- one size for every quest: four cells always fit
 		local rewTop = boxTop + boxH + 20
 		qRewLabel.Size = UDim2.fromOffset(BW - 8, 26)
 		qRewLabel.AnchorPoint, qRewLabel.Position = V2(0, 0.5), UDim2.fromOffset(4, rewTop + 12)
@@ -404,20 +410,13 @@ function Detail.new(parent, panel)
 			c:Destroy()
 		end
 		table.clear(qCells)
-		local chips = {}
-		if (b.Gold or 0) > 0 then
-			table.insert(chips, { Kind = "Coin", Text = QuestLogic.short(b.Gold) })
-		end
-		if b.Gems ~= nil then
-			table.insert(chips, { Kind = "Gem", Text = QuestLogic.short(b.Gems) })
-		end
 		local holder = make(
 			"Frame",
 			{ Name = "RewardCells", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z0 + 4 },
 			body
 		)
 		table.insert(qCells, holder)
-		for i, c in chips do
+		for i, c in b.Chips do
 			RewardCell.Build(holder, c, 18 + (i - 1) * (side + gap), rewTop + 38, side, z0 + 4, i, true)
 		end
 		-- bottom strip: Claim Rewards (wide) and Claim All (n)

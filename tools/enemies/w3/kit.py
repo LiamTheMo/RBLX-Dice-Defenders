@@ -4,10 +4,12 @@ rigid bone weights go into one mesh (Body) plus an optional second mesh (Glow, N
 Blender axes: +Z up, front = -Y, the character's right = -X. Every part is a closed shell; `w` names its bone, or a list with one
 {bone: weight} per ring for a bend. exec() this file from a model script (see highway_hag.py)."""
 import math
+import os
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 V = Vector
 
@@ -25,6 +27,55 @@ def lerp(a, b, t):
 def smooth(t):
     t = min(1.0, max(0.0, t))
     return t * t * (3 - 2 * t)
+
+
+def oval(cx, cy, rx, ry, n=10, turn=0.0):
+    return [(cx + rx * math.cos(turn + math.tau * k / n), cy + ry * math.sin(turn + math.tau * k / n)) for k in range(n)]
+
+
+def rails(pts, half):
+    """The two sides of a mitred 2D line."""
+    q = [V((x, y)) for x, y in pts]
+    L, R = [], []
+    for i, p in enumerate(q):
+        a = (p - q[i - 1]).normalized() if i else (q[1] - p).normalized()
+        b = (q[i + 1] - p).normalized() if i < len(q) - 1 else a
+        s = V((-a.y - b.y, a.x + b.x))
+        s = s.normalized() * (half / max(0.5, s.normalized().dot(V((-a.y, a.x)))))
+        L.append(p + s)
+        R.append(p - s)
+    return L, R
+
+
+def band(pts, half):
+    """Outline of a 2D line, for decal()."""
+    L, R = rails(pts, half)
+    return [tuple(p) for p in R + L[::-1]]
+
+
+def flip(poly):
+    """A 2D outline mirrored to the other side of the face."""
+    return [(-x, y) for x, y in reversed(poly)]
+
+
+def ring(z, rx, front, back, n=12, square=1.0, cx=0.0, cy=0.0):
+    """n points round a level oval, 0 = front, then towards the character's left; square < 1 pushes the corners out."""
+    out = []
+    for k in range(n):
+        s, c = math.sin(math.tau * k / n), math.cos(math.tau * k / n)
+        s, c = math.copysign(abs(s) ** square, s) if abs(s) > 1e-6 else 0.0, math.copysign(abs(c) ** square, c) if abs(c) > 1e-6 else 0.0
+        out.append(V((cx + rx * s, cy - (front if c > 0 else back) * c, z)))
+    return out
+
+
+def mx(p, s):
+    return V((p[0] * s, p[1], p[2]))
+
+
+def curl(turns, r0, r1, per=6, turn=0.0, wide=1.0):
+    """2D spiral points from the middle out."""
+    n = round(turns * per)
+    return [((r0 + (r1 - r0) * i / n) * wide * math.cos(turn + math.tau * i / per), (r0 + (r1 - r0) * i / n) * math.sin(turn + math.tau * i / per)) for i in range(n + 1)]
 
 
 class Mesh:
@@ -138,17 +189,50 @@ class Mesh:
     def stroke(self, pts, frame, half, h, color, w):
         """A raised line through 2D points on a plane; frame = (origin, u, v, normal); mitred corners, square ends."""
         o, u, v, n = map(V, frame)
-        q = [V((x, y)) for x, y in pts]
-        L, R = [], []
-        for i, p in enumerate(q):
-            a = (p - q[i - 1]).normalized() if i else (q[1] - p).normalized()
-            b = (q[i + 1] - p).normalized() if i < len(q) - 1 else a
-            s = V((-a.y - b.y, a.x + b.x))
-            s = s.normalized() * (half / max(0.5, s.normalized().dot(V((-a.y, a.x)))))
-            L.append(p + s)
-            R.append(p - s)
+        L, R = rails(pts, half)
         at = lambda p, z: o + u * p.x + v * p.y + n * z
         self.loft([[at(l, -h), at(r, -h), at(r, h), at(l, h)] for l, r in zip(L, R)], color, w)
+
+    def surface(self, f0=0, f1=None):
+        """The faces f0..f1 as something decal() can lie on."""
+        faces = self.f[f0:f1]
+        edges = {tuple(sorted((f[i - 1], f[i]))) for f in faces for i in range(len(f))}
+        return BVHTree.FromPolygons(self.v, faces), [(self.v[a], self.v[b]) for a, b in edges]
+
+    def decal(self, surf, poly, h, color, w, view=(0, -1, 0), at=(0, 0, 0), up=(0, 0, 1), sink=0.08):
+        """A marking of thickness h that follows the facets of `surf`: the 2D outline `poly` (x = to the left of the character, y = up)
+        is projected along `view` (the direction that faces the viewer) from the point `at`."""
+        tree, edges = surf
+        n = V(view).normalized()
+        v = (V(up) - n * V(up).dot(n)).normalized()
+        u, at = v.cross(n), V(at)
+        flat = lambda p: V(((p - at).dot(u), (p - at).dot(v), 0))
+        bm = bmesh.new()
+        bm.faces.new([bm.verts.new((x, y, 0)) for x, y in poly])
+        lo, hi = [min(q[i] for q in poly) for i in (0, 1)], [max(q[i] for q in poly) for i in (0, 1)]
+        for a, b in edges:
+            a, b = flat(a), flat(b)
+            if (b - a).length > 1e-4 and all(max(a[k], b[k]) > lo[k] and min(a[k], b[k]) < hi[k] for k in (0, 1)):
+                bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=a, plane_no=(a.y - b.y, b.x - a.x, 0), dist=1e-4)
+        for x in bm.verts:
+            hit = tree.ray_cast(at + u * x.co.x + v * x.co.y + n * 50, -n)[0]
+            assert hit, ("decal misses the surface", tuple(x.co))
+            x.co = hit + n * h
+        bmesh.ops.dissolve_limit(bm, angle_limit=0.02, verts=bm.verts, edges=bm.edges)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bmesh.ops.dissolve_degenerate(bm, dist=2e-3, edges=bm.edges)
+        bm.verts.index_update()
+        top = self.verts([x.co.copy() for x in bm.verts], w)
+        low = self.verts([x.co - n * (h + sink) for x in bm.verts], w)
+        for f in bm.faces:
+            q = [x.index for x in f.verts]
+            self.face([top[i] for i in q], color)
+            self.face([low[i] for i in q[::-1]], color)
+        for e in bm.edges:
+            if e.is_boundary:
+                i, j = (x.index for x in e.verts)
+                self.face((top[i], top[j], low[j], low[i]), color)
+        bm.free()
 
     def octa(self, c, rx, ry, rz, color, w):
         c = V(c)
@@ -288,8 +372,9 @@ def shoot(sc, path, eye, at, res=(900, 700), lens=60, samples=16):
     bpy.ops.render.render(write_still=True, scene=sc.name)
 
 
-def bake(sc, ob, path, size=1024, ao=0.6, samples=48):
-    """Unwrap `ob` and bake flat colour x ambient occlusion into one PNG, then swap its materials for that texture."""
+def bake(sc, ob, path, size=1024, ao=0.6, samples=16, reach=3.0):
+    """Unwrap `ob` and bake flat colour x ambient occlusion into one PNG, then swap its materials for that texture.
+    Baked at twice the size and averaged down, so colour borders come out smooth."""
     import numpy as np
     for o in sc.objects:
         o.select_set(False)
@@ -300,18 +385,18 @@ def bake(sc, ob, path, size=1024, ao=0.6, samples=48):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(50), island_margin=0.004, area_weight=0.2, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode="OBJECT")
-    out, hidden = {}, [o for o in sc.objects if o is not ob and o.type == "MESH" and not o.hide_render]
+    big, out, hidden = size * 2, {}, [o for o in sc.objects if o is not ob and o.type == "MESH" and not o.hide_render]
     for o in hidden:
         o.hide_render = True
     old = sc.render.engine
     sc.render.engine = "CYCLES"
     sc.cycles.samples = samples
     sc.cycles.use_denoising = False
-    sc.render.bake.margin = 8
+    sc.render.bake.margin = 16
     world_ao = sc.world.light_settings
-    world_ao.distance = 3.0
+    world_ao.distance = reach
     for kind in ("EMIT", "AO"):
-        img = bpy.data.images.new("bake_" + kind, size, size, float_buffer=True)
+        img = bpy.data.images.new("bake_" + kind, big, big, float_buffer=True)
         img.colorspace_settings.name = "Non-Color"
         for slot in ob.material_slots:
             nt = slot.material.node_tree
@@ -321,16 +406,16 @@ def bake(sc, ob, path, size=1024, ao=0.6, samples=48):
             t.name, t.image = "BakeTarget", img
             nt.nodes.active = t
         bpy.ops.object.bake(type=kind, use_clear=True)
-        px = np.empty(size * size * 4, np.float32)
+        px = np.empty(big * big * 4, np.float32)
         img.pixels.foreach_get(px)
-        out[kind] = px.reshape(size, size, 4)
+        out[kind] = px.reshape(size, 2, size, 2, 4).mean(axis=(1, 3))
         bpy.data.images.remove(img)
     sc.render.engine = old
     for o in hidden:
         o.hide_render = False
     col = np.clip(out["EMIT"][..., :3], 0, 1)
     srgb = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(np.maximum(col, 1e-6), 1 / 2.4) - 0.055)
-    shade = 1 - ao * (1 - np.clip(out["AO"][..., :1], 0, 1))
+    shade = (1 - ao * (1 - np.clip(out["AO"][..., :1], 0, 1))) ** np.array([0.85, 1.12, 0.9], np.float32)  # shade leans violet, not grey
     final = np.dstack([np.clip(srgb * shade, 0, 1), np.ones((size, size), np.float32)]).astype(np.float32)
     img = bpy.data.images.new(ob.name + "_Color", size, size)
     img.pixels.foreach_set(final.ravel())
@@ -378,3 +463,35 @@ def walk_luau(sc, rig, action, path, cycle, speed):
     lines = [f"-- Sampled from {action} (tools/enemies/w3); do not edit.", "return {", f"\tStride = {round(speed * cycle / 1.4994, 4)},", f"\tFrames = {b - a + 1},", "\tJoints = {"]
     lines += [f"\t\t{k} = {{ " + ", ".join(map(num, v)) + " }," for k, v in sorted(vals.items())]
     open(path, "w", encoding="utf8", newline="\n").write("\n".join(lines + ["\t},", "}", ""]))
+
+
+def props(scene, items):
+    """One-colour effect meshes. items: (name, draw(mesh), hex) -> (scene, {name: object}), all at the origin."""
+    sc, out = fresh(scene), {}
+    for name, fn, color in items:
+        m = Mesh()
+        fn(m)
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([tuple(v) for v in m.v], [], m.f)
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(material("M_" + name, hexrgb(color)))
+        out[name] = bpy.data.objects.new(name, me)
+        sc.collection.objects.link(out[name])
+    stage(sc)
+    return sc, out
+
+
+def export_props(sc, obs, folder):
+    os.makedirs(folder, exist_ok=True)
+    for n, o in obs.items():
+        for q in sc.objects:
+            q.select_set(q is o)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.export_scene.fbx(filepath=os.path.join(folder, n + ".fbx"), use_selection=True, apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z",
+                                 axis_up="Y", object_types={"MESH"}, mesh_smooth_type="FACE", bake_anim=False, path_mode="AUTO")
+        print(n, topology(o), [round(x, 3) for x in o.dimensions])

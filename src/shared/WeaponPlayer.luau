@@ -15,7 +15,7 @@ WeaponPlayer.ServerSlack = 0.85 -- the server accepts a swing after this share o
 
 export type Clip = { Frames: number, Loop: boolean, Joints: { [string]: { number } } }
 
--- A weapon timing (cooldown, clip, hit delay, sound delay) at room speed `mult` (1 or 2): the whole attack runs `mult` times faster.
+-- A weapon timing (cooldown, clip, hit delay, sound delay) at room speed `mult` (1 to 3): the whole attack runs `mult` times faster.
 function WeaponPlayer.ScaledSeconds(sec: number, mult: number): number
 	return sec / math.max(mult, 1)
 end

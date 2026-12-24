@@ -330,14 +330,14 @@ test("mesh part pool cap: a failed borrow drops the layer, never errors, nothing
 end)
 
 test(
-	"registry holds a profile for every one of the 66 roster dice; extra phases validate, bad ones are rejected",
+	"registry holds a profile for every one of the 72 roster dice; extra phases validate, bad ones are rejected",
 	function()
 		local n = 0
 		for id in require(game:GetService("ReplicatedStorage").Shared.Display).Dice do
 			n += 1
 			expect(Dice.Get(id) ~= nil, id .. " registered")
 		end
-		expectEq(n, 66, "66 dice in the roster")
+		expectEq(n, 72, "72 dice in the roster")
 		local mesh = { kind = "mesh", mesh = "Fx_Star4", dur = 100, size = 1 }
 		local phase = { layers = { a = mesh }, timeline = { { t = 0, layer = "a" } } }
 		for _, name in { "pre", "proc", "status", "merge" } do

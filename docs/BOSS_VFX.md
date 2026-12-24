@@ -5,6 +5,8 @@ Look only: nothing here decides a drop, a damage number or a reward. The job rec
 
 ## 1. Drop cutscene (M03 Cursed King, M04 Court Jester, M05 Goblin King)
 
+**Cannot play today:** those three boss Mythics are retired. The only boss die is S04 Sanguine, which has no cutscene and is not in `DropCutscene.IDS`.
+
 Plays when a boss wave's drop is one of the three boss Mythics (`Shared/DropCutscene.IDS`). Total 9.0 s (it used to be 5.0 s).
 
 ### Timeline (single source: `src/shared/DropCutscene.luau` EVENTS, ms on the cutscene clock; copy in `_job/timeline.json`)
@@ -59,40 +61,35 @@ drop. Duel never rolls.
 pause the emitters at the wanted clock and use Studio `screen_capture`. Frozen-frame jumps are invalid (emitters keep real time).
 Use the Test Place, Studio window in front.
 
-## 2. Boss auras and encounters
+## 2. Boss abilities and standing looks (rebuilt 2026-12-23)
 
-The server schedules the 50 assigned abilities in `Shared/BossKits` and `Shared/BossAbilityLib`. The client routes lifecycle events by look ID and attacks by ability ID through `Effects/Boss/BossFxRegistry`. The boss variant ID can refer to different looks in different worlds.
+All 12 bosses use the dice recipe ([DICE_PROPS](DICE_PROPS.md)): modelled meshes on one shared palette, plus few particles. The server
+schedules the abilities in `Shared/BossKits` and `Shared/BossAbilityLib`; `Effects/Boss/BossFxRegistry` routes every ability and object to
+its module. A look can stand in for another variant per world, so go by the module, not the variant id.
 
-| World | Boss | Model in play | Signature and effect |
+| World | Boss | Module (`Effects/Boss/`) | Meshes (`tools/dice_props/`) |
 |---|---|---|---|
-| 1 | King Ant | KingAnt | Wing Gale, wing vortices and silk from the claws |
-| 1 | Mage Orc | MageOrc | Gravity Hymn, violet runes |
-| 1 | Crimson Knight | CrimsonKnight | Blade Rush, red blade arcs |
-| 2 | Scythe Demon | CrescentLord | Twin Reap, red sickles and green venom |
-| 2 | Fist Demon | DrumbeatFiend | Meridian Compass, cyan and pink pressure rings |
-| 2 | Rainbow Demon | MountainSerpent | Frost Fans, lotus petals and ice shards |
-| 3 | Highway Hag | HighwayHag | Dash wake, hair snare, ember toll lantern, tunnel howl (HighwayHagFx) |
-| 3 | Mothership Core | CursedKing fallback | Abduction Beam, turquoise orbiting scanner pods |
-| 3 | Spiral Idol | CourtJester fallback | Eye Bloom, pink spiral and floating eye |
-| 4 | Flower Curse | FlowerCurse | Cursed Mend, violet flowers and pink stitching |
-| 4 | Four-Hand Sovereign | BlizzardShaman fallback | Magma Vent, molten fists and fissures |
-| 4 | Hollow Cocoon Colossus | IceDragon fallback | Root Bind, green tendrils and leaf tips |
+| 1 | King Ant | KingAntFx | KAN |
+| 1 | Mage Orc | MageOrcFx | MAG |
+| 1 | Crimson Knight | CrimsonKnightFx | CRI |
+| 2 | Scythe Demon | CrescentLordFx | SCY |
+| 2 | Fist Demon | MeridianFistFx | FIS |
+| 2 | Rainbow Demon | LotusOracleFx | LOT |
+| 3 | Highway Hag | HighwayHagFx | HAG |
+| 3 | Crimson Acrobat | CrimsonAcrobatFx | ACR |
+| 3 | Void Seer | VoidSeerFx | VOI |
+| 4 | Abyssal Tide | AbyssalTideFx | TID |
+| 4 | Briar Sentinel | BriarSentinelFx | BRI |
+| 4 | Seam Shifter | SeamShifterFx | SEA |
+| Raid | Hex Emperor | HexEmperorFx | HEX |
 
-Five slots use older rigs because their dedicated models are absent from `EnemyAssets`. `BossOrnaments` attaches pooled meshes only while those fallback rigs are in use. When installing replacement rigs, register their walks and joint names, update `BossStageClips`, and verify the attack poses against the imported skeletons.
-
-The [effects concept sheet](concepts/BossEffectsW2-W4.png) shows Worlds 2, 3 and 4 by row. Individual World 2 ability art in [the World 2 brief](WORLD2_BOSS_REWORK.md) sets the original ability colours. The Fist Demon retains its cyan and pink compass.
-
-`BossClipDirector` plays the entrance, phase changes, stagger and defeat. `BossAbilityPlayer` starts attacks with the remaining lead in real seconds. For the later worlds, `BossStageClips` sets key times from the ability data, placing the third pose at impact. `WorldBossFx` cancels its windup effects when a channel breaks, the boss leaves or the cast resolves. A breakable object can persist beyond its boss when the server allows it.
-
-### Boss roster visual and audio review
-
-The [Rift Dungeon and Infinite Rooms review](BOSS_VFX_W1_W2_AUDIT.md) covers the 29 first- and second-world abilities. The [Spiral Town and Cursed City review](W3_W4_BOSS_VISUAL_AUDIT.md) covers 21 abilities and six new concept sheets. Both use the active reference place's layered beams, mesh effects and timed bursts as a guide.
-
-- **Completed / Passed.** In the active Studio session, all 50 assigned ability animation clips had a bound rig and a timed cast marker. All 12 lifecycle presentations and 58 cases comprising 270 authentic server records, including eight interrupted casts, completed without recorded errors. Representative releases were visually inspected on a populated board. The 198 boss sound checks, 304 focused tests and targeted source lint passed. A normal solo Stage 1 playthrough cleared all ten waves and 162 enemies without client errors.
-- **Requires Manual Validation.** Final aesthetic comparison across all device qualities and camera views remains subjective. The current review used the Studio client and the authored concept sheets.
-- **Incomplete / Needs Work.** Five World 3 and 4 bosses use the existing fallback rigs pending their dedicated models. Recheck limb positions and visual fit on those five when their model assets arrive.
-
-Run `tests/luau/bossstage.spec.luau` through the project test harness to check the routes, texture keys, clip timing and joint fallback. Verify motion and contrast at both room speeds in Studio.
+- Each module says at the top of every section what the ability shows. Shared helpers: `BossFxKit.luau`.
+- Mockups: `Assets/Models/Enemies/_v2/_boss_vfx_mockups/`.
+- Clips: [BOSS_CLIPS](BOSS_CLIPS.md). `BossClipDirector` plays the entrance, phase changes, stagger and defeat.
+- `BossObjectFx` is only a placeholder for an object no module claims.
+- Seen in Studio 2026-12-23: every ability, phase change and defeat of all 12, on the World 1 Solo map. Not played: Co-op, 1v1, phones.
+- Seen in Studio 2026-12-24: every ability, the entrances and the last phase of the three World 4 bosses and the raid boss Hex Emperor. Not seen: the defeats of Briar Sentinel and Seam Shifter, Co-op, 1v1, phones.
+- The old effects and clips are in `Assets/Models/Enemies/_removed/BossOld_2026-12-23`. Nothing in the game uses them.
 
 ## 3. Texture keys (`src/client/Controllers/Effects/FxTextures.luau`)
 Reused shared keys: `FxTex_SoftGlow`, `FxTex_Smoke2`, `FxTex_Mist`, `FxTex_Spiral`, `FxTex_Sparkle4`, plus rays and dots.

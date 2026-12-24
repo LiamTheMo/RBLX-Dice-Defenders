@@ -64,6 +64,7 @@ function CoopPopup.new(playShell, deps)
 		local l = Parts.text(parent, {
 			Name = o.Name or "Text",
 			Text = o.Text,
+			AutoLocalize = o.AutoLocalize ~= false,
 			TextSize = o.Size,
 			TextColor3 = o.Color or Color3.new(1, 1, 1),
 			TextXAlignment = o.Align or Enum.TextXAlignment.Center,
@@ -206,6 +207,7 @@ function CoopPopup.new(playShell, deps)
 			text(row, {
 				Name = "Name",
 				Text = p.Name,
+				AutoLocalize = false, -- a name
 				Size = 26,
 				Align = Enum.TextXAlignment.Left,
 				Position = UDim2.fromOffset(14, 0),

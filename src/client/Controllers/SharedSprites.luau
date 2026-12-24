@@ -10,6 +10,14 @@ return {
 	GameFlag = { Image = "rbxassetid://134564302942718", Size = Vector2.new(256, 256) },
 	GamePlay = { Image = "rbxassetid://71076631497958", Size = Vector2.new(256, 256) },
 	GameFastForward = { Image = "rbxassetid://79186035450801", Size = Vector2.new(256, 256) },
+	GameFastForward3 = { Image = "rbxassetid://136562223824104", Size = Vector2.new(256, 256) },
+	-- The merge hint's hand (Assets/UI/icons/menus/Tutorial_Finger*.png). Tip = the fingertip as a fraction of the image.
+	Finger = { Image = "rbxassetid://136810569961234", Size = Vector2.new(512, 478), Tip = Vector2.new(0.163, 0.157) },
+	FingerPress = {
+		Image = "rbxassetid://120425723853852",
+		Size = Vector2.new(512, 464),
+		Tip = Vector2.new(0.178, 0.211),
+	},
 	MenuArrowRight = { Image = "rbxassetid://133651148565133", Size = Vector2.new(650, 513) },
 	MenuArrowsOpposite = { Image = "rbxassetid://75106215774710", Size = Vector2.new(685, 757) },
 	CellGlow = "rbxassetid://118012007372076", -- soft rarity glow round a cell (Assets/UI/CellGlow.png), sliced 32/40
@@ -19,44 +27,12 @@ return {
 	CloseXHover = { Image = "rbxassetid://100939960130250", Size = Vector2.new(180, 180) },
 	CloseXPressed = { Image = "rbxassetid://99098951387061", Size = Vector2.new(180, 180) },
 	Close = { Image = "rbxassetid://121869598091640", Size = Vector2.new(157, 146) }, -- Shared_Close.png
-	CloseHover = { Image = "rbxassetid://100721920652098", Size = Vector2.new(157, 146) }, -- Shared_CloseHover.png
-	ClosePressed = { Image = "rbxassetid://107474764520695", Size = Vector2.new(157, 147) }, -- Shared_ClosePressed.png
 	Tab = { Image = "rbxassetid://104518271391702", Size = Vector2.new(158, 101), Slice = Rect.new(78, 49, 82, 50) }, -- Shared_Tab.png
-	TabHover = {
-		Image = "rbxassetid://100605890953609",
-		Size = Vector2.new(157, 101),
-		Slice = Rect.new(77, 49, 81, 50),
-	}, -- Shared_TabHover.png
-	TabPressed = {
-		Image = "rbxassetid://97467819955649",
-		Size = Vector2.new(158, 101),
-		Slice = Rect.new(78, 49, 82, 50),
-	}, -- Shared_TabPressed.png
-	TabSelected = {
-		Image = "rbxassetid://118970279943135",
-		Size = Vector2.new(208, 101),
-		Slice = Rect.new(102, 49, 106, 50),
-	}, -- Shared_TabSelected.png
-	TabDisabled = {
-		Image = "rbxassetid://135215129328953",
-		Size = Vector2.new(204, 102),
-		Slice = Rect.new(100, 50, 104, 51),
-	}, -- Shared_TabDisabled.png
 	PillGrey = {
 		Image = "rbxassetid://74057287249205",
 		Size = Vector2.new(200, 123),
 		Slice = Rect.new(112, 60, 116, 61),
 	}, -- Shared_PillGrey.png
-	PillGreen = {
-		Image = "rbxassetid://81882619476097",
-		Size = Vector2.new(217, 123),
-		Slice = Rect.new(128, 60, 132, 61),
-	}, -- Shared_PillGreen.png
-	PillRed = {
-		Image = "rbxassetid://124237054808738",
-		Size = Vector2.new(212, 123),
-		Slice = Rect.new(124, 60, 128, 61),
-	}, -- Shared_PillRed.png
 	PillYellow = {
 		Image = "rbxassetid://138194144949885",
 		Size = Vector2.new(217, 123),

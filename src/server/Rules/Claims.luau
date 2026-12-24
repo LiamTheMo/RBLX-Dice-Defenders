@@ -1,4 +1,4 @@
--- The ClaimQuest router (docs/_archive/MVP.md "Other claims" and Remotes) and the small claim domains: the
+-- The ClaimQuest router (docs/GDD.md) and the small claim domains: the
 -- LOGIN calendar, play milestones, achievements and die mastery. Pure: callers pass
 -- `now` (os.time() seconds). Each claim validates fully, then pays one Rewards.Apply
 -- bundle and writes its own once-only flag, with no yield between and the flag only
@@ -107,18 +107,20 @@ local function masteryEntry(profile, die: string)
 	return if profile.Dice[die] ~= nil then profile.Mastery[die] else nil -- owned dice only
 end
 
--- Claimable once per UTC day after LastDay. A claim the day after LastDay continues
--- the streak (after Day 7 comes Day 1); a missed day starts again at Day 1.
+-- Claimable once per UTC day after LastDay; each claim pays the calendar's next day (Day 1 again after the last). A missed
+-- day never sends a player back.
 local function claimLogin(profile, now: number): (boolean, string?, any?)
 	local login, today = profile.Login, Quests.Day(now)
 	if today <= login.LastDay then
 		return false, "AlreadyClaimed" -- also a clock behind LastDay or a far-future LastDay
 	end
-	local streak = if login.LastDay == today - 1 then login.Streak % 7 + 1 else 1
+	local streak = login.Streak % #Daily.Days + 1
 	local day = Daily.Days[streak]
-	local bundle = day.Reward
+	local bundle = table.clone(day.Reward)
+	for kind, seconds in day.Potions or {} do
+		Rewards.AddPotion(bundle, kind, seconds)
+	end
 	if day.Random then -- the dice are drawn now, so the same bundle is what the client animates
-		bundle = table.clone(bundle)
 		bundle.Dice = table.clone(bundle.Dice or {})
 		for rarity, n in day.Random do
 			for _ = 1, n do
@@ -130,14 +132,6 @@ local function claimLogin(profile, now: number): (boolean, string?, any?)
 	local ok, code = Rewards.Apply(profile, bundle)
 	if not ok then
 		return false, code
-	end
-	if day.Potions then -- potions stack their time like a bought one (Rules/Shop)
-		if day.Potions.RollPotion then
-			profile.RollPotionUntil = math.max(profile.RollPotionUntil, now) + day.Potions.RollPotion
-		end
-		if day.Potions.TabletPotion then
-			profile.TabletPotionUntil = math.max(profile.TabletPotionUntil, now) + day.Potions.TabletPotion
-		end
 	end
 	login.Streak, login.LastDay = streak, today
 	return true, nil, if day.Random then bundle else nil
@@ -208,7 +202,7 @@ end
 function Claims.View(profile: any, now: number)
 	local login, today = profile.Login, Quests.Day(now)
 	local open = today > login.LastDay
-	local streak = if not open then login.Streak elseif login.LastDay == today - 1 then login.Streak % 7 else 0
+	local streak = if open then login.Streak % #Daily.Days else login.Streak
 
 	local milestones = {}
 	for _, m in Milestones.List do

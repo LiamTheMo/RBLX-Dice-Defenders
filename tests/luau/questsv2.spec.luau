@@ -62,10 +62,10 @@ test("DailySet and WeeklySet are deterministic, one per group, and never repeat 
 	local lastDay, lastWeek
 	for day = 0, 600 do
 		local set = Quests.DailySet(day)
-		expectEq(#set, 4, "four dailies")
+		expectEq(#set, 6, "six dailies")
 		for i, q in set do
 			expectEq(q.Period, "Daily", "daily pool")
-			expectEq(q.Slot, ({ "A", "B", "C", "D" })[i], "one per slot, in order")
+			expectEq(q.Group, Config.Groups.Daily[i], "one per group, in order")
 			if lastDay then
 				expect(lastDay[i] ~= q, `day {day} slot {i} repeats yesterday's pick {q.Id}`)
 			end
@@ -74,7 +74,7 @@ test("DailySet and WeeklySet are deterministic, one per group, and never repeat 
 	end
 	for week = 0, 300 do
 		local set = Quests.WeeklySet(week)
-		expectEq(#set, 3, "three weeklies")
+		expectEq(#set, 6, "six weeklies")
 		for i, q in set do
 			expectEq(q.Period, "Weekly", "weekly pool")
 			if lastWeek then
@@ -87,7 +87,7 @@ test("DailySet and WeeklySet are deterministic, one per group, and never repeat 
 	local a = Quests.DailySet(20100)
 	Quests.DailySet(5)
 	local b = Quests.DailySet(20100)
-	for i = 1, 4 do
+	for i = 1, 6 do
 		expect(a[i] == b[i], "the same day gives the same set whatever was asked before")
 	end
 	-- every pool quest is picked sometime
@@ -97,21 +97,56 @@ test("DailySet and WeeklySet are deterministic, one per group, and never repeat 
 			seen[q.Id] = true
 		end
 	end
-	local n = 0
-	for _ in seen do
-		n += 1
+	for _, defs in Config.Pools.Daily do
+		for _, q in defs do
+			expect(seen[q.Id], q.Id .. " rotates in")
+		end
 	end
-	-- DC6 (Challenge) stays out while Challenges are locked: it could never be done and would hold the Daily Chest shut
-	local locked = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks).Definitions.Challenges.Locked
-	expectEq(n, if locked then 20 else 21, "every doable daily rotates in")
-	expectEq(seen.DC6 == true, not locked, "Challenge daily only while open")
-	expectEq(#Config.Pools.Weekly.Grind + #Config.Pools.Weekly.Skill + #Config.Pools.Weekly.Collect, 12, "12 weeklies")
+	-- a locked feature's quests stay out: they could never be done
+	local locks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks).Definitions
+	expectEq(seen.DC6 == true, not locks.Challenges.Locked, "Challenge daily only while open")
+	expectEq(seen.DF1 == true, not locks.Ranger.Locked, "Ranger daily only while open")
+	expectEq(seen.DD4 == true, not locks.TraitReroll.Locked, "reroll daily only while open")
+end)
+
+test("catalog: groups can rotate, rewards are valid and fit the menu's four cells, every counter moves", function()
+	for period, pools in Config.Pools do
+		for group, defs in pools do
+			expect(#defs >= 2, `{period} {group} has at least two quests`)
+		end
+	end
+	local used = {}
+	for _, q in Config.List do
+		if q.Period then
+			local kinds = 0
+			for key, v in q.Reward do
+				if type(v) == "table" then
+					for _ in v do
+						kinds += 1
+					end
+				else
+					kinds += 1
+				end
+				expect(key ~= "Gold" or v > 0, q.Id)
+			end
+			expect(kinds >= 1 and kinds <= 4, q.Id .. " pays one to four kinds of reward")
+			local bundle = table.clone(q.Reward)
+			bundle.RandomDie = nil
+			expect(Rewards.Valid(bundle), q.Id .. " reward is valid")
+			expect(q.Chest or Config.Counters[q.Counter], q.Id .. " has a counter")
+			used[q.Counter or ""] = true
+		end
+	end
+	for counter in Config.Counters do
+		expect(used[counter], counter .. " drives a quest")
+	end
+	expectEq(#Config.Endless, 17, "endless quests")
 end)
 
 test("a far-future day cannot stall the pick (no endless walk)", function()
 	local set = Quests.DailySet(1e9)
-	expectEq(#set, 4, "answered at once")
-	expectEq(#Quests.WeeklySet(1e8), 3, "weekly too")
+	expectEq(#set, 6, "answered at once")
+	expectEq(#Quests.WeeklySet(1e8), 6, "weekly too")
 end)
 
 test("the Active rule: a run feeds quests only with waves >= 5, >= 8 summons and >= 1 merge", function()
@@ -145,7 +180,11 @@ test("run counters feed today's and this week's counters, the Stats and the stag
 		expectEq(state.BossKills, 4, "boss kills")
 		expectEq(state.CoopKills, 500, "co-op kills")
 		expectEq(state.CoopRuns, 1, "co-op runs")
-		expect(state.Wave10 == 1 and state.Wave12 == 1 and state.Wave20 == 1 and state.Wave30 == 1, "wave bands")
+		expect(
+			state.InfWave10 == 1 and state.InfWave15 == 1 and state.InfWave20 == 1 and state.InfWave30 == 1,
+			"Infinite waves reached"
+		)
+		expectEq(state.InfWaves, 31, "Infinite waves cleared")
 		expect(state.Summons == 30 and state.Merges == 9 and state.Pip5 == 2 and state.Pip7 == 1, "build counters")
 		expectEq(state.StageClears, nil, "not a stage run")
 	end
@@ -154,6 +193,11 @@ test("run counters feed today's and this week's counters, the Stats and the stag
 	settle(q, 1, 6, 10, N, { "C01" }, active(), { Bundle = {}, Flag = "W1S1" })
 	expectEq(q.Daily.C.StageClears, 1, "a cleared stage counts")
 	expectEq(q.Stats.StageClears, 1, "stat")
+	expect(q.Daily.C.InfWaves == nil and q.Daily.C.RangerClears == nil, "a Story stage is not Infinite and not Ranger")
+	local ranger = fresh()
+	settle(ranger, 1, 15, 10, N, { "C01" }, active({ Ranger = true }), { Bundle = {}, Flag = "RW1L1" })
+	expectEq(ranger.Daily.C.RangerClears, 1, "a cleared Ranger level counts")
+	expectEq(ranger.Daily.C.InfWave15, nil, "its waves are not Infinite waves")
 	local lost = fresh()
 	settle(lost, 1, 6, 10, N, { "C01" }, active(), { Bundle = {} }) -- a lost stage has no Flag
 	expectEq(lost.Daily.C.StageClears, nil, "a lost stage is no clear")
@@ -229,9 +273,9 @@ test("Bump counts single events, rolls an elapsed period and ignores bad input",
 	expectEq(p.Weekly.C.Rolls, 6, "the same week keeps counting")
 end)
 
-test("dice quests: 208 quests for the 66 dice, original names, 40,400 gems in all", function()
+test("dice quests: 229 quests for the 72 dice, original names, 48,500 gems in all", function()
 	local quests, gems, claims = 0, 0, {}
-	expectEq(#DiceQuestDefs.Ids, 66, "66 dice")
+	expectEq(#DiceQuestDefs.Ids, 72, "72 dice")
 	for _, die in DiceQuestDefs.Ids do
 		local count = DiceQuestDefs.Count(die)
 		local letter = string.sub(die, 1, 1)
@@ -251,8 +295,8 @@ test("dice quests: 208 quests for the 66 dice, original names, 40,400 gems in al
 			claims[DiceQuestDefs.QuestId(die, slot)] = true
 		end
 	end
-	expectEq(quests, 208, "208 quests")
-	expectEq(gems, 40400, "40,400 gems across the roster")
+	expectEq(quests, 229, "229 quests")
+	expectEq(gems, 48500, "48,500 gems across the roster")
 	expectEq(DiceQuestDefs.Name("M04", 1), "Void Walker", "per-die names follow the design table")
 	expect(string.find(DiceQuestDefs.Desc("M04", 3), "Awaken Twin Void", 1, true) ~= nil, "showcase wording")
 	expectEq(DiceQuestDefs.Parse("DQ_C01_0"), nil, "slot 0")
@@ -342,7 +386,40 @@ test("View ships a compact DiceQuests row for owned dice only", function()
 	end
 end)
 
-test("chests need every quest of the set; the bonus roll stays", function()
+test("Endless quests: progress never resets, a claim spends the goal and keeps the rest, over and over", function()
+	local p = fresh()
+	local q = Config.EndlessOf.Rolls
+	Quests.Bump(p, "Rolls", q.Goal - 1, N)
+	local before = snap(p)
+	local ok, code = Quests.Claim(p, q.Id, N)
+	expect(not ok and code == "NotComplete", "one short")
+	expectEq(snap(p), before, "a refusal changes nothing")
+	Quests.Bump(p, "Rolls", q.Goal + 4, N + 30 * DAY) -- a month later: the daily and weekly counts start again, this one does not
+	expectEq(p.Endless.C.Rolls, 2 * q.Goal + 3, "kept across periods")
+	local row = find(Quests.View(p, N + 30 * DAY), q.Id)
+	expect(row.Section == "Endless" and row.Progress == q.Goal and not row.Claimed, "row capped at the goal")
+	local gems, crystals = p.Gems, p.TraitCrystals
+	expect(Quests.Claim(p, q.Id, N) and Quests.Claim(p, q.Id, N), "two goals: two claims")
+	expectEq(p.Gems, gems + 2 * q.Reward.Gems, "gems paid twice")
+	expectEq(p.TraitCrystals, crystals + 2 * q.Reward.TraitCrystals, "crystals paid twice")
+	expectEq(p.Endless.C.Rolls, 3, "the rest counts for the next round")
+	ok, code = Quests.Claim(p, q.Id, N)
+	expect(not ok and code == "NotComplete", "no third claim")
+	expectEq(find(Quests.View(p, N), "G9").Progress, 1, "an Endless claim is a claimed quest for the Guidebook")
+	p.Gems = 1e9
+	p.Endless.C.Rolls = q.Goal
+	ok, code = Quests.Claim(p, q.Id, N)
+	expect(not ok and code == "Overflow" and p.Endless.C.Rolls == q.Goal, "a refused reward spends nothing")
+	local saved = ProfileSchema.Migrate(ProfileSchema.DeepCopy(p))
+	expect(saved.Endless.C.Rolls == q.Goal and saved.Endless.Claims == 2, "saved")
+	p.Endless = { C = { Rolls = -4, Junk = 9 }, Claims = "x" }
+	saved = ProfileSchema.Migrate(p)
+	expect(next(saved.Endless.C) == nil and saved.Endless.Claims == 0, "bad data cleaned")
+	p.Endless = nil
+	expect(next(ProfileSchema.Migrate(p).Endless.C) == nil, "an old save loads empty")
+end)
+
+test("a chest opens with four of the six quests; the bonus roll stays", function()
 	local day = 20000
 	local p = fresh()
 	local set = Quests.DailySet(day)
@@ -351,16 +428,18 @@ test("chests need every quest of the set; the bonus roll stays", function()
 		p.Daily.C[q.Counter] = math.max(p.Daily.C[q.Counter] or 0, q.Goal)
 	end
 	local ok, code = Quests.Claim(p, "DCH", N)
-	expect(not ok and code == "NotComplete", "chest closed while the four are unclaimed")
+	expect(not ok and code == "NotComplete", "chest closed while none is claimed")
 	for i, q in set do
 		expect(Quests.Claim(p, q.Id, N), "claimed " .. q.Id)
-		if i < 4 then
-			expect(not (Quests.Claim(p, "DCH", N)), "chest still closed after " .. i)
+		if i == 4 then
+			break
 		end
+		expect(not (Quests.Claim(p, "DCH", N)), "chest still closed after " .. i)
 	end
 	local gems = p.Gems
-	expect(Quests.Claim(p, "DCH", N), "chest opens with all four")
+	expect(Quests.Claim(p, "DCH", N), "chest opens with four")
 	expectEq(p.Gems, gems + Config.ById.DCH.Reward.Gems, "chest gems")
+	expect(Quests.Claim(p, set[5].Id, N), "the other quests still pay")
 	local _, again = Quests.Claim(p, "DCH", N)
 	expectEq(again, "AlreadyClaimed", "once")
 	expect(find(Quests.View(p, N), "DCH").Claimed, "view agrees")
@@ -381,6 +460,7 @@ end)
 test("Guidebook II: its steps pay after chapter I, in order, with their own completion reward", function()
 	local p = fresh()
 	p.Stats.Summons, p.Stats.Merges, p.Stats.PeakPip, p.Stats.DiceQuestClaims = 20, 10, 5, 1
+	p.Stats.Rerolls, p.Redeemed.release = 1, true
 	p.StagesCleared.W1S1 = true
 	p.Dice.C01.Level = 3
 	local _, locked = Quests.Claim(p, "G12", N)
@@ -390,12 +470,12 @@ test("Guidebook II: its steps pay after chapter I, in order, with their own comp
 			p.Claimed[q.Id] = true
 		end
 	end
-	for _, id in { "G12", "G13", "G14", "G15", "G16", "G17" } do
+	for _, id in { "G12", "G13", "G14", "G15", "G16", "G17", "G8", "G10" } do
 		expect(Quests.Claim(p, id, N), id .. " claimed in order")
 	end
 	local view = Quests.View(p, N)
-	expectEq(find(view, "GF2").Progress, 6, "six chapter II steps")
-	expectEq(find(view, "GF").Progress, 9, "chapter I counts only its own nine")
+	expectEq(find(view, "GF2").Progress, 8, "eight chapter II steps")
+	expectEq(find(view, "GF").Progress, 8, "chapter I counts only its own eight")
 	local dice = 0
 	for _ in p.Dice do
 		dice += 1
@@ -413,12 +493,12 @@ test("Title hook: a quest title is inert without Titles.Granted and never breaks
 	local p = fresh()
 	p.Titles = nil -- an old profile shape
 	p.Stats.Rolls = 1
-	p.Claimed.G2 = true
+	p.Claimed.G3, p.Claimed.G18, p.Claimed.G2 = true, true, true
 	expect(Quests.Claim(p, "S1", N), "claims without a Titles table")
 	local q = fresh()
 	q.Titles.Granted = nil
 	q.Stats.Rolls = 1
-	q.Claimed.G2 = true
+	q.Claimed.G3, q.Claimed.G18, q.Claimed.G2 = true, true, true
 	expect(Quests.Claim(q, "S1", N), "claims without Titles.Granted")
 end)
 
@@ -458,7 +538,6 @@ test("v22 -> v23 folds Daily and Weekly counters and drops the retired claim fla
 	expectEq(p.Daily.Day, 20000, "day kept")
 	expectEq(p.Daily.C.Kills, 700, "kills folded")
 	expectEq(p.Daily.C.Runs, 4, "runs folded")
-	expectEq(p.Daily.C.Wave30, 2, "wave 30 folded")
 	expectEq(next(p.Daily.Claimed), nil, "retired claim flags cleared")
 	expectEq(p.Weekly.Week, 2857, "week kept")
 	expect(p.Weekly.C.Kills == 9000 and p.Weekly.C.Runs == 30, "weekly folded")
@@ -566,4 +645,35 @@ test("a match tallies merges (best pip per type, pip 5 and 7 reached) and credit
 	expect(killed >= 1, "the die that landed the last hit is credited: " .. tostring(killed))
 	expectEq(hit.bossKills, 1, "one boss kill")
 	expect((hit.bossBy.C01 or 0) <= 1, "a boss last hit belongs to the die")
+end)
+
+test("CLAIM ALL pays every ready quest once, skips the rest and never touches the Guidebook", function()
+	local p, twin = fresh(), fresh()
+	local ids, ready = {}, 0
+	for _, q in Quests.View(p, N).Quests do
+		table.insert(ids, q.Id)
+	end
+	for _, who in { p, twin } do
+		who.Daily.Day = 20000
+		for i, id in ids do
+			local q = Config.ById[id]
+			if q.Period == "Daily" and q.Counter and i % 2 == 0 then
+				who.Daily.C[q.Counter] = q.Goal
+			end
+		end
+		who.RunsPlayed = 1 -- the Guidebook's first step is ready too
+	end
+	for _, id in ids do -- the same quests one by one
+		local q = Config.ById[id]
+		if not q.Guide and not q.GuideFinal and Quests.Claim(twin, id, N) then
+			ready += 1
+		end
+	end
+	expect(ready >= 2, "the test needs several ready quests")
+	local paid = Quests.ClaimAll(p, ids, N)
+	expectEq(paid, ready, "all ready quests")
+	expectEq(p.Gold, twin.Gold, "same Gold as one by one")
+	expectEq(p.Gems, twin.Gems, "same Gems as one by one")
+	expectEq(p.Claimed.G3, nil, "the Guidebook step waits")
+	expectEq((Quests.ClaimAll(p, ids, N)), 0, "nothing twice")
 end)

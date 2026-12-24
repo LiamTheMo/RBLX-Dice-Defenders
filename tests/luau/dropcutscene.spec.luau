@@ -368,7 +368,7 @@ end)
 test("registration: LootFeed starts the cutscene from new Loot entries and the director restores everything", function()
 	local feed = __sources[LOOT]
 	expect(feed:find("DropIds(loot, from, DropCutscene.IDS)", 1, true) ~= nil, "feed asks for the new boss drops")
-	expect(feed:find("startDropCutscenes(loot, shown)", 1, true) ~= nil, "called with the already-shown count")
+	expect(feed:find("startDropCutscenes(loot, seen)", 1, true) ~= nil, "called with the already-shown count")
 	expect(feed:find("pcall(function()", 1, true) ~= nil, "feed is shielded from a broken cutscene")
 	local director = __sources["StarterPlayer/StarterPlayerScripts/Client/Controllers/Play/DropCutscene/DropCutscene"]
 	for _, needle in

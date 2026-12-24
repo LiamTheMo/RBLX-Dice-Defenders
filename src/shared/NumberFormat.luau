@@ -10,6 +10,15 @@ local function trim(value: number): string
 	return text
 end
 
+-- 1234567 -> "1,234,567"; whole numbers only (callers floor or clamp first).
+function NumberFormat.Commas(n: number): string
+	local text, count = tostring(n), 1
+	while count > 0 do
+		text, count = text:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
+	end
+	return text
+end
+
 function NumberFormat.Compact(n: number): string
 	if n ~= n or n == math.huge or n == -math.huge then
 		return "-"

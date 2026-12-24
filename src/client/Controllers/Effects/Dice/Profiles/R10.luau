@@ -1,146 +1,150 @@
 --!strict
--- Maleye: yellow slit-eye curse, violet mark and orange steam burst.
-local B = require(script.Parent.Parent.W1CommonsBuild)
-local M = require(script.Parent.Parent.CommonsMotifBuild)
-local R = require(script.Parent.Parent.W1RaresBuild)
-local em = B.em
-local HOT, MID, COOL = "#FFE066", "#7A1FA2", "#101820"
-local EYE = { "#FFF3A6", HOT, "#C28A1E" }
-local VIOLET = { "#E5ACFF", "#B349DD", MID }
-local STEAM = { "#FFDF9A", "#F79253", "#732649" }
+-- R10 Maleye: hanging eye amulet, two eyelids that snap shut, eye dart, a great spiked eye with a light wedge and a floor eye
+-- (props: tools/dice_props/R10.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R10_Maleye/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local function glare(id: string, size: number, n: number)
-	local beat = M.pop(id, "PipEyeGlyph", EYE, size, "CrystalShard", VIOLET, n)
-	beat.layers[1].dur_ms = 320
-	beat.layers[1].lifetime = 0.32
-	beat.layers[1].att_offset = { 0, 1.3, 0 }
-	table.insert(
-		beat.layers,
-		em(
-			id .. "_shade",
-			"GLOW",
-			"SoftGlow",
-			"low",
-			0,
-			250,
-			size * 1.1,
-			VIOLET,
-			"outCubic",
-			"linearOut",
-			{ count = 1, lifetime = 0.25, neon = true, alpha_keys = { { 0, 0.5 }, { 1, 1 } } }
-		)
-	)
-	return beat
+local QUARTER = math.pi / 2
+
+local function lid(side: number)
+	return keys({
+		{ 0, { x = side * 2.6, y = 3, roll = side * 0.4, s = 0.80 } },
+		{ 0.45, { x = side * 0.0, roll = 0, s = 1 }, "in" },
+		{ 0.6, { x = side * 0.40 } },
+		{ 1, { x = side * 0.90, s = 1.05 } },
+	})
 end
 
-local function curse(id: string, size: number, duration: number)
-	return {
-		name = id,
-		dur_ms = duration,
-		layers = {
-			em(
-				id .. "_eye",
-				"CORE",
-				"PipEyeGlyph",
-				"low",
-				0,
-				duration,
-				size,
-				EYE,
-				"snap",
-				"linearOut",
-				{
-					count = 1,
-					lifetime = duration / 1000,
-					locked_to_part = true,
-					neon = true,
-					alpha_keys = { { 0, 0.05 }, { 0.7, 0.15 }, { 1, 1 } },
-				}
-			),
-			em(
-				id .. "_hex",
-				"RING",
-				"HexMark",
-				"low",
-				0,
-				duration,
-				size * 1.2,
-				VIOLET,
-				"easeIn",
-				"linearOut",
-				{ count = 1, lifetime = duration / 1000, neon = true }
-			),
+-- The great eye opens above its victim and looks down.
+local function open(y: number, s: number, at: number)
+	return keys(
+		{
+			{ at, { y = y, s = s, sy = 0.08 } },
+			{ at + 0.2, { sy = 1.15 }, "back" },
+			{ 0.85, { sy = 1 } },
+			{ 1, { sy = 0.08 } },
 		},
-	}
+		0.08,
+		0.92
+	)
 end
 
-local function eyeBolt()
-	local beat = M.flight("PipEyeGlyph", "ThinStreak", EYE, VIOLET, 1.9, 2.6, 0.31)
-	-- The pupil stays upright while the violet wake follows the shot.
-	beat.layers[1].orient = nil
-	return beat
-end
-
-local function omen()
-	local beat = M.signal("omen_cast", "HexMark", VIOLET, 5, "CrystalShard", VIOLET, 5)
-	table.insert(beat.layers, em("omen_eye", "CORE", "PipEyeGlyph", "low", 60, 480, 3.9, EYE, "outCubic", "linearOut", {
-		count = 1, lifetime = 0.48, neon = true, att_offset = { 0, 3.6, 0 }, size_start = 0.75,
-	}))
-	return beat
-end
-
-return {
-	schema = 2,
+return PropBuild.die({
 	id = "R10",
 	name = "Maleye",
-	palette = { hot = HOT, mid = MID, cool = COOL },
-	moveBeats = { gaze = { 1 }, scald = { 2 }, steam = { 3, 4 }, grudge = { 5 }, omen = { 6, 7 } },
+	palette = { cool = "#101820", hot = "#FFE066", mid = "#7A1FA2" },
+	moveBeats = { gaze = { 1 }, grudge = { 5 }, omen = { 6, 7 }, scald = { 2 }, steam = { 3, 4 } },
+	fx = { chip = "Chip", star = "Star4" },
+	ability = { "gaze", "scald", "steam", "steam_target", "grudge", "omen_cast", "omen_target" },
 	beats = {
-		idle = R.idleMotif("PipEyeGlyph", EYE, 2.2),
-		fire = M.fire("PipEyeGlyph", EYE, 2),
-		flight = eyeBolt(),
-		hit = { normal = glare("normal", 1.9, 3), heavy = glare("heavy", 2.5, 4), boss = glare("boss", 3.2, 5) },
-		ability = {
-			curse("gaze", 1.9, 900),
-			M.pop("scald", "C07_EmberBloom2", STEAM, 2.9, "Ember", STEAM, 4),
+		idle = {
+			{ "one", "MalAmulet", hover({ y = 1, s = 0.68 }, { orbit = 3.6, laps = 1, bob = 0.3, beats = 2 }) },
 			{
-				name = "steam",
-				dur_ms = 700,
-				layers = {
-					em(
-						"steam_cloud",
-						"SMOKE-DUST",
-						"CurlSmoke1",
-						"low",
-						0,
-						650,
-						4.5,
-						STEAM,
-						"outCubic",
-						"linearOut",
-						{ count = 3, lifetime = 0.65, speed_range = { 1, 4 }, spread = 80, emit_dir = "Top", neon = false }
-					),
-					em(
-						"steam_ring",
-						"RING",
-						"Ripple",
-						"low",
-						0,
-						420,
-						4.3,
-						VIOLET,
-						"outCubic",
-						"linearOut",
-						{ count = 1, lifetime = 0.42, neon = true, emit_dir = "Top", orient = "VelocityPerpendicular" }
-					),
-				},
+				"two",
+				"MalAmulet",
+				hover({ y = 1, s = 0.68 }, { orbit = 3.6, laps = 1, bob = 0.3, beats = 2, phase = 0.5 }),
 			},
-			M.pop("steam_target", "C07_EmberBloom2", STEAM, 2.45, "Ember", STEAM, 4),
-			curse("grudge", 3.1, 1200),
-			omen(),
-			curse("omen_target", 3.8, 1600),
+			seconds = 5,
 		},
-		merge = B.merge("r10", VIOLET, HOT, "PipEyeGlyph"),
-		summon = B.summon("r10", EYE, "CrystalShard"),
+		summon = {
+			{ "eye", "MalGreat", open(3.8, 0.75, 0.1) },
+			{ "seal", "MalSeal", P.spread(FLOOR, 0.2, 1, { turn = 0.4 }) },
+			seconds = 0.95,
+		},
+		merge = (function()
+			local l, r = P.pair("MalLidL", "MalLidR", lid)
+			return { l, r, seconds = 0.9 }
+		end)(),
+		flight = { { "eye", "MalDart", P.shot(0.72, 3) }, seconds = 0.4, kind = "aim" },
+		hit = { { "eye", "MalGreat", P.pop(0.4, 0.42, { z = -0.8, turn = 0.4 }) }, seconds = 0.4 },
+		gaze = {
+			{ "eye", "MalGreat", open(5.2, 0.85, 0) },
+			{
+				"beam",
+				"MalBeam",
+				keys(
+					{
+						{ 0.15, { y = 4.8, pitch = -QUARTER, s = 1, sz = 0.1 } },
+						{ 0.35, { sz = 1.15 }, "back" },
+						{ 1, { yaw = 0.8 }, "line" },
+					},
+					0.05,
+					0.75
+				),
+			},
+			seconds = 0.9,
+		},
+		scald = {
+			{
+				"beam",
+				"MalBeam",
+				keys(
+					{
+						{ 0, { y = 5, pitch = -QUARTER, s = 0.8, sz = 0.2 } },
+						{ 0.4, { sz = 1.4 }, "back" },
+						{ 1, { s = 1 } },
+					},
+					0.08,
+					0.6
+				),
+			},
+			seconds = 0.35,
+		},
+		steam = {
+			{ "seal", "MalSeal", P.spread(-1.85, 0.15, 0.65, { turn = 0.6 }) },
+			{ "eye", "MalAmulet", P.rise(0, 4, 1) },
+			seconds = 0.7,
+			fx = "rise",
+		},
+		steam_target = { { "eye", "MalAmulet", P.pop(1.6, 0.9, { turn = 1 }) }, seconds = 0.35, fx = "rise" },
+		grudge = {
+			{
+				"seal",
+				"MalSeal",
+				keys(
+					{
+						{ 0, { y = -1.85, s = 0.15 } },
+						{ 0.15, { yaw = 0.3, s = 0.6 }, "back" },
+						{ 0.9, { yaw = 1.2 }, "line" },
+						{ 1, { s = 0.75 } },
+					},
+					0.05,
+					0.85
+				),
+			},
+			{
+				"eye",
+				"MalAmulet",
+				keys({ { 0, { y = 6, s = 0.8 } }, { 0.15, { y = 3.2 }, "in" }, { 1, { y = 3 } } }, 0.05, 0.85),
+			},
+			seconds = 1.2,
+		},
+		omen_cast = {
+			{ "seal", "MalSeal", P.spread(FLOOR, 0.2, 1.25, { turn = 0.6 }) },
+			{ "eye", "MalGreat", P.pop(4.4, 1.05) },
+			seconds = 0.55,
+		},
+		-- Ultimate: a great eye opens over every enemy and burns it from above.
+		omen_target = {
+			{ "eye", "MalGreat", open(5.6, 1, 0) },
+			{
+				"beam",
+				"MalBeam",
+				keys(
+					{
+						{ 0.12, { y = 5.2, pitch = -QUARTER, s = 1.1, sz = 0.1 } },
+						{ 0.25, { sz = 1.15 }, "back" },
+						{ 0.8, { yaw = 1.6 }, "line" },
+						{ 1, { sz = 0.2 } },
+					},
+					0.05,
+					0.85
+				),
+			},
+			{ "seal", "MalSeal", P.spread(-1.85, 0.2, 0.65, { at = 0.15, turn = 0.8 }) },
+			seconds = 1.6,
+		},
 	},
-}
+})

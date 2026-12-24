@@ -254,7 +254,7 @@ return {
 	},
 
 	-- S02 Ruinshrine: a shrine of cuts. A bleeding slash volley, percent cuts, a flame arrow, a finger per wave cleared, a shrine Tap.
-	-- Core: the volley hits the target and 2 behind for 50%, all bleed 15%/s for 3s (the pip 1 `volley` move; base 13000).
+	-- Core: the volley hits the target and 2 behind for 25%, all bleed 8%/s for 3s (the pip 1 `volley` move; base 38000).
 	S02 = {
 		meters = { fingers = { max = 20 } },
 		moves = {
@@ -264,9 +264,9 @@ return {
 				pip = 1,
 				on = "Hit",
 				effects = {
-					{ fx = "Bleed", dps = 0.15, secs = 3 },
-					{ fx = "Dmg", shape = "Behind", count = 2, mul = 0.5 },
-					{ fx = "Bleed", to = "victims", dps = 0.15, secs = 3 },
+					{ fx = "Bleed", dps = 0.08, secs = 3 },
+					{ fx = "Dmg", shape = "Behind", count = 2, mul = 0.25 },
+					{ fx = "Bleed", to = "victims", dps = 0.08, secs = 3 },
 				},
 			},
 			{
@@ -281,9 +281,9 @@ return {
 				pip = 3,
 				on = "Nth",
 				every = 3,
-				effects = { { fx = "Dmg", shape = "Behind", count = 3, mul = 0.8 } },
+				effects = { { fx = "Dmg", shape = "Behind", count = 3, mul = 0.4 } },
 			},
-			{ id = "scar", pip = 5, on = "Kill", effects = { { fx = "Dmg", shape = "Zone", radius = 8, mul = 0.6 } } },
+			{ id = "scar", pip = 5, on = "Kill", effects = { { fx = "Dmg", shape = "Zone", radius = 8, mul = 0.3 } } },
 			{
 				id = "arrow",
 				txt = "Every {every:secs}: arrow {fx1.mul:pct} and burn, blast {fx3.radius:studs}",
@@ -291,9 +291,9 @@ return {
 				on = "Cd",
 				every = 15,
 				effects = {
-					{ fx = "Dmg", shape = "Strong", mul = 3 },
-					{ fx = "Burn", to = "strong", dps = 0.8, secs = 5 },
-					{ fx = "Zone", at = "Front", radius = 10, secs = 1, dps = 1.5 },
+					{ fx = "Dmg", shape = "Strong", mul = 1.5 },
+					{ fx = "Burn", to = "strong", dps = 0.4, secs = 5 },
+					{ fx = "Zone", at = "Front", radius = 10, secs = 1, dps = 0.75 },
 				},
 			},
 			{
@@ -310,13 +310,14 @@ return {
 				on = "Hit",
 				effects = { { fx = "Dmg", shape = "Target", mul = 0, perKey = "fingers", perMul = 0.015 } },
 			},
-			-- Evo 1 Full Fingers: a wider volley and speed on a kill. Evo 2 King: faster cuts, a second arrow, the boss is opened.
+			-- Evo 1 Full Fingers: a wider volley and speed on a kill. Evo 2 King (needs the raid's Emperor's Heart): cuts on every
+			-- hit, a cut that splits the world, a boss opened by a fifth of its health, and a shrine that executes.
 			{
 				id = "wide",
 				pip = 7,
 				evo = 1,
 				on = "Hit",
-				effects = { { fx = "Dmg", shape = "Behind", count = 4, mul = 0.3 } },
+				effects = { { fx = "Dmg", shape = "Behind", count = 4, mul = 0.15 } },
 			},
 			{
 				id = "ten",
@@ -327,33 +328,29 @@ return {
 			},
 			{
 				id = "king",
-				txt = "Every {every:ord} hit: cut {fx1.pct:pct} current health",
+				txt = "Every hit: cut {fx1.pct:pct} current health",
 				pip = 7,
 				evo = 2,
-				on = "Nth",
-				every = 2,
-				effects = { { fx = "PctCur", shape = "Target", pct = 0.05, bossMul = 0.25 } },
+				on = "Hit",
+				effects = { { fx = "PctCur", shape = "Target", pct = 0.05, bossMul = 0.35 } },
 			},
 			{
 				id = "twin",
-				txt = "Every {every:secs}: second arrow {fx1.mul:pct} and burn",
+				txt = "Every {every:secs}: world cut, all take {fx1.mul:pct}",
 				pip = 7,
 				evo = 2,
 				on = "Cd",
-				every = 10,
-				effects = {
-					{ fx = "Dmg", shape = "Strong", mul = 3 },
-					{ fx = "Burn", to = "strong", dps = 0.8, secs = 5 },
-				},
+				every = 6,
+				effects = { { fx = "Dmg", shape = "All", mul = 4 } },
 			},
 			{
 				id = "rule",
-				txt = "Boss spawns: cut {fx1.pct:pct} of its max health",
+				txt = "Boss spawns: cut {fx1.pct:pct} max health",
 				pip = 7,
 				evo = 2,
 				on = "Spawn",
 				kinds = { Boss = true },
-				effects = { { fx = "PctMax", shape = "Target", pct = 0.05, bossMul = 1 } },
+				effects = { { fx = "PctMax", shape = "Target", pct = 0.15, bossMul = 1 } },
 			},
 		},
 		capstone = {
@@ -366,8 +363,74 @@ return {
 					cooldown = 60,
 					auto = { enemies = 8, boss = true },
 					effects = {
-						{ fx = "Zone", at = "Front", radius = 20, secs = 8, dps = 1.5 },
+						{ fx = "Zone", at = "Front", radius = 20, secs = 8, dps = 0.75 },
 						{ fx = "PctMax", shape = "All", pct = 0.04, bossMul = 0.1 },
+						{ fx = "Exec", pct = 0.15, bossPct = 0.05, evo = 2 },
+					},
+				},
+			},
+		},
+	},
+	-- S05 Soulbound (raid drop, Cursed School): a ringed swordsman and the queen bound to him. The Tap works from pip 1: the queen arrives,
+	-- every die is empowered and the strongest enemy is struck. She guards from pip 3, borrowed techniques repeat a neighbour's last move.
+	S05 = {
+		moves = {
+			{
+				id = "queen",
+				txt = "Tap: the queen arrives",
+				pip = 1,
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 6, boss = true },
+				effects = {
+					{ fx = "Emp", who = "All", add = 0.8, secs = 10 },
+					{ fx = "Dmg", shape = "Strong", mul = 8 },
+					{ fx = "Dmg", shape = "All", mul = 6, evo = 1 },
+					{ fx = "Reset", who = "All", evo = 2 },
+				},
+			},
+			{ id = "claw", pip = 3, on = "Nth", every = 4, effects = { { fx = "Dmg", shape = "Strong", mul = 2.5 } } },
+			{
+				id = "borrow",
+				txt = "Every {every:secs}: repeat the last move of an adjacent die",
+				pip = 3,
+				on = "Cd",
+				every = 4,
+				effects = { { fx = "Mimic" } },
+			},
+			{ id = "devotion", pip = 3, on = "Passive", who = "All", dmg = 0.4, spd = 0.2 },
+			{ id = "bond", pip = 5, on = "Passive", dmg = 0.8, spd = 0.4, when = { With = "M07" } },
+			{
+				id = "blades",
+				pip = 7,
+				evo = 1,
+				on = "Nth",
+				every = 3,
+				effects = { { fx = "Dmg", shape = "Rand", count = 4, mul = 0.8 } },
+			},
+			{
+				id = "vowfield",
+				pip = 7,
+				evo = 2,
+				on = "Cd",
+				every = 8,
+				effects = {
+					{ fx = "Dmg", shape = "All", mul = 3 },
+					{ fx = "Weak", to = "all", amount = 0.25, secs = 5 },
+				},
+			},
+		},
+		capstone = {
+			scale = { dmg = 1.5, buff = 1.3, dur = 1.25 },
+			moves = {
+				{
+					id = "purelove",
+					txt = "Every {every:secs}: a beam hits all for {fx1.mul:pct} and cuts {fx2.pct:pct} max health",
+					on = "Cd",
+					every = 10,
+					effects = {
+						{ fx = "Dmg", shape = "All", mul = 4 },
+						{ fx = "PctMax", shape = "All", pct = 0.05, bossMul = 0.5 },
 					},
 				},
 			},

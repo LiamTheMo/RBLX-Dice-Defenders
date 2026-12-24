@@ -1,4 +1,4 @@
--- Pure match simulation (docs/_archive/MVP.md "Tick"). No Roblox services: the caller passes
+-- Pure match simulation (docs/GDD.md). No Roblox services: the caller passes
 -- the clock (`now`) and a Random. Intents (TrySummon/TryMerge) validate fully before
 -- mutating. All MP changes go through Economy.
 --
@@ -25,6 +25,7 @@ local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local BossAbilities = require(script.Parent.BossAbilities)
 local BossPrims = require(script.Parent.BossPrims)
+local Burn = require(script.Parent.Burn)
 local Quests = require(script.Parent.Quests)
 local Abilities = require(script.Parent.Abilities)
 local StatusStamps = require(script.Parent.StatusStamps)
@@ -489,6 +490,7 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 		return false, mergeCode
 	end
 	local now = state.lastNow
+	Burn.Douse(seat, to, now)
 	seat.merges = (seat.merges or 0) + 1
 	recordPip(seat, board[to])
 	mirrored(state, index, board, to, Abilities.Copy(board, to, now))
@@ -560,11 +562,12 @@ local function startWave(state)
 	state.queue, state.carriedHp = CoopWaves.Next(wave, base, duel)
 	state.pass, state.passHp = 0, 0
 	if not duel then -- every stage multiplies enemy HP (later stages scale harder); Infinite mode uses the last stage's multiplier
-		local mul = state.runHpMul -- Challenge / Ranger runs set their own HP multiplier (Config/Challenges, Config/Ranger)
-			or (if state.stage then Stages.HpMul[state.stage] or 1 else (state.infiniteHpMul or Stages.InfiniteHpMul)) -- tests set infiniteHpMul = 1
-		if state.stage and state.world == 1 and not state.runHpMul then
-			mul *= 0.5 -- Ease story stages in the first world without changing Infinite or other worlds.
-		end
+		local mul = state.runHpMul -- Challenge / Ranger runs: their number x the map's last Story stage
+			or (
+				if state.stage
+					then Stages.StoryHpMul(state.world or 1, state.stage)
+					else (state.infiniteHpMul or Stages.InfiniteHpMul) -- tests set infiniteHpMul = 1
+			)
 		for _, entry in state.queue do
 			entry.hp = math.max(1, math.floor(entry.hp * mul + 0.5))
 		end
@@ -576,10 +579,9 @@ local function startWave(state)
 			entry.hp = math.max(1, math.floor(entry.hp * mul + 0.5))
 		end
 	end
-	if Worlds.Hard(state.world) and not duel and not state.runHpMul then -- (a Challenge / Ranger run states its whole HP multiplier itself) worlds 2-4 enemies are tougher (the carried base stays unscaled: no compounding)
-		local worldHpMul = if state.world == 2 and state.stage then Stages.HpMul[Stages.Count] * 0.5 else Balance.World2.HpMul
+	if Worlds.Hard(state.world) and not duel and not state.stage then -- Infinite in worlds 2-4 (StoryHpMul covers the stages; the carried base stays unscaled: no compounding)
 		for _, entry in state.queue do
-			entry.hp = math.max(1, math.floor(entry.hp * worldHpMul + 0.5))
+			entry.hp = math.max(1, math.floor(entry.hp * Stages.InfiniteWorldMul(state.world) + 0.5))
 		end
 	end
 	if duel then
@@ -1025,18 +1027,6 @@ local function castRng(_state, boss)
 	return Random.new(boss.ability.seed + boss.ability.casts)
 end
 
--- Up to `n` distinct entries of `list`, in the stream's order (partial Fisher-Yates on a copy).
-local function pickDistinct(rng, list: { number }, n: number): { number }
-	local pool, picked = table.clone(list), {}
-	for _ = 1, math.min(n, #pool) do
-		local at = rng:NextInteger(1, #pool)
-		table.insert(picked, pool[at])
-		pool[at] = pool[#pool]
-		pool[#pool] = nil
-	end
-	return picked
-end
-
 -- Waves send SLOTS mobs at the normal rate (Match.spawn, CoopWaves): the Goblin King's portal spawns at the same normal rate.
 local SUMMON_MUL = 1
 
@@ -1213,7 +1203,7 @@ local function hammerLock(state, boss, rng, cfg): { number }
 			table.insert(free, cell)
 		end
 	end
-	local cells = pickDistinct(rng, free, math.min(cfg.LockCount, cfg.MaxLocked - mine))
+	local cells = Board.Pick(rng, free, math.min(cfg.LockCount, cfg.MaxLocked - mine))
 	for _, cell in cells do
 		board[cell].lockedBy = boss.id
 		board[cell].lockHits = cfg.LockHits
@@ -1248,7 +1238,7 @@ local function diceShuffle(state, boss, rng, cfg): ({ number }, { number })
 			table.insert(occupied, cell)
 		end
 	end
-	local cells, pips = pickDistinct(rng, occupied, cfg.Dice), {}
+	local cells, pips = Board.Pick(rng, occupied, cfg.Dice), {}
 	for i, cell in cells do
 		local step = rng:NextInteger(1, cfg.Change)
 			* (if rng:NextInteger(0, 1) == 1 and cfg.Mode ~= "Down" then 1 else -1)
@@ -1324,7 +1314,7 @@ local function whiteoutPillars(state, boss, rng, cfg)
 	if boss.hp <= 0 or not socket or #free == 0 then
 		return nil, nil
 	end
-	local cells = pickDistinct(rng, free, cfg.Dice)
+	local cells = Board.Pick(rng, free, cfg.Dice)
 	state.nextPillarId = (state.nextPillarId or 0) + 1
 	local pillar = { id = state.nextPillarId, socket = socket, hits = cfg.Hits, bossId = boss.id }
 	for _, cell in cells do
@@ -1373,7 +1363,7 @@ local primEnv = {
 	damage = damage,
 	distAt = distAt,
 	pathLength = pathLengthOf,
-	pickDistinct = pickDistinct,
+	pickDistinct = Board.Pick,
 }
 
 -- The legacy ops (the six migrated abilities): (state, boss, p = the op table, ctx) -> Target, Info. Their results keep the exact
@@ -1965,6 +1955,17 @@ function Match.Step(state, now: number)
 			refreshSpeed(state, enemy, at)
 		end
 		enemy.dist = math.max(0, enemy.speed * (now - enemy.spawnAt))
+		if enemy.holdMark == nil or enemy.dist >= enemy.holdMark then
+			enemy.holdStep = if enemy.unstoppable then enemy.holdStep * 2 else enemy.holdStep or Balance.HoldStep
+			enemy.holdMark, enemy.holdAt, enemy.unstoppable = enemy.dist + enemy.holdStep, now, nil
+		elseif
+			not enemy.unstoppable
+			and now - enemy.holdAt > (if enemy.kind == "Boss" then Balance.BossHoldLimit else Balance.HoldLimit)
+		then
+			enemy.unstoppable = true
+			enemy.frozenUntil, enemy.frozen, enemy.stunUntil, enemy.stunned = nil, nil, nil, nil
+			refreshSpeed(state, enemy, now)
+		end
 		-- Duel lanes are the same 124-stud balance length as Co-op (docs/DICE_RATING.md section 5).
 		local pathLength = pathLengthOf(state)
 		if enemy.dist >= pathLength then
@@ -1984,6 +1985,10 @@ function Match.Step(state, now: number)
 	state.enemies = survivors
 	releaseLocks(state)
 	BossPrims.Tick(primEnv, state, now)
+	local run = modifierOf(state)
+	if run and run.Burn then
+		Burn.Tick(state, run.Burn, now)
+	end
 	for _, enemy in leaks do -- a life was lost on that lane (Moveset Leak moves)
 		Moveset.Fire(moveEnv, state, "Leak", enemy.seat, { enemy = enemy })
 	end

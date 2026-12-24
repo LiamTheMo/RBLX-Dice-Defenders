@@ -1,4 +1,4 @@
--- Admin panel PLAYER tab: the target's dice (level, evolution, trait, revoke), progress, passes and the profile reset.
+-- Admin panel PLAYER tab: the target's dice (level, evolution, trait, revoke), progress and the profile reset.
 local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -38,6 +38,9 @@ function PlayerSection.Build(parent, order, ui)
 	ui.armed(half(ui, row1, "GRANT ALL DICE", C.ACCENT, 2), function()
 		ui.Send("Unlock", "All", "UNLOCK", 0, "granted every die at max level and every pass")
 	end)
+	ui.button(ui.row(progress, 40, 3), "SHOW FIRST-RUN STEPS", UDim2.fromScale(1, 1)).Activated:Connect(function()
+		ui.Send("FirstRun", "All", "FIRSTRUN", 0, "the first-run steps show on their next Solo or Co-op run")
+	end)
 	local worlds = {}
 	for i, w in Worlds.Info do
 		worlds[i] = { tostring(i), w.Name }
@@ -46,16 +49,6 @@ function PlayerSection.Build(parent, order, ui)
 	ui.chips(progress, 5, worlds, function(world)
 		ui.Send("World", "World", world, 0, `next run is in {worlds[tonumber(world)][2]}`)
 	end)
-	ui.note(progress, "Game passes (free grant)", 6)
-	for i, pass in { { "Vip", "VIP" }, { "AutoRoll", "AUTO ROLL" }, { "DisplayAll", "DISPLAY ALL" } } do
-		local line = ui.row(progress, 36, 6 + i)
-		half(ui, line, "GIVE " .. pass[2], C.ACCENT, 1).Activated:Connect(function()
-			ui.Send("Give", "Passes", pass[1], 1, `gave {pass[2]}`)
-		end)
-		half(ui, line, "REMOVE " .. pass[2], C.SURFACE, 2).Activated:Connect(function()
-			ui.Send("Take", "Passes", pass[1], 1, `removed {pass[2]}`)
-		end)
-	end
 
 	-- One die
 	local card = ui.card(parent, order + 1, "Edit a die")

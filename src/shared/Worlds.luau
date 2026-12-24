@@ -14,6 +14,7 @@ local FeatureLocks = require(script.Parent.FeatureLocks)
 local Worlds = {}
 
 Worlds.Count = 4
+Worlds.RaidMap = 5 -- a map that belongs to no world: the raid street (Maps.World5); only Config/Raids names it
 Worlds.Roles = table.freeze({ "Grunt", "Runner", "Brute", "Boss" })
 
 local function hex(s: string): Color3
@@ -53,6 +54,9 @@ local function world(fields)
 	for _, v in byRole.Boss do
 		bossLook[v.Ability] = v.Id
 	end
+	for _, v in fields.Raid or {} do -- raid bosses have a look here but are never rolled or listed
+		byId[v.Id], bossLook[v.Ability] = v, v.Id
+	end
 	for _, list in byRole do
 		table.freeze(list)
 	end
@@ -91,6 +95,9 @@ Worlds.Info = table.freeze({
 			variant("W1B2", "Boss", "Mage Orc", "MageOrc", "#6A2A6B", 1, "CursedKing"),
 			variant("W1B3", "Boss", "Crimson Knight", "CrimsonKnight", "#8A1C2B", 1, "CourtJester"),
 		},
+		Raid = {
+			variant("RB1", "Boss", "Hex Emperor", "HexEmperor", "#C1122B", 1, "HexEmperor"),
+		},
 	}),
 	world({
 		Id = 2,
@@ -126,39 +133,43 @@ Worlds.Info = table.freeze({
 		Icon = "BannerMagma",
 		Map = 3,
 		Variants = {
-			variant("W3N1", "Grunt", "Grudge Spirit", "GrudgeSpirit", "#CFD6E6"),
-			variant("W3N2", "Grunt", "Grey Visitor", "GreyVisitor", "#9AA5B5", 0.9),
-			variant("W3N3", "Grunt", "Shrine Wisp", "ShrineWisp", "#FF9A3C", 0.9),
-			variant("W3F1", "Runner", "Tunnel Hag", "TunnelHag", "#6B3F7A"),
-			variant("W3F2", "Runner", "Saucer Drone", "SaucerDrone", "#39E0C8", 0.8),
-			variant("W3E1", "Brute", "Rubber Giant", "RubberGiant", "#E0359A"),
-			variant("W3E2", "Brute", "Tripod Walker", "TripodWalker", "#1FA39A"),
+			variant("W3N1", "Grunt", "Grinning Clerk", "GrinningClerk", "#6FB6CC", 1.25),
+			variant("W3N2", "Grunt", "Maze Invader", "MazeInvader", "#7FD0DE", 1.25),
+			variant("W3N3", "Grunt", "Brass Brawler", "BrassBrawler", "#E3A626", 1.25),
+			variant("W3F1", "Runner", "Lucky Cat", "LuckyCat", "#F0E6E8"),
+			variant("W3F2", "Runner", "Cone Sprite", "ConeSprite", "#9A94EE"),
+			variant("W3F3", "Runner", "Signal Skitter", "SignalSkitter", "#E0483F"),
+			variant("W3E1", "Brute", "Fare Collector", "FareCollector", "#215055"),
+			variant("W3E2", "Brute", "Satellite Maw", "SatelliteMaw", "#3D3BB4"),
+			variant("W3E3", "Brute", "Lantern Wraith", "LanternWraith", "#5A3A96"),
 			variant("W3B1", "Boss", "Highway Hag", "HighwayHag", "#B3283C", 1, "GoblinKing"),
-			variant("W3B2", "Boss", "Mothership Core", "MothershipCore", "#2FC8D6", 1, "CursedKing"),
-			variant("W3B3", "Boss", "Spiral Idol", "SpiralIdol", "#E0359A", 1, "CourtJester"),
+			variant("W3B2", "Boss", "Crimson Acrobat", "CrimsonAcrobat", "#B5185E", 1, "CursedKing"),
+			variant("W3B3", "Boss", "Void Seer", "VoidSeer", "#7B3FE0", 1, "CourtJester"),
 		},
 	}),
 	world({
 		Id = 4,
-		Key = "CursedCity",
-		Name = "Cursed City",
+		Key = "CursedSchool",
+		Name = "Cursed School",
 		Legacy = nil,
-		Intro = "The barrier is failing. Hold the rooftops.",
+		Intro = "The barrier is failing. Hold the school.",
 		Event = true, -- time-limited: FeatureLocks.World4 (Locked = true = admins only, the default)
 		Palette = table.freeze({ Primary = hex("#0A0A12"), Secondary = hex("#C1121F"), Accent = hex("#2D7BFF") }),
-		Icon = "BannerShadow", -- TODO art
-		Map = 2, -- TODO art: no Cursed City map yet, it plays on the Infinite Rooms routes
+		Icon = "BannerSchool",
+		Map = 4,
 		Variants = {
-			variant("W4N1", "Grunt", "Curse Blob", "CurseBlob", "#4A2A5E"),
-			variant("W4N2", "Grunt", "Talisman Ghoul", "TalismanGhoul", "#D8CDB0"),
-			variant("W4N3", "Grunt", "Drain Slime", "DrainSlime", "#2D3A6B"),
-			variant("W4F1", "Runner", "Curse Swarm", "CurseSwarm", "#8C1F2B", 0.8),
-			variant("W4F2", "Runner", "Street Stalker", "StreetStalker", "#2D7BFF"),
-			variant("W4E1", "Brute", "First-Rank Brute", "FirstRankBrute", "#C1121F"),
-			variant("W4E2", "Brute", "Barrier Warden", "BarrierWarden", "#2D7BFF"),
-			variant("W4B1", "Boss", "Flower Curse", "FlowerCurse", "#5E2A4A", 1, "AvalancheKing"),
-			variant("W4B2", "Boss", "Four-Hand Sovereign", "FourHandSovereign", "#C1121F", 1, "BlizzardShaman"),
-			variant("W4B3", "Boss", "Hollow Cocoon Colossus", "HollowCocoonColossus", "#3A2A5E", 1, "IceDragon"),
+			variant("W4N1", "Grunt", "Gutter Maw", "GutterMaw", "#3C8484", 1.25),
+			variant("W4N2", "Grunt", "Soot Toad", "SootToad", "#846C84", 1.25),
+			variant("W4N3", "Grunt", "Hollow Chanter", "HollowChanter", "#B49CC8", 1.25),
+			variant("W4F1", "Runner", "Swarm Wisp", "SwarmWisp", "#9C5478"),
+			variant("W4F2", "Runner", "Stalkling", "Stalkling", "#4C5478"),
+			variant("W4F3", "Runner", "Pocket Hex", "PocketHex", "#CC9C54"),
+			variant("W4E1", "Brute", "Mossback Glutton", "MossbackGlutton", "#7A4444"),
+			variant("W4E2", "Brute", "Clay Husk", "ClayHusk", "#CC8C70"),
+			variant("W4E3", "Brute", "Porcelain Reaver", "PorcelainReaver", "#CCB4DC"),
+			variant("W4B1", "Boss", "Abyssal Tide", "AbyssalTide", "#B43C54", 1, "AvalancheKing"),
+			variant("W4B2", "Boss", "Briar Sentinel", "BriarSentinel", "#8C8494", 1, "BlizzardShaman"),
+			variant("W4B3", "Boss", "Seam Shifter", "SeamShifter", "#6C84B4", 1, "IceDragon"),
 		},
 	}),
 })
@@ -187,7 +198,7 @@ function Worlds.Valid(w: any): boolean
 	return type(w) == "number" and w % 1 == 0 and w >= 1 and w <= Worlds.Count
 end
 
--- Worlds 2-4 are the tougher, richer ones (Balance.World2 values, no boss dice): World 3 and 4 reuse them until tuned.
+-- Worlds 2-4 are the tougher, richer ones (shared Balance.World2 values, own wave pay in Balance.WorldPay, no boss dice).
 function Worlds.Hard(w: number?): boolean
 	return w ~= nil and w >= 2
 end
@@ -207,8 +218,19 @@ end
 
 -- The Layout world (1, 2 or 3) whose routes and map a world plays on.
 function Worlds.LayoutOf(w: any): number
+	if w == Worlds.RaidMap then
+		return w
+	end
 	local info = if Worlds.Valid(w) then Worlds.Info[w] else nil
 	return if info then info.Map else 1
+end
+
+-- Display name of the place a run is played on: its own map's (snapshot.Map) or its world's; nil for an unknown id.
+function Worlds.PlaceName(id: any): string?
+	if id == Worlds.RaidMap then
+		return "Shibuya"
+	end
+	return if Worlds.Valid(id) then Worlds.Info[id].Name else nil
 end
 
 -- Look (variant id) of a spawn: a pure function of (world, role, runId, seq), so the sim stays deterministic and never touches

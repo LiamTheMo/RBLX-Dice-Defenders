@@ -141,7 +141,7 @@ local function onState(snapshot)
 		setBody(false) -- the match ended: the body goes back to the lobby
 	end
 	local arena = if snapshot.Mode == "Duel" then "Duel" elseif snapshot.PlayerCount == 2 then "Coop" else "Solo"
-	local layoutWorld = Worlds.LayoutOf(snapshot.World)
+	local layoutWorld = snapshot.Map or Worlds.LayoutOf(snapshot.World)
 	bounds = Layout.BoundsFor(arena, layoutWorld)
 	local nextView = Layout.CameraFor(arena, snapshot.Seat, layoutWorld)
 	if board ~= onBoard or (board and nextView ~= view) then

@@ -1,93 +1,124 @@
 --!strict
--- Vowcoin: an antique-gold oath, its price, and heavy marks on the strongest enemy.
-local G = require(script.Parent.Parent.W1EpicRareFx)
-local F = require(script.Parent.Parent.EpicMoveFx)
-local coin = { "#F8DB8A", "#C9A24A", "#6B1E2A" }
-local config = { ramp = coin, glint = "#F8DB8A", ring = "RingThick", mote = "R07_Coin2" }
+-- R16 Vowcoin: big vow coin on a wine ribbon, two coin halves, golden scale and a wine seal
+-- (props: tools/dice_props/R16.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R16_Vowcoin/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local function oath(name: string, size: number)
-	return F.beat(name, 650, {
-		G.plate(name .. "_coin", "PipCoinStar", "low", 0, 600, size, coin, 90, { anchor = "ground" }),
-		G.ring(name .. "_oath", "RingThin", "low", 100, 450, size, { "#EEB047", "#AD3844", "#6B1E2A" }),
-		G.burst(name .. "_coins", "R07_Coin2", "full", 100, 0.45, 5, 9, 0.65, coin, {
-			emit_dir = "Top", spread = 45, accel = { 0, -9, 0 }, drag = 4,
-		}),
+local QUARTER = math.pi / 2
+
+local function piece(side: number)
+	return keys({
+		{ 0, { x = side * 3, y = 3.4, roll = side * 0.6, s = 0.80 } },
+		{ 0.45, { x = side * 0.0, roll = 0, s = 1 }, "in" },
+		{ 0.6, { x = side * 0.40 } },
+		{ 1, { x = side * 0.90, s = 1.05 } },
 	})
 end
-local function impact(name: string, size: number)
-	local beat = F.beat(name, 500, {
-		G.flash(name .. "_strike", "Star4", "low", 0, size, coin),
-		G.ring(name .. "_shock", "PipCoinStar", "low", 40, 380, size * 1.3, coin, { anchor = "ground" }),
-		G.burst(
-			name .. "_fragments",
-			"ThinStreak",
-			"full",
-			60,
-			0.4,
-			6,
-			7,
-			0.65,
-			coin,
-			{ emit_dir = "Top", spread = 40, orient = "VelocityParallel", rot = { 0, 0 }, rot_speed = { 0, 0 }, squash = -0.5, neon = true }
-		),
-	})
-	if name == "forfeit_strike" then
-		table.insert(beat.layers, F.link("forfeit_ray", { "#FFDB66", "#9D243D" }, 0.58, 290))
-	end
-	return beat
+
+-- The coin falls flat and stamps the seal into the floor.
+local function stamp(from: number, s: number)
+	return keys(
+		{
+			{ 0, { y = from, lean = 0.4, s = s } },
+			{ 0.35, { y = 0.5 * s, lean = QUARTER, s = s }, "in" },
+			{ 0.5, { y = 0.9 * s } },
+			{ 1, { y = 1.6 * s, lean = QUARTER - 0.3, yaw = 1 } },
+		},
+		0.06,
+		0.7
+	)
 end
-local R16 = {
-	schema = 2,
+local function seal(s: number, at: number)
+	return { "seal", "VowSeal", P.spread(0.03, 0.12, s, { at = at, turn = 0.2 }), GROUND }
+end
+
+return PropBuild.die({
 	id = "R16",
 	name = "Vowcoin",
-	palette = { hot = coin[1], mid = coin[2], cool = coin[3] },
-	moveBeats = { vow = { 1, 2, 6 }, tithe = { 3 }, forfeit = { 4, 5 } },
+	palette = { cool = "#6B1E2A", hot = "#F8DB8A", mid = "#C9A24A" },
+	moveBeats = { forfeit = { 4, 5 }, tithe = { 3 }, vow = { 1, 2, 6 } },
+	fx = { chip = "CoinRing", star = "Star4" },
+	ability = { "vow_cost", "vow_strike", "tithe", "forfeit_cost", "forfeit_strike", "vow_return" },
 	beats = {
 		idle = {
-			dur_ms = 2000,
-			loop = true,
-			layers = {
-				G.stream(
-					"idle_coin_glints",
-					"SPARKS",
-					"Sparkle4",
-					"low",
-					0,
-					2000,
-					1.2,
-					0.3,
-					0.35,
-					coin,
-					{ lifetime = 1, emit_dir = "Top", att_offset = { 0, 1.6, 0 } }
-				),
-				G.plate(
-					"idle_coin_ring",
-					"PipCoinStar",
-					"low",
-					0,
-					1800,
-					4.9,
-					coin,
-					25,
-					{ rate = 0.55, count = 0, att_offset = { 0, -1.8, 0 } }
+			{ "token", "VowToken", hover({ y = 3.7, s = 0.72 }, { bob = 0.25, rock = 0.12, beats = 2 }) },
+			{ "coin", "VowCoin", hover({ y = 0.3, s = 0.5 }, { orbit = 3.6, laps = 1, spin = 2, bob = 0.2 }) },
+			seconds = 5,
+		},
+		summon = {
+			{
+				"coin",
+				"VowCoin",
+				keys(
+					{ { 0, { y = 8, yaw = 0, s = 1 } }, { 0.4, { y = 3.6, yaw = 6, s = 1.15 } }, { 1, { yaw = 9 } } },
+					0.08,
+					0.78
 				),
 			},
+			{ "seal", "VowSeal", P.spread(FLOOR, 0.15, 1, { turn = 0.3 }) },
+			seconds = 0.95,
 		},
-		fire = impact("fire", 1.8),
-		flight = F.flight("CoinRing", "ThinStreak", "R07_Coin2", coin, 140, 0.34),
-		hit = F.hits("Star4", "PipCoinStar", "R07_Coin2", coin),
-		ability = {
-			oath("vow_cost", 4.2),
-			impact("vow_strike", 3.2),
-			oath("tithe", 5.2),
-			oath("forfeit_cost", 6),
-			impact("forfeit_strike", 5),
-			-- The return hit has its own index so the repeated-beat limiter
-			-- doesn't drop it a quarter second after the opening strike.
-			impact("vow_return", 3.8),
+		merge = (function()
+			local l, r = P.pair("VowHalfL", "VowHalfR", piece)
+			return { l, r, seconds = 0.9 }
+		end)(),
+		flight = {
+			{ "coin", "VowCoin", P.shot(0.5, 0, { turn = 12 }), { ribbon = { 0.8, 0.25 } } },
+			seconds = 0.4,
+			kind = "aim",
 		},
-		merge = G.merge("r16", "R", config),
-		summon = G.summon("r16", "R", config),
+		hit = { { "seal", "VowSeal", P.spread(0, 0.08, 0.3, { lean = QUARTER }) }, seconds = 0.4 },
+		vow_cost = {
+			{
+				"token",
+				"VowToken",
+				keys(
+					{ { 0, { y = 1, s = 0.5 } }, { 0.35, { y = 4, s = 1.1 }, "back" }, { 1, { y = 4.3 } } },
+					0.08,
+					0.78
+				),
+			},
+			{ "seal", "VowSeal", P.spread(FLOOR, 0.2, 0.95) },
+			seconds = 0.65,
+		},
+		vow_strike = { { "coin", "VowCoin", stamp(8, 1.1), GROUND }, seal(0.7, 0.32), seconds = 0.5, at = 0.35 },
+		tithe = {
+			{
+				"scale",
+				"VowScale",
+				keys(
+					{
+						{ 0, { y = 2.6, s = 0.5 } },
+						{ 0.3, { y = 4.2, s = 1.15 }, "back" },
+						{ 0.5, { roll = 0.18 } },
+						{ 0.75, { roll = -0.14 } },
+						{ 1, { roll = 0 } },
+					},
+					0.08,
+					0.82
+				),
+			},
+			seconds = 0.65,
+		},
+		forfeit_cost = (function()
+			local l, r = P.pair("VowHalfL", "VowHalfR", function(side: number)
+				return keys(
+					{
+						{ 0, { x = 0, y = 3.6, s = 1.2 } },
+						{ 0.3, { x = 0, s = 1.3 } },
+						{ 0.45, { x = side * 0.8, roll = side * 0.3 }, "back" },
+						{ 1, { x = side * 2.4, y = 2.6, roll = side * 1.2 }, "in" },
+					},
+					0.08,
+					0.72
+				)
+			end)
+			return { l, r, seconds = 0.65 }
+		end)(),
+		-- Ultimate: a giant coin stamps the broken vow on every victim.
+		forfeit_strike = { { "coin", "VowCoin", stamp(11, 1.9), GROUND }, seal(1.05, 0.3), seconds = 0.5, at = 0.35 },
+		vow_return = { { "scale", "VowScale", P.pop(4, 0.8), GROUND }, seal(0.6, 0.1), seconds = 0.5 },
 	},
-}
-return R16
+})

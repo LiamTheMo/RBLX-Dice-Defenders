@@ -1,149 +1,197 @@
 --!strict
-local G = require(script.Parent.Parent.W1EpicRareFx)
-local F = require(script.Parent.Parent.EpicMoveFx)
-local TIP = { 0, 2.12, 0 }
-local FOOT = { 0, -1.9, 0 }
+-- E09 Snapfist: spring boxing gloves, launch spring, lattice bubble, crystal shards, impact stars and a cracked crater
+-- (props: tools/dice_props/E09.py, mockup: Assets/Models/Dice/_overhaul_v3/W3/E09_Snapfist/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local RAMP = { "#FDFCDC", "#2EC4B6", "#146B75" }
-local IMPACT = { "#FFF2BF", "#FF6B35", "#933B16" }
-local sting = { ramp = RAMP, glint = RAMP[1], ring = "Ripple", mote = "Bubble" }
-return {
-	schema = 2,
+local QUARTER = math.pi / 2
+
+local function bump(side: number)
+	return keys({
+		{ 0, { x = side * 4, y = 2.6, roll = side * QUARTER, s = 0.7 } },
+		{ 0.42, { x = side * 1.5, y = 2.8, s = 0.85 }, "in" },
+		{ 0.55, { x = side * 2 } },
+		{ 1, { x = side * 2.4, y = 3, s = 0.8 } },
+	})
+end
+-- A glove that shoots out of the die along the lane and springs back.
+local function jab(x: number, y: number, at: number)
+	return keys(
+		{
+			{ at, { x = x, y = y, z = 0, pitch = -QUARTER, yaw = -x * 0.08, s = 0.7 } },
+			{ at + 0.3, { z = -4.4, x = x * 1.5, s = 1 }, "in" },
+			{ 1, { z = -1.5, x = x, s = 0.8 } },
+		},
+		0.08,
+		0.7
+	)
+end
+
+return PropBuild.die({
 	id = "E09",
 	name = "Snapfist",
-	palette = { hot = RAMP[1], mid = RAMP[2], cool = RAMP[3] },
-	muzzleOffset = TIP,
-	moveBeats = { bubble = { 1 }, burst = { 2, 3 }, rush = { 4 }, dent = { 5 }, quake = { 6, 7 } },
+	palette = { cool = "#146B75", hot = "#FDFCDC", mid = "#2EC4B6" },
+	muzzleOffset = { 0, 2.12, 0 },
+	moveBeats = { bubble = { 1 }, burst = { 2, 3 }, dent = { 5 }, quake = { 6, 7 }, rush = { 4 } },
+	fx = { chip = "W2Facet", star = "StarBurst" },
+	ability = { "bubble", "burst", "burst_stun", "rush", "dent", "quake", "quake_crater" },
 	beats = {
-		flight = F.flight("Bubble", "StreakClean", "Bubble", RAMP, 0),
-		hit = F.hits("M03_ImpactBurst2", "Ripple", "Bubble", IMPACT),
-		merge = G.merge("e09", "E", sting),
-		summon = G.summon("e09", "E", sting),
 		idle = {
-			dur_ms = 2000,
-			loop = true,
-			layers = {
-				G.plate(
-					"idle_pressure",
-					"RingDash",
-					"low",
-					0,
-					2000,
-					4.45,
-					IMPACT,
-					30,
-					{ att_offset = FOOT, rate = 1, count = 0, hold = true }
-				),
-				G.stream(
-					"idle_bubbles",
-					"SPARKS",
-					"Bubble",
-					"low",
-					0,
-					2000,
-					3,
-					1.8,
-					0.86,
-					RAMP,
-					{ lifetime = 1.6, att_offset = { 1.9, 0, 1.64 }, hold = true, emit_dir = "Top", spread = 25 }
-				),
-				G.stream(
-					"idle_foam",
-					"SPARKS",
-					"Bubble",
-					"full",
-					0,
-					2000,
-					2,
-					2,
-					0.57,
-					RAMP,
-					{ lifetime = 1.4, att_offset = { -1.9, 0, -1.45 }, hold = true, emit_dir = "Top", spread = 30 }
+			{
+				"left",
+				"SnpGlove",
+				hover({ x = 3.6, y = 0.9, roll = -0.2, s = 0.66 }, { bob = 0.35, rock = 0.1, beats = 3 }),
+			},
+			{
+				"right",
+				"SnpGlove",
+				hover(
+					{ x = -3.6, y = 0.9, yaw = 0, roll = 0.2, s = 0.66 },
+					{ bob = 0.35, rock = 0.1, beats = 3, phase = 0.5 }
 				),
 			},
+			seconds = 5,
 		},
-		fire = {
-			dur_ms = 335,
-			layers = {
-				G.glow("compressed", "Bubble", "low", 0, 225, 1.2, RAMP, { size_start = 3.5, att_offset = TIP }),
-				G.flash("snap", "CK_Burst8", "low", 110, 2.45, IMPACT, { att_offset = TIP }),
-				G.burst("snap_foam", "Bubble", "full", 55, 0.26, 5, 8, 0.45, RAMP, { att_offset = TIP }),
-			},
-		},
-		ability = {
-			F.beat("bubble", 520, {
-				G.ring("bubble_wave", "Ripple", "low", 0, 490, 10, RAMP, { anchor = "ground" }),
-				G.glow("bubble_shell", "Bubble", "low", 0, 350, 4.6, RAMP),
-				G.burst("droplets", "Bubble", "full", 70, 0.42, 6, 10, 0.66, RAMP),
-			}),
-			F.beat("burst", 710, {
-				G.ring("burst_wave", "Shockwave", "low", 0, 680, 16, RAMP, { anchor = "ground" }),
-				G.flash("burst_pop", "StarBurst", "low", 0, 4.75, IMPACT),
-				G.burst("burst_spray", "Bubble", "full", 75, 0.6, 10, 18, 1.2, RAMP, { spread = 75, emit_dir = "Top" }),
-			}),
-			F.beat("burst_stun", 800, {
-				G.plate("daze", "OrbitDiamonds", "low", 0, 800, 2.55, IMPACT, 230, { anchor = "enemy", att_offset = { 0, 2.8, 0 } }),
-			}),
-			F.beat("rush", 570, {
-				G.ring("rush_wave", "RingThick", "low", 0, 430, 6.3, IMPACT, { att_offset = FOOT }),
-				G.burst(
-					"rush_sparks",
-					"ThinStreak",
-					"low",
-					55,
-					0.5,
-					9,
-					16,
-					1.7,
-					IMPACT,
-					{ orient = "VelocityParallel", emit_dir = "Top", att_offset = TIP, spread = 25 }
-				),
-			}),
-			F.beat("dent", 610, {
-				G.flash("dent_contact", "M03_ImpactBurst2", "low", 0, 3.4, IMPACT, { att_offset = { -0.8, 0, 0 } }),
-				G.glow("dent_shell", "R02_CrackSphere", "low", 0, 600, 3.1, IMPACT, { anchor = "enemy" }),
-				G.burst("fracture", "Chip", "full", 100, 0.35, 4, 8, 0.44, IMPACT),
-			}),
-			F.beat("quake", 750, {
-				G.burst(
-					"quake_fall",
-					"ThinStreak",
-					"low",
-					0,
-					0.28,
-					7,
-					30,
-					3,
-					IMPACT,
-					{ att_offset = { 0, 6, 0 }, orient = "VelocityParallel", emit_dir = "Bottom", spread = 8, drag = 0 }
-				),
-				G.flash("quake_jab", "M03_ImpactBurst2", "low", 180, 7, IMPACT),
-				G.ring("quake_blow", "Shockwave", "low", 210, 520, 12, IMPACT, { anchor = "ground" }),
-				G.burst("quake_dust", "CurlSmoke1", "full", 235, 0.51, 6, 15, 2.4, IMPACT, {
-					anchor = "ground", emit_dir = "Top", spread = 77, drag = 3, neon = false,
-					alpha_keys = { { 0, 1 }, { 0.22, 0.51 }, { 0.74, 0.76 }, { 1, 1 } },
+		summon = {
+			{
+				"spring",
+				"SnpSpring",
+				keys({
+					{ 0, { y = FLOOR, s = 0.95, sy = 0.1 } },
+					{ 0.3, { sy = 1.25 }, "back" },
+					{ 0.45, { sy = 0.8 } },
+					{ 0.6, { sy = 1.05 } },
+					{ 1, { sy = 0.3 }, "in" },
 				}),
-			}),
-			F.zone(
-				"quake_crater",
-				"KA_CrackNet",
-				"CK_CrackWeb",
-				IMPACT,
-				4000,
-				8,
-				G.burst(
-					"crater_stones",
-					"S02_Rock",
-					"full",
-					60,
-					0.65,
-					11,
-					14,
-					0.8,
-					IMPACT,
-					{ emit_dir = "Top", spread = 70, neon = false, accel = { 0, -25, 0 } }
-				)
-			),
+			},
+			{ "rings", "SnpRings", P.spread(FLOOR, 0.2, 1, { turn = 0.8 }) },
+			seconds = 1,
+		},
+		-- Both gloves bump over the die: impact star between them.
+		merge = (function()
+			local l, r = P.pair("SnpGlove", "SnpFist", bump)
+			return { l, r, { "star", "SnpStar", P.pop(3, 1, { at = 0.4, z = 0.4 }) }, seconds = 0.9 }
+		end)(),
+		flight = {
+			{ "glove", "SnpGlove", P.shot(0.7, 0, { pitch = -QUARTER }), { ribbon = { 0.6, 0.25 } } },
+			seconds = 0.4,
+			kind = "aim",
+		},
+		hit = { { "star", "SnpStar", P.pop(0.5, 0.6, { z = -0.8 }) }, seconds = 0.4 },
+		bubble = {
+			{
+				"bubble",
+				"SnpBubble",
+				keys(
+					{
+						{ 0, { y = 0.4, s = 0.3 } },
+						{ 0.4, { yaw = 1, s = 1.12 }, "back" },
+						{ 0.6, { s = 1 } },
+						{ 1, { yaw = 2, y = 0.7 }, "line" },
+					},
+					0.1,
+					0.75
+				),
+			},
+			seconds = 0.52,
+			fx = "pull",
+		},
+		burst = {
+			{ "shards", "SnpShards", P.spread(0.4, 0.3, 1.1, { turn = 0.6 }) },
+			{
+				"fist",
+				"SnpFist",
+				keys({ { 0, { y = -2, s = 0.6 } }, { 0.3, { y = 2.4, s = 1 }, "in" }, { 1, { y = 3.4 } } }, 0.1, 0.6),
+			},
+			seconds = 0.71,
+		},
+		burst_stun = {
+			{
+				"bubble",
+				"SnpBubble",
+				keys(
+					{
+						{ 0, { y = 0.4, s = 0.4 } },
+						{ 0.25, { yaw = 1, s = 0.9 }, "back" },
+						{ 0.85, { yaw = 3 }, "line" },
+						{ 1, { s = 1.15 } },
+					},
+					0.06,
+					0.86
+				),
+				{ anchor = "enemy" },
+			},
+			seconds = 0.8,
+			at = 0.15,
+		},
+		rush = {
+			{ "a", "SnpGlove", jab(1.7, 1.6, 0) },
+			{ "b", "SnpGlove", jab(-1.7, 0.6, 0.12) },
+			{ "c", "SnpGlove", jab(0.2, 2.6, 0.24) },
+			seconds = 0.57,
+		},
+		dent = {
+			{
+				"fist",
+				"SnpFist",
+				keys(
+					{
+						{ 0, { y = 6, roll = math.pi, s = 0.8 } },
+						{ 0.35, { y = 2.6, s = 1.1 }, "in" },
+						{ 0.5, { y = 3.1 } },
+						{ 1, { y = 3.6 } },
+					},
+					0.08,
+					0.7
+				),
+				{ anchor = "enemy" },
+			},
+			{ "star", "SnpStar", P.pop(1, 0.8, { at = 0.32, z = -1 }), { anchor = "enemy" } },
+			seconds = 0.61,
+			at = 0.34,
+		},
+		-- Ultimate: one giant glove falls out of the sky, the crater stays.
+		quake = {
+			{
+				"fist",
+				"SnpFist",
+				keys(
+					{
+						{ 0, { y = 14, roll = math.pi, s = 2.4 } },
+						{ 0.34, { y = 5.2, s = 2.7 }, "in" },
+						{ 0.48, { y = 6 } },
+						{ 1, { y = 7.5 } },
+					},
+					0.06,
+					0.72
+				),
+				GROUND,
+			},
+			{ "rings", "SnpRings", P.spread(0.05, 0.3, 1.7, { at = 0.32, turn = 0.5 }), GROUND },
+			seconds = 0.75,
+			at = 0.34,
+		},
+		quake_crater = {
+			{
+				"crater",
+				"SnpCrater",
+				keys(
+					{
+						{ 0, { y = 0.03, s = 0.2 } },
+						{ 0.06, { yaw = 0.25, s = 1.2 }, "back" },
+						{ 0.9, { yaw = 0.5 }, "line" },
+						{ 1, { s = 0.9, sy = 0.2 } },
+					},
+					0.02,
+					0.93
+				),
+				GROUND,
+			},
+			seconds = 4,
+			at = 0.04,
+			fx = "rise",
 		},
 	},
-}
+})

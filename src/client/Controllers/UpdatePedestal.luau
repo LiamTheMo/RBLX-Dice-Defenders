@@ -1,4 +1,4 @@
--- The lobby's "Update 1" pedestal: a hologram name and a live countdown floating over workspace.UpdatePedestal.Holo
+-- The lobby's next-update pedestal (now: the Raids update, in red): a hologram name and a live countdown floating over workspace.UpdatePedestal.Holo
 -- (move that model / part in Studio to move it). Same look as the Trait NPC's hologram text.
 
 local ExperienceNotificationService = game:GetService("ExperienceNotificationService")
@@ -10,38 +10,77 @@ local UiKit = require(script.Parent.UiKit)
 
 local make = UiKit.make
 
-local JJK_AT = 1797637531 -- epoch seconds: 2026-12-18 17:45 ADT (moved 5 hours later). One fixed moment for everyone.
+local RAIDS_AT = 1798239600 -- epoch seconds: Friday 2026-12-25 17:00 at UTC-6 (23:00 UTC). One fixed moment for everyone.
 local function line(text: string) -- one feature per line, in the event colours
 	return {
 		text,
-		{ Color3.fromRGB(255, 70, 90), Color3.fromRGB(190, 90, 255), Color3.fromRGB(80, 150, 255) },
-		Color3.fromRGB(40, 10, 70),
+		{ Color3.fromRGB(255, 175, 120), Color3.fromRGB(255, 110, 95), Color3.fromRGB(255, 130, 140) },
+		Color3.fromRGB(60, 0, 8),
 	}
 end
 -- Stacked blocks, top to bottom: title, what it brings (text, left-to-right gradient stops, outline colour) and a live countdown.
 -- Sizes = studs the block's title / each line / timer take.
 local BLOCKS = {
 	{
-		Title = "OVERHAUL UPDATE",
-		TitleStops = { Color3.fromRGB(255, 232, 110), Color3.fromRGB(255, 150, 40) },
-		TimerStroke = Color3.fromRGB(120, 60, 220),
-		At = JJK_AT,
-		Sizes = { 2, 0.8, 1.7 },
+		Title = "RAIDS UPDATE",
+		TitleStops = { Color3.fromRGB(255, 110, 70), Color3.fromRGB(215, 0, 25) },
+		TimerStroke = Color3.fromRGB(170, 0, 20),
+		At = RAIDS_AT,
+		Sizes = { 2.4, 0.95, 2 },
 		Lines = {
-			line("- Rift Dungeon (World)"),
-			line("- 64 New Dice!"),
-			line("- Stages"),
-			line("- Evolutions"),
-			line("- FULL NEW VFX"),
-			line("- Trait Rerolls"),
-			line("- CODES: BETA, RELEASE, LEVELING"),
+			line("- New Raid Mode!"),
+			line("- Merchant"),
+			line("- Raid Currency"),
+			line("- Settings Revamp"),
+			line("- More features & bug fixes"),
 		},
 	},
 }
-local BOARD_W, BOARD_H = 15, 10 -- studs (title 2 + 7 lines x 0.8 + timer 1.7)
+local BOARD_W, BOARD_H = 15, 9.15 -- studs (title 2.4 + 5 lines x 0.95 + timer 2)
 local BOB = 0.3 -- studs
 local ORBIT_R, ORBIT_LOW, ORBIT_HIGH, ORBIT_SPEED = 4.4, 2.6, 9, 1.7 -- studs from the pedestal axis; rad/s; the orbs ride up and down in a spiral
-local ORBS = { { Color3.fromRGB(255, 10, 25), 0 }, { Color3.fromRGB(15, 80, 255), math.pi } } -- red and blue, opposite sides
+local ORBS = { { Color3.fromRGB(255, 10, 25), 0 }, { Color3.fromRGB(255, 95, 10), math.pi } } -- red and ember orange, opposite sides
+-- The event's colours over the place's own pedestal parts (by name; the light cone fades from CONE_LOW at the bottom to CONE_HIGH).
+local PART_COLORS = {
+	Base = Color3.fromRGB(62, 40, 46),
+	Step = Color3.fromRGB(84, 50, 56),
+	TrimInlay = Color3.fromRGB(255, 20, 30),
+	TrimInlayIn = Color3.fromRGB(56, 6, 12),
+	Core = Color3.fromRGB(255, 90, 50),
+}
+local RUNE = Color3.fromRGB(255, 35, 30)
+local CONE_LOW, CONE_HIGH, CONES = Color3.fromRGB(255, 85, 45), Color3.fromRGB(190, 0, 30), 17
+
+local function paint(part: Instance)
+	local spark = part.Parent ~= nil and part.Parent.Name == "Spark" -- the place's own light and sparkle, never the orbs'
+	if spark and part:IsA("PointLight") then
+		part.Color = RUNE
+	elseif spark and part:IsA("ParticleEmitter") and part.Name ~= "Embers" then
+		part.Color = ColorSequence.new(CONE_LOW, CONE_HIGH)
+	elseif part:IsA("BasePart") then
+		local cone = tonumber(string.match(part.Name, "^Cone(%d+)$"))
+		local color = if cone
+			then CONE_LOW:Lerp(CONE_HIGH, cone / CONES)
+			elseif string.match(part.Name, "^Rune%d+$") then RUNE
+			else PART_COLORS[part.Name]
+		if color then
+			part.Color = color
+		end
+	end
+end
+
+-- Embers drifting up out of the light.
+local function makeEmbers(parent: Instance)
+	local embers = Instance.new("ParticleEmitter")
+	embers.Name = "Embers"
+	embers.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	embers.Color = ColorSequence.new(Color3.fromRGB(255, 150, 50), Color3.fromRGB(255, 20, 10))
+	embers.LightEmission, embers.LightInfluence = 1, 0
+	embers.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 0) })
+	embers.Lifetime, embers.Rate, embers.Speed = NumberRange.new(1.6, 2.6), 22, NumberRange.new(3, 5)
+	embers.SpreadAngle, embers.Acceleration = Vector2.new(32, 32), Vector3.new(0, 1.5, 0)
+	embers.Parent = parent
+end
 
 -- A glowing orb with a soft halo and a fading trail; parented to the pedestal model, local to this player.
 local function makeOrb(model: Model, color: Color3): (Part, Attachment)
@@ -209,6 +248,11 @@ function UpdatePedestal.Start()
 				prompt:Destroy() -- one ask per visit; the platform shows its own dialog
 			end)
 		end)
+		for _, part in model:GetDescendants() do
+			paint(part)
+		end
+		model.DescendantAdded:Connect(paint) -- parts that stream in later
+		makeEmbers(holo.Parent:FindFirstChild("Spark") or axis)
 		local orbs = {}
 		for _, o in ORBS do
 			orbs[#orbs + 1] = { Part = makeOrb(model, o[1]), Phase = o[2] }

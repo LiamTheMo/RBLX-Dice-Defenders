@@ -290,15 +290,18 @@ test("cutscene: no result still times out at TIMEOUT; reply failure is idle with
 	expectEq(f:Done(1), nil, "Done is a no-op outside Playing")
 end)
 
-test("Roll.luau restores the lobby music on every cutscene exit path", function()
-	local source = __sources["StarterPlayer/StarterPlayerScripts/Client/Controllers/Roll/Roll"] or ""
-	local _, ducks = string.gsub(source, "RollMusicDuck.Duck()", "")
-	expectEq(ducks, 1, "one duck, at cutscene start")
-	expect(string.find(source, "local function endCut()", 1, true) ~= nil, "single cleanup")
-	local _, ends = string.gsub(source, "endCut%(%)", "")
+test("the cutscene restores the lobby music on every exit path", function()
+	local roll = __sources["StarterPlayer/StarterPlayerScripts/Client/Controllers/Roll/Roll"] or ""
+	expect(string.find(roll, "local function endCut()", 1, true) ~= nil, "single cleanup")
+	local _, ends = string.gsub(roll, "endCut%(%)", "")
 	expect(ends >= 5, "endCut on watchdog, idle, no-director and close paths")
-	expect(
-		string.find(source, "onDone = function()\n\t\t\t\tRollMusicDuck.Restore()", 1, true) ~= nil,
-		"restore on done"
-	)
+	-- the director owns the duck: lowered once at the start, brought back in finish(), the only place a run ends
+	local cut = __sources["StarterPlayer/StarterPlayerScripts/Client/Controllers/Roll/Cutscene/RollCutscene"] or ""
+	local _, ducks = string.gsub(cut, "RollMusicDuck%.Duck%(%)", "")
+	expectEq(ducks, 1, "one duck, at cutscene start")
+	local _, cleared = string.gsub(cut, "\n\t+run = nil", "") -- indented: not the declaration
+	expectEq(cleared, 1, "one place ends a run")
+	local finish = string.match(cut, "\nlocal function finish%(.-\nend\n") or ""
+	expect(string.find(finish, "RollMusicDuck.Restore()", 1, true) ~= nil, "restore in finish")
+	expect(string.find(finish, "run = nil", 1, true) ~= nil, "finish ends the run")
 end)

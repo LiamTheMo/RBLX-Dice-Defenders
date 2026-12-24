@@ -1,6 +1,6 @@
 # Revamp Plan
 
-Status: **planned, nothing here is implemented.** Written 2026-12-14 from the owner's requirements. Every other doc in `docs/` describes the game as it is today; this file describes where it is going.
+Status: **mostly built** (checked 2026-12-22): the reskin, 66-dice roster, pip 3/5/7 abilities, evolution and the refund are in the game. Written 2026-12-14 from the owner's requirements and kept as the record of the decisions. For how the game works today read [GDD.md](GDD.md).
 
 How to read it: **Decided** means the owner said so. **Proposed** means it is a suggestion and needs an owner decision. **Open** means a question that must be answered before building.
 
@@ -170,7 +170,7 @@ When each workstream ships, update:
 | `docs/DICE_CATALOG.md` | New dice, evolution stages, pip abilities |
 | `docs/DICE_REBALANCE_PROPOSAL.md` | Mark superseded where pip abilities replace it |
 | `docs/BALANCING.md`, `docs/WAVE_SCALING.md` | Material drops, new enemies and maps |
-| `docs/ART_PIPELINE.md`, `docs/NEW_DICE_ART_PROMPT.md` | VFX-only dice and the anime art direction |
+| `docs/ART_PIPELINE.md`, `docs/_archive/NEW_DICE_ART_PROMPT.md` | VFX-only dice and the anime art direction |
 | `docs/BOSS_VFX.md` | Reworked bosses |
 | `docs/ANALYTICS_PLAN.md` | Events for evolution, materials and the info panel |
 

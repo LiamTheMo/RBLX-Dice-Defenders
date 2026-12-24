@@ -25,7 +25,7 @@ type Vec = { X: number, Z: number }
 function WeaponHit.InReach(root: Vec, look: Vec, target: Vec, reach: number, arcDeg: number, radius: number): boolean
 	local dx, dz = target.X - root.X, target.Z - root.Z
 	local dist = math.sqrt(dx * dx + dz * dz)
-	if dist - radius > reach then
+	if not (dist - radius <= reach) then -- written so a NaN position (the client owns its character) never hits
 		return false
 	end
 	local len = math.sqrt(look.X * look.X + look.Z * look.Z)
@@ -43,7 +43,7 @@ function WeaponHit.Resolve(state, seatIndex: number, weapon, effects, root: Vec,
 	end
 	local duel = state.mode == "Duel" -- 1v1: a swing only breaks the boss's portals, pillars and locks on its own lane; no enemy effects
 	local keepWorld = Layout.World()
-	Layout.SetWorld(state.world) -- the server default is world 1: a World 2 route would be wrong
+	Layout.SetWorld(state.map or state.world) -- the server default is world 1: a World 2 route would be wrong
 	local reach, arc, now, arena = weapon.Reach, weapon.ArcDeg, state.lastNow, state.mode
 	local hit = { Enemies = 0, Portals = 0, Pillars = 0, Locks = 0, Objects = 0 }
 	local function inReach(pos: Vector3, radius: number): boolean

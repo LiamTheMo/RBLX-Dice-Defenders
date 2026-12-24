@@ -297,7 +297,7 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 			skipped = true
 			UiSounds.Pop() -- one pop for the whole remainder
 		elseif a == "close" then
-			if opts.keep and opts.onStop then
+			if opts.auto and opts.onStop then
 				opts.onStop() -- a tap ends Auto Roll
 			end
 			if wiped then
@@ -308,7 +308,7 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 		end
 	end
 	-- A press anywhere is a tap only if it ends within DRAG px of where it began (a scroll drag must not skip or close).
-	local downAt
+	local downAt: { [InputObject]: Vector2 } = {} -- per finger: a second thumb on the screen must not turn a tap into a drag
 	local function pointer(input): boolean
 		return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
 	end
@@ -316,16 +316,17 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 		conns,
 		UserInputService.InputBegan:Connect(function(input)
 			if pointer(input) then
-				downAt = Vector2.new(input.Position.X, input.Position.Y)
+				downAt[input] = Vector2.new(input.Position.X, input.Position.Y)
 			end
 		end)
 	)
 	table.insert(
 		conns,
 		UserInputService.InputEnded:Connect(function(input)
-			if downAt and pointer(input) then
-				local d = Vector2.new(input.Position.X, input.Position.Y) - downAt
-				downAt = nil
+			local from = downAt[input]
+			if from then
+				local d = Vector2.new(input.Position.X, input.Position.Y) - from
+				downAt[input] = nil
 				if RollRevealLogic.IsTap(d.X, d.Y) then
 					click()
 				else
@@ -356,9 +357,9 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 					UiSounds.Pop() -- per card while staggering
 				end
 				if n == #results then
-					hint.Text = if opts.keep then "Auto Roll - press to stop" else "Press to continue"
-					if opts.auto then -- Auto Roll: the last cell finishes popping (0.28 s), 0.5 s later the screen continues by itself
-						task.delay(0.687, function() -- the last cell pops in 0.187 s; 0.5 s later the cells go
+					hint.Text = if opts.auto then "Auto Roll - press to stop" else "Press to continue"
+					if opts.auto then -- Auto Roll continues by itself; with the cutscene on this is the only time to read the dice or tap to stop
+						task.delay(if opts.keep then 0.687 else 2, function() -- the last cell pops in 0.187 s
 							if not alive then
 								return
 							end

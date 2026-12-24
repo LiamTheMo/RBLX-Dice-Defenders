@@ -1,71 +1,139 @@
 --!strict
--- Corvid: lavender scouting reticle, dark feather projectile and alert flares.
-local B = require(script.Parent.Parent.W1CommonsBuild)
-local M = require(script.Parent.Parent.CommonsMotifBuild)
-local em = B.em
-local HOT, MID, COOL = "#E9DCFF", "#8F7FD0", "#1E1E2B"
-local RAMP, INK = { HOT, MID, COOL }, { MID, COOL, COOL }
+-- C09 Corvid: black feathers with a violet edge, two wings, a stabbing feather ring and a feather whirl
+-- (props: tools/dice_props/C09.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/C09_Corvid/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local function dive(id: string, size: number, n: number)
-	local beat = M.pop(id, "PipFeathers", RAMP, size, "Leaf", INK, n)
-	if id == "flock_dive" or id == "peck" then
-		table.insert(beat.layers, em(id .. "_swoop", "TRAIL", "E11_Arc", "low", 0, 250, size * 1.25, RAMP, "easeIn", "linearOut", {
-			count = 1, lifetime = 0.25, att_offset = { 0, 2.6, 0 },
-			emit_dir = "Bottom", speed = 10, rot = { -42, -42 }, rot_speed = { 250, 250 }, neon = true,
-		}))
-	end
-	return beat
-end
-
-local function warn()
-	local beat = M.signal("warn", "TickRing", { "#FFF0A6", "#E6B944", MID }, 4.8, "SpeedChevron", RAMP, 4)
-	table.insert(beat.layers, {
-		id = "warn_call", role = "BADGE", kind = "text", tier = "low", start_ms = 0, dur_ms = 550,
-		curves = { size = "backOut", alpha = "linearOut" }, colors = { "#FFF0A6", "#E6B944" },
-		size_studs = { 1.2, 1.6, 1.2 }, count = 0, text = "!", anchor = "die",
+local function wing(side: number)
+	return keys({
+		{ 0, { x = side * 2.4, y = 0.6, roll = side * -0.4, s = 0.88 } },
+		{ 0.45, { x = side * 0.3, roll = 0, s = 1.1 }, "in" },
+		{ 0.6, { x = side * 0.70 } },
+		{ 1, { x = side * 1.20, s = 1.16 } },
 	})
-	return beat
 end
 
-return {
-	schema = 2,
+local function feather(phase: number)
+	return hover({ y = 1, lean = -1.1, s = 0.62 }, { orbit = 3.6, laps = 1, bob = 0.35, beats = 2, phase = phase })
+end
+local function dive(x: number, at: number)
+	return keys(
+		{
+			{ at, { x = x, y = 5, z = 3.5, lean = -0.9, s = 0.8 } },
+			{ at + 0.4, { x = 0, y = 0.4, z = 0, s = 1 }, "in" },
+			{ 1, { x = -x * 0.3, y = -0.4, z = -1 } },
+		},
+		0.08,
+		0.6
+	)
+end
+
+return PropBuild.die({
 	id = "C09",
 	name = "Corvid",
-	palette = { hot = HOT, mid = MID, cool = COOL },
-	moveBeats = { mark = { 1 }, peck = { 2 }, caw = { 3 }, warn = { 4 }, flock = { 5, 6 } },
+	palette = { cool = "#1E1E2B", hot = "#E9DCFF", mid = "#8F7FD0" },
+	moveBeats = { caw = { 3 }, flock = { 5, 6 }, mark = { 1 }, peck = { 2 }, warn = { 4 } },
+	fx = { chip = "PipFeathers", star = "Star4" },
+	ability = { "mark", "peck", "caw", "warn", "flock_cast", "flock_dive" },
 	beats = {
-		idle = M.idle("Leaf", RAMP, 1.15, { texture = "W1WindRing", radius = 4.85, height = -1.9, spin = 35 }, true),
-		fire = M.fire("PipFeathers", RAMP, 1.5),
-		flight = M.flight("Leaf", "ThinStreak", { HOT, MID, MID }, RAMP, 1.45, 2.5, 0.22),
-		hit = { normal = dive("normal", 1.5, 2), heavy = dive("heavy", 2, 3), boss = dive("boss", 2.5, 4) },
-		ability = {
-			{
-				name = "mark",
-				dur_ms = 600,
-				layers = {
-					em("mark_reticle", "RING", "C05_Reticle", "low", 0, 600, 2.6, RAMP, "easeIn", "linearOut", {
-						count = 1,
-						lifetime = 0.6,
-						size_start = 3.4,
-						neon = true,
-					}),
-					em("mark_feather", "SPARKS", "Leaf", "full", 80, 350, 0.75, INK, "snap", "linearOut", {
-						count = 3,
-						lifetime = 0.35,
-						speed = 2,
-						spread = 90,
-						emit_dir = "Top",
-						neon = false,
-					}),
-				},
-			},
-			dive("peck", 2.1, 3),
-			M.signal("caw", "Ripple", RAMP, 3.6, "PipFeathers", RAMP, 3),
-			warn(),
-			M.signal("flock_cast", "PipWindArcs", RAMP, 4.3, "PipFeathers", RAMP, 4),
-			dive("flock_dive", 2.7, 5),
+		idle = {
+			{ "one", "CorFeather", feather(0) },
+			{ "two", "CorFeather", feather(1 / 3) },
+			{ "three", "CorFeather", feather(2 / 3) },
+			seconds = 5,
 		},
-		merge = B.merge("c09", RAMP, HOT, "Leaf", "C05_Reticle"),
-		summon = B.summon("c09", RAMP, "Leaf", "PipFeathers"),
+		summon = {
+			{
+				"whirl",
+				"CorWhirl",
+				keys(
+					{
+						{ 0, { y = FLOOR, s = 0.3 } },
+						{ 0.4, { s = 1.05, yaw = 5 }, "back" },
+						{ 1, { y = -0.8, s = 1.15, yaw = 9 } },
+					},
+					0.06,
+					0.65
+				),
+			},
+			seconds = 0.9,
+		},
+		merge = (function()
+			local l, r = P.pair("CorWingL", "CorWingR", wing)
+			return { l, r, seconds = 0.9 }
+		end)(),
+		flight = { { "feather", "CorFeather", P.shot(0.8, 3) }, seconds = 0.4, kind = "aim" },
+		hit = { { "ring", "CorRing", P.pull(0, 0.75, 0.3, { turn = 0.5 }) }, seconds = 0.4 },
+		mark = {
+			{
+				"ring",
+				"CorRing",
+				keys(
+					{ { 0, { y = 2, s = 1.1 } }, { 0.35, { y = 0.3, s = 0.6, yaw = 1 }, "in" }, { 1, { yaw = 2.2 } } },
+					0.08,
+					0.75
+				),
+			},
+			seconds = 0.6,
+		},
+		peck = { { "one", "CorFeather", dive(2.5, 0) }, { "two", "CorFeather", dive(-2.5, 0.12) }, seconds = 0.42 },
+		caw = { { "ring", "CorRing", P.spread(0.4, 0.4, 1.2, { yaw = 0, turn = 0.8 }) }, seconds = 0.55 },
+		warn = {
+			{
+				"left",
+				"CorWingL",
+				keys(
+					{
+						{ 0, { x = 1.6, y = 1, s = 0.6, roll = -0.5 } },
+						{ 0.4, { s = 1, roll = 0.2 }, "back" },
+						{ 1, { roll = 0 } },
+					},
+					0.08,
+					0.7
+				),
+			},
+			{
+				"right",
+				"CorWingR",
+				keys(
+					{
+						{ 0, { x = -1.6, y = 1, s = 0.6, roll = 0.5 } },
+						{ 0.4, { s = 1, roll = -0.2 }, "back" },
+						{ 1, { roll = 0 } },
+					},
+					0.08,
+					0.7
+				),
+			},
+			seconds = 0.55,
+			fx = "none",
+			add = { PropBuild.label("call", 550, "!", "#FFF0A6", "die") },
+		},
+		-- Ultimate: feathers whirl round the die, then the flock dives.
+		flock_cast = {
+			{
+				"whirl",
+				"CorWhirl",
+				keys(
+					{
+						{ 0, { y = FLOOR, s = 0.4 } },
+						{ 0.5, { y = -0.6, s = 1.25, yaw = 5 }, "back" },
+						{ 1, { y = 1.5, s = 1.1, yaw = 10 } },
+					},
+					0.08,
+					0.7
+				),
+			},
+			seconds = 0.55,
+		},
+		flock_dive = {
+			{ "one", "CorFeather", dive(3, 0) },
+			{ "two", "CorFeather", dive(-3, 0.1) },
+			{ "ring", "CorRing", P.pull(-0.4, 1, 0.5, { at = 0.25 }) },
+			seconds = 0.45,
+			at = 0.45,
+		},
 	},
-}
+})

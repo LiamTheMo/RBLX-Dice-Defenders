@@ -9,7 +9,6 @@
 local Layout = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Layout"))
 
 local BossClipLogic = require(script.Parent.BossClipLogic)
-local Stage = require(script.Parent.BossStageClips)
 local BossWalk = require(script.Parent.BossWalk)
 local Feel = require(script.Parent.Effects.Feel)
 
@@ -55,7 +54,7 @@ function BossClips.ClipsOf(boss: string): { [string]: Clip }
 			local folder = script.Parent:FindFirstChild("BossClipData")
 			local newRig = boss == "KingAnt" or boss == "MageOrc" or boss == "CrimsonKnight"
 			local module = if folder then folder:FindFirstChild(if newRig then boss .. "New" else boss) else nil
-			return Stage.For(boss, if module and module:IsA("ModuleScript") then require(module) else nil)
+			return if module and module:IsA("ModuleScript") then require(module) else nil
 		end)
 		if not ok then
 			warn(`BossClips: {boss} failed to load: {data}`)

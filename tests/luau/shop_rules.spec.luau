@@ -43,11 +43,11 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 	local want = {
 		Starter = { "Robux", 99 },
 		MythBundle = { "Robux", 499 },
-		Gems400 = { "Robux", 200 },
-		Gems1200 = { "Robux", 267 },
-		Gems3500 = { "Robux", 500 },
-		Gems8000 = { "Robux", 800 },
-		Gems16000 = { "Robux", 2500 },
+		Gems400 = { "Robux", 49 },
+		Gems1200 = { "Robux", 65 },
+		Gems3500 = { "Robux", 119 },
+		Gems8000 = { "Robux", 195 },
+		Gems16000 = { "Robux", 599 },
 		Gold5k = { "Robux", 49 },
 		Gold20k = { "Robux", 179 },
 		Gold60k = { "Robux", 499 },
@@ -116,6 +116,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 	expect(ShopConfig.ById.Gems3500.Grant.Gems == 2500, "gem pack grants its Gems")
 	expect(ShopConfig.ById.Gold20k.Grant.Gold == 20000, "gold pack grants its Gold")
 	local leg = ShopConfig.ById.MythBundle
+	expectEq(leg.Limit, 3, "Mythic Bundle: three per account")
 	expect(leg.RandomDie == "Mythic" and leg.Grant.Items.TabletMythic == 3, "Mythic bundle")
 	expect(ShopConfig.ById.RollPot5.RollPotion == 5 * ShopConfig.ById.RollPot1.RollPotion, "5 potions are 5x the time")
 end)
@@ -174,23 +175,20 @@ test("RandomDie: the Mythic bundle grants its shard and one Mythic die, chosen b
 	expect(kinds > 1, "more than one Legendary can come up")
 end)
 
-test("RollPotion: a potion sets RollPotionUntil from now and a second one stacks on what is left", function()
-	local now = 1_000_000
-	Shop.Now = function()
-		return now
-	end
+test("potions are paid as Bag items, one per 30 minutes, and start nothing by themselves", function()
 	local p = profile(0, 0)
 	local io = newIo({ true })
-	local potion = ShopConfig.ById.RollPot1
-	Shop.Process(p, potion, "l1", io)
-	expectEq(p.RollPotionUntil, now + 1800, "30 minutes from now")
-	now += 600
-	Shop.Process(p, potion, "l2", io)
-	expectEq(p.RollPotionUntil, 1_000_000 + 3600, "stacked on the time left")
-	now += 10_000 -- expired
-	Shop.Process(p, ShopConfig.ById.RollPot5, "l3", io)
-	expectEq(p.RollPotionUntil, now + 9000, "an expired potion restarts from now")
-	Shop.Now = os.time
+	for i, id in { "RollPot1", "RollPot5", "TabPot1", "TabPot5" } do
+		Shop.Process(p, ShopConfig.ById[id], "l" .. i, io)
+	end
+	expectEq(p.Items.PotionRoll, 6, "1 + 5 Roll Potions")
+	expectEq(p.Items.PotionShard, 6, "1 + 5 Shard Potions")
+	expect(p.RollPotionUntil == 0 and p.TabletPotionUntil == 0, "no time runs before USE")
+	local shards = ShopConfig.ById.Starter.Grant.Items.TabletLegendary
+	Shop.Process(p, ShopConfig.ById.Starter, "s", io)
+	expectEq(p.Items.PotionRoll, 7, "the Starter Pack's potion")
+	expectEq(p.Items.TabletLegendary, shards, "beside its shards")
+	expectEq(ShopConfig.ById.Starter.Grant.Items.PotionRoll, nil, "the config is not written")
 end)
 
 test("receipts: a new PurchaseId grants once; the same id twice grants once", function()
@@ -287,21 +285,6 @@ test("gem packs pay their Gems every time (no first-buy bonus)", function()
 	Shop.Process(p, ShopConfig.ById.Gems1200, "a", io)
 	Shop.Process(p, ShopConfig.ById.Gems1200, "b", io)
 	expectEq(p.Gems, 2000, "2 x 1,000")
-end)
-
-test("TabletPotion: sets TabletPotionUntil from now and stacks, separate from the Roll Potion", function()
-	local now = 2_000_000
-	Shop.Now = function()
-		return now
-	end
-	local p = profile(0, 0)
-	local io = newIo({ true })
-	Shop.Process(p, ShopConfig.ById.TabPot1, "t1", io)
-	expectEq(p.TabletPotionUntil, now + 1800, "30 minutes")
-	expectEq(p.RollPotionUntil, 0, "the Roll Potion is untouched")
-	Shop.Process(p, ShopConfig.ById.TabPot5, "t2", io)
-	expectEq(p.TabletPotionUntil, now + 1800 + 9000, "stacked")
-	Shop.Now = os.time
 end)
 
 test("DrRestore: gives back the DR of the last Duel loss once; nothing to restore pays the fallback Gems", function()

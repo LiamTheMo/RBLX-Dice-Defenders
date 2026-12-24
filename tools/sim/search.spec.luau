@@ -91,7 +91,7 @@ local function run(job)
 	state.infiniteHpMul = job.hpMul or state.infiniteHpMul -- optional: scale enemy HP (e.g. 0.1 lets the starter deck reach pip 3+ and fire its movesets)
 	local t, acc, started = 0, 0, os.clock()
 	local wall = false
-	while state.phase == "Playing" and state.wave < WAVE_CAP do
+	while state.phase == "Playing" and state.wave < (job.goal or WAVE_CAP) do -- goal: stop at this wave (31 = wave 30 cleared)
 		t += DT
 		acc += DT
 		if acc >= 0.25 then

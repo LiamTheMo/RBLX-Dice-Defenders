@@ -1,6 +1,7 @@
 -- Quest progress, claims, the run reward and daily/weekly tracking (docs/QUESTS_V2.md). Pure: callers pass `now` (unix seconds).
 -- Every payment is one Rewards.Apply bundle. Guide steps read profile stats; Daily and Weekly quests read the period's counters
--- (profile.Daily.C / Weekly.C) for the day's / week's deterministic pick (DailySet / WeeklySet); Dice quests (Shared/DiceQuestDefs)
+-- (profile.Daily.C / Weekly.C) for the day's / week's deterministic pick (DailySet / WeeklySet); Endless quests read and spend
+-- profile.Endless.C, which never resets; Dice quests (Shared/DiceQuestDefs)
 -- read profile.DiceQuests and the die's saved Level / Evo. Counters only move through SettleRun (run counters, gated by Config.Gate)
 -- and Bump (single events: a roll, a level-up, ...), both of which roll an elapsed period first.
 --
@@ -13,6 +14,7 @@ local Board = require(script.Parent.Board)
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Economy = require(script.Parent.Economy)
 local Formulas = require(script.Parent.Formulas)
+local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Rewards = require(script.Parent.Rewards)
 local Shop = require(script.Parent.Shop)
 local Validate = require(script.Parent.Validate)
@@ -56,10 +58,17 @@ local function effectiveWeek(profile, now: number): number
 	return math.max(Quests.Week(now), profile.Weekly.Week)
 end
 
--- The quest's guaranteed shard {Id, Amount} for the row, or nil.
-local function tabletOf(reward)
-	local id, amount = next(reward.Items or {})
-	return if id then { Id = id, Amount = amount } else nil
+-- The reward's shards and materials for the row, sorted by id: {{Id, Amount, Name, Rarity}}.
+local function itemsOf(reward)
+	local out = {}
+	for id, amount in reward.Items or {} do
+		local item = Inventory.Items[id]
+		table.insert(out, { Id = id, Amount = amount, Name = item.Name, Rarity = item.Rarity })
+	end
+	table.sort(out, function(a, b)
+		return a.Id < b.Id
+	end)
+	return out
 end
 
 local function countKeys(t: any): number
@@ -145,7 +154,8 @@ local Derived = {
 		return if profile.StagesCleared.W1S1 then 1 else 0
 	end,
 	QuestsClaimed = function(profile) -- any quest but a Guide step (a Dice quest counts too)
-		local n = countKeys(profile.Daily.Claimed) + countKeys(profile.Weekly.Claimed) + profile.Stats.DiceQuestClaims
+		local n = countKeys(profile.Daily.Claimed) + countKeys(profile.Weekly.Claimed)
+		n += profile.Stats.DiceQuestClaims + profile.Endless.Claims
 		for id in profile.Claimed do
 			if not Config.ById[id].Guide then
 				n += 1
@@ -156,12 +166,10 @@ local Derived = {
 }
 
 -- The Daily / Weekly sets -----------------------------------------------------------------------------------------------
--- A group (daily slot or weekly band) shows one quest of its pool per period. The pick is a walk: the first period's index is hashed
+-- A group (Config.Groups) shows one quest of its pool per period. The pick is a walk: the first period's index is hashed
 -- and each next one adds a hashed step of 1..n-1, so it never repeats the previous period's pick and is the same on every server
 -- (integer arithmetic only, no Random). The walk is cached per group and advanced forward; asking for an earlier period restarts it.
 -- shortcut: a period past MAX_UNIT (day 60000, year 2134) is picked by hash alone (repeats possible); upgrade if the game lives that long.
-local DAILY_SLOTS = { "A", "B", "C", "D" }
-local WEEKLY_BANDS = { "Grind", "Skill", "Collect" }
 local MAX_UNIT = 60000
 local PRIME = 2147483647
 
@@ -193,24 +201,23 @@ local function pickIndex(kind: string, group: number, n: number, unit: number): 
 	return walk.Index
 end
 
--- The day's four Daily quests (slots A to D) for UTC day number `day`: deterministic, never the same quest two days running.
-function Quests.DailySet(day: number): { any }
+local function pickSet(period: string, unit: number): { any }
 	local set = {}
-	for i, slot in DAILY_SLOTS do
-		local pool = Config.Pools.Daily[slot]
-		set[i] = pool[pickIndex("D", i, #pool, day)]
+	for i, group in Config.Groups[period] do
+		local pool = Config.Pools[period][group]
+		set[i] = pool[pickIndex(period, i, #pool, unit)]
 	end
 	return set
 end
 
--- The week's three Weekly quests (Grind, Skill, Collect) for week number `week` (Quests.Week).
+-- The day's Daily quests (one per group) for UTC day number `day`: deterministic, never the same quest two days running.
+function Quests.DailySet(day: number): { any }
+	return pickSet("Daily", day)
+end
+
+-- The week's Weekly quests (one per group) for week number `week` (Quests.Week).
 function Quests.WeeklySet(week: number): { any }
-	local set = {}
-	for i, band in WEEKLY_BANDS do
-		local pool = Config.Pools.Weekly[band]
-		set[i] = pool[pickIndex("W", i, #pool, week)]
-	end
-	return set
+	return pickSet("Weekly", week)
 end
 
 local function setOf(period: string, day: number, week: number): { any }
@@ -221,7 +228,10 @@ end
 -- is not in the current set is unavailable.
 local function status(profile, quest, day: number, week: number, isAdmin: boolean?): (number, boolean, boolean)
 	local period = quest.Period
-	if period then
+	if period == "Endless" then -- never claimed: a claim spends the progress
+		local have = profile.Endless.C[quest.Counter] or 0
+		return math.min(quest.Goal, have), false, Config.EndlessOf[quest.Counter] == quest
+	elseif period then
 		local state, current = profile[period], if period == "Daily" then day else week
 		local set = setOf(period, day, week)
 		local live = state[if period == "Daily" then "Day" else "Week"] == current
@@ -275,7 +285,8 @@ local function rowOf(quest, progress: number, claimed: boolean, section: string,
 		Gems = quest.Reward.Gems or 0,
 		TraitCrystals = quest.Reward.TraitCrystals or 0,
 		RandomDie = quest.Reward.RandomDie,
-		Tablet = tabletOf(quest.Reward),
+		Items = itemsOf(quest.Reward),
+		Counter = quest.Counter, -- the client picks the row's art by it
 		Claimed = claimed,
 		Soon = if soon(quest.Id, isAdmin) then true else nil, -- the client shows SOON and skips it
 		Daily = quest.Period == "Daily",
@@ -285,10 +296,10 @@ local function rowOf(quest, progress: number, claimed: boolean, section: string,
 	}
 end
 
--- { Quests = {{Id, Name, Desc, Goal, Progress, Gold, Gems, TraitCrystals, Tablet = {Id, Amount}?, Claimed, Daily, Chest?, Chapter?,
--- Section}}, DiceQuests = {{Id, Kills, Boss, Pip, Level, Evo, Claimed = bitmask of claimed slots}} (owned dice only; names, goals and
+-- { Quests = {{Id, Name, Desc, Goal, Progress, Gold, Gems, TraitCrystals, RandomDie?, Items = {{Id, Amount, Name, Rarity}}, Counter?, Claimed,
+-- Daily, Chest?, Chapter?, Section}}, DiceQuests = {{Id, Kills, Boss, Pip, Level, Evo, Claimed = bitmask of claimed slots}} (owned dice only; names, goals and
 -- rewards come from Shared/DiceQuestDefs), DailyResetAt, WeeklyResetAt } for the Meta push; Section is "Guide", "GuideFinal",
--- "Daily" or "Weekly" (the day's / week's set and its chest).
+-- "Daily" or "Weekly" (the day's / week's set and its chest) or "Endless".
 function Quests.View(profile: any, now: number, isAdmin: boolean?)
 	local day, week = effectiveDay(profile, now), effectiveWeek(profile, now)
 	local list = {}
@@ -305,6 +316,9 @@ function Quests.View(profile: any, now: number, isAdmin: boolean?)
 			local progress, claimed = status(profile, quest, day, week, isAdmin)
 			table.insert(list, rowOf(quest, progress, claimed, period, isAdmin))
 		end
+	end
+	for _, quest in Config.Endless do
+		table.insert(list, rowOf(quest, status(profile, quest, day, week), false, "Endless", isAdmin))
 	end
 	local diceRows = {}
 	for _, die in DiceQuestDefs.Ids do
@@ -434,22 +448,57 @@ function Quests.Claim(profile: any, id: any, now: any, isAdmin: boolean?): (bool
 	if bonus and bonus.Die then
 		bundle.Dice = bundle.Dice or {}
 		bundle.Dice[bonus.Die] = (bundle.Dice[bonus.Die] or 0) + 1
+	elseif bonus then
+		Rewards.AddPotion(bundle, bonus.Potion, bonus.Seconds)
 	end
 	local ok, code = Rewards.Apply(profile, bundle)
 	if not ok then
 		return false, code
 	end
-	if bonus and bonus.Potion then
-		local field = if bonus.Potion == "RollPotion" then "RollPotionUntil" else "TabletPotionUntil"
-		profile[field] = math.max(profile[field], now) + bonus.Seconds
-	end
-	if quest.Period then
+	if quest.Period == "Endless" then -- what is over the Goal counts for the next round
+		local left = profile.Endless.C[quest.Counter] - quest.Goal
+		profile.Endless.C[quest.Counter] = if left > 0 then left else nil
+		profile.Endless.Claims = math.min(Economy.MAX, profile.Endless.Claims + 1)
+	elseif quest.Period then
 		profile[quest.Period].Claimed[quest.Id] = true
 	else
 		profile.Claimed[quest.Id] = true
 	end
 	grantTitle(profile, title)
 	return true, nil, bonus
+end
+
+-- RemoteGuard validator for ClaimQuests (ids): a list of 1..MAX_CLAIM_ALL distinct ids of 1..16 bytes.
+local MAX_CLAIM_ALL = 400 -- every Dice quest plus every pool, with room to spare
+function Quests.Shape(ids: any): boolean
+	if type(ids) ~= "table" then
+		return false
+	end
+	local n, seen = 0, {}
+	for key, id in ids do
+		n += 1
+		if n > MAX_CLAIM_ALL or type(key) ~= "number" or type(id) ~= "string" or #id < 1 or #id > 16 or seen[id] then
+			return false
+		end
+		seen[id] = true
+	end
+	return n > 0 and #ids == n
+end
+
+-- CLAIM ALL: pays every listed quest that is ready; the others are skipped (Guidebook steps too: they pay one at a time, in order).
+-- Returns how many were paid and the rarities of the random dice among them ({ [rarity] = true }).
+function Quests.ClaimAll(profile: any, ids: { string }, now: number): (number, { [string]: boolean })
+	local paid, random = 0, {}
+	for _, id in ids do
+		local quest = Config.ById[id]
+		if not (quest and (quest.Guide or quest.GuideFinal)) and Quests.Claim(profile, id, now) then
+			paid += 1
+			if quest and quest.Reward.RandomDie then
+				random[quest.Reward.RandomDie] = true
+			end
+		end
+	end
+	return paid, random
 end
 
 -- Counters ----------------------------------------------------------------------------------------------------------------
@@ -466,12 +515,12 @@ local function rollPeriods(profile, now: number)
 end
 
 local function addCounter(profile, counter: string, n: number)
-	for _, period in { profile.Daily, profile.Weekly } do
+	for _, period in { profile.Daily, profile.Weekly, if Config.EndlessOf[counter] then profile.Endless else nil } do
 		period.C[counter] = math.min(Economy.MAX, (period.C[counter] or 0) + n)
 	end
 end
 
--- One event counted for today's and this week's quests (a roll, level-up, evolve, trait reroll, shards used, a human duel win):
+-- One event counted for the Daily, Weekly and Endless quests (a roll, level-up, evolve, trait reroll, shards used, a human duel win):
 -- `counter` is a Config.Counters name, `n` a positive integer. Rolls an elapsed period first. Invalid input changes nothing.
 function Quests.Bump(profile: any, counter: any, n: any, now: any)
 	if
@@ -494,7 +543,8 @@ local function whole(x: any): number
 end
 
 -- Whether a settled run feeds the quests: the seat's own Active rule (docs/QUESTS_V2.md 6.3) and the per-day run cap.
--- `runStats` = { Summons, Merges, BossKills, Pip5, Pip7, Peak = {[die] = pip}, KillsBy = {[die] = n}, BossBy = {[die] = n}, Coop }.
+-- `runStats` = { Summons, Merges, BossKills, Pip5, Pip7, Peak = {[die] = pip}, KillsBy = {[die] = n}, BossBy = {[die] = n}, Coop, Ranger }
+-- (Ranger = a cleared Ranger level).
 function Quests.RunCounts(profile: any, waves: number, runStats: any): boolean
 	local gate = Config.Gate
 	return type(runStats) == "table"
@@ -504,8 +554,9 @@ function Quests.RunCounts(profile: any, waves: number, runStats: any): boolean
 		and (profile.Daily.C.Runs or 0) < gate.MaxRunsPerDay
 end
 
--- Adds one counted run to the Daily / Weekly counters, the Stats and the dice quests. `deck` limits the dice credited.
-local function countRun(profile, waves: number, kills: number, deck: any, rs, stageCleared: boolean)
+-- Adds one counted run to the quest counters, the Stats and the dice quests. `deck` limits the dice credited; `stage` = SettleRun's
+-- (nil: an Infinite run).
+local function countRun(profile, waves: number, kills: number, deck: any, rs, stage: any)
 	local caps, coop = Config.Gate.Caps, rs.Coop == true
 	local capped = math.min(caps.Kills, kills)
 	local counters = {
@@ -514,15 +565,17 @@ local function countRun(profile, waves: number, kills: number, deck: any, rs, st
 		BossKills = math.min(caps.BossKills, whole(rs.BossKills)),
 		CoopKills = if coop then capped else 0,
 		CoopRuns = if coop then 1 else 0,
-		Wave10 = if waves >= 10 then 1 else 0,
-		Wave12 = if waves >= 12 then 1 else 0,
-		Wave20 = if waves >= 20 then 1 else 0,
-		Wave30 = if waves >= 30 then 1 else 0,
+		InfWave10 = if not stage and waves >= 10 then 1 else 0,
+		InfWave15 = if not stage and waves >= 15 then 1 else 0,
+		InfWave20 = if not stage and waves >= 20 then 1 else 0,
+		InfWave30 = if not stage and waves >= 30 then 1 else 0,
+		InfWaves = if stage then 0 else waves,
 		Summons = whole(rs.Summons),
 		Merges = whole(rs.Merges),
 		Pip5 = whole(rs.Pip5),
 		Pip7 = whole(rs.Pip7),
-		StageClears = if stageCleared then 1 else 0,
+		StageClears = if stage and stage.Flag then 1 else 0,
+		RangerClears = if stage and stage.Flag and rs.Ranger == true then 1 else 0,
 	}
 	for counter, n in counters do
 		if n > 0 then
@@ -644,7 +697,7 @@ function Quests.SettleRun(
 	gemBonus: number?, -- fraction of extra run gems, e.g. 0.25 for +25% (rounded up)
 	drops: { [string]: number }?, -- the shards already rolled wave by wave (none = a table, even empty); nil rolls them here
 	dieDrops: { [string]: number }?, -- boss Mythics rolled wave by wave
-	world: number?, -- 2 = Frost Peaks: rewards x World2.RewardMul, no BestWave, the rolled Trait Crystals
+	world: number?, -- 2-4: rewards x Formulas.WorldMul, no BestWave, the rolled Trait Crystals
 	crystals: number?, -- Trait Crystals rolled wave by wave in World 2
 	stage: { Bundle: any, TotalBundle: any?, Flag: string? }?, -- Bundle is unpaid remainder; TotalBundle includes previously paid waves
 	runStats: any? -- this seat's run record (RunCounts); nil = the run feeds no quest counters, only Stats.Kills and Wins
@@ -670,10 +723,8 @@ function Quests.SettleRun(
 		gold, xp, baseGems = math.floor(gold * mul.Gold), math.floor(xp * mul.Xp), math.floor(baseGems * mul.Gems)
 	end
 	local gems = Formulas.BonusGems(baseGems, math.floor((gemBonus or 0) * 100 + 0.5))
-	if Worlds.Hard(world) then
-		local mul = Balance.World2.RewardMul
-		gold, gems, xp = math.floor(gold * mul), math.floor(gems * mul), math.floor(xp * mul)
-	end
+	local pay = Formulas.WorldMul(world)
+	gold, gems, xp = math.floor(gold * pay.Gold), math.floor(gems * pay.Gems), math.floor(xp * pay.Xp)
 	local bundle = {
 		TraitCrystals = if crystals and crystals > 0 then crystals else nil,
 		Gold = if gold > 0 then gold else nil,
@@ -708,7 +759,7 @@ function Quests.SettleRun(
 	profile.TrialCleared = profile.TrialCleared or won
 	rollPeriods(profile, now)
 	if Quests.RunCounts(profile, waves, runStats) then
-		countRun(profile, waves, kills, deck, runStats, stage ~= nil and stage.Flag ~= nil)
+		countRun(profile, waves, kills, deck, runStats, stage)
 	end
 	profile.Stats.Kills = math.min(Economy.MAX, profile.Stats.Kills + kills)
 	profile.Stats.Wins = math.min(Economy.MAX, profile.Stats.Wins + (if won then 1 else 0))

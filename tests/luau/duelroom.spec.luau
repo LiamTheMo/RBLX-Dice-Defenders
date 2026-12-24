@@ -50,23 +50,47 @@ end)
 test("Decide: start when everyone loaded, wait, abort on timeout or load failure", function()
 	local desc = DuelRoom.Parse(data({ human(1), human(2) }))
 	local t0 = 500
-	expectEq(DuelRoom.Decide(desc, {}, {}, t0, t0), "Wait", "nobody yet")
-	expectEq(DuelRoom.Decide(desc, { [1] = true }, {}, t0, t0 + 10), "Wait", "second player still missing")
-	expectEq(DuelRoom.Decide(desc, { [1] = true, [2] = true }, {}, t0, t0 + 1), "Start", "both loaded")
+	expectEq(DuelRoom.Decide(desc, {}, {}, {}, t0, t0), "Wait", "nobody yet")
 	expectEq(
-		DuelRoom.Decide(desc, { [1] = true }, {}, t0, t0 + Config.SecondPlayerTimeoutSeconds - 1),
+		DuelRoom.Decide(desc, { [1] = true }, { [1] = true }, {}, t0, t0 + 10),
+		"Wait",
+		"second player still missing"
+	)
+	expectEq(
+		DuelRoom.Decide(desc, { [1] = true, [2] = true }, { [1] = true, [2] = true }, {}, t0, t0 + 1),
+		"Start",
+		"both loaded"
+	)
+	expectEq(
+		DuelRoom.Decide(desc, { [1] = true }, { [1] = true }, {}, t0, t0 + Config.SecondPlayerTimeoutSeconds - 1),
 		"Wait",
 		"just before the timeout"
 	)
 	expectEq(
-		DuelRoom.Decide(desc, { [1] = true }, {}, t0, t0 + Config.SecondPlayerTimeoutSeconds),
+		DuelRoom.Decide(desc, { [1] = true }, { [1] = true }, {}, t0, t0 + Config.SecondPlayerTimeoutSeconds),
 		"Abort",
 		"timeout: no DR, back to the lobby"
 	)
-	expectEq(DuelRoom.Decide(desc, { [1] = true, [2] = true }, {}, t0, t0 + 999), "Start", "all loaded wins even late")
-	expectEq(DuelRoom.Decide(desc, { [1] = true }, { [2] = true }, t0, t0 + 1), "Abort", "profile failed to load")
+	expectEq(
+		DuelRoom.Decide(desc, { [1] = true, [2] = true }, { [1] = true, [2] = true }, {}, t0, t0 + 999),
+		"Start",
+		"all loaded wins even late"
+	)
+	expectEq(DuelRoom.Decide(desc, { [1] = true }, {}, { [2] = true }, t0, t0 + 1), "Abort", "profile failed to load")
 	local solo = DuelRoom.Parse(data({ human(1) }, botDescriptor()))
-	expectEq(DuelRoom.Decide(solo, { [1] = true }, {}, t0, t0), "Start", "one human and a bot starts at once")
+	expectEq(
+		DuelRoom.Decide(solo, { [1] = true }, { [1] = true }, {}, t0, t0),
+		"Start",
+		"one human and a bot starts at once"
+	)
+end)
+
+test("Decide: a player still on the loading screen holds the start, also past the no-show timeout", function()
+	local desc = DuelRoom.Parse(data({ human(1), human(2) }))
+	local both = { [1] = true, [2] = true }
+	expectEq(DuelRoom.Decide(desc, both, { [1] = true }, {}, 0, 1), "Wait", "one still loading")
+	expectEq(DuelRoom.Decide(desc, both, { [1] = true }, {}, 0, 999), "Wait", "they are here: no abort")
+	expectEq(DuelRoom.Decide(desc, both, both, {}, 0, 999), "Start", "both in")
 end)
 
 test("the bot rank limit follows the configured ranks", function()

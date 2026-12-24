@@ -495,7 +495,7 @@ end
 
 function FX.Stun(ctx, e)
 	for _, enemy in recipients(ctx, e) do
-		if enemy.kind ~= "Boss" and enemy.hp > 0 then
+		if enemy.kind ~= "Boss" and enemy.hp > 0 and not enemy.unstoppable then
 			enemy.stunned = true
 			enemy.stunUntil = math.max(enemy.stunUntil or 0, ctx.now + T(ctx, "dur", e.secs))
 			ctx.env.refreshSpeed(ctx.state, enemy, ctx.now)
@@ -588,9 +588,9 @@ function FX.Gather(ctx, e)
 	local center = if e.shape == "Zone" and ctx.target then ctx.target.dist else sum / #group
 	local frac, cap, moved = T(ctx, "frac", e.frac), e.maxShift or 12, 0
 	for _, enemy in group do
-		if enemy.kind ~= "Boss" then
-			local dist = math.max(0, enemy.dist)
-			local to = dist + math.clamp((center - dist) * frac, -cap, cap)
+		local dist = math.max(0, enemy.dist)
+		local to = dist + math.clamp((center - dist) * frac, -cap, cap)
+		if enemy.kind ~= "Boss" and not (enemy.unstoppable and to < dist) then
 			enemy.spawnAt = ctx.now - to / enemy.speed
 			enemy.dist, enemy.pullUntil = to, ctx.now + 1.5 -- the Pull icon shows for a moment
 			ctx.env.updateEnemy(ctx.state, enemy)
@@ -1062,10 +1062,10 @@ end
 -- Codes: WrongPhase, NotCastable (no such tap move / no copy at the pip), Cooldown, NotReady (meter), NoTarget.
 local fanOut -- (env, state, of, index, info) tells the other seat a Co-op / Duel event happened; set below
 
--- Reads the validated choice of a tap + pick move: raw = { enemy = id, cell, cell2, row } from the remote. Nil and "BadPick" when it does
+-- Reads the validated choice of a tap + pick move: raw = { enemy = id, cell, cell2, row }, nil = the server chooses. Nil and "BadPick" when it does
 -- not name a living enemy of this lane or an occupied cell / a real row; every number is checked here, nothing from the client is trusted.
 local function resolvePick(state, seat, move, raw: any, reach): (any?, string?)
-	if move.pick == nil then
+	if move.pick == nil or raw == nil then -- raw nil: the board effects (Swap, Rotate, Morph) choose their own cells
 		return {}, nil
 	end
 	local function int(v: any, lo: number, hi: number): boolean
@@ -1140,6 +1140,9 @@ function Moveset.Cast(env, state, index: any, typeId: any, now: number, rawPick:
 	if #lane(ctx) == 0 then
 		return false, "NoTarget"
 	end
+	if rawPick == nil and move.pick == "Enemy" then -- the Cast remote sends no choice: the server picks the front enemy
+		rawPick = { enemy = pickOne(ctx, "Front", lane(ctx)).id }
+	end
 	local pick, code = resolvePick(state, seat, move, rawPick, reach)
 	if pick == nil then
 		return false, code
@@ -1171,24 +1174,20 @@ local function autoCast(env, state, index: number, seat, now: number)
 			local cell, die = caster(seat, typeId, move, now)
 			if die then
 				local ctx = newCtx(env, state, index, cell, die, nil, 1, nil, now, env.reach(state, index, now))
-				local enemies, boss, front = 0, false, nil
+				local enemies, boss = 0, false
 				for _, e in lane(ctx) do
 					enemies += 1
 					boss = boss or e.kind == "Boss"
-					if front == nil or e.dist > front.dist then
-						front = e
-					end
 				end
 				local auto = move.auto
 				local full = auto.full ~= nil and (metersOf(seat, typeId)[auto.full] or 0) >= def.meters[auto.full].max
 				-- a move that needs a choice casts on the front enemy by itself; a board pick (cells, row) is never automatic
-				local pick = if move.pick == "Enemy" and front then { enemy = front.id } else nil
 				if
 					enemies > 0
-					and (move.pick == nil or pick)
+					and (move.pick == nil or move.pick == "Enemy")
 					and ((auto.enemies and enemies >= auto.enemies) or (auto.boss and boss) or full)
 				then
-					Moveset.Cast(env, state, index, typeId, now, pick)
+					Moveset.Cast(env, state, index, typeId, now)
 				end
 			end
 		end
@@ -1429,7 +1428,7 @@ function Moveset.Tick(env, state, now: number)
 	for index = 1, if state.partner then 2 else 1 do
 		local seat = env.seat(state, index)
 		tickShadows(env, state, index, seat, now)
-		More.TickMorph(seat, now)
+		More.TickMorph(state, seat, now)
 		local reach
 		for cell = 1, Balance.BoardCells do
 			local die = seat.board[cell]
@@ -1467,13 +1466,15 @@ function Moveset.Tick(env, state, now: number)
 						else
 							local len, key = env.pathLength(state), die.type .. "." .. move.id
 							local crosser
-							for _, e in lane(ctx) do
+							for _, e in state.enemies do -- every tick: no list, the cheap checks first
 								local fired = e.mvLane and e.mvLane[key]
 								if
-									e.seat == index
+									e.hp > 0
+									and e.seat == index
 									and not fired
 									and e.dist >= move.at * len
 									and (crosser == nil or e.dist > crosser.dist)
+									and ctx.reach(e)
 								then
 									crosser = e
 								end

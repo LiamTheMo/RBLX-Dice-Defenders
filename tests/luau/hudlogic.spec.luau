@@ -35,10 +35,6 @@ test("text: wave, MP with thousands separators", function()
 	expectEq(HudLogic.waveText(7, 30), "WAVE 7/30", "stage wave")
 	expectEq(HudLogic.mpText(12480), "12,480 MP", "separator")
 	expectEq(HudLogic.mpText(999), "999 MP", "no separator")
-	expectEq(HudLogic.gemsText(12480), "12,480", "gems separator")
-	expectEq(HudLogic.gemsText(nil), "", "no gems")
-	expectEq(HudLogic.waveGemsText(30), "30", "wave gems")
-	expectEq(HudLogic.waveGemsText(0), "", "a wave that pays nothing shows no badge")
 	expectEq(HudLogic.mpText(1000), "1,000 MP", "exact thousand")
 	expectEq(HudLogic.mpText(1234567), "1,234,567 MP", "millions")
 	expectEq(HudLogic.mpText(nil), "0 MP", "nil")
@@ -88,15 +84,15 @@ test("bottomBox: desktop keeps the mockup box, phones spread tiles and Summon to
 	end
 end)
 
-test("castInfo: none, locked, cooling, charging, ready; Fill follows the ring", function()
+test("castInfo: none, cooling, charging, ready; Fill follows the ring", function()
 	local function info(row, now)
 		return HudLogic.castInfo(row, now)
 	end
 	expectEq(info(nil, 0).State, "none", "no row")
 	expectEq(info({ Tap = false, Pip = 7 }, 0).State, "none", "a die without a tap move")
 	local base = { Tap = true, TapPip = 7, Pip = 5, ReadyAt = 0, CdTotal = 10, Charge = 0, Need = 5 }
-	expectEq(info(base, 0).State, "locked", "below the tap pip")
-	expect(not info(base, 0).CanTap, "locked is not tappable")
+	expectEq(info(base, 0).State, "none", "below the tap pip: no button")
+	expect(not info(base, 0).CanTap, "nor tappable")
 	base.Pip = 7
 	expectEq(info(base, 0).State, "charging", "meter below Need")
 	expectEq(info(base, 0).Fill, 0, "empty ring")
@@ -108,11 +104,12 @@ test("castInfo: none, locked, cooling, charging, ready; Fill follows the ring", 
 	base.ReadyAt = 20
 	local cooling = info(base, 15)
 	expect(cooling.State == "cooling" and not cooling.CanTap and cooling.Fill == 0.5, "cooling is half done")
+	expectEq(cooling.Left, 5, "seconds left")
 	expectEq(info(base, 20).State, "ready", "the cooldown ends exactly at ReadyAt")
 	expectEq(info(base, 25).State, "ready", "past ReadyAt")
 	local noMeter = { Tap = true, TapPip = 7, Pip = 7, ReadyAt = 0, CdTotal = 45 }
 	expectEq(info(noMeter, 0).State, "ready", "a tap move with no meter is ready off cooldown")
-	expectEq(info({ Tap = true, Pip = "x", ReadyAt = 0 / 0, CdTotal = -5 }, 0 / 0).State, "locked", "junk never throws")
+	expectEq(info({ Tap = true, Pip = "x", ReadyAt = 0 / 0, CdTotal = -5 }, 0 / 0).State, "none", "junk never throws")
 	local junk = info({ Tap = true, Pip = 7, ReadyAt = 1e9, CdTotal = 0 }, 0)
 	expect(junk.Fill >= 0 and junk.Fill <= 1, "the ring stays in range")
 end)

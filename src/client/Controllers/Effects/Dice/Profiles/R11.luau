@@ -1,149 +1,147 @@
 --!strict
--- Bassline: blue-violet notes and downward pulse rings that compress targets.
-local B = require(script.Parent.Parent.W1CommonsBuild)
-local M = require(script.Parent.Parent.CommonsMotifBuild)
-local R = require(script.Parent.Parent.W1RaresBuild)
-local em = B.em
-local HOT, MID, COOL = "#FFFFFF", "#9AA5FF", "#3B2A6E"
-local RAMP = { "#E4E8FF", MID, COOL }
+-- R11 Bassline: big music notes, loudspeakers, sound rings and an equaliser well
+-- (props: tools/dice_props/R11.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R11_Bassline/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local function note(id: string, size: number, n: number)
-	local beat = M.pop(id, "Ripple", RAMP, size, "ThinStreak", RAMP, n)
-	beat.layers[1].dur_ms = 320
-	beat.layers[1].lifetime = 0.32
-	beat.layers[1].att_offset = { 0, 1.3, 0 }
-	table.insert(
-		beat.layers,
-		{
-			id = id .. "_note",
-			role = "BADGE",
-			kind = "text",
-			tier = "low",
-			start_ms = 0,
-			dur_ms = 350,
-			curves = { size = "backOut", alpha = "linearOut" },
-			colors = { HOT, MID },
-			size_studs = { 1.3, 0.6, 1.3 },
-			count = 0,
-			text = "♪",
-		}
-	)
-	return beat
+local QUARTER = math.pi / 2
+
+local function speaker(side: number)
+	return keys({
+		{ 0, { x = side * 4.2, y = 0.1, roll = side * 0.0, s = 0.76 } },
+		{ 0.45, { x = side * 2.8, roll = 0, s = 0.95 }, "in" },
+		{ 0.6, { x = side * 3.20 } },
+		{ 1, { x = side * 3.70, s = 1.00 } },
+	})
 end
 
-local function weight(id: string, size: number)
-	return {
-		name = id,
-		dur_ms = 600,
-		layers = {
-			em(
-				id .. "_chevrons",
-				"CORE",
-				"KneelChevron",
-				"low",
-				0,
-				480,
-				size,
-				RAMP,
-				"easeIn",
-				"linearOut",
-				{ count = 1, lifetime = 0.48, neon = true, emit_dir = "Bottom", speed = 6, att_offset = { 0, 2.85, 0 } }
-			),
-			em(
-				id .. "_ring",
-				"RING",
-				"RingThick",
-				"low",
-				100,
-				500,
-				size * 1.1,
-				RAMP,
-				"outCubic",
-				"linearOut",
-				{ count = 1, lifetime = 0.5, emit_dir = "Top", orient = "VelocityPerpendicular", neon = true }
-			),
-		},
-	}
+local function note(phase: number)
+	return hover({ y = 0.8, s = 0.72 }, { orbit = 3.7, laps = 1, bob = 0.4, rock = 0.25, beats = 3, phase = phase })
 end
 
-return {
-	schema = 2,
+return PropBuild.die({
 	id = "R11",
 	name = "Bassline",
-	palette = { hot = HOT, mid = MID, cool = COOL },
-	moveBeats = { heavy = { 1, 2 }, well = { 3 }, weight = { 4 }, crescendo = { 5 }, finale = { 6, 7 } },
+	palette = { cool = "#3B2A6E", hot = "#FFFFFF", mid = "#9AA5FF" },
+	moveBeats = { crescendo = { 5 }, finale = { 6, 7 }, heavy = { 1, 2 }, weight = { 4 }, well = { 3 } },
+	fx = { chip = "Sparkle4", star = "Star4" },
+	ability = { "heavy_drop", "heavy_target", "well", "weight", "crescendo", "finale_cast", "finale_target" },
 	beats = {
-		idle = R.idleMotif("RecitalNote", RAMP, 2.1),
-		fire = M.fire("Ripple", RAMP, 2),
-		flight = M.flight("RecitalNote", "ThinStreak", RAMP, RAMP, 1.9, 2.3, 0.29),
-		hit = { normal = note("normal", 1.9, 3), heavy = note("heavy", 2.5, 4), boss = note("boss", 3.1, 5) },
-		ability = {
-			weight("heavy_drop", 4.4),
-			note("heavy_target", 2.8, 4),
+		idle = {
+			{ "one", "BasNote", note(0) },
+			{ "two", "BasNote", note(0.5) },
+			{ "rings", "BasRings", hover({ y = FLOOR, s = 0.95 }, { bob = 0.05, beats = 4 }) },
+			seconds = 4,
+		},
+		summon = {
 			{
-				name = "well",
-				dur_ms = 4000,
-				loop = true,
-				layers = {
-					em(
-						"well_ring",
-						"RING",
-						"RingDash",
-						"low",
-						0,
-						4000,
-						6.0,
-						RAMP,
-						"snap",
-						"linearOut",
+				"well",
+				"BasWell",
+				keys(
+					{
+						{ 0, { y = FLOOR, s = 0.95, sy = 0.05 } },
+						{ 0.3, { sy = 1.4 }, "back" },
+						{ 0.5, { sy = 0.7 } },
+						{ 0.7, { sy = 1.2 } },
+						{ 1, { sy = 0.3 } },
+					},
+					0.06,
+					0.75
+				),
+			},
+			seconds = 0.95,
+		},
+		merge = (function()
+			local l, r = P.pair("BasSpeaker", "BasSpeaker", speaker)
+			return { l, r, { "rings", "BasRings", P.spread(0, 0.3, 1.1, { at = 0.42, lean = QUARTER }) }, seconds = 0.9 }
+		end)(),
+		flight = {
+			{ "note", "BasNote", P.shot(0.62, 0, { roll = 0.2 }), { ribbon = { 0.6, 0.25 } } },
+			seconds = 0.4,
+			kind = "aim",
+		},
+		hit = { { "rings", "BasRings", P.spread(0, 0.08, 0.36, { lean = QUARTER }) }, seconds = 0.4 },
+		heavy_drop = {
+			{
+				"note",
+				"BasNote",
+				keys(
+					{
+						{ 0, { y = 8, s = 1.1 } },
+						{ 0.4, { y = 0.6, s = 1.4 }, "in" },
+						{ 0.55, { y = 1, sy = 0.85 } },
+						{ 1, { y = 0.9, sy = 1 } },
+					},
+					0.08,
+					0.7
+				),
+			},
+			{ "rings", "BasRings", P.spread(-1.85, 0.1, 0.9, { at = 0.36 }) },
+			seconds = 0.6,
+			at = 0.4,
+		},
+		heavy_target = { { "note", "BasNote", P.slam(0.6, 0.9, 5) }, seconds = 0.35 },
+		well = {
+			{ "well", "BasWell", hover({ y = 0.03, s = 1.05 }, { turn = 1 }), GROUND },
+			{ "note", "BasNote", hover({ y = 3.6, s = 0.7 }, { bob = 0.4, beats = 4, rock = 0.2 }), GROUND },
+			loop = true,
+			seconds = 4,
+		},
+		weight = {
+			{
+				"speaker",
+				"BasSpeaker",
+				keys(
+					{
+						{ 0, { y = 7, s = 0.9 } },
+						{ 0.4, { y = 2.4, s = 1 }, "in" },
+						{ 0.5, { sy = 0.8 } },
+						{ 0.65, { sy = 1 } },
+						{ 1, { y = 2.8 } },
+					},
+					0.08,
+					0.72
+				),
+			},
+			{ "rings", "BasRings", P.spread(-1.85, 0.1, 0.7, { at = 0.36 }) },
+			seconds = 0.6,
+			at = 0.4,
+		},
+		crescendo = {
+			{ "one", "BasRings", P.spread(0, 0.1, 0.5, { lean = QUARTER }) },
+			{ "two", "BasRings", P.spread(0, 0.1, 0.8, { at = 0.2, lean = QUARTER }) },
+			seconds = 0.35,
+		},
+		-- Ultimate: every bar of the equaliser jumps, the drop hits every enemy.
+		finale_cast = (function()
+			local l, r = P.pair("BasSpeaker", "BasSpeaker", speaker)
+			return {
+				l,
+				r,
+				{
+					"well",
+					"BasWell",
+					keys(
 						{
-							count = 1,
-							rate = 2,
-							lifetime = 0.55,
-							speed = 0.01,
-							emit_dir = "Top",
-							orient = "VelocityPerpendicular",
-							neon = true,
-						}
-					),
-					em(
-						"well_pull",
-						"CORE",
-						"KneelChevron",
-						"full",
-						0,
-						4000,
-						3.8,
-						RAMP,
-						"easeIn",
-						"linearOut",
-						{ count = 1, rate = 2, lifetime = 0.5, emit_dir = "Bottom", speed = 1.4, neon = true, att_offset = {
-							0,
-							2,
-							0,
-						} }
-					),
-					em(
-						"well_haze",
-						"GLOW",
-						"SoftGlow",
-						"low",
-						0,
-						4000,
-						4.8,
-						RAMP,
-						"snap",
-						"linearOut",
-						{ rate = 1, lifetime = 1, neon = true, alpha_keys = { { 0, 0.7 }, { 1, 1 } } }
+							{ 0, { y = FLOOR, s = 1.2, sy = 0.05 } },
+							{ 0.35, { sy = 1.8 }, "back" },
+							{ 0.6, { sy = 1 } },
+							{ 0.8, { sy = 1.6 } },
+							{ 1, { sy = 0.6 } },
+						},
+						0.06,
+						0.78
 					),
 				},
-			},
-			weight("weight", 2.7),
-			note("crescendo", 2.9, 4),
-			M.signal("finale_cast", "Ripple", RAMP, 5.2, "RecitalNote", RAMP, 6),
-			note("finale_target", 3.6, 4),
+				seconds = 0.55,
+			}
+		end)(),
+		finale_target = {
+			{ "note", "BasNote", P.slam(0.8, 1.2, 6) },
+			{ "rings", "BasRings", P.spread(-1.85, 0.1, 0.7, { at = 0.3 }) },
+			seconds = 0.35,
 		},
-		merge = B.merge("r11", RAMP, HOT, "RecitalNote"),
-		summon = B.summon("r11", RAMP, "RecitalNote"),
 	},
-}
+})

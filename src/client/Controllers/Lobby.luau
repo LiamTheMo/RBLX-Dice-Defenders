@@ -49,12 +49,14 @@ local TEXT_STROKE = Color3.fromRGB(9, 14, 24)
 
 local TOAST_NAMES = {
 	Start = true,
+	SetChallenge = true,
 	StartChallenge = true,
 	StartRaid = true,
 	StartRanger = true,
 	EquipDeck = true,
 	TeamAction = true,
 	ClaimQuest = true,
+	ClaimQuests = true,
 	CoopReady = true,
 	PartyAction = true,
 	QueueDuel = true,
@@ -67,6 +69,7 @@ local TOASTS = {
 	BadTeam = "Unknown team slot",
 	WrongPhase = "Not available right now",
 	AlreadyDone = "You already finished that challenge.",
+	ChallengeOver = "That challenge is over. The party leader must pick another one.",
 	ServerBusy = "This server is full. Try again in a moment.",
 	WorldLocked = "Clear every stage of the world before it to unlock this one.",
 	StageLocked = "Clear the earlier stages first. Infinite mode unlocks after every stage.",
@@ -77,8 +80,6 @@ local TOASTS = {
 	RaidNeedParty = "A raid needs a party of two. Make a party first.",
 	PartnerNotReady = "Your partner must press READY first.",
 	PartnerLocked = "Your partner has not cleared the earlier stages yet.",
-	NoAttempts = "No raid attempts left today. They reset at midnight UTC.",
-	PartnerNoAttempts = "Your partner has no raid attempts left today.",
 	UnknownDie = "Unknown die",
 	NotOwned = "You don't own that die",
 	UnknownQuest = "Unknown quest",
@@ -96,6 +97,7 @@ local TOASTS = {
 	AlreadyInParty = "You are already in a party.",
 	InviteExpired = "That invite has expired.",
 	Cooldown = "Wait a moment before inviting again.",
+	InvitesOff = "That player is not taking invites from you.",
 	Unavailable = "Parties are unavailable right now.",
 }
 -- QueueDuel / Surrender / LeaveDuel refusals read from RatingLogic.duelCodeText (they differ from the Co-op wording above).
@@ -143,7 +145,7 @@ local function anyMenuOpen(): boolean
 			return true
 		end
 	end
-	return false
+	return PurchaseFlow.IsBusy() -- a reward show covers the screen like a menu
 end
 
 local function toast(text: string)
@@ -175,8 +177,8 @@ local function outline(lbl)
 	make("UIStroke", { Color = TEXT_STROKE, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round }, lbl)
 end
 
-local tourShown = false -- the first-join Guidebook tour has started this session
-local tourPending = false -- the tour waits for the auto-opened Daily menu to close
+local newcomer = false -- joined without a finished run: the Daily menu and the Guidebook tour wait until after the first one
+local playShown = false -- the "start a game" walkthrough of a newcomer has started this session
 local guideSeen = false -- the Guide menu has been opened this session
 local firstDonePointed = false -- the Guide arrow has pointed back once after the first step was finished
 local function showPanel(name: string?, tab: (number | string)?)
@@ -221,6 +223,8 @@ local function fxTarget(kind: string): GuiObject?
 		return hud.CrystalLabel.Parent
 	elseif kind == "Xp" then
 		return hud.XpBar
+	elseif kind == "Pass" then -- its shop card says OWNED
+		return hud.Buttons.Shop
 	end
 	return hud.Buttons.Bag
 end
@@ -231,6 +235,7 @@ local holdOn = nil
 local function syncHold()
 	local phase = NetClient.Last and NetClient.Last.Phase
 	local hold = phase ~= nil and phase ~= "Lobby" and (phase ~= "Ended" or ui.Results:IsOpen())
+		or PurchaseFlow.IsBusy()
 	if hold ~= holdOn then
 		holdOn = hold
 		ui.LobbyHud:SetHold(hold)
@@ -263,6 +268,25 @@ local function maybeShowStarter()
 	end
 end
 
+-- CONTINUE after a run: a new player (Guidebook chapter I) is led to a waiting Guidebook reward; a step still in
+-- progress is not forced on them. Once per step and join, and the walkthrough's X ends it.
+local ledTo: { [string]: boolean } = {}
+local function leadOn()
+	task.delay(1.5, function() -- the reward icons fly into the HUD first
+		local meta = NetClient.LastMeta
+		local step = QuestLogic.guideReward(meta and meta.Quests)
+		if not (ui and step) or ledTo[step] or not lobbyActive then
+			return
+		end
+		if anyMenuOpen() or ui.Results:IsOpen() or ui.Walkthrough:IsRunning() then
+			return
+		end
+		ledTo[step] = true
+		showPanel("Guide")
+		ui.Walkthrough:Start(if step == "G3" then "Tour" else "Reward")
+	end)
+end
+
 local function renderState(snap)
 	local phase = snap.Phase
 	local active = phase == "Lobby" or phase == "Ended"
@@ -287,12 +311,11 @@ end
 
 local dailyShown = false -- the Daily menu auto-opens once per join
 local updateShown = false -- the Update Log auto-opens once per join, only when it has a release the player has not seen
-local dailyPending = false -- the Daily menu waits for the auto-opened Update Log to close
-local rollPending = false -- the Roll station walk-to hint starts once the lobby is idle
-local rollHinted = false -- ... and only once per join
+local dailyPending = false -- the Daily menu waits for the auto-opened Update Log to close, or for a newcomer's first run
 
 local function renderMeta()
 	local meta = NetClient.LastMeta
+	local runs = NetClient.Last and NetClient.Last.RunsPlayed -- nil: not known yet
 	local levels, traits = {}, {}
 	for _, d in meta and meta.Dice or {} do -- the die's class level, the one the Bag cards show ("Lv. 3")
 		if type(d) == "table" and type(d.Id) == "string" and type(d.Level) == "number" then
@@ -313,23 +336,22 @@ local function renderMeta()
 		end
 		ui.LobbyHud:SetStarterOffer(unbought)
 		ui.LobbyHud:SetXp(meta.Level, meta.XpInto, meta.XpNeed)
-		ui.LobbyHud:SetRating(meta.Rating)
 		ui.LobbyHud:SetQuestBadge(QuestLogic.claimableCount(meta.Quests, meta.DiceQuests))
 		local dailyReady = DailyLogic.claimState(meta.Login) == "Ready"
 		ui.LobbyHud:SetDailyBadge(dailyReady)
 		-- NetClient.Last carries RunsPlayed: unknown yet means wait for the next Meta push
 		if type(meta.Settings) == "table" and not updateShown and ui.UpdateLog and NetClient.Last then
 			updateShown = true
-			if (meta.Settings.updateSeen or 0) < UpdateLog.VERSION then -- a release this player has not seen: the log comes before the Daily
+			if (meta.Settings.updateSeen or 0) < UpdateLog.Version() then -- a release this player has not seen: the log comes before the Daily
 				if NetClient.Last.RunsPlayed ~= 0 then -- a brand-new player skips it (marked seen below)
 					ui.UpdateLog:Open()
 				end
-				SettingsLogic.set("updateSeen", UpdateLog.VERSION) -- saved with the settings: not shown again until the next release
+				SettingsLogic.set("updateSeen", UpdateLog.Version()) -- saved with the settings: not shown again until the next release
 			end
 		end
 		if dailyReady and not dailyShown and ui.Daily then -- a Daily is waiting: open the menu once per join
-			if ui.UpdateLog and ui.UpdateLog:IsOpen() then
-				dailyPending = true -- opens when the Update Log is closed (watchZones)
+			if (runs or 0) == 0 or (ui.UpdateLog and ui.UpdateLog:IsOpen()) then
+				dailyPending = true -- watchZones opens it
 			else
 				dailyShown = true
 				ui.Daily:Open()
@@ -343,24 +365,12 @@ local function renderMeta()
 			chapterDone = done
 			maybeShowStarter()
 		end
-		if not rollHinted then -- the Roll step is the next Guide step: point the way to the Roll station (arrows + beam)
-			for _, row in QuestLogic.guideRows(meta.Quests) do
-				if not row.Claimed then
-					rollPending = row.Id == "S1" and not row.Locked and QuestLogic.claimState(row) ~= "Claim"
-					break
-				end
-			end
-		end
 		local point = QuestLogic.guidePoint(QuestLogic.guideRows(meta.Quests)[1], guideSeen, firstDonePointed)
 		local ready = QuestLogic.guideChapter(meta.Quests) == 1 and QuestLogic.guideClaimable(meta.Quests) > 0
-		ui.LobbyHud:SetGuideArrow(point ~= nil, ready) -- the arrow on the Guide tile; no blackout, so the tour below can always be closed
-		if point == "New" and (meta.Level or 1) <= 1 and not tourShown and ui.Walkthrough then
-			tourShown = true -- a level-1 account gets the Guidebook tour once per join (its X ends it any time)
-			tourPending = true -- starts once the Daily menu is closed (watchZones)
-		end
+		ui.LobbyHud:SetGuideArrow(point ~= nil and runs ~= 0, ready) -- the arrow on the Guide tile (a newcomer is sent to Play instead)
 	end
 	if NetClient.Last then
-		ui.Results:Render(NetClient.Last) -- the level bar reads Meta, which can land after the Ended snapshot
+		ui.Results:Render(NetClient.Last) -- the paid button reads Meta, which can land after the Ended snapshot
 	end
 end
 
@@ -494,12 +504,9 @@ local function build()
 	})
 	-- Unified results window (Summary / Victory / Defeat); CONTINUE dismisses locally, or runs LeaveDuel in a duel server.
 	ui.Results = Results.new(ui.Root, {
-		fly = function(groups, origin)
-			for _, g in groups do
-				g.Target = fxTarget(if g.Kind == "Die" then "Bag" else g.Kind)
-			end
-			RewardFx.Fly({ Groups = groups, Origin = origin, OnCue = UiSounds.RewardCue })
-		end,
+		hud = ui.LobbyHud,
+		show = PurchaseFlow.Show,
+		onContinue = leadOn,
 	})
 	table.insert(
 		connections,
@@ -592,33 +599,29 @@ local function watchZones(dt: number)
 		zoneArmed.Challenges = true
 		return
 	end
-	if dailyPending and not (ui.UpdateLog and ui.UpdateLog:IsOpen()) then
-		dailyPending, dailyShown = false, true
-		if DailyLogic.claimState(NetClient.LastMeta and NetClient.LastMeta.Login) == "Ready" then
-			ui.Daily:Open()
-		end
-	end
-	local updateOpen = ui.UpdateLog and ui.UpdateLog:IsOpen()
+	local runs = NetClient.Last.RunsPlayed or 0
+	newcomer = newcomer or runs == 0
 	if
-		tourPending
-		and ui.Walkthrough
-		and not dailyPending
-		and not updateOpen
-		and not (ui.Daily and ui.Daily:IsOpen())
-	then
-		tourPending = false
-		ui.Walkthrough:Start("Tour")
-	end
-	if
-		rollPending
-		and not tourPending
-		and not dailyPending
-		and not ui.Walkthrough:IsRunning()
+		(dailyPending or not playShown)
 		and not anyMenuOpen()
 		and not ui.Results:IsOpen()
+		and not ui.Walkthrough:IsRunning()
 	then
-		rollPending, rollHinted = false, true
-		ui.Walkthrough:Start("S1")
+		local meta = NetClient.LastMeta
+		if runs == 0 then
+			if meta and not playShown then
+				playShown = true
+				ui.LobbyHud:SetGuideArrow(false, false) -- set before the run count was known
+				if NetClient.Last.Onboarded ~= true then -- already merged in a run they left: no second lesson
+					ui.Walkthrough:Start("G3")
+				end
+			end
+		elseif dailyPending and not (newcomer and QuestLogic.guideReward(meta and meta.Quests)) then -- the first reward comes first
+			dailyPending, dailyShown = false, true
+			if DailyLogic.claimState(meta and meta.Login) == "Ready" then
+				ui.Daily:Open()
+			end
+		end
 	end
 	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 	if not alive(zonePois) then
@@ -629,7 +632,11 @@ local function watchZones(dt: number)
 	if not (pois and root and ui and ui.Roll) then
 		return
 	end
-	local free = not anyMenuOpen() and not ui.Results:IsOpen()
+	local idle = not anyMenuOpen() and not ui.Results:IsOpen()
+	local heading = ui.Walkthrough and ui.Walkthrough.Walking -- the guide's arrows lead here: spots they cross stay shut
+	local function free(zone: string): boolean
+		return idle and (heading == nil or heading == zone)
+	end
 	if not alive(zoneStation) then
 		zoneStation = pois:FindFirstChild("RollingStation")
 	end
@@ -639,7 +646,7 @@ local function watchZones(dt: number)
 		local dist = Vector3.new(d.X, 0, d.Z).Magnitude
 		if dist > ROLL_LEAVE then
 			zoneArmed.Roll = true
-		elseif dist <= ROLL_RADIUS and zoneArmed.Roll and free then
+		elseif dist <= ROLL_RADIUS and zoneArmed.Roll and free("Roll") then
 			zoneArmed.Roll = false
 			showPanel("Roll")
 			return
@@ -657,7 +664,7 @@ local function watchZones(dt: number)
 			local radius = at:GetAttribute("Radius") or Lobby.TRAIT_RADIUS
 			if dist > radius + WALK_LEAVE then
 				zoneArmed[spot.Zone] = true
-			elseif dist <= radius and math.abs(d.Y) <= WALK_RISE and zoneArmed[spot.Zone] and free then
+			elseif dist <= radius and math.abs(d.Y) <= WALK_RISE and zoneArmed[spot.Zone] and free(spot.Zone) then
 				zoneArmed[spot.Zone] = false
 				spot.Open()
 				return
@@ -678,7 +685,7 @@ local function watchZones(dt: number)
 			and l.Z >= -HOLO_FRONT
 		if not inside then
 			zoneArmed.Challenges = true
-		elseif zoneArmed.Challenges and free then
+		elseif zoneArmed.Challenges and free("Challenges") then
 			zoneArmed.Challenges = false
 			Lobby.OpenChallenges()
 			return
@@ -693,7 +700,7 @@ local function watchZones(dt: number)
 		local inside = math.abs(l.X) <= PORTAL_BOX.X and math.abs(l.Y) <= PORTAL_BOX.Y and math.abs(l.Z) <= PORTAL_BOX.Z
 		if not inside then
 			zoneArmed.Play = true
-		elseif zoneArmed.Play and free then
+		elseif zoneArmed.Play and free("Play") then
 			zoneArmed.Play = false
 			showPanel("Play")
 		end

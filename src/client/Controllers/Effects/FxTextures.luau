@@ -326,4 +326,10 @@ return table.freeze({
 	FxTex_SoldierEyes = tex(110064220215601, "glow"), -- six eye pairs, Assets/UI/vfx/dice/S03
 	FxTex_RibbonHeart = tex(109997306834929, "glow"), -- C10 concept motif
 	FxTex_EchoKnuckles = tex(80686114758281, "glow"), -- C16 concept motif
+	FxTex_SquareSpiral = tex(103202107466065, "glow"), -- World 3 bosses, Assets/UI/vfx/bosses, tools/enemies/w3/gen_sprites.py
+	FxTex_HexSpiral = tex(82795367222255, "glow"), -- World 3 bosses
+	FxTex_SilkBand = tex(102601727052041, "glow"), -- a ribbon for Beams (World 3 bosses)
+	FxTex_JokerSeal = tex(127854371933921, "glow"), -- M05 card-suit floor seal, tools/gen_joker_growth_sprites.py
+	FxTex_BloomSeal = tex(121251556848890, "glow"), -- M06 petal shockwave ring
+	FxTex_LightShaft = tex(135584706678082, "glow"), -- M05 / M06 light column (MythicBuild.shaft)
 }) :: { [string]: TextureInfo }

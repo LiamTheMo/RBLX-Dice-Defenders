@@ -63,20 +63,6 @@ local function smoke(color, x: number, y: number, o: { [string]: any }?)
 	}, o or {})
 end
 
-local function spiral(color, x: number, y: number, z: number, spin: { number }, o)
-	return with({
-		texture = "FxTex_Spiral",
-		color = color,
-		size = { { 0, 9 }, { 0.4, 17 }, { 1, 23 } },
-		transparency = { { 0, 1 }, { 0.25, 0.35 }, { 0.7, 0.6 }, { 1, 1 } },
-		lifetime = { 1.3, 1.6 },
-		speed = 0.3,
-		rotation = { 20, 300 },
-		rotSpeed = spin,
-		attOffset = { x, y, z },
-	}, o or {})
-end
-
 -- Card-suit confetti (the sheet's pink and teal diamonds and spades): upright glyph, slow tumble. Pass texture = TEX.spade for spades.
 local function motes(color, o)
 	return with({

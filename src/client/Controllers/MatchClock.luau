@@ -1,5 +1,5 @@
 -- The match's clock on the client. Every time the server sends for a match (SpawnAt, CastAt, flights, countdowns) is sim
--- time; a room at 2x runs sim time twice as fast as the server clock. The State snapshot carries the map
+-- time; a room at 2x or 3x runs sim time that much faster than the server clock. The State snapshot carries the map
 -- { Real, Sim, Mult } (sim = Sim + (server time - Real) x Mult); outside a match it is the plain server time.
 -- Pure apart from workspace:GetServerTimeNow(): no requires, so any controller can use it.
 
@@ -24,7 +24,7 @@ function MatchClock.Now(server: number?): number
 	return clock.Sim + (at - clock.Real) * clock.Mult
 end
 
--- Sim seconds per real second: 1, or 2 while the room runs fast.
+-- Sim seconds per real second: 1, or 2 / 3 while the room runs fast.
 function MatchClock.Mult(): number
 	return if clock then clock.Mult else 1
 end

@@ -151,13 +151,6 @@ function RatingLogic.duelCodeText(code: any): string?
 	return DUEL_CODES[code]
 end
 
--- Surrender button / confirm model for the in-match HUD.
-function RatingLogic.surrender(snap: any): { Show: boolean, Waiting: boolean }
-	if type(snap) ~= "table" or snap.Mode ~= "Duel" then
-		return { Show = false, Waiting = false }
-	end
-	return { Show = snap.CanSurrender == true, Waiting = snap.DuelWaiting == true }
-end
 RatingLogic.SURRENDER_PROMPT = "Surrender? You will lose DR."
 RatingLogic.WAITING_TEXT = "Waiting for opponent..."
 

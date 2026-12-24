@@ -1,4 +1,4 @@
--- Weekly Co-op raid: the UTC day / Monday-week keys, attempts, pay-once rules, the remote shape, the shared profile.Challenges
+-- Weekly Co-op raid: the Monday-week key, pay-once rules, the remote shape, the shared profile.Challenges
 -- sanitiser, and a real Co-op Match that applies the raid's fields (HP, lives, every boss the same variant).
 
 local Server = game:GetService("ServerScriptService").Server
@@ -29,92 +29,113 @@ end
 test("config: the raid is valid and flat", function()
 	expect(Raids.ValidConfig(), "ValidConfig")
 	local raid = Config.List[1]
-	expectEq(Config.AttemptsPerDay, 2, "two attempts a day")
-	expect(raid.Modifier.BossVariant == "CourtJester", "the Crimson Knight")
+	expect(raid.Modifier.BossVariant == "HexEmperor", "the Hex Emperor")
 	for _, reward in { raid.First, raid.Repeat } do
 		local b = Raids.Bundle(reward)
 		expect(Rewards.Valid(b), "valid bundle")
 		for id in b.Items or {} do
-			expect(Inventory.Items[id].Kind ~= "Material", "no evolution material: Challenges and Ranger drop those")
+			expect(
+				id == "EmperorHeart" or Inventory.Items[id].Kind ~= "Material",
+				"no evolution material but the Heart: Challenges and Ranger drop those"
+			)
 		end
 	end
 end)
 
-test("keys: the week is Monday to Sunday UTC, the day is UTC", function()
+test("keys: the week is Monday to Sunday UTC", function()
 	expectEq(Raids.Week(SUNDAY), Raids.Week(SUNDAY - 6 * DAY), "Monday..Sunday is one week")
 	expectEq(Raids.Week(SUNDAY + DAY), Raids.Week(SUNDAY) + 1, "the next Monday is a new week")
 	expectEq(Raids.Find(1, SUNDAY + DAY - 1).WeekEndsAt, SUNDAY + DAY, "the week ends at Sunday midnight")
 	local e = Raids.Find(1, T)
 	expectEq(e.Stage, 3, "stage")
-	expectEq(e.Boss, "CourtJester", "boss")
+	expectEq(e.Boss, "HexEmperor", "boss")
 	expectEq(Raids.Find(2, T), nil, "bad index")
 	expectEq(Raids.Find(1, -1), nil, "bad time")
-	expectEq(Raids.KeyEnd(`A{T // DAY}_1`), SUNDAY + DAY, "attempt key ends with its day")
 	expectEq(Raids.KeyEnd(`R{Raids.Week(T)}`), SUNDAY + DAY, "week key ends with its week")
-	for _, bad in { "A20000_0", "A20000_3", "A_1", "R", "Rx", "R99999999999", "A99999999999_1", "H5", "" } do
+	for _, bad in { "A20000_1", "R", "Rx", "R99999999999", "H5", "" } do
 		expectEq(Raids.KeyEnd(bad), nil, "bad key " .. bad)
 	end
 end)
 
-test("attempts: two a UTC day, spent one at a time, refreshed by the next day", function()
-	local p = fresh()
-	expectEq(Raids.AttemptsLeft(p, T), 2, "two to start")
-	expect(Raids.Spend(p, T), "first")
-	expectEq(Raids.AttemptsLeft(p, T), 1, "one left")
-	expect(Raids.Spend(p, T + 100), "second")
-	expect(not Raids.Spend(p, T + 200), "third refused")
-	expectEq(Raids.AttemptsLeft(p, T + 200), 0, "none left")
-	expectEq(Raids.AttemptsLeft(p, T + DAY), 2, "tomorrow is fresh")
-	expect(Raids.Spend(p, T + DAY), "tomorrow works")
-	local bad = fresh()
-	bad.Challenges = nil
-	expect(not Raids.Spend(bad, T), "a corrupt profile is refused, not thrown")
-	expect(not Raids.Spend(p, 0 / 0), "bad time")
-	expect(
-		Raids.Locked(ProfileSchema.Default(), 1) and not Raids.Locked(fresh(), 1),
-		"stage 3 needs stages 1-2 cleared"
-	)
+test("locked: stage 3 needs stages 1-2 cleared", function()
+	expect(Raids.Locked(ProfileSchema.Default(), 1) and not Raids.Locked(fresh(), 1), "locked, then open")
 end)
+
+local NEVER = {
+	NextNumber = function()
+		return 1
+	end,
+} -- no die ever drops
+local ALWAYS = {
+	NextNumber = function()
+		return 0
+	end,
+}
+
+test(
+	"raid dice: each drops by its own chance, only from the raid, and the Heart pays Ruinshrine's second evolution",
+	function()
+		local Balance = require(game:GetService("ServerScriptService").Server.Config.Balance)
+		local EvoMats = require(game:GetService("ServerScriptService").Server.Config.EvoMats)
+		local p = fresh()
+		local ok, paid = Raids.Claim(p, 1, Raids.Week(T), T, ALWAYS)
+		expect(ok, "claimed")
+		for _, id in Balance.RaidDice do
+			expectEq(paid.Dice[id], 1, id .. " dropped")
+			expect(p.Dice[id] ~= nil, id .. " owned")
+		end
+		expectEq(p.Items.EmperorHeart, 3, "three Hearts on the first clear")
+		local ok2, none = Raids.Claim(p, 1, Raids.Week(T), T, NEVER)
+		expect(ok2 and none.Dice == nil, "a bad roll drops no die")
+		expectEq(p.Items.EmperorHeart, 4, "one Heart on a repeat")
+		local has = {}
+		for stage = 1, 2 do
+			for _, line in EvoMats.Cost("S02", "Secret", stage) :: any do
+				has[stage .. line.Id] = line.Amount
+			end
+		end
+		expect(has["1RelicS02"] and not has["1EmperorHeart"], "evolution 1 keeps the relic")
+		expect(has["2EmperorHeart"] == 12 and not has["2RelicS02"], "evolution 2 needs the raid")
+	end
+)
 
 test("claim: the week's first clear pays big, later clears the small pay, a new week pays big again", function()
 	local p = fresh()
 	local week = Raids.Week(T)
 	local gems0 = p.Gems
-	local ok, paid, first = Raids.Claim(p, 1, week, T)
+	local ok, paid, first = Raids.Claim(p, 1, week, T, NEVER)
 	expect(ok and first == true and Rewards.Valid(paid), "first clear")
 	expectEq(p.Gems - gems0, Config.List[1].First.Gems, "big gems")
 	expect(p.Challenges[`R{week}`] == true, "week flagged")
 	local gems = p.Gems
-	local ok2, paid2, first2 = Raids.Claim(p, 1, week, T + 60)
+	local ok2, paid2, first2 = Raids.Claim(p, 1, week, T + 60, NEVER)
 	expect(ok2 and first2 == false, "later clear pays")
 	expectEq(p.Gems - gems, Config.List[1].Repeat.Gems, "small gems")
 	expectEq(paid2.TraitCrystals, Config.List[1].Repeat.TraitCrystals, "small crystals")
-	local ok3, _, first3 = Raids.Claim(p, 1, week + 1, T + 7 * DAY)
+	local ok3, _, first3 = Raids.Claim(p, 1, week + 1, T + 7 * DAY, NEVER)
 	expect(ok3 and first3 == true, "next week is a first clear again")
-	expectEq(select(2, Raids.Claim(p, 1, week, T + 8 * DAY)), "Expired", "an old week cannot be claimed")
+	expectEq(select(2, Raids.Claim(p, 1, week, T + 8 * DAY, NEVER)), "Expired", "an old week cannot be claimed")
 	expect(
-		Raids.Claim(p, 1, week + 1, SUNDAY + 7 * DAY + 600),
+		Raids.Claim(p, 1, week + 1, SUNDAY + 7 * DAY + 600, NEVER),
 		"a run that began in the week may end a little after it"
 	)
-	expectEq(select(2, Raids.Claim(p, 2, week, T)), "BadKey", "bad index")
-	expectEq(select(2, Raids.Claim(p, 1, -1, T)), "BadKey", "bad week")
-	expectEq(select(2, Raids.Claim(p, 1, 1.5, T)), "BadKey", "fractional week")
+	expectEq(select(2, Raids.Claim(p, 2, week, T, NEVER)), "BadKey", "bad index")
+	expectEq(select(2, Raids.Claim(p, 1, -1, T, NEVER)), "BadKey", "bad week")
+	expectEq(select(2, Raids.Claim(p, 1, 1.5, T, NEVER)), "BadKey", "fractional week")
 	local bad = fresh()
 	bad.Challenges = nil
-	expectEq(select(2, Raids.Claim(bad, 1, week, T)), "BadKey", "a corrupt profile is refused")
+	expectEq(select(2, Raids.Claim(bad, 1, week, T, NEVER)), "BadKey", "a corrupt profile is refused")
 	expectEq(select(2, Challenges.Claim(p, `R{week}`, T)), "BadKey", "the challenge claimer never pays a raid key")
-	expectEq(select(2, Challenges.Claim(p, `A{T // DAY}_1`, T)), "BadKey", "nor an attempt key")
 end)
 
 test("view: Meta.Raid carries only config-derived display data", function()
 	local p = fresh()
 	local v = Raids.View(p, T, 1)
-	expect(not v.Locked and v.Attempts == 2 and v.MaxAttempts == 2 and not v.FirstDone, "fresh")
-	expect(v.Rewards[1] ~= nil and v.Portrait == "CrimsonKnight" and v.BossName == "Crimson Knight", "rewards and boss")
-	Raids.Spend(p, T)
-	Raids.Claim(p, 1, Raids.Week(T), T)
+	expect(not v.Locked and not v.FirstDone and v.WeekEndsAt == SUNDAY + DAY, "fresh")
+	expect(v.Rewards[1] ~= nil and v.Portrait == "HexEmperor" and v.BossName == "Hex Emperor", "rewards and boss")
+	Raids.Claim(p, 1, Raids.Week(T), T, NEVER)
 	local v2 = Raids.View(p, T, 1)
-	expect(v2.Attempts == 1 and v2.FirstDone, "one spent, first clear taken")
+	expect(not v2.Locked and v2.FirstDone, "first clear taken, still open")
 	expect(#v2.Rewards < #v.Rewards or v2.Rewards[1].Amount ~= v.Rewards[1].Amount, "shows the repeat pay next")
 	expect(Raids.View(ProfileSchema.Default(), T, 1).Locked, "locked below stage 3")
 	expectEq(Raids.View(p, T, 9), nil, "bad index")
@@ -131,40 +152,38 @@ test("remote shape: StartRaid(index) only", function()
 	expect(Balance.Remotes.StartRaid.rate > 0 and Balance.Remotes.StartRaid.burst > 0, "has a bucket")
 end)
 
-test("profile: attempt and week keys share profile.Challenges, bad and old ones are pruned, no version bump", function()
-	local now = os.time()
-	local good, goodWeek = `A{now // DAY}_1`, `R{Raids.Week(now)}`
-	local old = `A{now // DAY - 10}_1`
-	local p = ProfileSchema.Default()
-	local version = ProfileSchema.Migrate(ProfileSchema.Default()).Version
-	p.Challenges = {
-		[good] = true,
-		[goodWeek] = true,
-		[old] = true,
-		[`R{Raids.Week(now) - 5}`] = true,
-		["A5_9"] = true,
-		["R"] = true,
-		[`A{now // DAY}_2`] = "yes",
-	}
-	local loaded = ProfileSchema.Migrate(p)
-	local c = loaded.Challenges
-	expect(c[good] == true and c[goodWeek] == true, "current keys survive")
-	expect(c[old] == nil and c[`R{Raids.Week(now) - 5}`] == nil, "old keys are pruned")
-	expect(
-		c["A5_9"] == nil and c["R"] == nil and c[`A{now // DAY}_2`] == nil,
-		"malformed keys and non-booleans are dropped"
-	)
-	expectEq(loaded.Version, version, "no version bump")
-	local many = {}
-	for d = 0, 300 do
-		many[`A{now // DAY + d}_1`] = true
+test(
+	"profile: the week key lives in profile.Challenges, bad and old ones and the removed daily keys are pruned, no version bump",
+	function()
+		local now = os.time()
+		local goodWeek = `R{Raids.Week(now)}`
+		local daily = `A{now // DAY}_1` -- a daily try, from before the limit was removed
+		local p = ProfileSchema.Default()
+		local version = ProfileSchema.Migrate(ProfileSchema.Default()).Version
+		p.Challenges = {
+			[goodWeek] = true,
+			[daily] = true,
+			[`R{Raids.Week(now) - 5}`] = true,
+			["R"] = true,
+			[`R{Raids.Week(now) + 1}`] = "yes",
+		}
+		local loaded = ProfileSchema.Migrate(p)
+		local c = loaded.Challenges
+		expect(c[goodWeek] == true, "the current key survives")
+		expect(c[daily] == nil and c[`R{Raids.Week(now) - 5}`] == nil, "old keys are pruned")
+		expect(c["R"] == nil and c[`R{Raids.Week(now) + 1}`] == nil, "malformed keys and non-booleans are dropped")
+		expectEq(loaded.Version, version, "no version bump")
+		local many = {}
+		for d = 0, 300 do
+			many[`R{Raids.Week(now) + d}`] = true
+		end
+		local n = 0
+		for _ in Challenges.Clean(many, now) do
+			n += 1
+		end
+		expect(n <= 240, "the key count stays bounded")
 	end
-	local n = 0
-	for _ in Challenges.Clean(many, now) do
-		n += 1
-	end
-	expect(n <= 240, "the key count stays bounded")
-end)
+)
 
 -- Two-seat Co-op states on the raid stage.
 local function raidState()

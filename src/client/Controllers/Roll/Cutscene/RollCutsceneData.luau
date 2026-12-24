@@ -93,7 +93,6 @@ Data.Camera = {
 	fovScene = 55,
 	fovPush = 34, -- face half-width at d 10.5 and aspect 2.78 = 4.25 < flat face 4.46 (4.05 x MESH_SCALE)
 	pushEnd = 10.5, -- die corners reach 7.96 x MESH_SCALE = 8.76; 1.7 studs of clearance
-	faceLockU = 0.7,
 	orbitYaw = 18,
 	drift = 0.9, -- studs of one-way sideways camera creep during the climb
 	poses = {

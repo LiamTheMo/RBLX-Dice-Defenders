@@ -44,6 +44,7 @@ function WaveTrackLogic.window(wave: number?, plan: any?)
 		table.insert(items, {
 			Wave = w,
 			Boss = boss,
+			Brute = not boss and WaveTrackLogic.isBrute(w),
 			Current = w == cur,
 			Past = w < cur,
 			Variant = if boss then variant else nil,

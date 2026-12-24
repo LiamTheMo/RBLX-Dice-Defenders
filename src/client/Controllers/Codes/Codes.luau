@@ -4,7 +4,6 @@
 -- codes or rewards: the server checks everything, and the Gold reward arrives through the usual Meta push.
 
 local ContextActionService = game:GetService("ContextActionService")
-local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -227,20 +226,7 @@ function Codes.new(parent, deps)
 		)
 	end
 
-	table.insert(
-		conns,
-		NetClient.State:Connect(function(snap)
-			if shell:IsOpen() and snap.Phase ~= "Lobby" and snap.Phase ~= "Ended" then
-				shell:Close() -- a match started
-			end
-		end)
-	)
-	table.insert(
-		conns,
-		GuiService.MenuOpened:Connect(function()
-			shell:Close()
-		end)
-	)
+	shell:AutoClose(conns)
 	shell:OnClose(function()
 		ContextActionService:UnbindAction(ACTION)
 		hud:SetBagMode(false)

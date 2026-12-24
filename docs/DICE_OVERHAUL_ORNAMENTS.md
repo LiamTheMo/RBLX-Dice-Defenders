@@ -1,6 +1,6 @@
 # Ornament support in the tier build (T1)
 
-Tooling of the dice overhaul (`docs/DICE_OVERHAUL_PLAN.md`, state in `docs/DICE_OVERHAUL_STATE.md`). Scripts live in `Assets/Models/Dice/_overhaul_v3/scripts/`; the originals in `_base_v2/` are never edited.
+Tooling of the dice overhaul (`docs/_archive/DICE_OVERHAUL_PLAN.md`, state in `docs/_archive/DICE_OVERHAUL_STATE.md`). Scripts live in `Assets/Models/Dice/_overhaul_v3/scripts/`; the originals in `_base_v2/` are never edited.
 
 | File | Job |
 |---|---|

@@ -1,4 +1,4 @@
--- The BagAction rule (docs/_archive/MVP.md "Remotes"): sell, use, lock and unlock Items (shards included); equip and
+-- The BagAction rule (docs/GDD.md): sell, use, lock and unlock Items (shards included); equip and
 -- unequip Cosmetics and Weapons. Pure, no yields. Each action validates fully, then makes ONE change (Sell and Use:
 -- one Rewards.Apply bundle), so a rejection leaves the profile untouched. Prices and Use bundles come
 -- from Config/Inventory: the client sends only an action, an id and a quantity.
@@ -9,6 +9,8 @@ local Rewards = require(script.Parent.Rewards)
 local Validate = require(script.Parent.Validate)
 
 local Bag = {}
+
+Bag.Now = os.time -- the clock a potion adds to; tests swap it
 
 Bag.MAX_QTY = 1_000_000 -- per request; the client's stepper mirrors it (BagLogic.MAX_QTY)
 
@@ -63,12 +65,12 @@ local function sell(profile, id: string, qty: number): (boolean, string?)
 	return Rewards.Apply(profile, { Gold = gold, [kind] = { [id] = -qty } })
 end
 
--- Use bundles are counters only (Rules/Catalog labels Gold, Gems and Xp), each scaled by qty.
+-- Use bundles are counters only (Rules/Catalog labels Gold, Gems and Xp), each scaled by qty. A potion adds its time to what is left.
 local function use(profile, id: string, qty: number): (boolean, string?)
 	local kind, entry = stack(id)
 	if kind == nil then
 		return false, "UnknownItem"
-	elseif kind ~= "Items" or entry.Use == nil then
+	elseif kind ~= "Items" or (entry.Use == nil and entry.Potion == nil) then
 		return false, "NotUsable"
 	end
 	local refused = spendable(profile, kind, id, qty)
@@ -76,13 +78,18 @@ local function use(profile, id: string, qty: number): (boolean, string?)
 		return false, refused
 	end
 	local bundle = { Items = { [id] = -qty } }
-	for key, amount in entry.Use do
+	for key, amount in entry.Use or {} do
 		if amount * qty > Economy.MAX then
 			return false, "Overflow"
 		end
 		bundle[key] = amount * qty
 	end
-	return Rewards.Apply(profile, bundle)
+	local ok, code = Rewards.Apply(profile, bundle)
+	local potion = entry.Potion
+	if ok and potion then
+		profile[potion.Until] = math.max(profile[potion.Until], Bag.Now()) + potion.Seconds * qty
+	end
+	return ok, code
 end
 
 -- Tablet (action; the shard item): `id` is an owned die; `qty` shards of that die's rarity each become one spare copy of it.

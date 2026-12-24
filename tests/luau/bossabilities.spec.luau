@@ -708,15 +708,13 @@ test("a dead boss simply stops; non-boss enemies have no ability state", functio
 	end
 end)
 
-test("client: a missing clip module is skipped; the blend weight ramps in, holds, ramps out and ends", function()
+test("client: after a dash the model covers the ground in 0.35 s, then stands where the server says", function()
 	local Player = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.BossAbilityPlayer)
-	expect(Player.Data("MissingBossClip") == nil, "unknown variant: no animation")
-	expect(Player.Sample(nil, 1.8, 0.5) == nil, "no data, no override")
-	expect(Player.Weight(1.8, -0.1) == nil, "before the start")
-	expect(math.abs(Player.Weight(1.8, Player.BlendIn / 2) - 0.5) < 1e-9, "half blended in")
-	expectEq(Player.Weight(1.8, 1.0), 1, "full while playing")
-	expect(math.abs(Player.Weight(1.8, 1.8 + Player.BlendOut / 2) - 0.5) < 1e-9, "half blended out")
-	expect(Player.Weight(1.8, 1.8 + Player.BlendOut + 0.01) == nil, "finished")
+	local e = { ability = { slide = { From = 10, Distance = 18, at = 5 } } }
+	expectEq(Player.Root(e, 5, 18), 10, "still at the start")
+	expect(math.abs(Player.Root(e, 5.175, 18) - 16) < 1e-6, "eased out half way")
+	expectEq(Player.Root(e, 6, 19), 19, "server position after the slide")
+	expectEq(Player.Root({}, 5, 18), 18, "no ability")
 end)
 
 test("Legacy World 2 kits: Glacial Armor shield, Whiteout Dive jump, Whiteout Pillars marks and breaking", function()
@@ -765,33 +763,5 @@ test("Legacy World 2 kits: Glacial Armor shield, Whiteout Dive jump, Whiteout Pi
 	expectEq(#pil.pillars, 0, "tenth hit breaks it")
 	for cell = 1, 4 do
 		expect(pil.board[cell].pillar == nil, "dice released")
-	end
-end)
-
-test("World 2 baked ability clips: 55 frames, 385 numbers per joint, root_pitch for the Dragon only, no NaN", function()
-	local folder = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.BossAbilityData
-	local expected = { AvalancheKing = 20, BlizzardShaman = 17, IceDragon = 20 }
-	for variant, count in expected do
-		local data = require(folder[variant])
-		expectEq(data.Frames, 55, variant .. " frames")
-		local joints = 0
-		for name, track in data.Joints do
-			joints += 1
-			expectEq(#track, 385, variant .. " " .. name)
-			for _, v in track do
-				expect(v == v and math.abs(v) < 1e4, variant .. " " .. name .. " finite")
-			end
-		end
-		expect(joints >= count - 1 and joints <= count, variant .. " joint count " .. joints)
-		for _, key in { "root_dy", "root_forward", "root_pitch" } do
-			local track = data[key]
-			expect((track ~= nil) == (variant == "IceDragon"), variant .. " " .. key .. " presence")
-			if track then
-				expectEq(#track, 55, key)
-				for _, v in track do
-					expect(v == v, key .. " finite")
-				end
-			end
-		end
 	end
 end)

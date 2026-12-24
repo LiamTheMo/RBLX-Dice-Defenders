@@ -300,7 +300,7 @@ function SecretVoid.new(parent, L, S, id, shellTemplate, rich, count)
 				dieSize = anchor.Size.X,
 				anchor = anchor,
 				follow = function()
-					return if anchor.Parent then CFrame.new(anchor.Position) else nil
+					return if anchor.Parent then CFrame.new(anchor.Position) * C.Rotation else nil -- props face the camera
 				end,
 				parent = folder,
 				dieKey = "SecretRoll",

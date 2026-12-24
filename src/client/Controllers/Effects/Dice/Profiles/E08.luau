@@ -1,154 +1,177 @@
 --!strict
-local G = require(script.Parent.Parent.W1EpicRareFx)
-local F = require(script.Parent.Parent.EpicMoveFx)
-local TIP = { 0, 2.12, 0 }
-local FOOT = { 0, -1.9, 0 }
+-- E08 Dissonance: gold notes over a curved keyboard, organ pipes, keyboard ring, clef, violet staff, striking ghost keys and the ghost organ
+-- (props: tools/dice_props/E08.py, mockup: Assets/Models/Dice/_overhaul_v3/W3/E08_Dissonance/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
--- Note1Mini's stationary note, short rotating wave and rising flecks in the model's ivory and lavender.
-local GOLD = { "#FFF2CD", "#D9C7A0", "#8C6447" }
-local GHOST = { "#F0E3FF", "#B69ACD", "#605276" }
-local sting = { ramp = GOLD, glint = GOLD[1], ring = "RingThin", mote = "RecitalNote" }
-
-local function chime(id: string, at: number, size: number)
-	return G.ring(id, "RingThin", "low", at, 535, size, GOLD, { att_offset = FOOT })
+-- Falling note of the ultimate.
+local function drop(x: number, at: number, s: number)
+	return keys(
+		{
+			{ at, { x = x, y = 8, roll = x * 0.2, s = s } },
+			{ at + 0.35, { y = 1.9, roll = 0 }, "in" },
+			{ 1, { y = 1.5, roll = -x * 0.1 } },
+		},
+		0.08,
+		0.7
+	)
 end
 
-local function notes(id: string, count: number, speed: number)
-	return G.burst(id, "RecitalNote", "full", 0, 0.78, count, speed, 0.94, GOLD, {
-		att_offset = TIP,
-		emit_dir = "Top",
-		spread = 62,
-		rot = { -12, 12 },
-		rot_speed = { -28, 28 },
-		drag = 1,
-	})
-end
-
-return {
-	schema = 2,
+return PropBuild.die({
 	id = "E08",
 	name = "Dissonance",
-	palette = { hot = GOLD[1], mid = GOLD[2], cool = GHOST[3] },
-	muzzleOffset = TIP,
-	moveBeats = { recital = { 1, 2 }, note = { 3 }, verse = { 4 }, haunt = { 5 }, duet = { 6 }, encore = { 7 }, finale = { 8, 9 } },
+	palette = { cool = "#605276", hot = "#FFF2CD", mid = "#D9C7A0" },
+	muzzleOffset = { 0, 2.12, 0 },
+	moveBeats = {
+		duet = { 6 },
+		encore = { 7 },
+		finale = { 8, 9 },
+		haunt = { 5 },
+		note = { 3 },
+		recital = { 1, 2 },
+		verse = { 4 },
+	},
+	fx = { chip = "Sparkle4", star = "Star8" },
+	ability = { "recital", "recital_hit", "note", "verse", "haunt", "duet", "encore", "finale", "finale_hit" },
 	beats = {
 		idle = {
-			dur_ms = 2000,
-			loop = true,
-			layers = {
-				G.ring("idle_resonance", "RingThin", "low", 0, 2000, 5.2, GOLD, { count = 0, rate = 1, hold = true, att_offset = FOOT }),
-				G.stream(
-					"idle_score",
-					"SPARKS",
-					"RecitalNote",
-					"low",
-					0,
-					2000,
-					2,
-					1.34,
-					0.72,
-					GOLD,
-					{ lifetime = 1.6, hold = true, emit_dir = "Top", spread = 56, att_offset = TIP }
-				),
-				G.stream(
-					"idle_souls",
-					"SPARKS",
-					"SoulWisp",
-					"full",
-					0,
-					2000,
-					2,
-					1.65,
-					1.15,
-					GHOST,
-					{ lifetime = 1.8, hold = true, emit_dir = "Top", spread = 42, att_offset = { -1.9, 0.95, 1.4 } }
-				),
+			{ "keys", "DisKeys", hover({ y = FLOOR + 0.35, s = 1 }, { bob = 0.1 }) },
+			{ "one", "DisNote", hover({ x = 3, y = 1.8, z = 0.6, s = 0.6 }, { bob = 0.3, rock = 0.18, beats = 2 }) },
+			{
+				"two",
+				"DisNote",
+				hover({ x = -3, y = 1.8, z = 0.6, s = 0.6 }, { bob = 0.3, rock = 0.18, beats = 2, phase = 0.5 }),
 			},
+			seconds = 5,
 		},
-		fire = {
-			dur_ms = 330,
-			layers = {
-				G.flash("struck", "RecitalNote", "low", 0, 1.6, GOLD, { att_offset = TIP }),
-				G.plate("vibration", "ArcCircle", "low", 20, 300, 3.2, GHOST, 400, { att_offset = TIP }),
-				G.burst("flecks", "Star4", "full", 0, 0.28, 4, 6, 0.35, GOLD, { att_offset = TIP }),
+		summon = {
+			{ "pipes", "DisPipes", P.rise(-7, FLOOR, 0.95, { z = 1.2 }) },
+			{ "waves", "DisWaves", P.spread(FLOOR, 0.2, 0.95) },
+			seconds = 1,
+		},
+		merge = {
+			{
+				"ring",
+				"DisRing",
+				keys({
+					{ 0, { y = 5, s = 1.3 } },
+					{ 0.45, { y = FLOOR + 0.3, yaw = 1.5, s = 0.95 }, "in" },
+					{ 0.6, { y = FLOOR + 0.7 } },
+					{ 1, { yaw = 2.6 }, "line" },
+				}),
 			},
+			{ "clef", "DisClef", P.pop(3.6, 0.55, { at = 0.42 }) },
+			seconds = 0.9,
 		},
-		flight = F.flight("RecitalNote", "Wisp2", "Star4", GOLD, 0),
-		hit = F.hits("RecitalNote", "RingThin", "SoulWisp", GOLD),
-		ability = {
-			F.beat("recital", 900, {
-				chime("recital_chord", 0, 7),
-				G.burst(
-					"recital_portraits",
-					"UmbraCard",
-					"low",
-					0,
-					0.84,
-					6,
-					9,
-					1.55,
-					GHOST,
-					{ att_offset = TIP, emit_dir = "Top", spread = 84, drag = 2, rot_speed = { -50, 50 } }
-				),
-				notes("recital_notes", 6, 6),
-			}),
-			F.beat("recital_hit", 600, {
-				F.link("recital_voice", GHOST, 0.14, 310),
-				G.glow("recital_ghost", "SoulWisp", "low", 0, 520, 2.9, GHOST, { speed = 2, emit_dir = "Top" }),
-				G.flash("recital_strike", "Star4", "low", 100, 2.2, GOLD),
-			}),
-			F.beat("note", 800, {
-				G.glow("note_gain", "RecitalNote", "low", 0, 800, 1.1, GOLD, { att_offset = TIP, speed = 1.55, emit_dir = "Top" }),
-				G.ring("note_pulse", "RingThin", "full", 0, 390, 3.8, GOLD, { att_offset = TIP }),
-			}),
-			F.beat("verse", 950, {
-				G.glow("verse_soul", "SoulWisp", "low", 0, 920, 2.5, GHOST, { att_offset = TIP, speed = 3, emit_dir = "Top" }),
-				notes("verse_note", 1, 4),
-			}),
-			F.beat("haunt", 2000, {
-				G.plate("haunt_slow", "SoulSpiral", "low", 0, 2000, 15, GHOST, -50),
-				G.burst("haunt_wisps", "SoulWisp", "low", 0, 1.4, 6, 7, 1.8, GHOST, { drag = 1, spread = 90, emit_dir = "Top" }),
-			}),
-			F.beat("duet", 840, {
-				chime("duet_first", 0, 7.4),
-				chime("duet_second", 225, 6.4),
-				notes("duet_notes", 2, 5),
-			}),
-			F.beat("encore", 960, {
-				G.plate("encore_halo", "OrbitDiamonds", "low", 0, 920, 6.6, GOLD, 160, { att_offset = TIP }),
-				G.burst("encore_stars", "Star4", "low", 135, 0.54, 5, 17, 1.12, GOLD, {
-					att_offset = TIP, emit_dir = "Front", spread = 42, drag = 2, rot = { 0, 0 }, rot_speed = { 0, 0 },
-				}),
-				G.flash("encore_flash", "Star8", "low", 120, 3.3, GOLD, { att_offset = TIP }),
-				notes("encore_notes", 6, 9),
-			}),
-			F.beat("finale", 980, {
-				chime("finale_chord", 0, 13),
-				chime("finale_echo", 210, 10),
-				G.burst(
-					"finale_choir",
-					"SoulWisp",
-					"full",
-					50,
-					0.9,
-					6,
-					14,
-					2.6,
-					GHOST,
-					{ att_offset = TIP, emit_dir = "Top", spread = 66 }
-				),
-				notes("finale_notes", 6, 11),
-			}),
-			F.beat("finale_hit", 690, {
-				F.link("finale_thread", GOLD, 0.22, 345),
-				G.flash("finale_curl", "E11_Arc", "full", 90, 4.7, GOLD, {
-					rot = { -30, -30 }, rot_speed = { 255, 255 }, att_offset = { 0, 0.5, 0 },
-				}),
-				G.ring("finale_wave", "Shockwave", "low", 0, 610, 6.3, GOLD, { anchor = "ground" }),
-				G.flash("finale_chorus", "RecitalNote", "low", 75, 3.15, GOLD),
-			}),
+		flight = {
+			{ "note", "DisNote", P.shot(0.6, 0, { yaw = 0.7 }), { ribbon = { 0.5, 0.25 } } },
+			seconds = 0.4,
+			kind = "aim",
 		},
-		merge = G.merge("e08", "E", sting),
-		summon = G.summon("e08", "E", sting),
+		hit = { { "note", "DisNote", P.pop(0.8, 0.6, { z = -0.8 }) }, seconds = 0.4 },
+		recital = {
+			{ "clef", "DisClef", P.pop(3.4, 0.85, { turn = 0.4 }) },
+			{ "waves", "DisWaves", P.spread(FLOOR, 0.2, 1.25) },
+			seconds = 0.9,
+		},
+		recital_hit = {
+			{ "waves", "DisWaves", P.spread(0, 0.1, 0.45, { lean = 0.3 }) },
+			{ "note", "DisNote", P.pop(1, 0.7, { z = -0.8 }) },
+			seconds = 0.6,
+		},
+		note = {
+			{ "note", "DisNote", P.rise(1, 4.2, 0.9, { turn = 0.5 }) },
+			{ "waves", "DisWaves", P.spread(FLOOR, 0.3, 0.8) },
+			seconds = 0.8,
+			fx = "rise",
+		},
+		verse = {
+			{
+				"staff",
+				"DisStaff",
+				keys({
+					{ 0, { y = -1, s = 0.7 } },
+					{ 0.35, { y = 0.4, yaw = 1.6, s = 1.02 }, "back" },
+					{ 1, { y = 0.9, yaw = 4 }, "line" },
+				}),
+			},
+			seconds = 0.95,
+			fx = "rise",
+		},
+		haunt = {
+			{
+				"keys",
+				"DisGhost",
+				keys(
+					{
+						{ 0, { y = 6, s = 0.8 } },
+						{ 0.12, { y = 0 }, "in" },
+						{ 0.2, { y = 1.2 } },
+						{ 0.55, { y = 1 }, "line" },
+						{ 0.62, { y = 0 }, "in" },
+						{ 0.7, { y = 1.2 } },
+						{ 1, { y = 2 }, "line" },
+					},
+					0.04,
+					0.85
+				),
+				GROUND,
+			},
+			{ "waves", "DisWaves", P.spread(0.05, 0.2, 1.2, { at = 0.1 }), GROUND },
+			seconds = 2,
+			at = 0.12,
+		},
+		duet = {
+			{
+				"one",
+				"DisNote",
+				keys({
+					{ 0, { x = 4, y = 1.4, s = 0.7 } },
+					{ 0.5, { x = 1.5, y = 3, s = 0.9 } },
+					{ 1, { x = 1.9, y = 3.6, roll = 0.3 } },
+				}),
+			},
+			{
+				"two",
+				"DisNote",
+				keys({
+					{ 0, { x = -4, y = 1.4, s = 0.7 } },
+					{ 0.5, { x = -1.5, y = 3, s = 0.9 } },
+					{ 1, { x = -1.9, y = 3.6, roll = -0.3 } },
+				}),
+			},
+			{ "ring", "DisRing", P.spread(FLOOR + 0.2, 0.7, 1.05, { turn = 1 }) },
+			seconds = 0.84,
+		},
+		encore = {
+			{ "pipes", "DisPipes", P.rise(-7, FLOOR, 1.05, { z = 1.2 }) },
+			{
+				"staff",
+				"DisStaff",
+				keys({
+					{ 0.15, { y = 0, s = 0.8 } },
+					{ 0.6, { y = 0.6, yaw = 2.5, s = 1.05 } },
+					{ 1, { yaw = 4 }, "line" },
+				}),
+			},
+			seconds = 0.96,
+			fx = "rise",
+		},
+		-- Ultimate: the ghost organ rises behind the die, giant notes crash on every victim.
+		finale = {
+			{ "gate", "DisGate", P.rise(-9, FLOOR, 1.15, { z = 2.6 }) },
+			{ "waves", "DisWaves", P.spread(FLOOR, 0.3, 1.8, { at = 0.3 }) },
+			seconds = 0.98,
+			at = 0.4,
+		},
+		finale_hit = {
+			{ "a", "DisNote", drop(0, 0, 1.3), GROUND },
+			{ "b", "DisNote", drop(1.9, 0.15, 0.8), GROUND },
+			{ "waves", "DisWaves", P.spread(0.05, 0.15, 0.85, { at = 0.32 }), GROUND },
+			seconds = 0.69,
+			at = 0.35,
+		},
 	},
-}
+})

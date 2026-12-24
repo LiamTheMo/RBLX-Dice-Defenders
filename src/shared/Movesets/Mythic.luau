@@ -303,12 +303,152 @@ return {
 				every = 6,
 				effects = { { fx = "Dmg", shape = "Zone", mul = 2, radius = 10 } },
 			},
-			{ id = "wildbloom", pip = 7, evo = 2, on = "Cd", every = 12, effects = { { fx = "Dmg", shape = "All", mul = 3 } } },
+			{
+				id = "wildbloom",
+				pip = 7,
+				evo = 2,
+				on = "Cd",
+				every = 12,
+				effects = { { fx = "Dmg", shape = "All", mul = 3 } },
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5 },
 			moves = {
 				{ id = "harvest", on = "Nth", every = 12, effects = { { fx = "Dmg", shape = "All", mul = 2.5 } } },
+			},
+		},
+	},
+	-- M07 Nullblade (raid drop, Cursed School): the boss killer. A spear that cancels casts, a lone hunter's bonus, a pact with S05.
+	M07 = {
+		moves = {
+			{ id = "edge", pip = 1, on = "Passive", vs = { Boss = 0.4 } },
+			{
+				id = "nullify",
+				txt = "Boss spawns: seal it {fx1.secs:secs}, +{fx2.amount:pct} damage taken for {fx2.secs:secs}",
+				pip = 3,
+				on = "Spawn",
+				kinds = { Boss = true },
+				effects = { { fx = "Seal", secs = 8 }, { fx = "Weak", amount = 0.4, secs = 12 } },
+			},
+			{ id = "chain", pip = 3, on = "Nth", every = 4, effects = { { fx = "Dmg", shape = "Strong", mul = 3 } } },
+			{ id = "restriction", pip = 5, on = "Passive", dmg = 0.5, spd = 0.3, when = { Alone = true } },
+			{ id = "pact", pip = 5, on = "Passive", dmg = 0.8, spd = 0.4, when = { With = "S05" } },
+			{
+				id = "soulcut",
+				pip = 7,
+				evo = 1,
+				on = "Hit",
+				effects = { { fx = "PctCur", shape = "Target", pct = 0.02, bossMul = 0.5 } },
+			},
+			{
+				id = "threepart",
+				pip = 7,
+				evo = 2,
+				on = "Nth",
+				every = 3,
+				effects = { { fx = "Dmg", shape = "Strong", mul = 2.5 } },
+			},
+			{
+				id = "reaper",
+				pip = 7,
+				evo = 2,
+				on = "Kill",
+				effects = { { fx = "Haste", who = "Self", add = 0.12, secs = 4, stacks = 4 } },
+			},
+		},
+		capstone = {
+			scale = { dmg = 1.5, dur = 1.25 },
+			moves = {
+				{
+					id = "behead",
+					on = "Nth",
+					every = 4,
+					effects = { { fx = "Exec", to = "target", pct = 0.2, bossPct = 0.015 } },
+				},
+				{
+					id = "heavenfall",
+					txt = "Tap ({cooldown:secs} cd): toughest takes {fx1.mul:pct}, foes under {fx2.pct:pct} health fall",
+					on = "Tap",
+					cooldown = 40,
+					auto = { enemies = 5, boss = true },
+					effects = {
+						{ fx = "Dmg", shape = "Strong", mul = 14 },
+						{ fx = "Exec", pct = 0.12, bossPct = 0.04 },
+					},
+				},
+			},
+		},
+	},
+
+	-- M08 Maelstrom (roll and banner, Cursed School): every kill on the lane is a stored spirit; the spiral spends them all at once.
+	M08 = {
+		meters = { spirits = { max = 20 } },
+		moves = {
+			{ id = "absorb", pip = 1, on = "KillA", effects = { { fx = "Charge", key = "spirits", add = 1 } } },
+			{
+				id = "flow",
+				pip = 1,
+				on = "Hit",
+				effects = { { fx = "Dmg", shape = "Target", mul = 0, perKey = "spirits", perMul = 0.02 } },
+			},
+			{
+				id = "swarm",
+				pip = 3,
+				on = "Nth",
+				every = 5,
+				effects = { { fx = "Dmg", shape = "Rand", count = 4, mul = 0.6 } },
+			},
+			{
+				id = "tide",
+				pip = 3,
+				on = "Cd",
+				every = 8,
+				effects = {
+					{ fx = "Gather", shape = "All", frac = 0.3, maxShift = 10 },
+					{ fx = "Slow", to = "all", amount = 0.3, secs = 3 },
+				},
+			},
+			{
+				id = "possess",
+				txt = "Boss spawns: seal it {fx1.secs:secs}, +{fx2.amount:pct} damage taken for {fx2.secs:secs}",
+				pip = 5,
+				on = "Spawn",
+				kinds = { Boss = true },
+				effects = { { fx = "Seal", secs = 4 }, { fx = "Weak", amount = 0.2, secs = 8 } },
+			},
+			{ id = "vessel", pip = 5, on = "Passive", dmg = 0.15, spd = 0.1 },
+			{
+				id = "legion",
+				pip = 7,
+				evo = 1,
+				on = "Nth",
+				every = 2,
+				effects = { { fx = "Dmg", shape = "Rand", count = 2, mul = 0.6 } },
+			},
+			{
+				id = "eye",
+				pip = 7,
+				evo = 2,
+				on = "Cd",
+				every = 6,
+				effects = { { fx = "Zone", at = "Front", radius = 12, secs = 5, dps = 1, slow = 0.4 } },
+			},
+		},
+		capstone = {
+			scale = { dmg = 1.5, dur = 1.25 },
+			moves = {
+				{
+					id = "spiral",
+					txt = "Tap ({cooldown:secs} cd): all take {fx1.mul:pct} +{fx1.perMul:pct} per spirit, lose {fx2.pct:pct} max health",
+					on = "Tap",
+					cooldown = 45,
+					auto = { enemies = 6, boss = true },
+					effects = {
+						{ fx = "Dmg", shape = "All", mul = 2, perKey = "spirits", perMul = 0.15, spend = "spirits" },
+						{ fx = "PctMax", shape = "All", pct = 0.03, bossMul = 0.3 },
+					},
+				},
 			},
 		},
 	},

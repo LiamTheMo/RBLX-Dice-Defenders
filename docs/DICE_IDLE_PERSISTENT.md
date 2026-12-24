@@ -68,7 +68,7 @@ the survivor's idle. If a pip-dependent idle is added, put the tier in the `sig`
 
 ## Flare and light pool (O-032)
 
-Engine prerequisites of `docs/DICE_IDENTITY_VFX.md`. Specs: `idleflare.spec`, `rolecaps.spec`.
+Engine prerequisites of `docs/_archive/DICE_IDENTITY_VFX.md`. Specs: `idleflare.spec`, `rolecaps.spec`.
 
 ### Role caps per beat (`DiceVfxLogic.ROLE_CAPS`, `roleCap(id, ultimate)`, `roleCount(beat)`)
 

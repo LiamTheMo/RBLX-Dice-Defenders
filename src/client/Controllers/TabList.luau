@@ -1,6 +1,7 @@
 -- Tab player list: slides in from the right edge between the settings and Quests buttons. One row per player (rank
--- emblem, name, gems), scrollable. Lobby players list everyone in the server (players in a match read "In match"), players
--- in a match list that match (server attribute InMatch). Display only; the server sets the Rank / Gems / InMatch attributes.
+-- emblem, name, gems), scrollable. Everyone in the server is listed, from the lobby and from a match alike: where they are
+-- (Lobby or the map) under the name, then gems (lobby) or damage and wave (match). Display only; the server sets the attributes
+-- Rank, Gems, InMatch, MatchWorld, MatchWaves, MatchWave and MatchDamage.
 
 local Chrome = require(script.Parent.Bag.Chrome)
 local Players = game:GetService("Players")
@@ -15,6 +16,7 @@ local Sprites = require(script.Parent.Sprites)
 local UiKit = require(script.Parent.UiKit)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local NumberFormat = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("NumberFormat"))
+local Worlds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Worlds"))
 
 local make = UiKit.make
 local DESIGN = Vector2.new(1672, 941)
@@ -33,6 +35,7 @@ local EDGE_X, LIST_X = -4, -(PANEL_W + MARGIN + 2) -- the chevron's x from the r
 local open = false
 local dirty = false
 local watched = {}
+local myWave: number? = nil -- the wave the list last showed for you
 local damage: { [number]: number } = {} -- UserId -> total damage this match (State.Scores)
 local connections = {}
 
@@ -62,13 +65,7 @@ local function rebuild(animate: boolean?)
 			child:Destroy()
 		end
 	end
-	local mine = Players.LocalPlayer:GetAttribute("InMatch") == true
-	local rows = {}
-	for _, player in Players:GetPlayers() do
-		if not mine or player:GetAttribute("InMatch") == true then -- the lobby sees everyone; a match sees only itself
-			table.insert(rows, player)
-		end
-	end
+	local rows = Players:GetPlayers()
 	table.sort(rows, function(a, b)
 		return a.DisplayName:lower() < b.DisplayName:lower()
 	end)
@@ -109,16 +106,30 @@ local function rebuild(animate: boolean?)
 			Position = UDim2.new(0, 12, 0.5, 0),
 			Size = UDim2.fromOffset(34, 40),
 		}, frame)
+		local inMatch = player:GetAttribute("InMatch") == true
 		text(frame, {
 			Text = player.DisplayName,
+			AutoLocalize = false, -- a name is never translated
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			Position = UDim2.fromOffset(54, 0),
-			Size = UDim2.new(1, -54 - 110, 1, 0),
+			Position = UDim2.fromOffset(54, 4),
+			Size = UDim2.new(1, -54 - 120, 0.55, 0),
 		})
-		if mine then -- in a match the list shows each player's total damage and current wave instead of gems
+		local map = Worlds.PlaceName(player:GetAttribute("MatchWorld") or 1)
+		text(frame, {
+			Name = "Location",
+			Text = if inMatch and map then map else "Lobby",
+			TextSize = 14,
+			TextColor3 = Color3.fromRGB(190, 196, 220),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Position = UDim2.new(0, 54, 0.52, 0),
+			Size = UDim2.new(1, -54 - 120, 0.4, 0),
+		})
+		if inMatch then -- total damage and current wave instead of gems
 			local snap = NetClient.Last
 			local wave = player:GetAttribute("MatchWave")
+			local waves = player:GetAttribute("MatchWaves") -- nil = no last wave (Infinite)
 			if player == Players.LocalPlayer and snap and snap.Wave then
 				wave = snap.Wave -- your own wave is live, not a second old
 			end
@@ -130,20 +141,12 @@ local function rebuild(animate: boolean?)
 				Size = UDim2.new(0, 104, 0.55, 0),
 			})
 			text(frame, {
-				Text = `Wave {wave or 0}`,
+				Text = `Wave {wave or 0}{if waves then `/{waves}` else ""}`,
 				TextSize = 16,
 				TextColor3 = Color3.fromRGB(190, 220, 255),
 				TextXAlignment = Enum.TextXAlignment.Right,
 				Position = UDim2.new(1, -118, 0.52, 0),
 				Size = UDim2.new(0, 104, 0.4, 0),
-			})
-		elseif player:GetAttribute("InMatch") == true then -- seen from the lobby
-			text(frame, {
-				Text = "In match",
-				TextColor3 = Color3.fromRGB(255, 190, 90),
-				TextXAlignment = Enum.TextXAlignment.Right,
-				Position = UDim2.new(1, -118, 0, 0),
-				Size = UDim2.new(0, 104, 1, 0),
 			})
 		else
 			make("ImageLabel", {
@@ -170,7 +173,12 @@ end
 local function markDirty()
 	if open and not dirty then
 		dirty = true
-		task.defer(rebuild)
+		task.delay(0.25, function() -- damage moves with every hit: at most four rebuilds a second
+			dirty = false
+			if open then
+				rebuild()
+			end
+		end)
 	end
 end
 
@@ -239,11 +247,20 @@ function TabList.Start()
 	table.insert(
 		connections,
 		NetClient.State:Connect(function(snap)
-			table.clear(damage)
+			local changed = snap.Wave ~= myWave -- State comes many times a second: rebuild only when a shown number moved
+			myWave = snap.Wave
+			local scores = {}
 			for _, row in snap.Scores or {} do
-				damage[row.UserId] = row.Damage
+				scores[row.UserId] = row.Damage
+				changed = changed or damage[row.UserId] ~= row.Damage
 			end
-			markDirty()
+			for userId in damage do
+				changed = changed or scores[userId] == nil
+			end
+			damage = scores
+			if changed then
+				markDirty()
+			end
 		end)
 	)
 	gui = make("ScreenGui", {

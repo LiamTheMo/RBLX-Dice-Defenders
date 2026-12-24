@@ -3,7 +3,6 @@
 -- the few helpers this module needs in through `env`: { damage, refreshSpeed, updateEnemy, pathLength }.
 -- Guardrails: slows cap at 60% (bosses 50%), bosses never freeze or rewind, one enemy rewinds at most `maxRewinds`
 -- times, and a proc never triggers another proc (chains and pierce only deal damage).
-local Board = require(script.Parent.Board)
 local Dice = require(script.Parent.Parent.Config.Dice)
 
 local Abilities = {}
@@ -42,7 +41,7 @@ function Abilities.Slow(env, state, enemy, fraction: number, duration: number, n
 end
 
 function Abilities.Freeze(env, state, enemy, duration: number, now: number)
-	if enemy.kind == "Boss" then
+	if enemy.kind == "Boss" or enemy.unstoppable then
 		return
 	end
 	enemy.frozen = true
@@ -55,6 +54,9 @@ local PULL_ICON = 1.5 -- seconds the Pull status icon shows after a pull / rewin
 local PULL_IMMUNITY = 3 -- seconds an enemy is safe from another Gravity pull (stops a spawn-portal stun lock)
 
 function Abilities.Rewind(env, state, enemy, fraction: number, now: number)
+	if enemy.unstoppable then -- held for too long already (Balance.HoldLimit)
+		return
+	end
 	local dist = math.max(0, enemy.speed * (now - enemy.spawnAt) - fraction * env.pathLength(state))
 	enemy.spawnAt = now - dist / enemy.speed
 	enemy.dist = dist

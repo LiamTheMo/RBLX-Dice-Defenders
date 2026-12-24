@@ -1,4 +1,4 @@
--- Loot feed: display only. Each shard the server drops after a cleared wave (State.Loot, the run's whole drop log)
+-- Loot feed: display only. Each shard the server drops after a cleared wave (State.Loot: the newest drops; State.LootCount: all of the run)
 -- slides in from the left edge of the screen as a round-ended pill (icon + quantity), stacking under the earlier ones,
 -- then fades out. All state comes from NetClient snapshots; the server rolls the drops.
 
@@ -37,7 +37,7 @@ local TINT = { -- rim colour per shard rarity
 local LootFeed = {}
 
 local gui, scale, list
-local shown = 0 -- entries of State.Loot already put on screen
+local shown = 0 -- drops of this run already put on screen
 local order = 0 -- LayoutOrder of the next pill: newest at the bottom
 local generation = 0 -- bumped on reset so queued pills of an ended run never appear
 local connections = {}
@@ -155,7 +155,8 @@ end
 
 local function onState(snap)
 	local loot = snap.Loot
-	if type(loot) ~= "table" or #loot < shown then -- a new run (or none): start over
+	local count = snap.LootCount or 0
+	if type(loot) ~= "table" or count < shown then -- a new run (or none): start over
 		if shown > 0 then
 			clear()
 		end
@@ -166,17 +167,18 @@ local function onState(snap)
 	end
 	local mine = generation
 	local queued = 0
-	for i = shown + 1, #loot do
+	local seen = math.max(0, shown - (count - #loot)) -- loot is the end of the log: its first entry is drop count - #loot + 1
+	for i = seen + 1, #loot do
 		local entry = loot[i]
 		task.delay(queued * STAGGER, function()
-			if generation == mine then
+			if generation == mine and SettingsLogic.get("lootPopups") then
 				addPill(entry.Id, entry.Count)
 			end
 		end)
 		queued += 1
 	end
-	startDropCutscenes(loot, shown)
-	shown = #loot
+	startDropCutscenes(loot, seen)
+	shown = count
 end
 
 local function rescale()
@@ -218,8 +220,8 @@ function LootFeed.Start()
 	table.insert(connections, gui:GetAttributeChangedSignal("EmulateSize"):Connect(rescale))
 	table.insert(connections, NetClient.State:Connect(onState))
 	local last = NetClient.Last
-	if last and type(last.Loot) == "table" then
-		shown = #last.Loot -- joined mid-run: only drops from now on slide in
+	if last then
+		shown = last.LootCount or 0 -- joined mid-run: only drops from now on slide in
 	end
 end
 

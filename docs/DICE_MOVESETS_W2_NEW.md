@@ -2,7 +2,7 @@
 
 Status: **IMPLEMENTED 2026-12-16** (data in `Shared/Movesets/{Common,Rare,Epic,Legendary,Mythic}.luau`, spec `tests/luau/moveset_w2_new.spec.luau`; deviations and verified assumptions in section 8). The design text below is kept as written; where it differs, section 8 wins. Original note: no `src` edits were made when this was written; every Lua block below was paste-ready for `src/shared/Movesets/<Rarity>.luau` but has NOT been run through `Moveset.Validate()` or any spec. Written under the owner's 2026-12-16 authorisation to invent missing movesets from research of the related anime. Anime names appear only in this design note (internal); every player line and move name is an original homage and says "shards", never "tablets".
 
-Format and vocabulary: [MOVESET_AUTHORING.md](MOVESET_AUTHORING.md) (pip 3 / 5 / 7 tiers, `capstone`, effects) and [MOVESET_FRAMEWORK.md](MOVESET_FRAMEWORK.md) section 13. Sister note (same method, World 1): [DICE_MOVESETS_W1_NEW.md](DICE_MOVESETS_W1_NEW.md). Dice stats: `src/server/Config/Dice.luau`. World draft (numbers were first guesses, rescaled here): [DICE_V3_W2_DemonSlayer.md](DICE_V3_W2_DemonSlayer.md). Icons viewed: `Assets/UI/icons/dice/_v2/<Id>_*.png`. No W2 `BRIEF.md` exists yet (only `_overhaul_v3/W1`), so the beat lists below also propose the attack beats.
+Format and vocabulary: [MOVESET_AUTHORING.md](MOVESET_AUTHORING.md) (pip 3 / 5 / 7 tiers, `capstone`, effects) and [MOVESET_FRAMEWORK.md](MOVESET_FRAMEWORK.md) section 13. Sister note (same method, World 1): [DICE_MOVESETS_W1_NEW.md](DICE_MOVESETS_W1_NEW.md). Dice stats: `src/server/Config/Dice.luau`. World draft (numbers were first guesses, rescaled here): [DICE_V3_W2_DemonSlayer.md](_archive/DICE_V3_W2_DemonSlayer.md). Icons viewed: `Assets/UI/icons/dice/_v2/<Id>_*.png`. No W2 `BRIEF.md` exists yet (only `_overhaul_v3/W1`), so the beat lists below also propose the attack beats.
 
 ---
 
@@ -591,7 +591,7 @@ Beats: attack `L03.windup` (a crescent forms over the die, ring brightens), `L03
 
 Sound ideas (design only): thin ringing blade tone, a glass chime on mark, a low choir swell on eclipse.
 
-### 5.9 M02 Solstice (Mythic, base 20000, rate 1.0, evo 2)
+### 5.9 M02 Solstice (Mythic, base 30000 (was 20000, raised 2026-12-23), rate 1.0, evo 2)
 
 - Read: a golden sun disc with twelve flame rays and a red slash across it (icon). Theme: a twelve-step dance. Three cadences stack on the same attack count (every 3rd attack a four-fold strike, every 12th the full dance), kills quicken it, burn runs under all of it, the Tap is the dawn. Differs from Dreadwing and Revenant (W1) by being a self-contained cycle with no mark or board-wide passive.
 - Role: end-game single die carry with full-lane burn; solid alone, no team dependence.

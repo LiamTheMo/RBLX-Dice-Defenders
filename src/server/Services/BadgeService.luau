@@ -37,10 +37,6 @@ local function award(player: Player, key: string)
 	end)
 end
 
-function BadgeService.Award(player: Player, key: string)
-	award(player, key)
-end
-
 -- A finished Co-op / Solo run (not a Duel): the first run, then every wave badge `waves` reached.
 function BadgeService.Run(player: Player, waves: number)
 	award(player, "FirstRun")

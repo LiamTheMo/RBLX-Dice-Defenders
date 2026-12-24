@@ -7,11 +7,13 @@
 -- Pure logic lives in FxCore (tested headless); mesh ids/sizes come from FxMeshes (generated).
 
 local AssetService = game:GetService("AssetService")
+local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local FxCore = require(script.Parent.FxCore)
 local FxMeshes = require(script.Parent.FxMeshes)
+local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic) :: any
 
 export type Easing = FxCore.Easing
 export type Key = FxCore.Key
@@ -79,7 +81,7 @@ local function isPhone(): boolean
 end
 
 function Fx.Tier(reducedMotion: boolean): Tier
-	return FxCore.tier(reducedMotion, isPhone())
+	return FxCore.tier(reducedMotion, isPhone() or SettingsLogic.get("effectsQuality") ~= "High")
 end
 
 -- layer: "projectile" | "flash" | "trail" | "ring" | "shard" | "support" | "status"
@@ -161,6 +163,11 @@ local function buildTemplate(key: string): MeshPart?
 	part.CastShadow = false
 	part.Locked = true
 	part.Size = FxMeshes[key].Size
+	local texture = FxMeshes[key].Texture
+	if texture then
+		part.TextureID = texture
+		task.spawn(pcall, ContentProvider.PreloadAsync, ContentProvider, { texture }) -- else the first play shows a grey prop
+	end
 	return part
 end
 

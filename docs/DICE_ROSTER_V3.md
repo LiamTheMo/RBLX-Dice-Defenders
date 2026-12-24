@@ -1,4 +1,6 @@
-# Dice roster V3: the single authoritative list (64 dice)
+# Dice roster V3 (design record)
+
+The game now has 72 dice: this list plus M05 Joker, M06 Growth and the raid update of 2026-12-24 (L09 Gavel, L10 Massfall, M07 Nullblade and S05 Soulbound drop only from the raid; L11 Framelock and M08 Maelstrom are rolled; all World 4 themes). Current numbers: [DICE_CATALOG.md](DICE_CATALOG.md).
 
 Status: design and planning only, 2026-12-15. No code, no assets, no Studio. This file is the source of truth for ids, final names, rarities, worlds, temporary art and migration. The four world drafts (`DICE_V3_W1_SoloLeveling.md`, `DICE_V3_W2_DemonSlayer.md`, `DICE_V3_W3_Dandadan.md`, `DICE_V3_W4_JujutsuKaisen.md`) stay untouched: they remain the source for each die's ability rows and numbers, but their die NAMES and PLACEHOLDER IDS are superseded by the table in section 2. The "anime reference" column is internal only and must never reach a player string, asset name or store text.
 
@@ -8,7 +10,7 @@ Revision 2026-12-15 b (owner): Sanguine (Crimson Knight) is now a SECRET too and
 
 Revision 2026-12-16 (owner): **S04 Sanguine is a boss-only secret drop**, not a roll die. Only World 1's **Crimson Knight** boss (the W1B3 slot, rolled ability variant `CourtJester`) can drop it: `Balance.BossDice = { CourtJester = "S04" }`, rate `Balance.BossDieDrop` (0.01% at wave 1, +0.01% per wave, capped at 1%; rolled per seat at boss spawn, paid on the wave clear if the boss was killed; World 1 normal runs only, Hard worlds and stages roll no boss dice). It is excluded from every roll pool, the Shop random-die pools and the Featured banner (`Config/Roll`, `Rules/Shop` read `Balance.BossDice`); the roll pool Secrets are S01-S03; admin can still grant it. The odds are published in `Catalog.Repeat.Drops.BossDice` (Play tab "BOSS DICE" tile). No drop cutscene yet (the die just appears in the loot log).
 
-Counts (checked): 20 Common, 16 Rare, 12 Epic, 8 Legendary, 4 Mythic, 4 Secret = 64. Per world: W1 Rift Dungeon 17 (15 + 2 Secrets: Revenant, Sanguine), W2 Infinite Rooms 15, W3 Spiral Town 16 (15 + Secret), W4 Cursed City 16 (15 + Secret). Names: 56 one-word, 7 two-word (89% one-word, target was 75%). Longest name 11 characters ("Black Spark"), all fit the HUD (limit 12).
+Counts (checked): 20 Common, 16 Rare, 12 Epic, 8 Legendary, 4 Mythic, 4 Secret = 64. Per world: W1 Rift Dungeon 17 (15 + 2 Secrets: Revenant, Sanguine), W2 Infinite Rooms 15, W3 Spiral Town 16 (15 + Secret), W4 Cursed School 16 (15 + Secret). Names: 56 one-word, 7 two-word (89% one-word, target was 75%). Longest name 11 characters ("Black Spark"), all fit the HUD (limit 12).
 
 ## 1. Rulings (reconciliation)
 
@@ -26,7 +28,7 @@ Counts (checked): 20 Common, 16 Rare, 12 Epic, 8 Legendary, 4 Mythic, 4 Secret =
 
 ## 2. The roster
 
-Columns: **Id** new id. **Name** final player-facing name. **W** world (1 Rift Dungeon, 2 Infinite Rooms, 3 Spiral Town, 4 Cursed City). **Doc name** the name in the world draft. **Anime ref** internal only. **Model** = old die whose uploaded model is reused, or `TEMP` (section 4). **Icon** = old die whose icon is reused, or `TEMP` (section 4). **Ability** = old die whose Config/Dice numbers, rule table and VFX profile seed the new die (`idea:` = only the idea carries; `-` = nothing). **Evo** = evolution stages.
+Columns: **Id** new id. **Name** final player-facing name. **W** world (1 Rift Dungeon, 2 Infinite Rooms, 3 Spiral Town, 4 Cursed School). **Doc name** the name in the world draft. **Anime ref** internal only. **Model** = old die whose uploaded model is reused, or `TEMP` (section 4). **Icon** = old die whose icon is reused, or `TEMP` (section 4). **Ability** = old die whose Config/Dice numbers, rule table and VFX profile seed the new die (`idea:` = only the idea carries; `-` = nothing). **Evo** = evolution stages.
 
 ### Common (20)
 
@@ -260,7 +262,7 @@ Order: 1) data and ids, 2) art registries, 3) movesets, 4) VFX, 5) migration and
 Largest: `dice_wiring_events.spec` (718 mentions), `profile_schema.spec` (169), `moveset.spec` (132), `dicevfxprofiles.spec` (102), `moveset2.spec` (86), `dice_wiring.spec` (66), `ascended.spec` (65), `powerup.spec` (63), `dice_effects_framework.spec` (60), `net_guard.spec` (59), `baglogic.spec` (59), `dice_fields.spec` (49), `legendarydice.spec` (43), `traits.spec` (42), `evolution.spec` (40), `moveset_common/rare/epic/legendary/mythic/secret`, `moveset3.spec`, `dice_classes.spec`, `match.spec`, `claims.spec`, `deck.spec`, `eventfields.spec`, `board.spec`, `epicdice.spec`, `mythicsecretdice.spec`, `abilities.spec`, `dropcutscene.spec`, `vfx_budget.spec`, `upgrade.spec`, `mastery.spec`, `rewards.spec`, `commondice.spec`, `roll_rules.spec`, `evolvelogic.spec`, `dice_models.spec` (its `rarities` table lists ids per ModelData module, and `STUBS`), `die_icons.spec` (asserts 43 dice have art and distinct ids: change to 62 dice, 40 with art, TEMP icon dice exempt), `display_parity.spec`, `piptext.spec`, `pipabilities.spec`, `refund.spec` (add legacy-rarity cases), `tests/luau/support/LegacyC06.luau`. New specs: roster counts (20/16/12/8/4/2), unique names, name length at most 12, every id has Display + Config + Movesets + PipAbilities entry, `SecondEvo` list, migration v21 to v22 remap table, refund of retired ids. `src/snapshots/flight_fix12/R07_before_r12b.luau` is a stale snapshot: ignore or delete.
 
 ### Docs
-`docs/DICE_CATALOG.md`, `docs/MOVESET_AUTHORING.md` (rarity file id ranges in section 2, the evo-2 id list), `docs/DICE_NAMES_V2.md` (superseded note), `docs/REVAMP_REFUND.md` (legacy-rarity rule), the icon-prompt markdown (62 dice).
+`docs/DICE_CATALOG.md`, `docs/MOVESET_AUTHORING.md` (rarity file id ranges in section 2, the evo-2 id list), `docs/_archive/DICE_NAMES_V2.md` (superseded note), `docs/REVAMP_REFUND.md` (legacy-rarity rule), the icon-prompt markdown (62 dice).
 
 ### Hot spots found by grepping `\b[CRELMS][0-9]{2}\b` outside tests
 `src/client/Controllers/Effects/DiceWiring.luau` (300), `src/shared/DiceAssets.luau` (151, generated), `NewDice/StylesLegendaries.luau` (135), `Config/DiceClasses.luau` (110), `Sprites.luau` (87), `NewDice/StylesEpics.luau` (75), `Config/Dice.luau` (72), `NewDice/StylesCommons.luau` (63), `NewDice/LegendaryFx.luau` (45), `Effects/Dice/init.luau` (44), `Display.luau` (43), `Rules/Match.luau` (39), `Movesets/Common.luau` (23), `Movesets/Legendary.luau` (22), `RarityStyles.luau` (26), `ProjectileStyles.luau` (21), `LegendaryModelData.luau` (21), `EpicCues.luau` (16), `tools/make_cutscene_sfx.py` (45), `Config/Balance.luau` (BossDice), `Config/Roll.luau` (Featured), `Config/Milestones.luau` (R01 grant), `Rules/Catalog.luau` (boss drop table), `Rules/Formulas.luau` (M01, L11).

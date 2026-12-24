@@ -3,10 +3,12 @@ local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
 
 local Net = require(script.Parent.Parent.Infrastructure.Net)
+local Passes = require(script.Parent.Parent.Config.Passes)
 local Admin = require(script.Parent.Parent.Rules.Admin)
 local Gift = require(script.Parent.Parent.Rules.Gift)
 local MatchService = require(script.Parent.MatchService)
 local ProfileService = require(script.Parent.ProfileService)
+local ShopService = require(script.Parent.ShopService)
 local VipService = require(script.Parent.VipService)
 
 local AdminService = {}
@@ -35,6 +37,7 @@ local function edit(action, userId, kind, id, quantity)
 	if not profile then
 		return false, "ProfileBusy"
 	end
+	local holdings = ShopService.Holdings(profile)
 	local ok, code = Admin.Apply(profile, action, kind, id, quantity)
 	if not ok then
 		return false, code
@@ -43,8 +46,15 @@ local function edit(action, userId, kind, id, quantity)
 		local bundle = Gift.Shape(kind, id, quantity) and Gift.Bundle(kind, id, quantity)
 		local text = if bundle
 			then Gift.Describe(bundle)
+			elseif kind == "Passes" then `Gift: {Passes[id].Name} game pass`
 			else ("Gift: %d %s"):format(quantity, if id ~= "" then id else kind)
-		Net.Fire("Gifted", player, { Text = text })
+		if kind == "Passes" then
+			Net.Fire("PurchaseFx", player, { Offer = "gain", Gift = text, Pass = id })
+		elseif kind == "Xp" then
+			Net.Fire("PurchaseFx", player, { Offer = "gain", Gift = text, Xp = quantity })
+		elseif not ShopService.FireGain(player, profile, holdings, nil, text) then
+			Net.Fire("Gifted", player, { Text = text }) -- a cosmetic has no reward card: the banner says it
+		end
 	end
 	if kind == "Passes" then
 		VipService.Changed:Fire(player) -- re-push the VIP discount and shop state

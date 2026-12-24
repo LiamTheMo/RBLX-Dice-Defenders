@@ -15,18 +15,19 @@ local ShopLogic = require(script.Parent.Parent.Shop.ShopLogic)
 local Results = {}
 Results.__index = Results
 
-function Results.new(parent: GuiObject, deps: { fly: ((groups: { any }, origin: GuiObject?) -> ())? }?)
-	local self = setmetatable(
-		{ _dismissed = false, _sig = nil, _open = false, _hadLevel = false, _pending = nil, _pendingSig = nil },
-		Results
-	)
+function Results.new(
+	parent: GuiObject,
+	deps: { hud: any, show: ((groups: { any }, opts: any?) -> ())?, onContinue: (() -> ())? }
+)
+	local self =
+		setmetatable({ _dismissed = false, _sig = nil, _open = false, _pending = nil, _pendingSig = nil }, Results)
 	self._flight = ShopLogic.guard()
 	self._view = ResultsView.new(parent, {
-		onContinue = function()
-			self:_continue()
-		end,
-		onSkip = function()
-			self._view:Skip()
+		hud = deps.hud,
+		onContinue = function() -- the window just closed: by the player, or by _hide (then nothing to do)
+			if self._open then
+				self:_continue()
+			end
 		end,
 		onRestore = function()
 			local r = self._v and self._v.Restore
@@ -37,43 +38,28 @@ function Results.new(parent: GuiObject, deps: { fly: ((groups: { any }, origin: 
 			pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, r.ProductId)
 		end,
 	})
-	self.Root = self._view.Root
-	self._flyHandler = deps and deps.fly
+	self._show = deps.show
+	self._onContinue = deps.onContinue
 	return self
 end
 
--- CONTINUE sends the run's rewards flying into the HUD: coins, gems and XP spread over the screen, then collect.
-function Results:_flyRewards()
-	local tiles = self._v and self._v.Tiles
-	if not (self._flyHandler and tiles) then
-		return
-	end
-	local kinds = { Coins = "Coin", Gems = "Gem", Xp = "Xp" }
-	local groups = {}
-	for _, tile in tiles do
-		local amount = tonumber((string.gsub(tostring(tile.Text), "[^%d]", ""))) or 0
-		if kinds[tile.Kind] and amount > 0 then
-			table.insert(groups, { Kind = kinds[tile.Kind], Amount = amount })
-		elseif tile.Kind == "Drop" and tile.DieId then
-			table.insert(groups, { Kind = "Die", Id = tile.DieId })
-		end
-	end
-	if #groups > 0 then
-		self._flyHandler(groups, self._view._hit)
-	end
-end
-
+-- CONTINUE: each of the run's rewards gets the screen to itself, then they fly into the HUD (PurchaseFlow). A new player's
+-- first win starts with the roll cutscene of the die it paid.
 function Results:_continue()
-	self:_flyRewards()
+	local groups, roll = ResultsLogic.rewards(self._v and self._v.Tiles)
 	self._dismissed = true
 	self._pending = nil -- _pendingSig stays, so a re-read of the same snapshot cannot re-pop it
 	self:_hide()
+	if self._show and #groups > 0 then
+		self._show(groups, { roll = roll, onDone = self._onContinue })
+	elseif self._onContinue then
+		self._onContinue()
+	end
 end
 
 function Results:_hide()
 	if self._open then
 		self._open = false
-		UiSounds.MenuClosed()
 		UiSounds.ResultsClosed()
 	end
 	self._view:Hide()
@@ -84,7 +70,7 @@ function Results:IsOpen(): boolean
 end
 
 -- snap: NetClient.Last, or any snapshot-like Ended table (a duel result handed over by the lobby server plugs in here: pass it as `snap`).
--- Idempotent: an unchanged view-model does nothing; Meta arriving later only refreshes the level bar.
+-- Idempotent: an unchanged view-model does nothing.
 function Results:Render(snap)
 	-- snap.PendingResult (lobby server, sent once, then cleared server-side): keep it here until the player presses CONTINUE.
 	local fresh = type(snap) == "table" and snap.PendingResult
@@ -100,7 +86,7 @@ function Results:Render(snap)
 		snap = self._pending -- later Lobby / Idle snapshots do not remove it
 	end
 	if type(snap) ~= "table" or snap.Phase ~= "Ended" then
-		self._dismissed, self._sig, self._v, self._hadLevel, self._hadTiles = false, nil, nil, false, false
+		self._dismissed, self._sig, self._v, self._hadTiles = false, nil, nil, false
 		if self._open then
 			self:_hide()
 		end
@@ -119,6 +105,7 @@ function Results:Render(snap)
 	if not v then
 		return
 	end
+	v.Level = nil -- not drawn: a late Meta must not redraw the window for it
 	self._v = v
 	local sig = HttpService:JSONEncode(v)
 	if sig == self._sig then
@@ -126,15 +113,12 @@ function Results:Render(snap)
 	end
 	self._sig = sig
 	local first = not self._open
-	local levelAppeared = v.Level ~= nil and not self._hadLevel -- Meta can land after the snapshot: animate the bar then
-	self._hadLevel = v.Level ~= nil
 	local tilesAppeared = #v.Tiles > 0 and not self._hadTiles -- the reward cells can land after the first Ended snapshot: pop them in then
 	self._hadTiles = #v.Tiles > 0
-	self._view:Render(v, first or levelAppeared or tilesAppeared)
+	self._view:Render(v, first or tilesAppeared)
 	if first then
 		self._open = true
 		self._view:Show()
-		UiSounds.MenuOpened()
 		UiSounds.MatchEnded(v.Stinger)
 	end
 end

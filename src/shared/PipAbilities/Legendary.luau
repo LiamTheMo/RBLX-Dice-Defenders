@@ -16,4 +16,7 @@ return {
 		"Every 10s a sealing field slows nearby enemies 60% for 4s (bosses 30%); every 3rd field also pushes them back 15%."
 	),
 	L08 = entry("Hits teach it: +3% damage per hit on a kind, up to +30%."),
+	L09 = entry("Gavel 100%. Every 5th hit: a verdict stuns 1s (not bosses), +12% damage taken for 4s."),
+	L10 = entry("Falling star: the target takes 100%, enemies within 8 studs take 35%."),
+	L11 = entry("Fast strikes 100%. Every 6th hit freezes the target 0.8s. Bosses are slowed 20% instead."),
 }

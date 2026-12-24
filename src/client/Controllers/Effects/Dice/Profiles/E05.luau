@@ -1,145 +1,173 @@
 --!strict
-local G = require(script.Parent.Parent.W1EpicRareFx)
-local F = require(script.Parent.Parent.EpicMoveFx)
-local TIP = { 0, 2.12, 0 }
-local FOOT = { 0, -1.9, 0 }
+-- E05 Penance: chain garland with bells, chain arch, iron shackle, flail, great bell with sound rings, dragging chain, slate slabs and the absolution seal
+-- (props: tools/dice_props/E05.py, mockup: Assets/Models/Dice/_overhaul_v3/W2/E05_Penance/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
--- Bronze links hang off the opposite corners of the slate body.
-local IVORY = { "#FFF2D9", "#D9B188", "#77523D" }
-local SLATE = { "#D9D2C4", "#7C7F86", "#3A2D2B" }
-local sting = { ramp = IVORY, glint = IVORY[1], ring = "GlyphRing", mote = "ChainLink" }
+local QUARTER = math.pi / 2
 
-local function link(id: string, side: number)
-	return G.stream(id, "CORE", "ChainLink", "low", 0, 2000, 1, 0.3, 1.2, IVORY, {
-		lifetime = 2,
-		hold = true,
-		emit_dir = "Bottom",
-		att_offset = { side * 1.92, 2, 1.65 },
-		rot = { side * 25, side * 25 },
-		spread = 0,
+local function cuff(side: number)
+	return keys({
+		{ 0, { x = side * 3.4, y = 0.2, roll = side * 0.4, s = 0.85 } },
+		{ 0.45, { x = side * 0.3, y = 0.1, roll = 0, s = 1.15 }, "in" },
+		{ 0.55, { x = side * 0.6 } },
+		{ 1, { x = side * 0.45, y = 0.3 } },
 	})
 end
 
--- Keep the chain break above the enemy and the fracture visible on the floor.
-local function impact(suffix: string, scale: number, n: number)
-	return F.beat("impact" .. suffix, 480, {
-		G.flash("impact" .. suffix, "Star8", "low", 0, 3.2 * scale, IVORY, {
-			att_offset = { 0, 1.25, 0 },
-			size_start = 1.9 * scale,
-		}),
-		G.plate("impact_wave" .. suffix, "KA_CrackNet", "low", 30, 450, 5 * scale, IVORY, 0, {
-			anchor = "ground",
-			size_start = 3.2 * scale,
-		}),
-		G.burst("impact_chips" .. suffix, "ChainLink", "full", 35, 0.4, n, 11 * scale, 0.85 * scale, IVORY),
-	})
-end
-
-local function stones(id: string, count: number)
-	return G.burst(id, "S02_Rock", "full", 75, 0.68, count, 11, 1.4, SLATE, {
-		neon = false,
-		drag = 0,
-		accel = { 0, -28, 0 },
-		spread = 65,
-		emit_dir = "Top",
-	})
-end
-
-return {
-	schema = 2,
+return PropBuild.die({
 	id = "E05",
 	name = "Penance",
-	palette = { hot = IVORY[1], mid = IVORY[2], cool = SLATE[3] },
-	muzzleOffset = TIP,
-	moveBeats = { toll = { 1 }, drag = { 2 }, quake = { 3 }, vigil = { 4 }, absolution = { 5, 6 } },
+	palette = { cool = "#3A2D2B", hot = "#FFF2D9", mid = "#D9B188" },
+	muzzleOffset = { 0, 2.12, 0 },
+	moveBeats = { absolution = { 5, 6 }, drag = { 2 }, quake = { 3 }, toll = { 1 }, vigil = { 4 } },
+	fx = { chip = "Chip", star = "Star8" },
+	ability = { "toll", "drag", "quake", "vigil", "absolution", "absolution_strip" },
 	beats = {
 		idle = {
-			dur_ms = 2000,
-			loop = true,
-			layers = {
-				link("idle_left", -1),
-				link("idle_right", 1),
-				G.plate(
-					"idle_seal",
-					"OrbitDiamonds",
-					"full",
-					0,
-					2000,
-					4.7,
-					IVORY,
-					-17,
-					{ count = 0, rate = 1, hold = true, att_offset = FOOT }
-				),
-				G.stream(
-					"idle_grit",
-					"SPARKS",
-					"Chip",
-					"full",
-					0,
-					2000,
-					3,
-					1.4,
-					0.33,
-					SLATE,
-					{ lifetime = 1.25, hold = true, emit_dir = "Top", spread = 75, att_offset = TIP, neon = false }
-				),
-			},
+			{ "garland", "PenGarland", hover({ y = 0.9, s = 1 }, { laps = 1, rock = 0.04, nod = 0.04, beats = 2 }) },
+			seconds = 9,
 		},
-		fire = {
-			dur_ms = 310,
-			layers = {
-				G.flash("flail_glint", "Star8", "low", 0, 2, IVORY, { att_offset = TIP }),
-				G.glow("links", "CK_Chain", "low", 20, 280, 2.8, IVORY, { att_offset = TIP, rot_speed = { 370, 370 } }),
-				G.burst("flecks", "Chip", "full", 40, 0.25, 6, 8, 0.4, SLATE, { att_offset = TIP }),
-			},
+		summon = {
+			{ "arch", "PenArch", P.rise(-7, FLOOR, 1, { z = 0.4 }) },
+			{ "rings", "PenRings", P.spread(FLOOR, 0.2, 0.85, { turn = 0.5 }) },
+			seconds = 1.1,
 		},
-		flight = F.flight("R02_CrackSphere", "C10_ChainRun2", "Chip", IVORY, 300),
-		hit = { normal = impact("", 1, 4), heavy = impact("_heavy", 1.25, 7), boss = impact("_boss", 1.5, 10) },
-		ability = {
-			F.beat("toll", 950, {
-				G.glow("curse", "DiamondSigil", "low", 0, 950, 2.1, IVORY, { att_offset = { 0, 2.7, 0 }, anchor = "enemy" }),
-				G.plate("stamp", "GlyphRing", "low", 60, 800, 4.2, IVORY, 55, { anchor = "ground" }),
-				G.burst("curse_links", "ChainLink", "full", 100, 0.46, 3, 7, 0.75, IVORY),
-			}),
-			F.beat("drag", 560, {
-				F.link("tether", IVORY, 0.22, 470),
-				G.flash("axe", "CK_Crescent", "low", 40, 4.9, IVORY, { rot_speed = { 450, 450 } }),
-				G.burst("drag_links", "ChainLink", "full", 70, 0.47, 6, 8, 0.94, IVORY),
-			}),
-			F.zone("quake", "W2CrackVein", "MO_CrackWeb", IVORY, 3000, 10, stones("quake_rocks", 8)),
-			F.beat("vigil", 1400, {
-				G.plate("vigil_chain", "CK_Chain", "low", 0, 1300, 5.6, IVORY, -70, { size_start = 9, anchor = "enemy" }),
-				G.glow("vigil_seal", "DiamondSigil", "low", 180, 1200, 3.1, IVORY, { anchor = "enemy", att_offset = { 0, 3.5, 0 } }),
-				G.flash("vigil_glint", "Star4", "full", 360, 3.6, IVORY),
-			}),
-			F.beat("absolution", 930, {
-				G.glow(
-					"falling_stone",
-					"S02_Rock",
-					"low",
-					0,
-					345,
-					6.5,
-					SLATE,
+		merge = (function()
+			local l, r = P.pair("PenShackR", "PenShackL", cuff)
+			return { l, r, { "rings", "PenRings", P.spread(FLOOR, 0.3, 0.95, { at = 0.42 }) }, seconds = 0.9 }
+		end)(),
+		flight = { { "flail", "PenFlail", P.shot(0.72, 5) }, seconds = 0.4, kind = "aim" },
+		hit = { { "rings", "PenRings", P.spread(-0.6, 0.08, 0.32, { turn = 0.5 }) }, seconds = 0.4 },
+		-- The great bell drops over the target and swings once.
+		toll = {
+			{
+				"bell",
+				"PenBell",
+				keys(
 					{
-						size_start = 5,
-						att_offset = { 0, 6, 0 },
-						emit_dir = "Bottom",
-						speed = 22,
-						neon = false,
-						alpha_keys = { { 0, 0 }, { 0.8, 0 }, { 1, 1 } },
-					}
+						{ 0, { y = 7, s = 0.85 } },
+						{ 0.3, { y = 1.6, s = 1 }, "in" },
+						{ 0.45, { y = 2, roll = 0.3 } },
+						{ 0.65, { roll = -0.25 }, "inout" },
+						{ 1, { y = 2.4, roll = 0.1 }, "inout" },
+					},
+					0.06,
+					0.8
 				),
-				G.glow("stone_veins", "KA_CrackNet", "full", 0, 275, 6.5, IVORY, {
-					size_start = 5, att_offset = { 0, 6, 0.1 }, emit_dir = "Bottom", speed = 22,
-					alpha_keys = { { 0, 1 }, { 0.22, 0.4 }, { 0.84, 0.09 }, { 1, 1 } },
-				}),
-				G.flash("crush", "Star8", "low", 250, 7.1, IVORY),
-				G.ring("shock", "Shockwave", "low", 270, 650, 14, IVORY, { anchor = "ground" }),
-			}),
-			F.zone("absolution_strip", "KA_CrackNet", "MO_SpikeRing", IVORY, 4000, -12, stones("debris", 12)),
+				GROUND,
+			},
+			{ "rings", "PenRings", P.spread(0.05, 0.2, 0.95, { at = 0.28, turn = 0.6 }), GROUND },
+			seconds = 0.95,
+			at = 0.3,
 		},
-		merge = G.merge("e05", "E", sting),
-		summon = G.summon("e05", "E", sting),
+		drag = {
+			{
+				"chain",
+				"PenChain",
+				keys(
+					{
+						{ 0, { y = 0.4, z = 5, s = 0.9, sz = 0.3 } },
+						{ 0.4, { z = 3.5, sz = 0.9 } },
+						{ 1, { z = 5, sz = 0.5 }, "in" },
+					},
+					0.1,
+					0.8
+				),
+			},
+			{
+				"shackle",
+				"PenShackL",
+				keys({
+					{ 0.2, { x = 0.6, y = 0.2, s = 0.9 } },
+					{ 0.45, { x = 0, s = 0.6 } },
+					{ 1, { roll = 0.4 }, "line" },
+				}),
+			},
+			seconds = 0.56,
+		},
+		quake = {
+			{
+				"slabs",
+				"PenSlabs",
+				keys(
+					{
+						{ 0, { y = -4, s = 1, sy = 0.5 } },
+						{ 0.1, { y = 0, sy = 1.1 }, "back" },
+						{ 0.86, { yaw = 0.12, sy = 1 }, "line" },
+						{ 1, { y = -4 }, "in" },
+					},
+					0.03,
+					0.95
+				),
+				GROUND,
+			},
+			seconds = 3,
+			at = 0.08,
+		},
+		vigil = {
+			{
+				"bell",
+				"PenBell",
+				keys(
+					{
+						{ 0, { y = 4.6, s = 0.2 } },
+						{ 0.18, { y = 3.2, s = 0.42 }, "back" },
+						{ 0.4, { roll = 0.35 }, "inout" },
+						{ 0.65, { roll = -0.35 }, "inout" },
+						{ 1, { roll = 0.2 }, "inout" },
+					},
+					0.06,
+					0.85
+				),
+				{ anchor = "enemy" },
+			},
+			seconds = 1.4,
+			at = 0.2,
+		},
+		-- Ultimate: a giant bell tolls over the target, its seal stays on the strip.
+		absolution = {
+			{
+				"bell",
+				"PenBell",
+				keys(
+					{
+						{ 0, { y = 13, s = 1.5 } },
+						{ 0.32, { y = 4.2, s = 1.9 }, "in" },
+						{ 0.5, { y = 5, roll = 0.18 } },
+						{ 0.75, { roll = -0.15 }, "inout" },
+						{ 1, { y = 5.6, roll = 0.05 }, "inout" },
+					},
+					0.06,
+					0.8
+				),
+				GROUND,
+			},
+			{ "rings", "PenRings", P.spread(0.05, 0.3, 1.8, { at = 0.3, turn = 0.5 }), GROUND },
+			seconds = 0.93,
+			at = 0.32,
+		},
+		absolution_strip = {
+			{
+				"seal",
+				"PenSeal",
+				keys(
+					{
+						{ 0, { y = 0.04, s = 0.2 } },
+						{ 0.1, { yaw = 0.8, s = 1.25 }, "back" },
+						{ 0.9, { yaw = 2 }, "line" },
+						{ 1, { yaw = 2.1, s = 1.4 } },
+					},
+					0.03,
+					0.92
+				),
+				GROUND,
+			},
+			seconds = 4,
+			at = 0.05,
+			fx = "rise",
+		},
 	},
-}
+})

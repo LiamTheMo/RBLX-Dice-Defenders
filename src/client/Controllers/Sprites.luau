@@ -38,6 +38,21 @@ return {
 	Coin = "rbxassetid://132885018986924", -- Shared_Coin.png
 	Gem = "rbxassetid://116462057129692", -- Shared_Gem.png
 	TraitCrystal = "rbxassetid://100050969314234", -- Assets/UI/new/icons/currency/Trait Crystal.png
+	Quest = { -- quest cards' faint art, Assets/UI/icons/quests
+		Runs = "rbxassetid://122484579867918",
+		Stages = "rbxassetid://139457041540557",
+		Ranger = "rbxassetid://89699688605918",
+		Challenge = "rbxassetid://128946712273698",
+		Infinite = "rbxassetid://73634472877943",
+		Summon = "rbxassetid://126572286659805",
+		Merge = "rbxassetid://134039954048393",
+		Pips = "rbxassetid://84413821135126",
+		Upgrade = "rbxassetid://79495553754376",
+		Evolve = "rbxassetid://106887609201478",
+		Duel = "rbxassetid://103893744723984",
+		Coop = "rbxassetid://126658065849548",
+		Shards = "rbxassetid://103337949803030", -- the Epic shard (BagSprites.MatTabletEpic)
+	},
 	-- Wave-kind skulls (same skull size in all three): Assets/UI/new/game hud/export/Wave_*.png, uploaded by tools/upload_wave_icons.py.
 	Wave = {
 		Regular = "rbxassetid://126379185361082",
@@ -48,9 +63,6 @@ return {
 	-- Profile block (top left): uploaded from Assets/UI/new/lobby hud/profile/export (uploads.json). Rank emblems: RankSprites.
 	Profile = {
 		Ring = "rbxassetid://83813084924144", -- avatar ring
-		BarLv = "rbxassetid://121159629861082", -- Lv + XP bar, angled right end
-		BarDR = "rbxassetid://101442059445758", -- DR bar
-		XpTrack = "rbxassetid://82345159933417", -- XP track pill
 		XpFill = "rbxassetid://71155793075695", -- XP fill pill (clipped to the fraction)
 	},
 	Hud = {
@@ -68,8 +80,6 @@ return {
 		Gear = "rbxassetid://121271384774331", -- HUD_Gear.png
 		Surrender = "rbxassetid://90304780976944", -- Assets/UI/icons/hud/SurrenderFlag.png (in-match surrender flag), uploaded 2026-12-11
 		-- In-match HUD (text-free sheet, native px, whole art, no slicing; keep aspect when scaling).
-		GameBar = "rbxassetid://72468083657559", -- Game_StatusBar.png 660x74
-		GameDivider = "rbxassetid://105844333790925", -- Game_StatusDivider.png 8x40
 		HeartFull = "rbxassetid://81382167662841", -- Game_HeartFull.png 76x76
 		HeartEmpty = "rbxassetid://133273395255758", -- Game_HeartEmpty.png 76x76
 		UpgradeBlank = "rbxassetid://118016473787372", -- Game_UpgradeBlank.png 128x140
@@ -124,6 +134,12 @@ return {
 		TwinVoid = "rbxassetid://107913339316643", -- M04 W4_M_DoubleVoid.png
 		Joker = "rbxassetid://114263997771975", -- M05 M05_Joker.png
 		Growth = "rbxassetid://105551544311061", -- M06 M06_Growth.png
+		Gavel = "rbxassetid://113352507978620", -- L09 L09_Gavel.png
+		Massfall = "rbxassetid://98637888050926", -- L10 L10_Massfall.png
+		Framelock = "rbxassetid://110352752041550", -- L11 L11_Framelock.png
+		Nullblade = "rbxassetid://84436183847808", -- M07 M07_Nullblade.png
+		Maelstrom = "rbxassetid://130341403000479", -- M08 M08_Maelstrom.png
+		Soulbound = "rbxassetid://78817919369614", -- S05 S05_Soulbound.png
 		Verdict = "rbxassetid://73287967181236", -- R01 W1_R_RankSeal.png
 		Bounty = "rbxassetid://137000332341002", -- R02 W1_R_QuestChest.png
 		Swarmer = "rbxassetid://110265349130487", -- R03 W1_R_HiveSoldier.png
@@ -150,7 +166,6 @@ return {
 		CursedKing = "rbxthumb://type=Asset&id=135490538869758&w=256&h=256",
 		CourtJester = "rbxthumb://type=Asset&id=140208999198089&w=256&h=256",
 		CrimsonKnight = "rbxthumb://type=Asset&id=71800775554211&w=256&h=256",
-		FlowerCurse = "rbxthumb://type=Asset&id=128376729813460&w=256&h=256",
 		KingAnt = "rbxthumb://type=Asset&id=76731164124186&w=256&h=256",
 		MageOrc = "rbxthumb://type=Asset&id=95538982543516&w=256&h=256",
 	},
@@ -197,12 +212,17 @@ return {
 		L06 = "Phantom",
 		L07 = "Sealcube",
 		L08 = "Arbiter",
+		L09 = "Gavel",
+		L10 = "Massfall",
+		L11 = "Framelock",
 		M01 = "Dreadwing",
 		M02 = "Solstice",
 		M03 = "Hellrush",
 		M04 = "TwinVoid",
 		M05 = "Joker",
 		M06 = "Growth",
+		M07 = "Nullblade",
+		M08 = "Maelstrom",
 		R01 = "Verdict",
 		R02 = "Bounty",
 		R03 = "Swarmer",
@@ -223,5 +243,6 @@ return {
 		S02 = "Ruinshrine",
 		S03 = "Revenant",
 		S04 = "Sanguine",
+		S05 = "Soulbound",
 	},
 }

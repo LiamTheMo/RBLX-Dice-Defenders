@@ -12,7 +12,7 @@ local EvoMats = require(Server.Config.EvoMats)
 local cat = Catalog.Build(0)
 
 local function input(id: string, rarity: string, over)
-	local t = { Id = id, Rarity = rarity, Level = 15, LevelMax = 15, Evo = 0, Items = {}, Evolution = cat.Evolution }
+	local t = { Id = id, Rarity = rarity, Evo = 0, Items = {}, Evolution = cat.Evolution }
 	for k, v in over or {} do
 		t[k] = v
 	end
@@ -43,11 +43,9 @@ test("maxStage agrees with Rules/Evolution for every die", function()
 	end
 end)
 
-test("states: NotEligible, NeedLevel, ComingSoon, NeedMaterials, Ready, Maxed", function()
+test("states: NotEligible, ComingSoon, NeedMaterials, Ready, Maxed", function()
 	expectEq(EvolveLogic.state(input("C01", "Common")).State, "NotEligible", "commons never evolve")
 	expect(not EvolveLogic.state(input("C01", "Common")).Show, "no button")
-	expectEq(EvolveLogic.state(input("L02", "Legendary", { Level = 3 })).State, "NeedLevel", "below the top level")
-	expect(not EvolveLogic.state(input("L02", "Legendary", { Level = 3 })).Show, "button hidden until top level")
 	local on = table.clone(cat.Evolution)
 	on.Enabled = true
 	local cost = cat.Evolution.Recipes.L02[1]
@@ -91,9 +89,8 @@ test("a second stage needs its own recipe", function()
 	expectEq(EvolveLogic.state(input("M01", "Mythic", { Evolution = on, Evo = 2 })).State, "Maxed", "M01 tops at 2")
 end)
 
-test("missing catalogue or level data never offers a button", function()
+test("a missing catalogue never offers a button", function()
 	expectEq(EvolveLogic.state(input("L07", "Legendary", { Evolution = false })).Show, false, "no catalogue")
-	expectEq(EvolveLogic.state(input("L07", "Legendary", { LevelMax = false })).Show, false, "no level cap")
 end)
 
 local function flags(list)
@@ -114,7 +111,6 @@ test("every EvolveDie reply code has a toast", function()
 	for _, code in
 		{
 			"ComingSoon",
-			"LevelTooLow",
 			"NoMaterials",
 			"MaxEvolution",
 			"NotEvolvable",
@@ -136,19 +132,19 @@ test("Evolver picker: only Legendary+ dice, ready first, counts, empty state", f
 	local entries = {
 		{ Id = "C01", Rarity = "Common", Level = 15, Evo = 0 },
 		{ Id = "L05", Rarity = "Legendary", Level = 3, Evo = 0 },
-		{ Id = "L02", Rarity = "Legendary", Level = 15, Evo = 0 },
+		{ Id = "L02", Rarity = "Legendary", Level = 1, Evo = 0 },
 	}
-	local common = { LevelMax = 15, Items = itemsFor(cost), Evolution = on }
+	local common = { Items = itemsFor(cost), Evolution = on }
 	local out = EvolveLogic.list(entries, common)
 	expectEq(#out.Rows, 2, "commons are not listed")
 	expectEq(out.Rows[1].Id, "L02", "ready first")
 	expectEq(out.Rows[1].Chip, "Ready", "chip")
 	expectEq(out.Rows[1].MatId, "RelicL02", "the relic is the row icon")
-	expectEq(out.Rows[2].Chip, "NeedLevel", "below the top level")
-	expect(out.Counts.Ready == 1 and out.Counts.NeedLevel == 1 and out.Counts.Maxed == 0, "counts")
+	expectEq(out.Rows[2].Chip, "NeedMaterials", "its own relic is missing")
+	expect(out.Counts.Ready == 1 and out.Counts.NeedMaterials == 1 and out.Counts.Maxed == 0, "counts")
 	common.Items = itemsFor(cost, 1)
-	expectEq(EvolveLogic.list(entries, common).Rows[1].Chip, "NeedMaterials", "one line short")
-	local soon = EvolveLogic.list(entries, { LevelMax = 15, Items = itemsFor(cost), Evolution = cat.Evolution })
+	expectEq(EvolveLogic.list(entries, common).Counts.NeedMaterials, 2, "one line short")
+	local soon = EvolveLogic.list(entries, { Items = itemsFor(cost), Evolution = cat.Evolution })
 	expectEq(soon.Rows[1].Chip, "Ready", "the coming-soon switch does not change the chip")
 	entries[3].Evo = 1
 	expectEq(EvolveLogic.list(entries, common).Rows[2].Chip, "Maxed", "maxed sorts last")
@@ -157,7 +153,8 @@ test("Evolver picker: only Legendary+ dice, ready first, counts, empty state", f
 end)
 
 test("default selection: keep the current die, else the first Ready, else the first listed, else none", function()
-	local rows = { { Id = "L05", Chip = "NeedLevel" }, { Id = "L02", Chip = "Ready" }, { Id = "L07", Chip = "Ready" } }
+	local rows =
+		{ { Id = "L05", Chip = "NeedMaterials" }, { Id = "L02", Chip = "Ready" }, { Id = "L07", Chip = "Ready" } }
 	expectEq(EvolveLogic.defaultSelection(rows, nil), "L02", "first Ready")
 	expectEq(EvolveLogic.defaultSelection(rows, "L07"), "L07", "still listed")
 	expectEq(EvolveLogic.defaultSelection(rows, "C01"), "L02", "no longer listed")

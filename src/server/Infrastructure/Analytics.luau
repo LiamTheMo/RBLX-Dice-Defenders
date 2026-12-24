@@ -440,6 +440,7 @@ Analytics.Onboard = table.freeze({
 	FirstMerge = 4,
 	RunFinished = 5,
 	FirstStageCleared = 6,
+	SecondRunStarted = 7, -- came back for another run after the first one
 })
 local ONBOARD_NAMES = {
 	"Joined",
@@ -448,6 +449,7 @@ local ONBOARD_NAMES = {
 	"First Merge",
 	"Run Finished",
 	"Stage 1 Cleared",
+	"Second Run Started",
 }
 
 -- One onboarding step (Analytics.Onboard.X); only the first call per player and step goes out.
@@ -459,14 +461,14 @@ function Analytics.Onboarding(player: any, step: number): boolean
 	return send(player, "funnel", "LogOnboardingFunnelStepEvent", step, name)
 end
 
--- Step numbers are stable within each version, including when the optional trait quest is unavailable.
-function Analytics.GuidebookStep(quests, id: string, traitId: string, traitsOpen: boolean): (string, number?)
-	local funnel = if traitsOpen then "GuidebookV3Traits" else "GuidebookV3"
+-- Step numbers are stable within one funnel name: a new Chapter I order needs a new name.
+function Analytics.GuidebookStep(quests, id: string): (string, number?)
+	local funnel = "GuidebookV4"
 	local step = 0
 	for _, quest in quests do
 		if (quest.Chapter or 1) ~= 1 then
 			continue -- Guidebook II steps are not in the funnel
-		elseif quest.Guide and (traitsOpen or quest.Id ~= traitId) then
+		elseif quest.Guide then
 			step += 1
 			if quest.Id == id then
 				return funnel, step

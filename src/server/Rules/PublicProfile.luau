@@ -61,9 +61,10 @@ function PublicProfile.Build(userId: number, name: string, displayName: string, 
 	return out
 end
 
--- (true, summary) for a player currently in this server whose profile is loaded, else (false, "NotFound").
+-- (true, summary) for a player currently in this server whose profile is loaded, else (false, "NotFound"), or (false, "Private")
+-- when its owner switched the Public Profile setting off (the owner still sees their own).
 -- getPlayer(userId) -> { Name, DisplayName }? ; getProfile(userId) -> profile?
-function PublicProfile.View(userId: any, getPlayer: (number) -> any, getProfile: (number) -> any)
+function PublicProfile.View(userId: any, getPlayer: (number) -> any, getProfile: (number) -> any, viewerId: number?)
 	if type(userId) ~= "number" or userId ~= userId then
 		return false, "NotFound"
 	end
@@ -71,6 +72,9 @@ function PublicProfile.View(userId: any, getPlayer: (number) -> any, getProfile:
 	local profile = if player then getProfile(userId) else nil
 	if player == nil or type(profile) ~= "table" then
 		return false, "NotFound"
+	end
+	if userId ~= viewerId and type(profile.Settings) == "table" and profile.Settings.publicProfile == false then
+		return false, "Private"
 	end
 	return true, PublicProfile.Build(userId, player.Name, player.DisplayName, profile)
 end

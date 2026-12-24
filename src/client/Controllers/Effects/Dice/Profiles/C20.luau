@@ -1,76 +1,109 @@
 --!strict
--- Poppet: pale nails and hammer blows, with a burgundy threaded curse.
-local B = require(script.Parent.Parent.W1CommonsBuild)
-local M = require(script.Parent.Parent.CommonsMotifBuild)
-local em = B.em
-local HOT, MID, COOL = "#E9E3D0", "#B8864A", "#6B1E2A"
-local STEEL = { HOT, "#BDB5A4", "#665D50" }
-local THREAD = { "#EDA4A1", "#C84953", COOL }
+-- C20 Poppet: three nails on a red thread, crossed nails, nail shot, wooden hammer and thread-bound nails
+-- (props: tools/dice_props/C20.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/C20_Poppet/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local function strike(id: string, size: number, n: number)
-	return M.pop(id, "StarBurst", STEEL, size, "ThinStreak", THREAD, n)
+local function crossed(side: number)
+	return keys({
+		{ 0, { x = side * 3.6, y = 3, z = -1.6, roll = side * 0.6, s = 1 } },
+		{ 0.45, { x = side * 0.2, roll = 0, s = 1.25 }, "in" },
+		{ 0.6, { x = side * 0.4 } },
+		{ 1, { x = side * 0.8, y = 3.4 } },
+	})
+end
+-- Drives in at the first blow, sinks at the second.
+local function nailed(s: number)
+	return keys({
+		{ 0, { y = 6, s = s } },
+		{ 0.15, { y = 1.6 * s }, "in" },
+		{ 0.3, { y = 1.6 * s } },
+		{ 0.38, { y = 0.03 }, "in" },
+		{ 1, { y = 0.03 } },
+	}, 0.05, 0.8)
+end
+local function knock(s: number, y: number, at: number)
+	return keys({
+		{ at, { x = -1.4, y = y + 4.5, roll = 1, s = s } },
+		{ at + 0.25, { x = 0, y = y, roll = -1.4, s = s * 1.05 }, "in" },
+		{ at + 0.4, { y = y + 0.8, roll = -1.1 } },
+		{ 1, { y = y + 1.6, roll = -0.8 } },
+	}, 0.06, 0.6)
 end
 
-local function hammer()
-	local beat = M.pop("hammer", "M03_Hammer2", STEEL, 3.2, "ThinStreak", THREAD, 4)
-	table.insert(beat.layers, em("hammer_floor", "RING", "Crack", "low", 60, 290, 3.5, { HOT, MID, COOL }, "outCubic", "linearOut", {
-		count = 1, lifetime = 0.29, speed = 0.01, emit_dir = "Top", orient = "VelocityPerpendicular",
-		anchor = "ground", neon = true,
-	}))
-	return beat
-end
-
-local function curse(id: string, size: number)
-	local beat = {
-		name = id,
-		dur_ms = 950,
-		layers = {
-			em(id .. "_sigil", "RING", "GlyphRing", "low", 0, 950, size, THREAD, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.95,
-				size_start = size * 0.65,
-				anchor = "ground", speed = 0.01, orient = "VelocityPerpendicular", emit_dir = "Top",
-				neon = true,
-				alpha_keys = { { 0, 0.1 }, { 0.6, 0.2 }, { 1, 1 } },
-			}),
-			em(id .. "_thread", "CORE", if id == "spread" then "Spiral" else "CounterX", "low", 100, 750, size, THREAD, "easeIn", "linearOut", {
-				count = 1,
-				lifetime = 0.75, size_start = size * 1.4,
-				rot_speed = if id == "spread" then { 230, 230 } else nil,
-				neon = true,
-			}),
-		},
-	}
-	if id == "rain_target" then
-		table.insert(beat.layers, em("rain_nail", "TRAIL", "R03_Lance", "low", 0, 240, 2.6, STEEL, "snap", "linearOut", {
-			count = 1, lifetime = 0.24, att_offset = { 0, 4, 0 }, speed = 18, emit_dir = "Bottom",
-			orient = "VelocityParallel", squash = -0.4, neon = true,
-			alpha_keys = { { 0, 0.1 }, { 0.8, 0 }, { 1, 1 } },
-		}))
-		beat.layers[2].start_ms, beat.layers[2].tier = 200, "full"
-	end
-	return beat
-end
-
-return {
-	schema = 2,
+return PropBuild.die({
 	id = "C20",
 	name = "Poppet",
-	palette = { hot = HOT, mid = MID, cool = COOL },
-	moveBeats = { curse = { 1 }, hammer = { 2 }, spread = { 3 }, rain = { 4, 5 } },
+	palette = { cool = "#6B1E2A", hot = "#E9E3D0", mid = "#B8864A" },
+	moveBeats = { curse = { 1 }, hammer = { 2 }, rain = { 4, 5 }, spread = { 3 } },
+	fx = { chip = "Chip", star = "Star4" },
+	ability = { "curse", "hammer", "spread", "rain_cast", "rain_target" },
 	beats = {
-		idle = M.idle("R03_Lance", STEEL, 1.1, { texture = "W1WindRing", radius = 4.65, height = 0, spin = -60, colors = THREAD }, true),
-		fire = M.fire("R03_Lance", STEEL, 1.4),
-		flight = M.flight("R03_Lance", "ThinStreak", STEEL, THREAD, 1.35, 2.1, 0.22),
-		hit = { normal = strike("normal", 1.5, 2), heavy = strike("heavy", 2, 3), boss = strike("boss", 2.6, 4) },
-		ability = {
-			curse("curse", 2.1),
-			hammer(),
-			curse("spread", 2.4),
-			M.signal("rain_cast", "GlyphRing", THREAD, 4, "R03_Lance", STEEL, 5),
-			curse("rain_target", 2.7),
+		idle = { { "ring", "PopRing", hover({ y = 0.4, s = 1.05 }, { laps = 1, bob = 0.2, beats = 2 }) }, seconds = 6 },
+		summon = {
+			{
+				"ring",
+				"PopRing",
+				keys(
+					{ { 0, { y = 6, s = 1.3, yaw = 0 } }, { 0.35, { y = 0.3, s = 1.05 }, "in" }, { 1, { yaw = 1.5 } } },
+					0.06,
+					0.75
+				),
+			},
+			{ "hammer", "PopHammer", knock(1.05, 4, 0.1) },
+			seconds = 0.9,
+			at = 0.35,
 		},
-		merge = B.merge("c20", THREAD, HOT, "ThinStreak", "GlyphRing"),
-		summon = B.summon("c20", STEEL, "Spiral", "CounterX"),
+		merge = (function()
+			local l, r = P.pair("PopSideL", "PopSideR", crossed)
+			return { l, r, seconds = 0.9 }
+		end)(),
+		flight = { { "nail", "PopShot", P.shot(0.7, 5) }, seconds = 0.4, kind = "aim" },
+		hit = { { "nail", "PopNail", P.slam(-1.2, 0.72, 3) }, seconds = 0.4 },
+		curse = { { "nail", "PopBound", nailed(1), GROUND }, seconds = 0.95, at = 0.36 },
+		hammer = {
+			{ "hammer", "PopHammer", knock(1, 4, 0), GROUND },
+			{
+				"nail",
+				"PopNail",
+				keys(
+					{
+						{ 0, { y = 1.5, s = 1 } },
+						{ 0.25, { y = 1.5 } },
+						{ 0.35, { y = 0.1 }, "in" },
+						{ 1, { y = 0.1 } },
+					},
+					0.05,
+					0.65
+				),
+				GROUND,
+			},
+			seconds = 0.42,
+			at = 0.28,
+		},
+		spread = {
+			{ "nail", "PopBound", nailed(0.9), GROUND },
+			{ "ring", "PopRing", P.spread(1.4, 0.3, 0.7, { at = 0.36, turn = 1 }), GROUND },
+			seconds = 0.95,
+			at = 0.36,
+		},
+		-- Ultimate: the nails lift on their thread and drop on everyone.
+		rain_cast = {
+			{
+				"ring",
+				"PopRing",
+				keys({ { 0, { y = 0.4, s = 0.8, yaw = 0 } }, { 1, { y = 5.4, s = 1.4, yaw = 6 }, "back" } }, 0.08, 0.7),
+			},
+			seconds = 0.55,
+			fx = "rise",
+		},
+		rain_target = {
+			{ "nail", "PopBound", nailed(1.3), GROUND },
+			{ "ring", "PopRing", P.pull(1.8, 1, 0.5, { at = 0.3, turn = 2 }), GROUND },
+			seconds = 0.95,
+			at = 0.36,
+		},
 	},
-}
+})

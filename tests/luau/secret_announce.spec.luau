@@ -26,6 +26,13 @@ test("Valid: only a table with a known Secret id", function()
 		expectEq(Rules.Valid(bad, Dice.Types), nil, "non-table")
 	end
 	expectEq(Rules.Valid(nil, Dice.Types), nil, "nil")
+	local function nameOf(name)
+		return select(2, Rules.Valid({ Id = secrets[1], Name = name }, Dice.Types))
+	end
+	expectEq(nameOf("Mxty"), "Mxty", "the roller's name")
+	for _, bad in { "", string.rep("x", 21), 5, "\255" } do
+		expectEq(nameOf(bad), nil, "not a display name")
+	end
 end)
 
 test("Secrets picks only Secret rows, one per row", function()
@@ -51,6 +58,12 @@ test("text for each Secret die", function()
 		)
 	end
 	expectEq(Text.Rich("<b>&"), '<font color="#DC143C">Someone rolled a SECRET &lt;b&gt;&amp; DICE!</font>', "escaped")
+	expectEq(Text.Text("Ruinshrine", "Mxty"), "Mxty rolled a SECRET Ruinshrine DICE!", "names the player")
+	expectEq(
+		Text.Rich("Ruinshrine", "<i>"),
+		'<font color="#DC143C">&lt;i&gt; rolled a SECRET Ruinshrine DICE!</font>',
+		"player name escaped"
+	)
 end)
 
 test("Dedupe window", function()

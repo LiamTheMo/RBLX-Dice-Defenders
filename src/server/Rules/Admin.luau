@@ -75,6 +75,9 @@ function Admin.Shape(action, userId, kind, id, quantity)
 	if action == "Stages" then -- clears every Story stage and Ranger level of every world
 		return kind == "All" and id == "STAGES" and quantity == 0
 	end
+	if action == "FirstRun" then -- the first-run steps show again on the target's next Solo or Co-op run
+		return kind == "All" and id == "FIRSTRUN" and quantity == 0
+	end
 	if action == "Level" then -- an owned die's level, up to its rarity's cap
 		return kind == "Dice"
 			and Dice.Types[id] ~= nil
@@ -127,6 +130,10 @@ function Admin.Apply(profile, action, kind, id, quantity)
 				profile.StagesCleared[RangerConfig.Flag(world, level)] = true
 			end
 		end
+		return true
+	end
+	if action == "FirstRun" then
+		profile.Onboarded = false
 		return true
 	end
 	if action == "Level" or action == "Evo" or action == "Trait" then

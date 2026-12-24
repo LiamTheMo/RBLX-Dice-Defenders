@@ -3,8 +3,11 @@
 --   GuideFinal = true: a Guidebook chapter's completion reward (Goal = that chapter's step count; claimed apart from the steps)
 --   Stat  = profile stat that drives a Guide step (Rules/Quests Derived) or a retired Story quest
 --   Period = "Daily" | "Weekly": a pool quest; progress is Daily.C[Counter] / Weekly.C[Counter] (Counters below), shown only while the
---            day's (week's) deterministic pick (Rules/Quests DailySet / WeeklySet) holds it. Slot (A-D) / Band names its pool
---   Chest = true: the Daily / Weekly Chest, claimable once every quest of the day's (week's) set is claimed
+--            day's (week's) deterministic pick (Rules/Quests DailySet / WeeklySet) holds it. Group names its pool (Groups below)
+--   Period = "Endless": always open and claimable again and again; progress is Endless.C[Counter], and a claim spends Goal of it
+--   Chest = true: the Daily / Weekly Chest, claimable once Goal quests of the day's (week's) set are claimed (not all of them: a new
+--            player cannot do Ranger, Infinite or Evolve quests yet)
+--   At most four reward kinds a quest (the menu's reward cells fit four)
 --   Retired = true: a removed quest. Its id stays here forever so saved flags never index nil; it is never shown or claimable
 --   Reward = Rules/Rewards bundle paid once (+ RandomDie = rarity: one random die of it, drawn at claim; + Title = Shared/TitleDefs id:
 --            an optional title hook, inert while the profile has no Titles.Granted) *tune*
@@ -24,7 +27,7 @@ end
 
 local function pool(
 	period: string,
-	group: string,
+	group: string?,
 	id: string,
 	name: string,
 	desc: string,
@@ -39,8 +42,7 @@ local function pool(
 		Goal = goal,
 		Counter = counter,
 		Period = period,
-		Slot = if period == "Daily" then group else nil,
-		Band = if period == "Weekly" then group else nil,
+		Group = group,
 		Reward = reward,
 	})
 end
@@ -49,6 +51,9 @@ local function daily(slot, id, name, desc, counter, goal, reward)
 end
 local function weekly(band, id, name, desc, counter, goal, reward)
 	return pool("Weekly", band, id, name, desc, counter, goal, reward)
+end
+local function endless(id, name, desc, counter, goal, reward)
+	return pool("Endless", nil, id, name, desc, counter, goal, reward)
 end
 
 -- A retired quest keeps its id (and, for the old Story quests, the condition and Reward the v23 migration pays once).
@@ -65,6 +70,24 @@ local function retired(id: string, stat: string?, goal: number?, reward)
 end
 
 local List = table.freeze({
+	quest({
+		Id = "G3",
+		Name = "Start a Game",
+		Desc = "Play any Story stage",
+		Goal = 1,
+		Stat = "RunsPlayed",
+		Guide = true,
+		Reward = { Gold = 300, Gems = 50 },
+	}),
+	quest({
+		Id = "G18",
+		Name = "Merge Two Dice",
+		Desc = "Merge two matching dice in a run",
+		Goal = 1,
+		Stat = "Merges",
+		Guide = true,
+		Reward = { Gold = 300, Gems = 50 },
+	}),
 	quest({
 		Id = "G2",
 		Name = "Daily Reward",
@@ -93,15 +116,6 @@ local List = table.freeze({
 		Reward = { Gold = 400, Gems = 100 },
 	}),
 	quest({
-		Id = "G3",
-		Name = "Start a Game",
-		Desc = "Play any Story stage",
-		Goal = 1,
-		Stat = "RunsPlayed",
-		Guide = true,
-		Reward = { Gold = 300, Gems = 50 },
-	}),
-	quest({
 		Id = "G5",
 		Name = "Use a Shard",
 		Desc = "Use a shard from the Items menu",
@@ -120,15 +134,6 @@ local List = table.freeze({
 		Reward = { Gold = 500, Gems = 150, TraitCrystals = 3 },
 	}),
 	quest({
-		Id = "G8",
-		Name = "Reroll a Trait",
-		Desc = "Reroll a die's trait",
-		Goal = 1,
-		Stat = "TraitRerolls",
-		Guide = true,
-		Reward = { Gold = 600, Gems = 150, TraitCrystals = 3 },
-	}),
-	quest({
 		Id = "G9",
 		Name = "Claim a Quest",
 		Desc = "Claim any quest reward",
@@ -138,19 +143,10 @@ local List = table.freeze({
 		Reward = { Gold = 700, Gems = 200 },
 	}),
 	quest({
-		Id = "G10",
-		Name = "Redeem RELEASE",
-		Desc = "Redeem the code RELEASE",
-		Goal = 1,
-		Stat = "ReleaseRedeemed",
-		Guide = true,
-		Reward = { Gold = 1000, Gems = 300 },
-	}),
-	quest({
 		Id = "GF",
 		Name = "Guidebook Complete",
 		Desc = "Claim every Guidebook step",
-		Goal = 9,
+		Goal = 8,
 		Stat = "GuideClaimed",
 		GuideFinal = true,
 		Reward = { Gold = 5000, Gems = 1000, TraitCrystals = 10, RandomDie = "Legendary" },
@@ -208,7 +204,7 @@ local List = table.freeze({
 	quest({
 		Id = "G17",
 		Name = "Dice Quest",
-		Desc = "Claim a quest in the Dice tab of Quests",
+		Desc = "Claim any Dice quest",
 		Goal = 1,
 		Stat = "DiceQuestClaims",
 		Guide = true,
@@ -216,14 +212,34 @@ local List = table.freeze({
 		Reward = { Gold = 800, Gems = 250 },
 	}),
 	quest({
+		Id = "G8",
+		Name = "Reroll a Trait",
+		Desc = "Reroll a die's trait",
+		Goal = 1,
+		Stat = "TraitRerolls",
+		Guide = true,
+		Chapter = 2,
+		Reward = { Gold = 600, Gems = 150, TraitCrystals = 3 },
+	}),
+	quest({
+		Id = "G10",
+		Name = "Redeem RELEASE",
+		Desc = "Redeem the code RELEASE",
+		Goal = 1,
+		Stat = "ReleaseRedeemed",
+		Guide = true,
+		Chapter = 2,
+		Reward = { Gold = 1000, Gems = 300 },
+	}),
+	quest({
 		Id = "GF2",
 		Name = "Guidebook II Complete",
 		Desc = "Claim every Chapter II step",
-		Goal = 6,
+		Goal = 8,
 		Stat = "GuideClaimed2",
 		GuideFinal = true,
 		Chapter = 2,
-		Reward = { Gold = 3000, Gems = 600, TraitCrystals = 5, RandomDie = "Epic" },
+		Reward = { Gold = 5000, Gems = 2000, TraitCrystals = 20, RandomDie = "Legendary" },
 	}),
 	-- Retired Story quests (v23): the migration pays an unclaimed completed one once, then sets its flag.
 	retired("S2", "BestWave", 5, { Gold = 300, Gems = 100 }),
@@ -242,54 +258,104 @@ local List = table.freeze({
 	retired("W3"),
 	retired("W4"),
 	retired("W5"),
-	-- Daily pool (20): one per slot is shown each UTC day; Fight, Build, Explore, Care.
-	daily("A", "DA1", "Pest Control", "Defeat 300 enemies", "Kills", 300, { Gold = 250, Gems = 60 }),
-	daily("A", "DA2", "Exterminator", "Defeat 600 enemies", "Kills", 600, { Gold = 350, Gems = 80 }),
-	daily("A", "DA3", "Boss Hunter", "Defeat 5 bosses", "BossKills", 5, { Gems = 80, Items = { TabletCommon = 1 } }),
-	daily("A", "DA4", "Team Sweep", "Defeat 150 enemies in Co-op", "CoopKills", 150, { Gold = 300, Gems = 70 }),
-	daily("A", "DA5", "Deep Runner", "Reach wave 10 in 3 runs", "Wave10", 3, { Gems = 90, Items = { TabletRare = 1 } }),
-	daily("B", "DB1", "Summon Rush", "Summon 60 dice", "Summons", 60, { Gold = 250, Gems = 60 }),
-	daily("B", "DB2", "Merge Frenzy", "Merge dice 25 times", "Merges", 25, { Gold = 300, Gems = 70 }),
-	daily("B", "DB3", "Pip Five", "Reach pip 5 on any die", "Pip5", 1, { Gems = 70, Items = { TabletCommon = 1 } }),
-	daily("B", "DB4", "Pip Seven", "Reach pip 7 on any die", "Pip7", 1, { Gems = 110, Items = { TabletRare = 1 } }),
-	daily("B", "DB5", "Summon Surge", "Summon 120 dice", "Summons", 120, { Gold = 400, Gems = 90 }),
-	daily("C", "DC1", "Three Runs", "Finish 3 runs", "Runs", 3, { Gold = 300, Gems = 70 }),
-	daily("C", "DC2", "Stage Clear", "Clear any stage", "StageClears", 1, { Gems = 90, Items = { TabletRare = 1 } }),
-	daily("C", "DC3", "Double Clear", "Clear 2 stages", "StageClears", 2, { Gems = 120, Items = { TabletEpic = 1 } }),
-	daily("C", "DC4", "Co-op Day", "Play 1 Co-op run", "CoopRuns", 1, { Gold = 300, Gems = 70 }),
+	-- Dropped by the 2026-12-23 overhaul: any-mode wave quests (Infinite mode has its own slot and band now).
+	retired("DA5"),
+	retired("DC5"),
+	retired("WS1"),
+	retired("WS2"),
+	-- Daily pool: one per slot is shown each UTC day. A Fight, B Build, C Story, D Dice, E Infinite, F Modes.
+	daily("A", "DA1", "Pest Control", "Defeat 300 enemies", "Kills", 300, { Gold = 300, Gems = 150 }),
+	daily("A", "DA2", "Exterminator", "Defeat 600 enemies", "Kills", 600, { Gold = 500, Gems = 200 }),
+	daily("A", "DA6", "Horde Breaker", "Defeat 1,000 enemies", "Kills", 1000, { Gold = 800, Gems = 250 }),
+	daily("A", "DA3", "Boss Hunter", "Defeat 5 bosses", "BossKills", 5, { Gems = 200, Items = { TabletRare = 1 } }),
+	daily("A", "DA7", "Giant Slayer", "Defeat 10 bosses", "BossKills", 10, { Gems = 250, TraitCrystals = 1 }),
+	daily("B", "DB1", "Summon Rush", "Summon 60 dice", "Summons", 60, { Gold = 300, Gems = 150 }),
+	daily("B", "DB5", "Summon Surge", "Summon 120 dice", "Summons", 120, { Gold = 500, Gems = 200 }),
+	daily("B", "DB2", "Merge Frenzy", "Merge dice 25 times", "Merges", 25, { Gold = 300, Gems = 150 }),
+	daily("B", "DB6", "Merge Mania", "Merge dice 60 times", "Merges", 60, { Gold = 500, Gems = 200 }),
+	daily("B", "DB3", "Pip Five", "Reach pip 5 on 3 dice", "Pip5", 3, { Gems = 150, Items = { TabletRare = 1 } }),
+	daily("B", "DB4", "Pip Seven", "Reach pip 7 on any die", "Pip7", 1, { Gems = 250, Items = { TabletRare = 2 } }),
+	daily("C", "DC1", "Three Runs", "Finish 3 runs", "Runs", 3, { Gold = 400, Gems = 150 }),
+	daily("C", "DC7", "Five Runs", "Finish 5 runs", "Runs", 5, { Gold = 600, Gems = 200 }),
+	daily("C", "DC2", "Stage Clear", "Clear any stage", "StageClears", 1, { Gems = 150, Items = { TabletRare = 1 } }),
+	daily("C", "DC3", "Double Clear", "Clear 2 stages", "StageClears", 2, { Gems = 200, Items = { TabletRare = 2 } }),
+	daily("C", "DC8", "Stage Hopper", "Clear 4 stages", "StageClears", 4, { Gems = 300, Items = { TabletEpic = 1 } }),
+	daily("D", "DD1", "Level Up", "Level up a die", "Upgrades", 1, { Gold = 400, Gems = 120 }),
+	daily("D", "DD6", "Power Up", "Level up dice 3 times", "Upgrades", 3, { Gold = 800, Gems = 200 }),
+	daily("D", "DD2", "Lucky Rolls", "Roll 3 dice", "Rolls", 3, { Gems = 150, TraitCrystals = 1 }),
+	daily("D", "DD7", "Roll Party", "Roll 10 dice", "Rolls", 10, { Gems = 250, TraitCrystals = 2 }),
+	daily("D", "DD4", "Trait Tinker", "Reroll a trait", "Rerolls", 1, { Gems = 120, TraitCrystals = 1 }),
+	daily("D", "DD8", "Trait Hunter", "Reroll traits 5 times", "Rerolls", 5, { Gems = 200, TraitCrystals = 2 }),
+	daily("D", "DD5", "Shard Spender", "Use 2 shards", "Shards", 2, { Gold = 400, Gems = 150 }),
+	daily("E", "DE1", "Infinite Ten", "Reach wave 10 in Infinite", "InfWave10", 1, { Gold = 400, Gems = 200 }),
 	daily(
-		"C",
-		"DC5",
-		"Wave Twelve",
-		"Reach wave 12 in a run",
-		"Wave12",
+		"E",
+		"DE2",
+		"Infinite Fifteen",
+		"Reach wave 15 in Infinite",
+		"InfWave15",
 		1,
-		{ Gems = 80, Items = { TabletCommon = 1 } }
+		{ Gems = 250, Items = { TabletRare = 2 } }
 	),
 	daily(
-		"C",
+		"E",
+		"DE3",
+		"Infinite Twenty",
+		"Reach wave 20 in Infinite",
+		"InfWave20",
+		1,
+		{ Gems = 300, Items = { TabletEpic = 1 } }
+	),
+	daily("E", "DE4", "Infinite Climb", "Clear 30 waves in Infinite", "InfWaves", 30, { Gold = 600, Gems = 250 }),
+	daily(
+		"E",
+		"DE5",
+		"Infinite Marathon",
+		"Clear 60 waves in Infinite",
+		"InfWaves",
+		60,
+		{ Gems = 350, TraitCrystals = 2 }
+	),
+	daily(
+		"F",
+		"DF1",
+		"Ranger Patrol",
+		"Clear any Ranger level",
+		"RangerClears",
+		1,
+		{ Gems = 300, Items = { EssenceViolet = 4 } }
+	),
+	daily(
+		"F",
 		"DC6",
 		"Challenger",
 		"Clear any Challenge",
 		"ChallengeClears",
 		1,
-		{ Gems = 100, TraitCrystals = 1, Items = { EssenceViolet = 4 } }
+		{ Gems = 250, Items = { EssenceViolet = 4 } }
 	),
-	daily("D", "DD1", "Level Up", "Level up a die", "Upgrades", 1, { Gold = 300, Gems = 70 }),
-	daily("D", "DD2", "Lucky Rolls", "Roll 3 dice", "Rolls", 3, { Gems = 80, TraitCrystals = 1 }),
-	daily("D", "DD3", "Duel Win", "Win a duel against a player", "DuelWins", 1, { Gems = 90, TraitCrystals = 1 }),
-	daily("D", "DD4", "Trait Tinker", "Reroll a trait", "Rerolls", 1, { Gems = 60, TraitCrystals = 1 }),
-	daily("D", "DD5", "Shard Spender", "Use 2 shards", "Shards", 2, { Gold = 300, Gems = 60 }),
+	daily(
+		"F",
+		"DF2",
+		"Double Challenge",
+		"Clear 2 Challenges",
+		"ChallengeClears",
+		2,
+		{ Gems = 350, TraitCrystals = 2 }
+	),
+	daily("F", "DD3", "Duel Win", "Win a duel against a player", "DuelWins", 1, { Gems = 200, TraitCrystals = 1 }),
+	daily("F", "DC4", "Co-op Day", "Play 1 Co-op run", "CoopRuns", 1, { Gold = 400, Gems = 150 }),
+	daily("F", "DA4", "Team Sweep", "Defeat 150 enemies in Co-op", "CoopKills", 150, { Gold = 500, Gems = 200 }),
 	quest({
 		Id = "DCH",
 		Name = "Daily Chest",
-		Desc = "Claim all of today's quests",
+		Desc = "Claim any 4 of today's quests",
 		Goal = 4,
 		Period = "Daily",
 		Chest = true,
-		Reward = { Gold = 150, Gems = 100, TraitCrystals = 2, Items = { TabletRare = 1 } },
+		Reward = { Gold = 1000, Gems = 400, TraitCrystals = 3, Items = { TabletEpic = 1 } },
 	}),
-	-- Weekly pool (12): one per band is shown each week (Monday 00:00 UTC); Grind, Skill, Collect.
+	-- Weekly pool: one per band is shown each week (Monday 00:00 UTC).
 	weekly(
 		"Grind",
 		"WG1",
@@ -297,7 +363,7 @@ local List = table.freeze({
 		"Defeat 3,000 enemies",
 		"Kills",
 		3000,
-		{ Gold = 1500, Gems = 450, Items = { TabletRare = 3 } }
+		{ Gold = 2500, Gems = 900, Items = { TabletRare = 3 } }
 	),
 	weekly(
 		"Grind",
@@ -306,75 +372,133 @@ local List = table.freeze({
 		"Defeat 8,000 enemies",
 		"Kills",
 		8000,
-		{ Gold = 2500, Gems = 650, Items = { TabletEpic = 2 } }
+		{ Gold = 4000, Gems = 1400, Items = { TabletEpic = 2 } }
 	),
-	weekly("Grind", "WG3", "Run Marathon", "Finish 20 runs", "Runs", 20, { Gold = 2000, Gems = 500 }),
-	weekly("Grind", "WG4", "Summon Storm", "Summon 600 dice", "Summons", 600, { Gold = 2000, Gems = 500 }),
+	weekly("Grind", "WG3", "Run Marathon", "Finish 20 runs", "Runs", 20, { Gold = 3000, Gems = 1000 }),
 	weekly(
-		"Skill",
-		"WS1",
-		"Wave Twenty",
-		"Reach wave 20, 3 times",
-		"Wave20",
-		3,
-		{ Gems = 600, Items = { TabletEpic = 2 } }
-	),
-	weekly(
-		"Skill",
-		"WS2",
-		"Wave Thirty",
-		"Reach wave 30 once",
-		"Wave30",
-		1,
-		{ Gems = 700, TraitCrystals = 3, Items = { TabletLegendary = 1 } }
-	),
-	weekly(
-		"Skill",
+		"Grind",
 		"WS3",
 		"Boss Bane",
 		"Defeat 40 bosses",
 		"BossKills",
 		40,
-		{ Gems = 600, Items = { TabletEpic = 2 } }
+		{ Gems = 1200, Items = { TabletEpic = 2 } }
 	),
-	weekly("Skill", "WS4", "Pip Seven Club", "Reach pip 7 on 10 dice", "Pip7", 10, { Gems = 600, TraitCrystals = 3 }),
+	weekly("Build", "WG4", "Summon Storm", "Summon 600 dice", "Summons", 600, { Gold = 3000, Gems = 1000 }),
+	weekly("Build", "WB1", "Merge Marathon", "Merge dice 250 times", "Merges", 250, { Gold = 3000, Gems = 1000 }),
+	weekly("Build", "WS4", "Pip Seven Club", "Reach pip 7 on 10 dice", "Pip7", 10, { Gems = 1200, TraitCrystals = 5 }),
 	weekly(
-		"Collect",
+		"Story",
 		"WC1",
 		"Stage Sweep",
 		"Clear 6 stages",
 		"StageClears",
 		6,
-		{ Gems = 600, TraitCrystals = 3, Items = { TabletEpic = 1 } }
+		{ Gems = 1000, TraitCrystals = 3, Items = { TabletEpic = 1 } }
 	),
 	weekly(
-		"Collect",
-		"WC2",
-		"Level Grinder",
-		"Level up dice 8 times",
-		"Upgrades",
-		8,
-		{ Gems = 500, TraitCrystals = 3 }
+		"Story",
+		"WT1",
+		"Stage Conqueror",
+		"Clear 15 stages",
+		"StageClears",
+		15,
+		{ Gems = 1500, TraitCrystals = 5, Items = { TabletEpic = 2 } }
 	),
 	weekly(
-		"Collect",
+		"Infinite",
+		"WI1",
+		"Wave Twenty",
+		"Reach wave 20 in Infinite, 3 times",
+		"InfWave20",
+		3,
+		{ Gems = 1200, Items = { TabletEpic = 2 } }
+	),
+	weekly(
+		"Infinite",
+		"WI2",
+		"Wave Thirty",
+		"Reach wave 30 in Infinite",
+		"InfWave30",
+		1,
+		{ Gems = 1500, TraitCrystals = 5, Items = { TabletLegendary = 1 } }
+	),
+	weekly(
+		"Infinite",
+		"WI3",
+		"Endless Climb",
+		"Clear 200 waves in Infinite",
+		"InfWaves",
+		200,
+		{ Gold = 4000, Gems = 1300 }
+	),
+	weekly("Dice", "WC2", "Level Grinder", "Level up dice 8 times", "Upgrades", 8, { Gold = 3000, Gems = 900 }),
+	weekly("Dice", "WC4", "Roll Week", "Roll 25 dice", "Rolls", 25, { Gems = 1200, TraitCrystals = 5 }),
+	weekly("Dice", "WK1", "Trait Week", "Reroll traits 20 times", "Rerolls", 20, { Gems = 1000, TraitCrystals = 8 }),
+	weekly("Dice", "WK2", "Evolution", "Evolve a die", "Evolves", 1, { Gems = 1500, Items = { EssencePrismatic = 1 } }),
+	weekly(
+		"Modes",
+		"WM1",
+		"Ranger Week",
+		"Clear 5 Ranger levels",
+		"RangerClears",
+		5,
+		{ Gems = 1500, Items = { EssenceViolet = 15, EssencePrismatic = 1 } }
+	),
+	weekly(
+		"Modes",
+		"WM2",
+		"Challenge Week",
+		"Clear 6 Challenges",
+		"ChallengeClears",
+		6,
+		{ Gems = 1500, TraitCrystals = 5, Items = { EssenceViolet = 10 } }
+	),
+	weekly(
+		"Modes",
 		"WC3",
 		"Duel Week",
 		"Win 5 duels against players",
 		"DuelWins",
 		5,
-		{ Gems = 600, TraitCrystals = 5 }
+		{ Gems = 1200, TraitCrystals = 5 }
 	),
-	weekly("Collect", "WC4", "Roll Week", "Roll 25 dice", "Rolls", 25, { Gems = 700, TraitCrystals = 5 }),
+	weekly("Modes", "WM3", "Co-op Week", "Play 8 Co-op runs", "CoopRuns", 8, { Gold = 3000, Gems = 1200 }),
 	quest({
 		Id = "WCH",
 		Name = "Weekly Chest",
-		Desc = "Claim all of this week's quests",
-		Goal = 3,
+		Desc = "Claim any 4 of this week's quests",
+		Goal = 4,
 		Period = "Weekly",
 		Chest = true,
-		Reward = { Gold = 750, Gems = 500, TraitCrystals = 5, Items = { TabletLegendary = 1 } },
+		Reward = { Gems = 2000, TraitCrystals = 10, RandomDie = "Epic", Items = { TabletLegendary = 1 } },
 	}),
+	-- Endless quests: always open; a claim spends the Goal from Endless.C[Counter] and the quest starts again. One quest per counter.
+	-- A quest never pays back more of a currency than its own action costs (50 rolls cost 5,000 Gems, 25 rerolls 25 Trait Crystals).
+	endless("EN1", "Endless Hunt", "Defeat 1,000 enemies", "Kills", 1000, { Gold = 500, Gems = 150 }),
+	endless("EN2", "Boss Breaker", "Defeat 20 bosses", "BossKills", 20, { Gems = 200, Items = { TabletRare = 1 } }),
+	endless("EN3", "Always Playing", "Finish 10 runs", "Runs", 10, { Gold = 600, Gems = 200 }),
+	endless("EN4", "Stage Runner", "Clear 5 stages", "StageClears", 5, { Gems = 200, Items = { TabletRare = 1 } }),
+	endless(
+		"EN5",
+		"Ranger Duty",
+		"Clear 3 Ranger levels",
+		"RangerClears",
+		3,
+		{ Gems = 300, Items = { EssenceViolet = 6 } }
+	),
+	endless("EN6", "Challenge Streak", "Clear 3 Challenges", "ChallengeClears", 3, { Gems = 300, TraitCrystals = 2 }),
+	endless("EN7", "Wave Collector", "Clear 100 waves in Infinite", "InfWaves", 100, { Gold = 800, Gems = 300 }),
+	endless("EN8", "Summoner", "Summon 250 dice", "Summons", 250, { Gold = 400, Gems = 150 }),
+	endless("EN9", "Merger", "Merge dice 100 times", "Merges", 100, { Gold = 400, Gems = 150 }),
+	endless("EN10", "Pip Perfection", "Reach pip 7 on 5 dice", "Pip7", 5, { Gems = 200, TraitCrystals = 1 }),
+	endless("EN11", "High Roller", "Roll 50 dice", "Rolls", 50, { Gems = 400, TraitCrystals = 3 }),
+	endless("EN12", "Trait Chaser", "Reroll traits 25 times", "Rerolls", 25, { Gems = 300, TraitCrystals = 3 }),
+	endless("EN13", "Dice Trainer", "Level up dice 10 times", "Upgrades", 10, { Gold = 1000, Gems = 250 }),
+	endless("EN14", "Evolver", "Evolve a die", "Evolves", 1, { Gems = 500, Items = { EssenceViolet = 10 } }),
+	endless("EN15", "Shard User", "Use 10 shards", "Shards", 10, { Gold = 500, Gems = 150 }),
+	endless("EN16", "Better Together", "Play 5 Co-op runs", "CoopRuns", 5, { Gold = 500, Gems = 200 }),
+	endless("EN17", "Duelist", "Win 3 duels against players", "DuelWins", 3, { Gems = 200, TraitCrystals = 1 }),
 })
 
 -- Claim-time surprise on top of the Reward: one roll per claim, never shown in the UI. DiePct / PotionPct are percents
@@ -384,15 +508,67 @@ local Bonus = table.freeze({
 	Weekly = table.freeze({ DiePct = 1.5, DieRarity = "Epic", PotionPct = 12, PotionSecs = 3600 }),
 })
 
-local ById = {}
-local Pools = { Daily = { A = {}, B = {}, C = {}, D = {} }, Weekly = { Grind = {}, Skill = {}, Collect = {} } }
+-- The pools of a day / week in the order they are shown: one quest of each.
+local Groups = table.freeze({
+	Daily = table.freeze({ "A", "B", "C", "D", "E", "F" }),
+	Weekly = table.freeze({ "Grind", "Build", "Story", "Infinite", "Dice", "Modes" }),
+})
+
+-- A quest whose feature is locked is never shown; its id stays in ById.
+local FEATURE = { ChallengeClears = "Challenges", RangerClears = "Ranger", Rerolls = "TraitReroll" }
+
+-- The counters a quest reads (Daily.C / Weekly.C / Endless.C keys): Rules/Quests and the profile cleaner whitelist them.
+local Counters = {}
+for _, name in
+	{
+		"Kills",
+		"Runs",
+		"BossKills",
+		"CoopKills",
+		"CoopRuns",
+		"InfWave10", -- Infinite runs that reached the wave
+		"InfWave15",
+		"InfWave20",
+		"InfWave30",
+		"InfWaves", -- waves cleared in Infinite mode, all runs together
+		"Summons",
+		"Merges",
+		"Pip5",
+		"Pip7",
+		"StageClears", -- Story stages and Ranger levels
+		"RangerClears",
+		"ChallengeClears",
+		"Upgrades",
+		"Rolls",
+		"DuelWins",
+		"Rerolls",
+		"Shards",
+		"Evolves",
+	}
+do
+	Counters[name] = true
+end
+
+local ById, Pools, Endless, EndlessOf = {}, {}, {}, {}
+for period, groups in Groups do
+	Pools[period] = {}
+	for _, group in groups do
+		Pools[period][group] = {}
+	end
+end
 for _, q in List do
 	assert(ById[q.Id] == nil, "Config/Quests: duplicate id " .. q.Id)
+	assert(q.Counter == nil or Counters[q.Counter], "Config/Quests: unknown counter " .. tostring(q.Counter))
 	ById[q.Id] = q
-	-- a locked feature's quest is never picked (it would also hold the Daily Chest shut); its id stays in ById
-	local shut = q.Counter == "ChallengeClears" and FeatureLocks.Definitions.Challenges.Locked
-	if q.Period and not q.Chest and not shut then
-		table.insert(Pools[q.Period][q.Slot or q.Band], q)
+	local feature = FEATURE[q.Counter or ""]
+	if q.Counter and not (feature and FeatureLocks.Definitions[feature].Locked) then
+		if q.Period == "Endless" then
+			assert(EndlessOf[q.Counter] == nil, "Config/Quests: two endless quests spend " .. q.Counter)
+			EndlessOf[q.Counter] = q
+			table.insert(Endless, q)
+		else
+			table.insert(Pools[q.Period][q.Group], q)
+		end
 	end
 end
 for _, byGroup in Pools do
@@ -402,39 +578,6 @@ for _, byGroup in Pools do
 	table.freeze(byGroup)
 end
 table.freeze(Pools)
-
--- The counters a Daily / Weekly quest reads (Daily.C / Weekly.C keys): Rules/Quests.Bump and the profile cleaner whitelist them.
-local Counters = {}
-for _, name in
-	{
-		"Kills",
-		"Runs",
-		"BossKills",
-		"CoopKills",
-		"CoopRuns",
-		"Wave10",
-		"Wave12",
-		"Wave20",
-		"Wave30",
-		"Summons",
-		"Merges",
-		"Pip5",
-		"Pip7",
-		"StageClears",
-		"Upgrades",
-		"Rolls",
-		"DuelWins",
-		"Rerolls",
-		"Shards",
-		"Evolves",
-		"ChallengeClears",
-	}
-do
-	Counters[name] = true
-end
-for _, q in List do
-	assert(q.Counter == nil or Counters[q.Counter], "Config/Quests: unknown counter " .. tostring(q.Counter))
-end
 
 -- Anti-exploit gates (docs/QUESTS_V2.md 6.3): a run feeds quests only when waves >= MinWaves, the seat summoned >= MinSummons dice and
 -- merged >= MinMerges times, and fewer than MaxRunsPerDay runs already counted today. Caps are per run.
@@ -450,7 +593,10 @@ return table.freeze({
 	List = List,
 	ById = table.freeze(ById),
 	Bonus = Bonus,
+	Groups = Groups,
 	Pools = Pools,
+	Endless = table.freeze(Endless), -- the open Endless quests, in order
+	EndlessOf = table.freeze(EndlessOf), -- [counter] = its open Endless quest
 	Counters = table.freeze(Counters),
 	Gate = Gate,
 })

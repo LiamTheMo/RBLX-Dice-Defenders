@@ -8,30 +8,10 @@
 -- (x0, y0, x1, y1) for the left-column card (363x148), the selected card (363x168) and the right preview (372x205).
 
 return {
-	LockCircle = {
-		Image = "rbxassetid://130150348133376",
-		Size = Vector2.new(229, 233),
-		Ink = Rect.new(11, 11, 218, 222),
-	},
-	RewardBanner = {
-		Image = "rbxassetid://96216607192940",
-		Size = Vector2.new(268, 215),
-		Ink = Rect.new(12, 11, 256, 204),
-	},
 	PlayArrow = {
 		Image = "rbxassetid://111030592508089",
 		Size = Vector2.new(183, 214),
 		Ink = Rect.new(11, 11, 172, 203),
-	},
-	ScrollBase = {
-		Image = "rbxassetid://115994531146571",
-		Size = Vector2.new(796, 188),
-		Ink = Rect.new(11, 14, 785, 176),
-	},
-	GemPin = {
-		Image = "rbxassetid://101199843483354",
-		Size = Vector2.new(267, 130),
-		Ink = Rect.new(13, 11, 256, 118),
 	},
 	LaurelL = {
 		Image = "rbxassetid://90850050471758",
@@ -96,16 +76,21 @@ return {
 		Size = Vector2.new(1942, 809),
 		Ink = Rect.new(0, 0, 1942, 809),
 	}, -- Play_BannerMagma.png
+	BannerSchool = {
+		Image = "rbxassetid://115800991167682", -- Assets/UI/icons/menus/world4.png (Cursed School)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
 	BannerLobby = {
 		Image = "rbxassetid://78617046226426", -- Assets/UI/icons/menus/lobby.png (Update Log only)
 		Size = Vector2.new(1942, 809),
 		Ink = Rect.new(0, 0, 1942, 809),
 	},
-	BannerShadow = {
-		Image = "rbxassetid://78290290522605",
-		Size = Vector2.new(412, 173),
-		Ink = Rect.new(0, 0, 412, 173),
-	}, -- Play_BannerShadow.png
+	BannerShibuya = {
+		Image = "rbxassetid://122632907006050", -- Assets/UI/icons/menus/raid_shibuya.png (the raid)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
 	Start = { Image = "rbxassetid://137516428251478", Size = Vector2.new(458, 120), Ink = Rect.new(0, 0, 458, 120) }, -- Play_Start.png (green button, play arrow, no text)
 	Crown = { Image = "rbxassetid://136843704207563", Size = Vector2.new(125, 90), Ink = Rect.new(0, 0, 125, 90) }, -- Play_Crown.png
 	StreakFire = {

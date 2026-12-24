@@ -1,139 +1,97 @@
 --!strict
--- Shapeling: teal amorphous clumps, violet geometric rolls and a brighter payout.
-local B = require(script.Parent.Parent.W1CommonsBuild)
-local M = require(script.Parent.Parent.CommonsMotifBuild)
-local em = B.em
-local HOT, MID, COOL = "#A8FAE9", "#20CEB1", "#5E1F3B"
-local TEAL = { HOT, MID, "#097D76" }
-local VIOLET = { "#DBB9FF", "#9564E8", COOL }
+-- C15 Shapeling: clay ball, cube and pyramid that change places, clay shot, clay hammer and a violet splat
+-- (props: tools/dice_props/C15.py, mockup: Assets/Models/Dice/_overhaul_v3/W3/C15_Shapeling/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local function flight()
-	local beat = M.flight("Bubble", "ThinStreak", TEAL, VIOLET, 1.4, 1.9, 0.28)
-	table.insert(
-		beat.layers,
-		em("flight_blob_core", "CORE", "HardGlow", "full", 0, 400, 0.95, TEAL, "snap", "linearOut", {
-			count = 1,
-			lifetime = 0.4,
-			locked_to_part = true,
-			neon = true,
-			alpha_keys = { { 0, 0.1 }, { 0.7, 0.18 }, { 1, 0.35 } },
-		})
-	)
-	return beat
+local function blob(phase: number)
+	return hover({ y = 0.8, s = 0.72 }, { orbit = 3.6, laps = 1, bob = 0.35, beats = 2, phase = phase })
 end
-
-local function shapePop(id: string, size: number, n: number)
-	local beat = M.pop(id, "KA_GooSplat", TEAL, size, "E02_MirrorDiamond2", VIOLET, n)
-	-- DiceWiring supplies the server's roll bucket as ctx.badgeText on each hit.
-	table.insert(beat.layers, {
-		id = id .. "_roll",
-		role = "BADGE",
-		kind = "text",
-		tier = "low",
-		start_ms = 0,
-		dur_ms = 350,
-		curves = { size = "backOut", alpha = "linearOut" },
-		colors = { "#F0DEC4", "#9564E8" },
-		size_studs = { 1.4, 0.7, 1.4 },
-		count = 0,
-		anchor = "enemy",
+local function squash(side: number)
+	return keys({
+		{ 0, { x = side * 4, y = 2.8, s = 1 } },
+		{ 0.45, { x = side * 0.6, sx = 0.7, sy = 1.3 }, "in" },
+		{ 0.6, { sx = 1.2, sy = 0.9, x = side * 0.8 } },
+		{ 1, { x = side * 1.2, sx = 1, sy = 1, y = 3.4 } },
 	})
-	return beat
+end
+-- One shape shrinks away while the next one pops out of it.
+local function shift(at: number, y: number, s: number)
+	return keys({
+		{ at, { y = y, s = 0.1, yaw = 0 } },
+		{ at + 0.14, { s = s, yaw = 1.5 }, "back" },
+		{ at + 0.3, { s = s * 0.95, yaw = 2.5 } },
+		{ at + 0.4, { s = 0.1, yaw = 3.5 }, "in" },
+	}, 0.05, 0.9)
 end
 
-local function merge()
-	local beat = B.merge("c15", TEAL, HOT, "E02_MirrorDiamond2", "Spiral")
-	local violet = table.clone(beat.layers[1])
-	violet.id, violet.colors, violet.tier = "c15_merge_violet", VIOLET, "full"
-	violet.start_ms, violet.rot_speed = 45, { -225, -225 }
-	violet.att_offset = { 0.65, -1.85, 0 }
-	beat.layers[1].att_offset = { -0.65, -1.85, 0 }
-	beat.layers[2].colors = VIOLET
-	table.insert(beat.layers, violet)
-	return beat
-end
-
-return {
-	schema = 2,
+return PropBuild.die({
 	id = "C15",
 	name = "Shapeling",
-	palette = { hot = HOT, mid = MID, cool = COOL },
-	moveBeats = { reroll = { 1 }, hot = { 2 }, gift = { 3 }, sevens = { 4 }, imprint = { 5 } },
+	palette = { cool = "#5E1F3B", hot = "#A8FAE9", mid = "#20CEB1" },
+	moveBeats = { gift = { 3 }, hot = { 2 }, imprint = { 5 }, reroll = { 1 }, sevens = { 4 } },
+	fx = { chip = "KA_GooSplat", star = "Star4" },
+	ability = { "reroll", "hot", "gift", "sevens", "imprint" },
 	beats = {
-		idle = M.idle("E02_MirrorDiamond2", VIOLET, 1.0, { texture = "OrbitDiamonds", radius = 4.1, height = 1.0, spin = 35, colors = TEAL }, true),
-		fire = M.fire("KA_GooSplat", TEAL, 1.45),
-		flight = flight(),
+		idle = {
+			{ "ball", "ShaBall", blob(0) },
+			{ "cube", "ShaCube", blob(1 / 3) },
+			{ "pyramid", "ShaPyramid", blob(2 / 3) },
+			seconds = 5,
+		},
+		summon = {
+			{ "ball", "ShaBall", shift(0, 3.6, 1.2) },
+			{ "cube", "ShaCube", shift(0.28, 3.6, 1.2) },
+			{ "splat", "ShaSplat", P.spread(FLOOR, 0.2, 1.05) },
+			seconds = 0.9,
+		},
+		merge = (function()
+			local l, r = P.pair("ShaBall", "ShaBall", squash)
+			return { l, r, seconds = 0.9 }
+		end)(),
+		flight = { { "blob", "ShaShot", P.shot(0.7, 3) }, seconds = 0.4, kind = "aim" },
 		hit = {
-			normal = shapePop("normal", 1.5, 2),
-			heavy = shapePop("heavy", 2.1, 3),
-			boss = shapePop("boss", 2.6, 4),
+			{ "splat", "ShaSplat", P.spread(-0.8, 0.1, 0.42) },
+			seconds = 0.4,
+			add = { PropBuild.label("roll", 350, nil, "#F0DEC4", "enemy") },
 		},
-		ability = {
-			{
-				name = "reroll",
-				dur_ms = 420,
-				layers = {
-					em("reroll_blob", "CORE", "Bubble", "low", 0, 190, 1.7, TEAL, "outCubic", "linearOut", {
-						count = 1,
-						lifetime = 0.19,
-						neon = true,
-					}),
-					em(
-						"reroll_shape",
-						"FLASH",
-						"E02_MirrorDiamond2",
-						"low",
-						150,
-						230,
-						2.3,
-						VIOLET,
-						"outCubic",
-						"linearOut",
-						{
-							count = 1,
-							lifetime = 0.23,
-							neon = true,
-						}
-					),
-				},
-			},
-			M.signal("hot", "Spiral", VIOLET, 3.3, "Star4", TEAL, 4),
-			M.signal("gift", "OrbitDiamonds", TEAL, 3.5, "E02_MirrorDiamond2", VIOLET, 4),
-			{
-				name = "sevens",
-				dur_ms = 650,
-				layers = {
-					em(
-						"sevens_rolls",
-						"SPARKS",
-						"E02_MirrorDiamond2",
-						"low",
-						0,
-						550,
-						0.95,
-						VIOLET,
-						"snap",
-						"linearOut",
-						{
-							count = 1,
-							rate = 12,
-							lifetime = 0.2,
-							speed_range = { 2, 6 },
-							spread = 170,
-							rot_speed = { -180, 180 },
-							neon = true,
-						}
-					),
-					em("sevens_burst", "FLASH", "KA_GooSplat", "full", 230, 350, 3.1, TEAL, "outCubic", "linearOut", {
-						count = 1,
-						lifetime = 0.35,
-						neon = true,
-					}),
-				},
-			},
-			M.signal("imprint", "OrbitDiamonds", VIOLET, 4.3, "Bubble", TEAL, 4),
+		reroll = {
+			{ "cube", "ShaCube", shift(0, 0.8, 1.1) },
+			{ "pyramid", "ShaPyramid", shift(0.45, 0.8, 1.1) },
+			seconds = 0.42,
+			add = { PropBuild.label("roll", 350, nil, "#F0DEC4", "enemy") },
 		},
-		merge = merge(),
-		summon = B.summon("c15", VIOLET, "Star4", "E02_MirrorDiamond2"),
+		hot = { { "pyramid", "ShaPyramid", P.rise(1.5, 4, 1.25, { turn = 6 }) }, seconds = 0.55, fx = "rise" },
+		gift = {
+			{ "cube", "ShaCube", P.rise(1.5, 4, 1.2, { turn = 4 }) },
+			{ "ball", "ShaBall", P.pop(5.8, 0.7, { at = 0.35 }) },
+			seconds = 0.55,
+			fx = "rise",
+		},
+		-- Ultimate: the clay becomes a hammer and flattens everyone.
+		sevens = {
+			{
+				"hammer",
+				"ShaHammer",
+				keys({
+					{ 0, { x = -1, y = 6.5, roll = 1.1, s = 1 } },
+					{ 0.35, { x = 0, y = 0.8, roll = -1.4, s = 1.15 }, "in" },
+					{ 0.5, { y = 1.6, roll = -1.2 } },
+					{ 1, { y = 2.2, roll = -1 } },
+				}, 0.06, 0.6),
+			},
+			{ "splat", "ShaSplat", P.spread(-1.7, 0.2, 0.95, { at = 0.32 }) },
+			seconds = 0.65,
+			at = 0.34,
+			add = { PropBuild.label("roll", 350, nil, "#F0DEC4", "enemy") },
+		},
+		imprint = {
+			{ "ball", "ShaBall", shift(0, 3.8, 1) },
+			{ "cube", "ShaCube", shift(0.28, 3.8, 1.1) },
+			{ "pyramid", "ShaPyramid", shift(0.56, 3.8, 1.2) },
+			seconds = 0.6,
+		},
 	},
-}
+})

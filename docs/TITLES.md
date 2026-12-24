@@ -1,7 +1,7 @@
 # Player titles
 
 A title is a short line shown above the level on the overhead name tag and under the name in the Profile menu. Titles are
-**earned from stats**: nothing is granted or migrated, the server re-derives the earned set from the profile each time.
+**earned from stats**: the server re-derives the earned set from the profile each time. The one exception is BETA, which is granted on join while `TitleDefs.BETA_OPEN` is on.
 
 ## Flow
 
@@ -27,6 +27,8 @@ A title is a short line shown above the level on the overhead name tag and under
 
 | Id | Title | Colour | Unlock |
 |----|-------|--------|--------|
+| OWNER | Owner | Crimson | Reserved for the owner. |
+| BETA | BETA | Teal | Joined during the beta. |
 | T01 | Newcomer | Common | Level >= 1: Everyone starts here. |
 | T02 | Apprentice | Uncommon | Level >= 5: Reach level 5. |
 | T03 | Adept | Uncommon | Level >= 10: Reach level 10. |

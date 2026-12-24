@@ -10,7 +10,7 @@ For authors writing the pip rows of a die. [MOVESET_FRAMEWORK.md](MOVESET_FRAMEW
 | 3-4 | `pip3` | One or more NEW ABILITIES: a distinct new move or proc, not a stat bump. |
 | 5-6 | `pip5` | A NEW PASSIVE (a `Passive` row) or a second ability, plus an upgrade of what the die already does. |
 | 7 | `pip7` | The CAPSTONE (`capstone` block): every earlier number scaled by a multiplier, plus one signature move (a Tap ultimate, or an automatic one). |
-| Evo | `evo1`, `evo2` | Legendary, Mythic and Secret only (`evo = 1 | 2` moves or effects). Evo 2 only for L01, M01, M02, S01, S02. |
+| Evo | `evo1`, `evo2` | Legendary, Mythic and Secret only (`evo = 1 | 2` moves or effects). Evo 2 only for Mythic and Secret (`PipTiers.SecondEvo`). |
 
 Rows stack: a die at pip 7 runs every row up to pip 7. A move's damage never triggers another move (no procs from procs).
 
@@ -18,7 +18,7 @@ Rows stack: a die at pip 7 runs every row up to pip 7. A move's damage never tri
 
 | What | Path |
 |---|---|
-| Your die's moves and numbers | `src/shared/Movesets/<Rarity>.luau` (Common C01-C11, Rare R01-R07, Epic E01-E03 and E11-E14, Legendary L01-L11, Mythic M01-M05, Secret S01-S02). One entry per die id. **Edit only your own die's entry.** |
+| Your die's moves and numbers | `src/shared/Movesets/<Rarity>.luau` (Common C01-C20, Rare R01-R16, Epic E01-E12, Legendary L01-L08, Mythic M01-M06, Secret S01-S04). One entry per die id. **Edit only your own die's entry.** |
 | Tags, Duel budget, shared constants | `src/shared/Movesets/init.luau` (the loader: do not edit for one die) |
 | Pip text | **Generated** from your entry by `src/shared/PipText.luau`. Nothing to write. Only the base row lives in `src/shared/PipAbilities/<Rarity>.luau` (it is the die's `Config/Dice.luau` description; a spec keeps them equal). |
 | The engine | `src/server/Rules/Moveset.luau`, `MovesetFx.luau` (new effects), `MovesetDuel.luau` |
@@ -56,7 +56,7 @@ Rare.luau:  return { R01 = { meters = {...}, moves = { move, move, ... }, capsto
 | `pip` | 3, 5 or 7 (1 is allowed, used for specs). Evo moves are `pip = 7, evo = 1 | 2`. |
 | `on` (trigger) | `Hit` every shot - `Crit` - `Kill` this die's killing blow - `Nth` + `every` (per shot) - `Atk` + `every` (per attack) - `Cd` + `every` seconds - `Lane` + `at` (0-1 of the path, once per enemy) - `Tap` (a cast) - `Wave` - `Clear` - `Spawn` (+ `kinds = {Boss=true}` is "boss spawn") - `Leak` - `KillA` any kill on the lane - `Summon` - `MergeA` any merge - `PU` Power Up bought - **`Merged`** this die is merged into / consumed (acts on the result die) - **`Ally`** + `of` (the Co-op teammate did Summon, MergeA, KillA, PU or Cast) - **`Opp`** + `of` (the Duel opponent did it) - **`Passive`** (a permanent stat row, see below). Event triggers with `every` and `phase` count per event. |
 | Filters | `kinds = {Grunt=true}` target kind - `shot = n` - `armed = "Wave"` once per wave - `spend = {key, n}` - `cooldown` (seconds or a cd tag) - `after = {id, within, consume}` - `window = "arise"` - **`chance = 0.25`** seeded random gate - **`streak = 3`** the 3rd hit in a row on one enemy - **`when = {Row=true}`** (or `Col`, `Board`, `Types = n`, `Alone`) a standing condition; on a triggered move it may also read the TARGET: `Slowed`, `Burning`, `Poisoned`, `Weakened` (a Weak runs), `Held` (frozen / stunned) `= true`, `Marked = n` (R06 hex stacks). A `Cd` move runs the same gates as any trigger (`when`, `chance`, `cooldown`, `armed`, `after`, `spend`; `kinds` and `streak` need a target and are ignored), and a `Tap` honours board conditions in `when` (refused with `NotReady` when unmet). |
-| Tap only | `need = {key, n}`, `auto = {enemies, boss, full}` (Auto Ultimate), **`pick = "Enemy" | "Cell" | "Cells" | "Row"`** the cast takes a validated choice (tap + pick). Auto Ultimate casts an `Enemy` pick on the front enemy and never casts a board pick. |
+| Tap only | `need = {key, n}`, `auto = {enemies, boss, full}` (Auto Ultimate), **`pick = "Enemy" | "Cell" | "Cells" | "Row"`** the cast needs a target. The client sends no choice today: the server picks one (the front enemy, or a cell from its own board) for both a manual tap and Auto Ultimate (`Moveset.TryCast`). |
 | `effects` | A list run in order. `to` = `"target"` (default) - `"victims"` (what the last effect hit) - `"all"` - `"front"` - `"strong"` - `"weak"` - `"pick"`. An effect with `evo = 1 | 2` runs only at that evolution stage or higher. |
 | `txt` | Optional text template (section 5). Normally leave it out. |
 

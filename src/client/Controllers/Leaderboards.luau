@@ -1,5 +1,5 @@
 -- Draws the two lobby leaderboards on the map's panels (Workspace.Lobby_v3.Leaderboards.<Board>.Leaderboard_PanelBack).
--- The server publishes the top 100 as JSON in ReplicatedStorage.Leaderboards.<DR|Wave> (Services/LeaderboardService).
+-- The server publishes the top 100 as JSON in ReplicatedStorage.Leaderboards.<DR|Wave|Wave2|Wave3> (Services/LeaderboardService).
 -- Each panel's BoardGui is moved to PlayerGui with the panel as Adornee so its list can be scrolled with the mouse/touch.
 
 local HttpService = game:GetService("HttpService")
@@ -11,6 +11,7 @@ local Parts = require(script.Parent.Bag.Parts)
 local PlayLogic = require(script.Parent.Play.PlayLogic)
 local RankSprites = require(script.Parent.RankSprites)
 local Shared = require(script.Parent.SharedSprites)
+local Worlds = require(ReplicatedStorage.Shared.Worlds)
 local make = require(script.Parent.UiKit).make
 
 local Leaderboards = {}
@@ -30,7 +31,7 @@ local BOARDS = {
 		Model = "Leaderboard_Wave",
 		Title = "Top Waves",
 		Unit = "Wave",
-		Tabs = { { "Wave", "RIFT DUNGEON" }, { "Wave2", "INFINITE ROOMS" } },
+		Tabs = { { "Wave", Worlds.Info[1].Name }, { "Wave2", Worlds.Info[2].Name }, { "Wave3", Worlds.Info[3].Name } },
 	},
 }
 
@@ -80,6 +81,7 @@ local function draw(list: ScrollingFrame, config, rows)
 		local isDr = config.Unit == "DR"
 		text(frame, {
 			Text = row.N,
+			AutoLocalize = false, -- a name is never translated
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Position = UDim2.fromOffset(162, 20),
 			Size = UDim2.new(1, if isDr then -446 else -376, 0, 48),
@@ -207,11 +209,11 @@ local function setup(board: string, config)
 		local b = Parts.button(window, {
 			Name = tab[1],
 			Style = if tab[1] == current then "TabOn" else "TabOff",
-			Label = tab[2],
-			TextSize = 32,
-			Size = UDim2.fromOffset(358, 62),
+			Label = string.upper(tab[2]),
+			TextSize = 26,
+			Size = UDim2.fromOffset(234, 62),
 		})
-		b.Position = UDim2.fromOffset(22 + (i - 1) * 370, 120)
+		b.Position = UDim2.fromOffset(22 + (i - 1) * 246, 120)
 		b.ZIndex = 3
 		b.Activated:Connect(function()
 			current = tab[1]
@@ -222,7 +224,8 @@ local function setup(board: string, config)
 		end)
 		buttons[tab[1]] = b
 	end
-	for _, id in if config.Tabs then { "Wave", "Wave2" } else { board } do
+	for _, tab in config.Tabs or { { board } } do
+		local id = tab[1]
 		task.spawn(function()
 			local value = folder:WaitForChild(id)
 			value.Changed:Connect(function()

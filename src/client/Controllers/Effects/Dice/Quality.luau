@@ -149,11 +149,11 @@ function Quality.limitFlashes(layers: { Layer }, limiter: { allow: (now: number)
 	return kept
 end
 
--- Runtime: the override, else settings (reducedMotion) + touch-only device. Studio / client only.
+-- Runtime: the override, else settings (reducedMotion, Effects Quality under High = the phone tier) + touch-only device. Studio / client only.
 function Quality.current(reducedMotion: boolean?): (Tier, boolean)
+	local SettingsLogic = require(script.Parent.Parent.Parent.Settings.SettingsLogic) :: any
 	local reduced = reducedMotion
 	if reduced == nil then
-		local SettingsLogic = require(script.Parent.Parent.Parent.Settings.SettingsLogic) :: any
 		reduced = SettingsLogic.get("reducedMotion") == true
 	end
 	if Quality.override then
@@ -161,7 +161,7 @@ function Quality.current(reducedMotion: boolean?): (Tier, boolean)
 	end
 	local uis = game:GetService("UserInputService")
 	local phone = uis.TouchEnabled and not uis.KeyboardEnabled and not uis.MouseEnabled
-	return Quality.of(reduced == true, phone)
+	return Quality.of(reduced == true, phone or SettingsLogic.get("effectsQuality") ~= "High")
 end
 
 return Quality

@@ -55,7 +55,7 @@ test("a shut menu names its lobby button and the label shown on it", function()
 end)
 
 test("the same words serve phones and PC, and stay short", function()
-	for _, id in { "Tour", table.unpack(Logic.Ids()) } do
+	for _, id in { "Tour", "Reward", table.unpack(Logic.Ids()) } do
 		for i, s in Logic.Steps(id) do
 			for _, line in { s.Text, s.OpenText or "", s.None or "" } do
 				local low = string.lower(line)
@@ -67,6 +67,32 @@ test("the same words serve phones and PC, and stay short", function()
 			end
 		end
 	end
+end)
+
+test("after a run the Guidebook leads only to a waiting reward, never to a step in progress", function()
+	local QuestLogic = require(Guide.Parent.QuestLog.QuestLogic)
+	local function row(id, progress, claimed, chapter)
+		return {
+			Id = id,
+			Name = id,
+			Desc = "",
+			Progress = progress,
+			Goal = 1,
+			Claimed = claimed,
+			Section = "Guide",
+			Chapter = chapter,
+		}
+	end
+	local reward = QuestLogic.guideReward
+	expectEq(
+		reward({ row("G11", 1, true), row("G3", 1, false), row("G5", 0, false) }),
+		"G3",
+		"a finished step's reward"
+	)
+	expectEq(reward({ row("G3", 1, true), row("G5", 0, false) }), nil, "a step in progress is not forced")
+	expectEq(reward({ row("G3", 1, true), row("G12", 1, false, 2) }), nil, "chapter II never interrupts")
+	expectEq(reward(nil), nil, "no Meta yet")
+	expect(#Logic.Steps("Reward") == 1, "the Reward walkthrough exists")
 end)
 
 test("a step with no menu shows at once", function()

@@ -47,6 +47,9 @@ end
 
 function ObjectFx.On(record)
 	if FxCore.switchedOff("FxNoBoss") then
+		if record.Info then
+			BossFxRegistry.Sound(record.Info.Kind, "Object", record)
+		end
 		return
 	end
 	local info = record.Info

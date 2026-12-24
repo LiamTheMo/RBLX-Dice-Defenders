@@ -380,12 +380,6 @@ local clock: () -> number = os.clock
 local open: any = nil -- the newest payout that has not landed: { at, amount }
 local payouts = 0
 
-function RareFx.setFlight(f: any, c: (() -> number)?)
-	flight = f
-	clock = c or os.clock
-	open, payouts = nil, 0
-end
-
 local function getFlight(): any
 	if flight == nil then
 		flight = require(script.Parent.MpFlight)

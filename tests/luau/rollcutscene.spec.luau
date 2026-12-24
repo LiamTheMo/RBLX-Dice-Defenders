@@ -192,19 +192,6 @@ test("push ends at 10.5 studs and FOV 34; orbit yaw returns to 0", function()
 	expect(near(Logic.OrbitYaw(0.5), 18), "orbit peak 18")
 end)
 
-test("face lock turns one die axis onto the camera direction", function()
-	local R = Logic.MulMM(Logic.AxisAngle({ 0.3, 1, 0.2 }, 1.1), Logic.AxisAngle({ 1, 0, 0 }, 0.7))
-	local dir = Logic.Unit({ 0, 0.17, 0.98 })
-	local F = Logic.FaceLock(R, dir)
-	local best = 0
-	for j = 1, 3 do
-		best = math.max(best, math.abs(Logic.Dot({ F[j], F[3 + j], F[6 + j] }, dir)))
-	end
-	expect(near(best, 1, 1e-9), "axis on camDir " .. best)
-	local I = Logic.MulMM(F, Logic.Transpose(F))
-	expect(near(I[1], 1) and near(I[5], 1) and near(I[9], 1) and near(I[2], 0), "still a rotation")
-end)
-
 test("pip colour takes the higher contrast and matches the stage table", function()
 	for i = 1, 5 do
 		local s = Data.Stages[i]

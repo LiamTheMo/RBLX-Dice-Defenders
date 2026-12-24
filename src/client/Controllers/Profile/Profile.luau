@@ -62,9 +62,11 @@ local function build(root, Z, shell)
 	end)
 	local nameProps = rect(160, 2, W - 400, 58)
 	nameProps.Text, nameProps.TextSize = player.DisplayName, 52
+	nameProps.AutoLocalize = false -- a name is never translated
 	text(nameProps, 3)
 	local handleProps = rect(160, 58, 500, 30)
 	handleProps.Text, handleProps.TextSize, handleProps.TextColor3 = "@" .. player.Name, 24, DIM
+	handleProps.AutoLocalize = false
 	text(handleProps, 2)
 	box(160, 98, 120, 40, true)
 	local levelProps = rect(160, 98, 120, 40)

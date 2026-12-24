@@ -287,6 +287,44 @@ test(
 	end
 )
 
+test("Boss penalty sounds distinguish timers, struck dice, breaks and a boss leaving the lane", function()
+	local cues =
+		require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Effects.CombatAudioCueData)
+	for ability, def in
+		{
+			HairSnare = { "GoblinKing", "HairKnotTighten", 9, 1, 3 },
+			HatTrick = { "CursedKing", "PhantomHatVanish", 9, 1, 3 },
+			EmberToll = { "GoblinKing", "EmberTollCollect", 7, 2, 3 },
+			FateSpiral = { "CourtJester", "FateStrike", 6, 3, 3 },
+			PearlShell = { "AvalancheKing", "PearlShellExpire", 9, 1, 4 },
+			RootLash = { "BlizzardShaman", "RootKnotExpire", 8, 1, 4 },
+			LeechBuds = { "BlizzardShaman", "LeechBudDue", 7, 2, 4 },
+			StitchedIdol = { "IceDragon", "SoulIdolExpire", 9, 1, 4 },
+			WeighingCut = { "HexEmperor", "HexSealDue", 6, 3, 1 },
+			BoneShrine = { "HexEmperor", "BoneShrineExpire", 10, 1, 1 },
+		}
+	do
+		for _, result in { "expire", "breach", "break" } do
+			local state, boss = setup(def[1], ability, 8, def[5])
+			run(state, boss.ability.cfg.CastAt + 0.1)
+			expectEq(#state.objects, 1, ability)
+			if result == "breach" then
+				boss.speed, boss.spawnAt = 1e6, state.lastNow - 1
+			elseif result == "break" then
+				local object = state.objects[1]
+				for _ = 1, object.hits do
+					expect(Match.ObjectHit(state, object.id))
+				end
+			end
+			run(state, def[3])
+			local matched = records(state, function(a)
+				return cues.BossPenalty(a) == def[2]
+			end)
+			expectEq(#matched, if result == "expire" then def[4] else 0, ability .. " " .. result)
+		end
+	end
+end)
+
 test("Persist object expires: the seal lapses and OnExpire runs (lane enemies get faster)", function()
 	local state = setup("CursedKing", "FrostSeal")
 	local grunt = add(state, "Grunt", nil, 10)
@@ -303,6 +341,7 @@ test("Persist object expires: the seal lapses and OnExpire runs (lane enemies ge
 	end
 	expectEq(ops[1], "spawn", "spawn record first")
 	expectEq(ops[#ops], "expire", "expire last")
+	expect(kinds[#kinds].Info.TimedOut, "the client can distinguish OnExpire from quiet cleanup")
 	expect(grunt.rush ~= nil and grunt.rush > 1, "OnExpire Haste reached the lane")
 end)
 
@@ -1017,22 +1056,26 @@ test(
 			HairSnare = true,
 			EmberToll = true,
 			TunnelHowl = false,
-			AbductionBeam = true,
-			GazeLock = true,
-			DomainBarrier = true,
-			MagmaVent = true,
-			RootBind = true,
+			HatTrick = true,
+			FateSpiral = true,
+			PearlShell = true,
+			DrownedShore = false,
+			RootLash = true,
+			LeechBuds = true,
+			LotusCannon = false,
+			StitchedIdol = true,
+			TrueForm = false,
+			WeighingCut = true,
+			CinderArrow = false,
+			BoneShrine = true,
 			Chrysalis = false,
 			ParryStance = false,
 			GateBulwark = false,
 			WarBanner = false,
 			DrumRoll = false,
 			CocoonWeave = false,
-			ShieldGrid = false,
-			SpiralCharge = false,
-			Engulf = false,
-			Eruption = false,
-			Bloom = false,
+			GrandFinale = false,
+			Singularity = false,
 			VenomBloom = true,
 			ReapingGuard = false,
 			CrimsonGyre = false,

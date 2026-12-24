@@ -53,6 +53,14 @@ function Rewards.Valid(bundle: any): boolean
 	return true
 end
 
+-- Adds `seconds` of a potion ("RollPotion" | "TabletPotion") to `bundle` as items; bundle.Items is replaced, never written (it may be config).
+function Rewards.AddPotion(bundle: any, kind: string, seconds: number)
+	local id = Inventory.PotionOf[kind]
+	local items = table.clone(bundle.Items or {})
+	items[id] = (items[id] or 0) + seconds // Inventory.Items[id].Potion.Seconds
+	bundle.Items = items
+end
+
 -- Applies `bundle` to `profile`. Codes: BadBundle (not Valid), BadAmount (a corrupt
 -- or missing stored value), Insufficient, Overflow. Pass 1 computes every write and
 -- pass 2 makes them, so a rejection leaves the profile untouched.

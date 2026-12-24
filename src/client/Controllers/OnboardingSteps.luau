@@ -1,10 +1,11 @@
 -- First-match onboarding, pure part (FirstRunHints draws it; onboarding.spec covers this). One ordered step table, shown once:
--- summon, merge, hearts, speed, then the tap-cast star the first time a die can cast. The server flag profile.Onboarded
--- (snapshot Onboarded) ends it for good; the client sends FinishOnboarding when Pick reports `finished` (all steps done, the match
--- ended after the required steps, or the player skipped). Text is a few words, "press" not
--- "tap" (phones and PC read the same line). Duel never shows a step.
+-- summon, summon until two dice match, merge, hearts, speed, then the tap-cast star the first time a die can cast. The server flag profile.Onboarded
+-- (snapshot Onboarded) keeps it away for good; the client sends FinishOnboarding when Pick reports `save`: at the first merge, the end
+-- of the first run or a skip, so leaving the game mid-run does not bring it back. The rest of that run still gets its steps. Text is a few words, "press" not
+-- "tap" (phones and PC read the same line). Duel never shows a step. The admin panel can clear the flag: the steps then start over on the
+-- next run.
 --   Target = Hud object the arrow points at (nil = no object: a card at the hotbar), Timed = { After, For } seconds into wave 1,
---   Gate = fn(snap) -> bool the step may show, Done = fn(snap, state) -> bool, Final = the step ends the sequence but is not required.
+--   Gate = fn(snap) -> bool the step may show, Done = fn(snap, state) -> bool.
 
 local OnboardingSteps = {}
 
@@ -53,6 +54,13 @@ OnboardingSteps.Steps = table.freeze({
 			return (snap.Summons or 0) >= SUMMONS_TO_TEACH
 		end,
 	}),
+	table.freeze({ -- no Target: nothing is darkened while the player waits for MP
+		Id = "Match",
+		Text = "Keep pressing SUMMON until two dice match.",
+		Done = function(snap)
+			return hasPair(snap) or (snap.Merges or 0) >= 1
+		end,
+	}),
 	table.freeze({
 		Id = "Merge",
 		Text = "Drag a die onto its match to merge.",
@@ -73,14 +81,13 @@ OnboardingSteps.Steps = table.freeze({
 		Text = "Press for 2x speed.",
 		Timed = table.freeze({ After = 9, For = 6 }), -- a hint, never a lock: summoning stays tappable
 		Done = function(snap)
-			return type(snap.Speed) == "table" and snap.Speed.Mine == true
+			return type(snap.Speed) == "table" and snap.Speed.Mine >= 2
 		end,
 	}),
 	table.freeze({
 		Id = "Cast",
 		Target = "Cast",
 		Text = "Press the star to cast.",
-		Final = true,
 		Gate = castable,
 		Done = function(snap, state)
 			if castable(snap) then
@@ -92,24 +99,34 @@ OnboardingSteps.Steps = table.freeze({
 })
 
 -- state = the client's persistent table ({}); it keeps progress across the matches of one session.
--- Returns (step or nil, finished). `finished` is true once: tell the server (FinishOnboarding), then stop calling.
+-- Returns (step or nil, save). `save`: tell the server (FinishOnboarding), then set state.sent.
 function OnboardingSteps.Pick(snap: any, state: any, now: number): (any?, boolean)
-	if type(snap) ~= "table" or snap.Onboarded ~= false or state.sent then
+	if type(snap) == "table" and snap.Onboarded == true then
+		state.saved = true
+	elseif type(snap) == "table" and snap.Onboarded == false and state.saved then -- an admin cleared the flag: start over
+		table.clear(state)
+		state.wait = snap.Phase == "Playing" and (snap.Summons or 0) > 0 -- mid-run: its old merges would tick the steps off
+	end
+	if state.wait then
+		if type(snap) == "table" and snap.Phase == "Playing" then
+			return nil, false
+		end
+		state.wait = nil
+	end
+	if type(snap) ~= "table" or type(snap.Onboarded) ~= "boolean" or (snap.Onboarded and not state.sawPlaying) then
 		return nil, false
 	end
+	local unsaved = not snap.Onboarded and not state.sent
 	local done = state.done or {}
 	state.done = done
-	if state.skipped then
-		return nil, true
+	if state.skipped or state.over then
+		return nil, unsaved
 	end
 	local playing = snap.Phase == "Playing" and snap.Mode ~= "Duel"
 	if not playing then
 		state.waveAt = nil
-		local required = true
-		for _, step in OnboardingSteps.Steps do
-			required = required and (done[step.Id] == true or step.Final == true)
-		end
-		return nil, required and snap.Phase ~= nil and snap.Phase ~= "Loading" and state.sawPlaying == true
+		state.over = state.sawPlaying == true and (snap.Phase == "Ended" or done.Merge == true)
+		return nil, unsaved and state.over
 	end
 	state.sawPlaying = true
 	for _, step in OnboardingSteps.Steps do
@@ -117,7 +134,7 @@ function OnboardingSteps.Pick(snap: any, state: any, now: number): (any?, boolea
 			local timed = step.Timed
 			if timed then -- shown only for a window after wave 1 starts
 				if (snap.Wave or 0) < 1 then
-					return nil, false
+					return nil, unsaved and done.Merge == true
 				end
 				state.waveAt = state.waveAt or now
 				local age = now - state.waveAt
@@ -125,19 +142,18 @@ function OnboardingSteps.Pick(snap: any, state: any, now: number): (any?, boolea
 					done[step.Id] = true
 					continue
 				end
-				return if age >= timed.After then step else nil, false
+				return if age >= timed.After then step else nil, unsaved and done.Merge == true
 			end
 			if step.Done(snap, state) then
 				done[step.Id] = true
 				continue
 			end
-			if step.Gate and not step.Gate(snap) then
-				return nil, false
-			end
-			return step, false
+			local show = step.Gate == nil or step.Gate(snap)
+			return if show then step else nil, unsaved and done.Merge == true
 		end
 	end
-	return nil, true -- every step done
+	state.over = true -- every step done
+	return nil, unsaved
 end
 
 return OnboardingSteps

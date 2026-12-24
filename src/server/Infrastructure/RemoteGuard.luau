@@ -15,6 +15,7 @@ local Challenges = require(script.Parent.Parent.Rules.Challenges)
 local Raids = require(script.Parent.Parent.Rules.Raids)
 local Ranger = require(script.Parent.Parent.Rules.Ranger)
 local PublicProfile = require(script.Parent.Parent.Rules.PublicProfile)
+local Quests = require(script.Parent.Parent.Rules.Quests)
 local Bag = require(script.Parent.Parent.Rules.Bag)
 local Deck = require(script.Parent.Parent.Rules.Deck)
 local Roll = require(script.Parent.Parent.Rules.Roll)
@@ -51,8 +52,8 @@ RemoteGuard.Specs = table.freeze({
 	}),
 	SetSpeed = table.freeze({
 		argc = 2,
-		check = function(fast)
-			return type(fast) == "boolean"
+		check = function(speed)
+			return speed == 1 or speed == 2 or speed == 3
 		end,
 	}),
 	WeaponSwing = table.freeze({ argc = 1 }),
@@ -65,6 +66,7 @@ RemoteGuard.Specs = table.freeze({
 			return Worlds.Valid(world) and (stage == 0 or Stages.Valid(world, stage)) -- stage 0 = Infinite mode
 		end,
 	}),
+	SetChallenge = table.freeze({ argc = 3, check = Challenges.Shape }), -- (kind, index)
 	StartChallenge = table.freeze({ argc = 3, check = Challenges.Shape }), -- (kind, index)
 	StartRaid = table.freeze({ argc = 2, check = Raids.Shape }), -- (index)
 	StartRanger = table.freeze({ argc = 3, check = Ranger.Shape }), -- (world, level)
@@ -78,6 +80,7 @@ RemoteGuard.Specs = table.freeze({
 			return type(id) == "string" and #id >= 1 and #id <= 16
 		end,
 	}),
+	ClaimQuests = table.freeze({ argc = 2, check = Quests.Shape }), -- (ids)
 	-- 1..32 bytes of ASCII letters, digits, '-' and '_' (no spaces, control bytes or unicode).
 	RedeemCode = table.freeze({
 		argc = 2,

@@ -1,4 +1,4 @@
--- Paid random items policy per player (docs/_archive/MVP.md "Roll"): PolicyService's ArePaidRandomItemsRestricted, fetched once
+-- Paid random items policy per player (docs/GDD.md): PolicyService's ArePaidRandomItemsRestricted, fetched once
 -- per join in its own thread (pcall, retried with backoff up to every 30 s until it answers) and cached. FAIL CLOSED: unknown
 -- (not answered yet) or failing = not allowed, except in Studio, where 3 failures count as allowed so the flow can be tested. Readers
 -- (the Roll handler) only read the cache and never yield. Changed(player) fires once the answer is cached.

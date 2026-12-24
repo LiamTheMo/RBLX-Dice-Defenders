@@ -2,6 +2,12 @@
 
 local L = require(game:GetService("ServerScriptService").Server.Rules.Leaderboard)
 
+test("exempt players are left out and everyone below moves up", function()
+	local owner = next(L.Exempt)
+	local rows = L.Ranked({ { key = "1", value = 90 }, { key = owner, value = 80 }, { key = "2", value = 70 } })
+	expect(#rows == 2 and rows[1].key == "1" and rows[2].key == "2", "1 then 2")
+end)
+
 test("wave encoding round trips with its mode", function()
 	local wave, mode = L.DecodeWave(L.EncodeWave(37, "Coop"))
 	expectEq(wave, 37, "wave")
@@ -55,9 +61,36 @@ end)
 
 test("two boards' rewards merge into one bundle", function()
 	local m = L.Merge({ L.Tiers[1].Bundle, L.Tiers[1].Bundle })
-	expectEq(m.Gems, 40000, "gems add")
-	expectEq(m.Items.TabletLegendary, 6, "items add")
+	expectEq(m.Gems, 200000, "gems add")
+	expectEq(m.Items.TabletMythic, 6, "items add")
 	expectEq(Rewards.Valid(m), true, "still valid")
+end)
+
+test("maps 1 to 3 have their own Wave board, the event map has none", function()
+	local seen = {}
+	for world = 1, 3 do
+		local name = L.StoreName(L.WaveBoards[world], 2)
+		expect(not seen[name], "own store " .. name)
+		seen[name] = true
+	end
+	expectEq(L.WaveBoards[4], nil, "Cursed School")
+end)
+
+test("seasons end on a fixed clock and the next one starts by itself", function()
+	local ends = 1800745200
+	for _, c in
+		{
+			{ ends - 60 * 86400, 2, ends }, -- season 2 began before the clock did
+			{ ends - 1, 2, ends },
+			{ ends, 3, ends + 30 * 86400 },
+			{ ends + 30 * 86400 - 1, 3, ends + 30 * 86400 },
+			{ ends + 30 * 86400, 4, ends + 60 * 86400 },
+		}
+	do
+		local season, at = L.SeasonAt(c[1])
+		expectEq(season, c[2], "season")
+		expectEq(at, c[3], "its end")
+	end
 end)
 
 test("season store names: season 1 keeps the original, later ones are new", function()

@@ -252,7 +252,7 @@ test("Config patches: bases and descriptions of the W4 dice, E11 and L07 replace
 	)
 	expect(T.R13.base == 280 and T.R14.base == 250 and T.R15.base == 340, "Rare bases")
 	expect(T.R16.base == 700 and T.R16.rate == 0.80, "Vowcoin 700 at 0.80/s")
-	expect(T.E10.base == 2600 and T.E12.base == 2000 and T.L08.base == 22000 and T.S02.base == 13000, "other bases")
+	expect(T.E10.base == 2600 and T.E12.base == 2000 and T.L08.base == 22000 and T.S02.base == 38000, "other bases")
 	expect(
 		not T.L07.description:find("[Ss]top") and T.L07.description:find("sealing field") ~= nil,
 		"Sealcube is a sealing field, not a time stop"
@@ -842,8 +842,8 @@ test(
 			addEnemy(s0, "Grunt", HUGE, 60)
 		untilHits(s0, d0, 1)
 		expect(
-			lost(b) >= math.floor(base * 0.5)
-				and lost(c) >= math.floor(base * 0.5)
+			lost(b) >= math.floor(base * 0.25)
+				and lost(c) >= math.floor(base * 0.25)
 				and lost(d) == 0
 				and dotsOf(a, "volley") >= 1,
 			"pierces two, all bleed"
@@ -876,7 +876,7 @@ test(
 		local e2, de2 = solo("S02", 7, 2)
 		local boss = addEnemy(e2, "Boss", 1e9, 70)
 		Match.Fire(e2, "Spawn", 1, { enemy = boss })
-		expect(near(1e9 - boss.hp, 1e9 * 0.05, 2), "rule: 5% of max health on a boss spawn")
+		expect(near(1e9 - boss.hp, 1e9 * 0.15, 2), "rule: 15% of max health on a boss spawn")
 		expect(de2 ~= nil, "unused")
 		local sh = solo("S02", 7, 0, true)
 		local x, y = addEnemy(sh, "Grunt", 1e9, 90), addEnemy(sh, "Boss", 1e9, 80)

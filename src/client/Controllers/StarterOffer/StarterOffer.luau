@@ -4,7 +4,6 @@
 -- The client holds no rules: the server grants on the receipt; the price and contents come from Catalog.Shop.
 
 local ContextActionService = game:GetService("ContextActionService")
-local GuiService = game:GetService("GuiService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 
@@ -130,20 +129,7 @@ function StarterOffer.new(parent, deps)
 			shell:Close()
 		end)
 	)
-	table.insert(
-		conns,
-		NetClient.State:Connect(function(snap)
-			if shell:IsOpen() and snap.Phase ~= "Lobby" and snap.Phase ~= "Ended" then
-				shell:Close() -- a match started
-			end
-		end)
-	)
-	table.insert(
-		conns,
-		GuiService.MenuOpened:Connect(function()
-			shell:Close()
-		end)
-	)
+	shell:AutoClose(conns)
 	shell:OnClose(function()
 		ContextActionService:UnbindAction(ACTION)
 		hud:SetBagMode(false)

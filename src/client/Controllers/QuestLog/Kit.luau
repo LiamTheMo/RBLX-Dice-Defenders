@@ -17,6 +17,13 @@ local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 
 local Kit = {
 	minHit = 44,
+	SectionColor = { -- a quest's category word
+		Daily = Color3.fromRGB(90, 200, 255),
+		Weekly = Color3.fromRGB(255, 170, 60),
+		Endless = Color3.fromRGB(110, 230, 170),
+		Dice = Color3.fromRGB(190, 135, 255),
+		Event = Color3.fromRGB(255, 120, 160),
+	},
 	Gold = Color3.fromRGB(255, 191, 51), -- selected rim / ready slot
 	Green = Color3.fromRGB(62, 232, 30), -- complete bar
 	Yellow = Color3.fromRGB(254, 224, 20), -- progress bar

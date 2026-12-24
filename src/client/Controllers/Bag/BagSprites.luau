@@ -26,11 +26,6 @@ return {
 	EquippedCheck = { Image = "rbxassetid://137855963021526", Size = Vector2.new(256, 223) }, -- the green tick on an equipped die cell (Assets/UI/new/bag menu/Bag_EquippedCheck.png)
 	Check = { Image = "rbxassetid://84308256154435", Size = Vector2.new(138, 115), Ink = Rect.new(5, 5, 132, 109) },
 	Magnifier = { Image = "rbxassetid://100509891805364", Size = Vector2.new(105, 103), Ink = Rect.new(5, 5, 100, 98) },
-	SortArrows = {
-		Image = "rbxassetid://123586293497993",
-		Size = Vector2.new(137, 104),
-		Ink = Rect.new(4, 4, 132, 100),
-	},
 	-- Loop 1: rarity cards (CardIdle recoloured; each has its own measured Slice), copper cards, scrollbar (vertical 9-slice:
 	-- Slice spans the full width, so draw with SliceScale = draw width / Size.X), ribbon, divider, stat row, stat icons.
 	NameRibbon = {
@@ -48,11 +43,6 @@ return {
 		Image = "rbxassetid://97862745424254",
 		Size = Vector2.new(108, 134),
 		Ink = Rect.new(12, 12, 96, 122),
-	},
-	IconFlame = {
-		Image = "rbxassetid://127274386417168",
-		Size = Vector2.new(126, 137),
-		Ink = Rect.new(12, 12, 114, 125),
 	},
 	-- Loop 2: StatsLineL has its diamond at the right end, StatsLineR is its mirror (ImageLabel cannot flip); selected copper cards keep a
 	-- 14 source px glow inside Size, so Ink is the glowing card; PillWide is height-fitted (draw height = 38 -> Size.Y 76 = 2 texels per px).
@@ -133,22 +123,24 @@ return {
 	-- New-art icons (Assets/UI/new/bag menu/export, tools/slice_bag_new.py), one per real Config/Inventory entry.
 	-- Ids stay "" until uploaded: BagLogic.iconFor then keeps the older icon, so nothing renders blank meanwhile.
 	MatSprout = { Image = "rbxassetid://134661070927650", Size = Vector2.new(306, 210) }, -- Bag_MatSprout.png
-	MatTabletCommon = { Image = "rbxassetid://71418332317073", Size = Vector2.new(406, 367) }, -- Tablet_Common.png
-	MatTabletRare = { Image = "rbxassetid://106657114393679", Size = Vector2.new(409, 369) }, -- Tablet_Rare.png
-	MatTabletEpic = { Image = "rbxassetid://70402446920251", Size = Vector2.new(411, 381) }, -- Tablet_Epic.png
-	MatTabletLegendary = { Image = "rbxassetid://79022711218877", Size = Vector2.new(395, 405) }, -- Tablet_Legendary.png
-	MatTabletMythic = { Image = "rbxassetid://111775903553026", Size = Vector2.new(416, 433) }, -- Tablet_Mythic.png
-	-- "1 random <rarity> die" art: Assets/UI/new/real items/random-dice-icons (tools/slice_random_dice.py)
-	RandomDieCommon = { Image = "rbxassetid://134762711733615", Size = Vector2.new(512, 512) },
-	RandomDieRare = { Image = "rbxassetid://95114646982708", Size = Vector2.new(512, 512) },
-	RandomDieEpic = { Image = "rbxassetid://77325557457749", Size = Vector2.new(512, 512) },
-	RandomDieLegendary = { Image = "rbxassetid://118162140760710", Size = Vector2.new(512, 512) },
-	RandomDieMythic = { Image = "rbxassetid://136092323494304", Size = Vector2.new(512, 512) },
-	RandomDieSecret = { Image = "rbxassetid://85180424531990", Size = Vector2.new(512, 512) },
+	MatTabletCommon = { Image = "rbxassetid://111769515252389", Size = Vector2.new(462, 429) }, -- icons/shards/export/Shard_Common.png
+	MatTabletRare = { Image = "rbxassetid://129960473638534", Size = Vector2.new(465, 433) }, -- icons/shards/export/Shard_Rare.png
+	MatTabletEpic = { Image = "rbxassetid://103337949803030", Size = Vector2.new(460, 467) }, -- icons/shards/export/Shard_Epic.png
+	MatTabletLegendary = { Image = "rbxassetid://93224523645342", Size = Vector2.new(455, 501) }, -- icons/shards/export/Shard_Legendary.png
+	MatTabletMythic = { Image = "rbxassetid://81884760977683", Size = Vector2.new(441, 486) }, -- icons/shards/export/Shard_Mythic.png
+	-- "1 random <rarity> die" art: Assets/UI/icons/random dice/RandomDie_<Rarity>.png (owner art 2026-12-24)
+	RandomDieCommon = { Image = "rbxassetid://134706596060875", Size = Vector2.new(512, 512) },
+	RandomDieRare = { Image = "rbxassetid://90246830034967", Size = Vector2.new(512, 512) },
+	RandomDieEpic = { Image = "rbxassetid://91908562960876", Size = Vector2.new(512, 512) },
+	RandomDieLegendary = { Image = "rbxassetid://125074135312831", Size = Vector2.new(512, 512) },
+	RandomDieMythic = { Image = "rbxassetid://93218086626840", Size = Vector2.new(512, 512) },
+	RandomDieSecret = { Image = "rbxassetid://118969155224377", Size = Vector2.new(512, 512) },
 	-- Roll / Shard Potion art: Assets/UI/new/real items/potion-icons
 	PotionRoll = { Image = "rbxassetid://102117192650059", Size = Vector2.new(512, 512) },
 	PotionTablet = { Image = "rbxassetid://88045151572940", Size = Vector2.new(512, 512) },
-	MatTabletSecret = { Image = "rbxassetid://120555559290141", Size = Vector2.new(419, 434) }, -- Tablet_Secret.png
+	MatPotionRoll = { Image = "rbxassetid://102117192650059", Size = Vector2.new(512, 512) }, -- the same two as Bag items ("Mat" .. id)
+	MatPotionShard = { Image = "rbxassetid://88045151572940", Size = Vector2.new(512, 512) },
+	MatTabletSecret = { Image = "rbxassetid://83637506258906", Size = Vector2.new(428, 467) }, -- icons/shards/export/Shard_Secret.png
 	ItemCoinTicket = { Image = "rbxassetid://93734368708841", Size = Vector2.new(291, 201) }, -- Bag_ItemCoinTicket.png
 	CosLeafyDie = { Image = "rbxassetid://126522423569084", Size = Vector2.new(346, 273) }, -- Bag_CosLeafyDie.png
 	CosCrown = { Image = "rbxassetid://135319981707362", Size = Vector2.new(294, 229) }, -- Bag_CosCrown.png
@@ -169,16 +161,23 @@ return {
 	MatRelicL06 = { Image = "rbxassetid://135218758107738", Size = Vector2.new(512, 512) },
 	MatRelicL07 = { Image = "rbxassetid://137654103143804", Size = Vector2.new(512, 512) },
 	MatRelicL08 = { Image = "rbxassetid://131580347455951", Size = Vector2.new(512, 512) },
+	MatRelicL09 = { Image = "rbxassetid://87527181714168", Size = Vector2.new(512, 512) },
+	MatRelicL10 = { Image = "rbxassetid://94607698876396", Size = Vector2.new(512, 512) },
+	MatRelicL11 = { Image = "rbxassetid://79055782719710", Size = Vector2.new(512, 512) },
 	MatRelicM01 = { Image = "rbxassetid://115561531635587", Size = Vector2.new(512, 512) },
 	MatRelicM02 = { Image = "rbxassetid://117552939223609", Size = Vector2.new(512, 512) },
 	MatRelicM03 = { Image = "rbxassetid://83614396293613", Size = Vector2.new(512, 512) },
 	MatRelicM04 = { Image = "rbxassetid://92422714376115", Size = Vector2.new(512, 512) },
 	MatRelicM05 = { Image = "rbxassetid://122670384603175", Size = Vector2.new(512, 512) },
 	MatRelicM06 = { Image = "rbxassetid://77024118504316", Size = Vector2.new(512, 512) },
+	MatRelicM07 = { Image = "rbxassetid://115910753234743", Size = Vector2.new(512, 512) },
+	MatRelicM08 = { Image = "rbxassetid://93855222678872", Size = Vector2.new(512, 512) },
 	MatRelicS01 = { Image = "rbxassetid://73376506689073", Size = Vector2.new(512, 512) },
 	MatRelicS02 = { Image = "rbxassetid://83705796983563", Size = Vector2.new(512, 512) },
 	MatRelicS03 = { Image = "rbxassetid://87322905015888", Size = Vector2.new(512, 512) },
 	MatRelicS04 = { Image = "rbxassetid://76447892231308", Size = Vector2.new(512, 512) },
+	MatRelicS05 = { Image = "rbxassetid://73222828907979", Size = Vector2.new(512, 512) },
+	MatEmperorHeart = { Image = "rbxassetid://98968737652994", Size = Vector2.new(512, 512) },
 	-- Weapon icons: Assets/UI/icons/weapons (ChatGPT, dice-icon style, magenta keyed out)
 	WeaponWoodenBat = { Image = "rbxassetid://100970471355548", Size = Vector2.new(512, 512) },
 	WeaponIcicle = { Image = "rbxassetid://97144883099394", Size = Vector2.new(512, 512) },

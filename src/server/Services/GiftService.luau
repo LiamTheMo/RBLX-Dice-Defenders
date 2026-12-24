@@ -17,6 +17,7 @@ local Admin = require(script.Parent.Parent.Rules.Admin)
 local Gift = require(script.Parent.Parent.Rules.Gift)
 local Rewards = require(script.Parent.Parent.Rules.Rewards)
 local ProfileService = require(script.Parent.ProfileService)
+local ShopService = require(script.Parent.ShopService)
 
 local GiftService = {}
 
@@ -28,15 +29,15 @@ local function claimFor(player: Player, id: string, record: any)
 	if profile == nil or player.Parent ~= Players then
 		return
 	end
-	local before = Analytics.Snap(profile)
+	local before, holdings = Analytics.Snap(profile), ShopService.Holdings(profile)
 	local ok = Gift.Claim(profile, id, record, os.time()) -- no yield from here to MarkChanged
 	if not ok then
 		return
 	end
 	Analytics.Settle(player, profile, before, Analytics.Reason.GlobalGift, { fields = { id } })
 	ProfileService.MarkChanged(player)
-	task.spawn(ProfileService.SaveNow, player)
-	Net.Fire("Gifted", player, { Text = Gift.Describe(record.Bundle) })
+	ProfileService.SaveSoon(player)
+	ShopService.FireGain(player, profile, holdings, nil, Gift.Describe(record.Bundle))
 end
 
 -- Delivers the live gifts to `players` (all current players when nil). Yields once (the store read).
@@ -62,12 +63,12 @@ local function grantHere(admin: Player, kind, id, quantity): (boolean, string?)
 	for _, player in Players:GetPlayers() do
 		local profile = ProfileService.Get(player)
 		if profile ~= nil then
-			local before = Analytics.Snap(profile)
+			local before, holdings = Analytics.Snap(profile), ShopService.Holdings(profile)
 			if Rewards.Apply(profile, bundle) then -- no yield from here to MarkChanged
 				Analytics.Settle(player, profile, before, Analytics.Reason.GlobalGift, { fields = { "server" } })
 				ProfileService.MarkChanged(player)
-				task.spawn(ProfileService.SaveNow, player)
-				Net.Fire("Gifted", player, { Text = Gift.Describe(bundle) })
+				ProfileService.SaveSoon(player)
+				ShopService.FireGain(player, profile, holdings, nil, Gift.Describe(bundle))
 				paid += 1
 			end
 		end

@@ -40,6 +40,8 @@ A deterministic 20-second simulation using the original clip regions, World 1 mu
 
 In the refreshed Studio client at default settings, a Common hit played at 0.01958, Secret Sanguine opening signature at 0.12219, Crescent Lord windup at 0.136 and release at 0.204. A repeated hit was acknowledged without admitting a second player, and the generic fallback played once at 0.0425 with the next immediate repeat refused.
 
+On 2026-12-22 the owner found the dice too quiet after this pass. `CombatAudio` now plays every dice cue at 1.5 times (+3.5 dB) the gains above and in the cue ledger (`DICE_GAIN`), and the four generic `DiceHit` fallbacks went from 0.05 to 0.075. Boss gains and voice limits did not change. The simulation above was not re-run.
+
 ## Boss and Arbiter revision
 
 All 12 boss looks use the revised cast, windup, lifecycle and contact banks. Windups follow the server lead and cancel by enemy identity, including simultaneous casts in different lanes. Each look has characteristic materials and attack transients, with the existing boss mix gains preserved. Asset regions and cue timing are documented in [the boss ledger](BOSS_COMBAT_CUES.csv).
@@ -49,3 +51,5 @@ Arbiter has 13 dedicated, softer clips for firing, impacts, learning, turn, Halo
 **Completed / Passed.** All five group-owned banks loaded in the active Studio client after moderation. The 198 region playback checks exercised assigned boss windups, casts, impacts, entrances, defeats and object events. Concurrent warnings remained independent when one was interrupted. Arbiter's actual playback gains and shared rate limit were also verified in Studio. Sound character and loudness were reviewed using four offline world mixes.
 
 Following the rate-gate and gain correction, the live solo Stage 6 playtest recorded 72 Arbiter bank playbacks (23 launches, 22 ordinary impacts, 2 heavy impacts, 23 learning cues and 2 summons) with the new gains and zero client errors. A separate Studio probe verified both Verdict beats, Halo, learning and the three attack regions, including competition from other dice. The 12 combat audio tests and source lint passed.
+
+**Full mix (2026-12-22).** When the voice limit is reached, a UI/reward/hit cue, an ability or a boss cue takes over the oldest voice of its own priority instead of staying silent; only basic dice shots and hits are still skipped. A voice that has not loaded after 15 seconds is replaced on its next use. `Strike` falls back to Stone's file because its own (106448369274074) is held in moderation review.

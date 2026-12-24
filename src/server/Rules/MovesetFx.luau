@@ -564,13 +564,14 @@ function FX.Swap(ctx, _e, H)
 	else
 		local cells = {}
 		for c = 1, Balance.BoardCells do
-			if board[c] and c ~= a then
+			if board[c] and c ~= a and not board[c].lockedBy then
 				table.insert(cells, c)
 			end
 		end
 		b = cells[H.rng(ctx.state):NextInteger(1, math.max(1, #cells))]
 	end
 	if b == nil or a == b or (board[a] and board[a].lockedBy) or (board[b] and board[b].lockedBy) then
+		ctx.aborted = ctx.pick ~= nil -- a tap with nothing to swap spends no cooldown
 		return
 	end
 	board[a], board[b] = board[b], board[a]
@@ -623,6 +624,7 @@ function FX.Morph(ctx, e, H)
 		from = others[H.rng(ctx.state):NextInteger(1, math.max(1, #others))]
 	end
 	if from == nil or from == die or from.type == die.type then
+		ctx.aborted = ctx.pick ~= nil -- a tap with nothing to copy spends no cooldown
 		return
 	end
 	die.morphFrom = die.morphFrom or die.type
@@ -634,12 +636,13 @@ function FX.Morph(ctx, e, H)
 end
 
 -- Reverts the morphs that ended (Moveset.Tick, per seat).
-function More.TickMorph(seat, now: number)
+function More.TickMorph(state, seat, now: number)
 	for cell = 1, Balance.BoardCells do
 		local die = seat.board[cell]
 		if die and die.morphFrom and die.morphUntil and now >= die.morphUntil then
 			die.type, die.morphFrom, die.morphUntil = die.morphFrom, nil, nil
 			die.hits, die.mv, die.nextAt = 0, nil, nil
+			state.out.dirty = true -- else the client keeps drawing the copied type, and a pair that looks equal is refused
 		end
 	end
 end

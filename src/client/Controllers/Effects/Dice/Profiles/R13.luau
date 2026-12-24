@@ -1,114 +1,130 @@
 --!strict
--- Hemobow: crimson piercing shots, blood pools and a falling comet.
-local G = require(script.Parent.Parent.W1EpicRareFx)
-local F = require(script.Parent.Parent.EpicMoveFx)
-local red = { "#F1C5BF", "#C42D42", "#530C21" }
-local config = { ramp = red, glint = "#F1C5BF", ring = "RingThin", mote = "BloodBead" }
+-- R13 Hemobow: ruby crystal bow, two limbs, feathered arrow, ruby pool and a comet arrow
+-- (props: tools/dice_props/R13.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R13_Hemobow/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local function arrow()
-	local beat = F.flight("ArrowStreak", "ThinStreak", "BloodBead", red, 0, 0.28)
-	local tip = beat.layers[1]
-	tip.aim, tip.emit_dir, tip.spread, tip.orient = true, "Front", 0, "VelocityParallel"
-	tip.speed, tip.squash = 0.2, -0.42
-	return beat
-end
+local QUARTER = math.pi / 2
 
-local function shot(name: string, size: number, width: number)
-	return F.beat(name, 400, {
-		F.link(name .. "_line", red, width, 320),
-		G.flash(name .. "_tip", "Star4", "low", 0, size, red),
-		G.burst(
-			name .. "_drops",
-			"PipFangDrops",
-			"full",
-			40,
-			0.35,
-			4,
-			5,
-			0.45,
-			red,
-			{ emit_dir = "Bottom", spread = 50, accel = { 0, -18, 0 }, drag = 2, neon = false }
-		),
+local function limb(side: number)
+	return keys({
+		{ 0, { x = side * 3.2, y = 2.7, roll = side * -0.3, s = 0.80 } },
+		{ 0.45, { x = side * 0.0, roll = 0, s = 1 }, "in" },
+		{ 0.6, { x = side * 0.40 } },
+		{ 1, { x = side * 0.90, s = 1.05 } },
 	})
 end
 
-local R13 = {
-	schema = 2,
+local function fall(y: number, s: number)
+	return keys(
+		{ { 0, { y = y, s = s } }, { 0.4, { y = 0.1, s = s * 1.1 }, "in" }, { 1, { y = -0.2, sy = 0.8 } } },
+		0.06,
+		0.62
+	)
+end
+
+return PropBuild.die({
 	id = "R13",
 	name = "Hemobow",
-	palette = { hot = red[1], mid = red[2], cool = red[3] },
-	moveBeats = { beam = { 1, 2 }, charge = { 3 }, pool = { 4 }, comet = { 5, 6 } },
+	palette = { cool = "#530C21", hot = "#F1C5BF", mid = "#C42D42" },
+	moveBeats = { beam = { 1, 2 }, charge = { 3 }, comet = { 5, 6 }, pool = { 4 } },
+	fx = { chip = "BloodBead", star = "Star4" },
+	ability = { "piercing_arrow", "piercing_follow", "charged_arrow", "blood_pool", "comet_launch", "comet_hit" },
 	beats = {
 		idle = {
-			dur_ms = 2000,
-			loop = true,
-			layers = {
-				G.stream(
-					"idle_embers",
-					"SPARKS",
-					"Chip",
-					"low",
-					0,
-					2000,
-					1.5,
-					0.4,
-					0.36,
-					red,
-					{ lifetime = 1, emit_dir = "Top", att_offset = { 0, 1.7, 0 }, neon = false }
-				),
-				G.plate(
-					"idle_oath",
-					"RingThin",
-					"low",
-					0,
-					1600,
-					5.1,
-					red,
-					40,
-					{ rate = 0.6, count = 0, att_offset = { 0, -1.8, 0 } }
+			{ "bow", "HemBow", hover({ y = 3.4, s = 0.85 }, { bob = 0.25, rock = 0.12, beats = 2 }) },
+			{ "arrow", "HemArrow", hover({ y = 0.4, s = 0.5 }, { orbit = 3.6, laps = 1, bob = 0.2 }) },
+			seconds = 5,
+		},
+		summon = {
+			{ "pool", "HemPool", P.spread(FLOOR, 0.15, 1, { turn = 0.4 }) },
+			{ "bow", "HemBow", P.rise(-2, 3.4, 0.95) },
+			seconds = 0.95,
+		},
+		merge = (function()
+			local l, r = P.pair("HemLimbL", "HemLimbR", limb)
+			return { l, r, seconds = 0.9 }
+		end)(),
+		flight = { { "arrow", "HemArrow", P.shot(0.72, 3), { ribbon = { 0.4, 0.2 } } }, seconds = 0.4, kind = "aim" },
+		hit = { { "pool", "HemPool", P.spread(-0.4, 0.06, 0.3, { lean = QUARTER }) }, seconds = 0.4 },
+		piercing_arrow = {
+			{
+				"arrow",
+				"HemArrow",
+				keys(
+					{
+						{ 0, { y = 0.5, z = 7, s = 1.1 } },
+						{ 0.45, { z = 0, yaw = 0, s = 1.25 }, "in" },
+						{ 1, { z = -5 }, "line" },
+					},
+					0.08,
+					0.68
 				),
 			},
+			seconds = 0.4,
 		},
-		fire = F.beat("fire", 250, {
-			G.flash("fire_tip", "Star4", "low", 0, 1.9, red, { att_offset = { 0, 1.4, 0 } }),
-			G.burst("fire_flecks", "Chip", "full", 0, 0.25, 3, 3, 0.3, red),
-		}),
-		flight = arrow(),
-		hit = F.hits("Star4", "RingThin", "PipFangDrops", red),
-		ability = {
-			shot("piercing_arrow", 2.4, 0.24),
-			shot("piercing_follow", 1.9, 0.18),
-			shot("charged_arrow", 3.8, 0.48),
-			F.zone(
-				"blood_pool",
-				"RingThin",
-				"RingDash",
-				red,
-				3000,
-				32,
-				G.stream(
-					"pool_drops",
-					"SPARKS",
-					"BloodBead",
-					"full",
-					0,
-					3000,
-					3,
-					0.6,
-					0.45,
-					red,
-					{ emit_dir = "Top", lifetime = 0.6 }
-				)
-			),
-			F.beat("comet_launch", 550, {
-				G.ring("comet_charge", "RingThick", "low", 0, 450, 6.2, red),
-				G.flash("comet_flare", "Flare", "low", 140, 4.4, red),
-				G.burst("comet_fragments", "BloodBead", "full", 100, 0.45, 8, 9, 0.65, red),
-			}),
-			shot("comet_hit", 4.2, 0.45),
+		piercing_follow = {
+			{
+				"arrow",
+				"HemArrow",
+				keys({ { 0, { y = 0.5, z = 5, roll = 0, s = 0.9 } }, { 1, { z = -5, roll = 4 }, "line" } }, 0.12, 0.7),
+			},
+			seconds = 0.4,
 		},
-		merge = G.merge("r13", "R", config),
-		summon = G.summon("r13", "R", config),
+		charged_arrow = {
+			{
+				"arrow",
+				"HemArrow",
+				keys(
+					{
+						{ 0, { y = 6, z = 4, lean = -0.9, s = 1.2 } },
+						{ 0.45, { y = 0.6, z = 0, s = 1.5 }, "in" },
+						{ 1, { y = 0.4 } },
+					},
+					0.08,
+					0.65
+				),
+			},
+			{ "pool", "HemPool", P.spread(-1.85, 0.1, 0.4, { at = 0.4 }) },
+			seconds = 0.4,
+		},
+		blood_pool = {
+			{
+				"pool",
+				"HemPool",
+				keys(
+					{
+						{ 0, { y = 0.03, s = 0.2 } },
+						{ 0.1, { yaw = 0.1, s = 1.1 }, "back" },
+						{ 0.9, { yaw = 0.4 }, "line" },
+						{ 1, { s = 0.6 } },
+					},
+					0.03,
+					0.92
+				),
+				GROUND,
+			},
+			seconds = 3,
+			at = 0.05,
+		},
+		comet_launch = {
+			{ "bow", "HemBow", P.pop(3.6, 1.3) },
+			{
+				"arrow",
+				"HemArrow",
+				keys({ { 0.2, { y = 3, lean = QUARTER, s = 1.2 } }, { 1, { y = 12 }, "in" } }, 0.08, 0.8),
+			},
+			seconds = 0.55,
+			fx = "rise",
+		},
+		-- Ultimate: the arrow comes back down as a comet.
+		comet_hit = {
+			{ "comet", "HemComet", fall(12, 1.15) },
+			{ "pool", "HemPool", P.spread(-1.85, 0.1, 0.75, { at = 0.36, turn = 0.4 }) },
+			seconds = 0.4,
+			at = 0.4,
+		},
 	},
-}
-return R13
+})

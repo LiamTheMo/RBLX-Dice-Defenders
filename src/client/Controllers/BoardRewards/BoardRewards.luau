@@ -1,12 +1,13 @@
 -- Leaderboard menu (the Leaderboard NPC): pays the closed season's Top Waves placement once. Ties share a rank on the server.
 -- BoardRewards.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open() :Close() :Toggle() :IsOpen() :Destroy()
 -- The client holds no rules: the server (LeaderboardService ClaimBoardRewards) pays from the placement it computed on join
--- (player attributes BoardRankWave / BoardRankWave2, 0 = unplaced). TIERS are display copies of Rules/Leaderboard.Tiers.
+-- (player attributes BoardRankWave / 2 / 3, 0 = unplaced). TIERS are display copies of Rules/Leaderboard.Tiers.
 
 local ContextActionService = game:GetService("ContextActionService")
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local NumberFormat = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("NumberFormat"))
 local Bag = require(script.Parent.Parent.Bag.Parts)
 local NetClient = require(script.Parent.Parent.NetClient)
 local RewardCell = require(script.Parent.Parent.RewardCell)
@@ -18,25 +19,26 @@ local ACTION = "BoardRewardsClose"
 local W, H = 700, 520
 local TIERS =
 	{ -- { pill label, Last rank, gems, gold, crystals, shard id, shards }: display copies of Rules/Leaderboard.Tiers
-		{ "TOP 1", 1, 20000, 30000, 100, "TabletLegendary", 3 },
-		{ "TOP 2", 2, 15000, 22000, 50, "TabletLegendary", 2 },
-		{ "TOP 3", 3, 10000, 15000, 25, "TabletLegendary", 1 },
-		{ "4-10", 10, 5000, 8000, 10, "TabletEpic", 3 },
-		{ "11-50", 50, 2500, 4000, 5, "TabletEpic", 1 },
-		{ "51-100", 100, 1000, 1500, 3, "TabletRare", 2 },
+		{ "TOP 1", 1, 100000, 150000, 250, "TabletMythic", 3 },
+		{ "TOP 2", 2, 50000, 75000, 100, "TabletMythic", 2 },
+		{ "TOP 3", 3, 25000, 50000, 50, "TabletMythic", 1 },
+		{ "4-10", 10, 12500, 25000, 25, "TabletLegendary", 3 },
+		{ "11-50", 50, 6000, 12000, 12, "TabletLegendary", 1 },
+		{ "51-100", 100, 2500, 5000, 6, "TabletEpic", 2 },
 	}
 local PILL_W, PILL_GAP, CELL, CELL_GAP = 100, 10, 118, 26
-local BOARDS = { { "BoardRankWave", "Rift Dungeon" }, { "BoardRankWave2", "Infinite Rooms" } }
+-- { player attribute, name, the first season that board ran in }: Spiral Town's has nothing to pay until season 2 has ended
+local BOARDS = {
+	{ "BoardRankWave", "Rift Dungeon", 1 },
+	{ "BoardRankWave2", "Infinite Rooms", 1 },
+	{ "BoardRankWave3", "Spiral Town", 2 },
+}
 local REPLY = {
 	NoPlacement = "You did not place in the top 100 last season.",
 	NotReady = "Still checking the boards, try again in a moment.",
 	AlreadyClaimed = "You already claimed these rewards!",
 	NotLoaded = "Still loading, try again in a moment.",
 }
-
-local function fmt(n: number): string
-	return (tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
-end
 
 local BoardRewards = {}
 BoardRewards.__index = BoardRewards
@@ -67,16 +69,13 @@ function BoardRewards.new(parent, deps)
 	make("UIScale", {}, root)
 	local pills = {}
 	for i, tier in TIERS do
-		local pill = Bag.button(
-			root,
-			{
-				Name = "Tier" .. i,
-				Style = "TabOff",
-				Label = tier[1],
-				TextSize = 20,
-				Size = UDim2.fromOffset(PILL_W, 40),
-			}
-		)
+		local pill = Bag.button(root, {
+			Name = "Tier" .. i,
+			Style = "TabOff",
+			Label = tier[1],
+			TextSize = 20,
+			Size = UDim2.fromOffset(PILL_W, 40),
+		})
 		pill.Position =
 			UDim2.fromOffset((CW - (#TIERS * PILL_W + (#TIERS - 1) * PILL_GAP)) / 2 + (i - 1) * (PILL_W + PILL_GAP), 0)
 		pill.ZIndex = 24
@@ -107,8 +106,8 @@ function BoardRewards.new(parent, deps)
 		end
 		cells:ClearAllChildren()
 		local chips = {
-			{ Kind = "Gem", Text = fmt(tier[3]) },
-			{ Kind = "Coin", Text = fmt(tier[4]) },
+			{ Kind = "Gem", Text = NumberFormat.Commas(tier[3]) },
+			{ Kind = "Coin", Text = NumberFormat.Commas(tier[4]) },
 			{ Kind = "TraitCrystal", Text = tostring(tier[5]) },
 			{ Kind = "Item", Id = tier[6], Text = tostring(tier[7]) },
 		}
@@ -136,7 +135,7 @@ function BoardRewards.new(parent, deps)
 	local mine = Bag.text(root, {
 		Name = "Mine",
 		Text = "",
-		TextSize = 22,
+		TextSize = 18, -- three maps fit on the line
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromOffset(CW / 2, 290),
 		Size = UDim2.fromOffset(CW - 40, 28),
@@ -170,7 +169,12 @@ function BoardRewards.new(parent, deps)
 	end
 	local function refresh()
 		local parts = {}
+		local folder = ReplicatedStorage:FindFirstChild("Leaderboards")
+		local closed = (folder and folder:GetAttribute("Season") or 2) - 1 -- the season being paid
 		for _, board in BOARDS do
+			if closed < board[3] then
+				continue
+			end
 			local rank = player:GetAttribute(board[1])
 			table.insert(
 				parts,
@@ -210,20 +214,7 @@ function BoardRewards.new(parent, deps)
 		table.insert(conns, player:GetAttributeChangedSignal(board[1]):Connect(refresh))
 	end
 	table.insert(conns, NetClient.Meta:Connect(refresh))
-	table.insert(
-		conns,
-		NetClient.State:Connect(function(snap)
-			if shell:IsOpen() and snap.Phase ~= "Lobby" and snap.Phase ~= "Ended" then
-				shell:Close() -- a match started
-			end
-		end)
-	)
-	table.insert(
-		conns,
-		GuiService.MenuOpened:Connect(function()
-			shell:Close()
-		end)
-	)
+	shell:AutoClose(conns)
 	shell:OnClose(function()
 		ContextActionService:UnbindAction(ACTION)
 		hud:SetBagMode(false)

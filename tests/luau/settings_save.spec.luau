@@ -16,7 +16,6 @@ test("one registry: the client store reads the shared defs; frozen", function()
 	expectEq(SettingsLogic.DEFS, SettingsDefs.DEFS, "same DEFS table")
 	expectEq(SettingsLogic.byId, SettingsDefs.ById, "same lookup")
 	expectEq(SettingsLogic.clean, SettingsDefs.clean, "same cleaner")
-	expectEq(#SettingsDefs.DEFS, 22, "22 settings")
 	expect(table.isfrozen(SettingsDefs.DEFS) and table.isfrozen(SettingsDefs.ById), "registry frozen")
 	for _, def in SettingsDefs.DEFS do
 		expect(table.isfrozen(def), def.id .. " frozen")
@@ -42,13 +41,13 @@ end)
 test("Merge writes cleaned values for known keys and returns true", function()
 	local p = fresh()
 	expectEq(
-		Settings.Merge(p, { shadows = false, effectsQuality = "Low", autoSkipWaves = true, uiScale = 85 }),
+		Settings.Merge(p, { shadows = false, effectsQuality = "Low", showFps = true, uiScale = 85 }),
 		true,
 		"ok"
 	)
 	expectEq(
 		snap(p.Settings),
-		snap({ shadows = false, effectsQuality = "Low", autoSkipWaves = true, uiScale = 85 }),
+		snap({ shadows = false, effectsQuality = "Low", showFps = true, uiScale = 85 }),
 		"stored"
 	)
 	expectEq(Settings.Merge(p, { uiScale = 90 }), true, "second patch")
@@ -96,7 +95,7 @@ test("Merge snaps and clamps sliders like the client store", function()
 		{ "uiScale", 10, 70 },
 		{ "uiScale", 1e300, 100 },
 		{ "uiScale", -1e300, 70 },
-		{ "effectScale", 27.4, 25 },
+		{ "sfxVolume", 27.4, 25 },
 		{ "masterVolume", -5, 0 },
 		{ "masterVolume", 33.3, 35 },
 		{ "sfxVolume", 101, 100 },

@@ -27,6 +27,7 @@ export type TrackSpec = {
 	neon: boolean?,
 	trail: { color0: Color3, color1: Color3, width: number, lifetime: number }?, -- ribbon behind the part (studs at the 4-stud die)
 	halo: { size: number, color: Color3, lite: boolean? }?, -- soft glow + flame wisp on the part (lite: glow only, fewer)
+	anchor: (() -> CFrame)?, -- stands here instead of at the clip's anchor
 }
 export type Opts = {
 	speed: number?,
@@ -46,7 +47,7 @@ export type Handle = {
 
 local Player = {}
 
-Player.MAX_CLIPS = 16
+Player.MAX_CLIPS = 48 -- every die idles, shoots and casts with clips: 15 idles (30 in 1v1) must leave room for shots and abilities
 Player.timeScale = 1
 local MIN_SIZE = 0.05
 
@@ -82,7 +83,8 @@ local function render(a: Active)
 	for name, part in a.parts do
 		local s = FxAnimLogic.sample(a.clip, name, a.t, a.sample)
 		local spec = a.specs[name]
-		local cf = anchor * CFrame.new(s.px * k, s.py * k, s.pz * k, s.qx, s.qy, s.qz, s.qw)
+		local cf = (if spec.anchor then spec.anchor() else anchor)
+			* CFrame.new(s.px * k, s.py * k, s.pz * k, s.qx, s.qy, s.qz, s.qw)
 		local size = Vector3.new(
 			math.max(spec.size.X * k * s.sx, MIN_SIZE),
 			math.max(spec.size.Y * k * s.sy, MIN_SIZE),

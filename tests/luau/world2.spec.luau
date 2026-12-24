@@ -71,7 +71,7 @@ end
 test("World 2 routes: default 1, clamp, endpoints, constant Y, monotonic, World 1 untouched", function()
 	expect(Layout.World() == 1, "default")
 	local w1 = snapshotRoutes()
-	for _, bad in { 0, 5, -1, 1.5, 0 / 0 } do
+	for _, bad in { 0, 6, -1, 1.5, 0 / 0 } do -- 5 is the raid street
 		Layout.SetWorld(bad)
 		expect(Layout.World() == 1, "clamp " .. tostring(bad))
 	end
@@ -118,20 +118,31 @@ test("World 2 routes: default 1, clamp, endpoints, constant Y, monotonic, World 
 	expect(Layout.CoopJunction > 0 and Layout.CoopJunction < Layout.CoopPathLength, "junction")
 end)
 
--- World 2 (Frost Peaks) rules: x2 rewards, no BestWave, Trait Crystals, x2 enemy HP, no boss dice.
+-- Worlds 2-4 rules: own wave pay (Balance.WorldPay), x2 XP and shards, no BestWave, Trait Crystals, x2 enemy HP, no boss dice.
 local Quests = require(Server.Rules.Quests)
 local Balance = require(Server.Config.Balance)
+local Formulas = require(Server.Rules.Formulas)
 local ProfileSchema = require(Server.Rules.ProfileSchema)
 local DAY = 86400
 
-test("a World 2 run pays x2, adds the rolled crystals and never raises BestWave", function()
+test("a plain wave pays the owner's numbers in every world", function()
+	local want = { { 15, 10, 0 }, { 20, 15, 0.5 }, { 25, 20, 0.75 }, { 30, 20, 0.5 } } -- gold, gems, crystal %
+	for world, w in want do
+		local mul = Formulas.WorldMul(world)
+		expectEq(math.floor(Formulas.WaveGold(1) * mul.Gold), w[1], "gold, world " .. world)
+		expectEq(math.floor(Formulas.WaveGems(1) * mul.Gems), w[2], "gems, world " .. world)
+		expectEq(Balance.WorldPay[world].CrystalPct, w[3], "crystal chance, world " .. world)
+	end
+end)
+
+test("a World 2 run pays its own rate, adds the rolled crystals and never raises BestWave", function()
 	local now = 20000 * DAY
 	local p1, p2 = ProfileSchema.Default(), ProfileSchema.Default()
 	local ok1, b1 = Quests.SettleRun(p1, 1, 20, 100, now, nil, 0, {}, {})
 	local ok2, b2 = Quests.SettleRun(p2, 1, 20, 100, now, nil, 0, {}, {}, 2, 3)
 	expect(ok1 and ok2, "both pay")
-	expectEq(b2.Gold, math.floor(b1.Gold * Balance.World2.RewardMul), "gold x2")
-	expectEq(b2.Gems, math.floor(b1.Gems * Balance.World2.RewardMul), "gems x2")
+	expectEq(b2.Gold, math.floor(b1.Gold * 20 / 15), "gold 20 per 15")
+	expectEq(b2.Gems, math.floor(b1.Gems * 15 / 10), "gems 15 per 10")
 	expectEq(b2.Xp, math.floor(b1.Xp * Balance.World2.RewardMul), "xp x2")
 	expectEq(b2.TraitCrystals, 3, "crystals")
 	expectEq(p2.TraitCrystals - p1.TraitCrystals, 3, "crystals landed on the profile")
@@ -157,7 +168,7 @@ test("World 2 shard drop chances are x2", function()
 	expect(seen == 3 and (base == nil or base[drop.Item] == nil), "common shard rolls through only in World 2")
 end)
 
-test("World 2 enemies have x2 HP", function()
+test("World 2 Infinite enemies have the world's own HP", function()
 	local a, b = newSolo(1), newSolo(2)
 	for _, s in { a, b } do
 		s.phase = "Playing"
@@ -169,10 +180,10 @@ test("World 2 enemies have x2 HP", function()
 		end
 	end
 	expect(#a.queue > 0 and #b.queue > 0, "both waves queued")
-	expectEq(b.queue[1].hp, math.floor(a.queue[1].hp * Balance.World2.HpMul + 0.5), "slot 1 HP x2")
+	expectEq(b.queue[1].hp, math.floor(a.queue[1].hp * Balance.WorldHpMul[2] / Balance.WorldHpMul[1] + 0.5), "slot 1 HP x4")
 end)
 
-for world, mapX in { [2] = Layout.W2_MAP_X, [3] = Layout.W3_MAP_X } do
+for world, mapX in { [2] = Layout.W2_MAP_X, [3] = Layout.W3_MAP_X, [4] = Layout.W4_MAP_X } do
 	test(`World {world}: own map, World 1's co-op junction, side-by-side boards, routes clear of every cell`, function()
 		expectEq(table.concat(Layout.MapPath("Coop", world), "."), `World{world}.Coop`, "map path")
 		expectEq(Layout.MapShift("Solo", world), Layout.ORIGIN.X - mapX.Solo, "map shift")

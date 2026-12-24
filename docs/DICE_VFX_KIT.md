@@ -1,36 +1,6 @@
-# Dice VFX kit and clip baker
+# Dice clip baker
 
-Code: `src/client/Controllers/Effects/Dice/DiceFxKit.luau` (structural effect builders), `tools/gen_dice_vfx_clips.py` (clip baker), spec `tests/luau/dicefxkit.spec.luau`. Consumer of the clips: `FxAnimLogic` / `FxAnimPlayer` through a profile beat's `clip = "<Id>_<stem>"` (unchanged).
-
-## DiceFxKit (per-die profile helpers)
-
-Pure builders return an `EmitterLayers` layer list; `play` / `run` hand it to `EmitterLayers.Play` (pooled emitters, the global caps of `FxCore`). A per-die VFX builder calls them instead of hand-writing layers. Boss modules replay kit dumps via `Replay.layer`; the dice kit is the same idea with the structural shapes already written, parameterised by colour.
-
-```lua
-local Kit = require(Dice.DiceFxKit)
--- pure: build (for a spec, or to splice into a beat's layers)
-local layers = Kit.hitBurst({ color = Color3.fromHex("#FFD36B"), color2 = Color3.fromHex("#C0392B"), size = 1.6 })
--- runtime: build for the current Quality tier and play; k = dieSize / 4; anchor = the die anchor / moving carrier
-local h = Kit.run("groundRing", { color = hot, radius = 3 }, CFrame.new(groundPos), k)
-local aura = Kit.run("orbitingMotes", { color = hot, hold = true }, dieCf, k, anchor)  -- Ambient class
-if aura then aura.cancel() end        -- on stop; Kit.Clear() on round teardown cancels everything the kit started
-```
-
-Options: `color` (hot, default white), `color2` (cool tint, default = color), `size` studs authored for the 4-stud die (0.25 .. 12, `k` scales it), `life` seconds (0.1 .. 2), `quality` `"Full" | "Low" | "Reduced"` (default Full; `run` takes it from `Quality.current`), and for window effects `dur`, `hold`, `radius`. A bad option raises `DiceFxKit.<name>: ...` (`Kit.checkOpts(o)` returns the message).
-
-| Builder | Mirrors (atlas, `docs/VFX_KIT_ATLAS.md`) | Layers (Full / Low) | Notes |
-|---|---|---|---|
-| `groundRing` | 2.1 Meteor Spawn rings, TargetCircle | ring + soft fill + 2nd ring / 2 | flat on the ground (VelocityPerpendicular); `radius` = final radius, default 2.6 |
-| `beam` | 2.3 HealAoe column, 2.5 Cero_FREE core | core glow + streaks + sparks / 2 | `size` = width, `dur` or `hold`; streaks are VelocityParallel |
-| `muzzleFlash` | 2.3 Pull starburst | flare + bloom + spark fan / 2 | 0.16 s, `flash` layers |
-| `projectileTrail` | 2.5 Jump Trail Pack capsule trail | tapered trail + glow + embers / 2 | play with `anchor` = moving carrier; `dur` = flight seconds |
-| `hitBurst` | 2.3 Blood-Punch-01, Crack-01 | flare + radial streak fan + flat shock ring / 2 | |
-| `groundCrack` | 2.3 Crack-01 with Big-Crack-01 seam glow | crack sprite + seam glow + dust / 2 | `life` = how long the crack lingers |
-| `orbitingMotes` | 2.5 RNG-Aura-01, ChainAuraVFX | motes + halo / 1 | motes spawn on a ring and follow the anchor (`lockedToPart`), drift up; NOT a true orbit (see limits) |
-| `auraSmoke` | 2.5 SasukeCurseAura, 2.3 Wind-02 | curl smoke + under-glow / 1 | ambient, low rate; `hold` for a standing aura |
-| `impactFlash` | 2.5 Parry burst bloom | bloom + hard core / 2 | world-space bloom, never a screen tint; `flash` layers keep opacity <= 0.6 under reduced motion |
-
-Rules the builders enforce (spec-checked on every tier and at the extreme options): <= 6 layers, estimated live particles <= `FxCore.LIVE_PER_EFFECT` (150), lifetimes clamped to 2 s, every `size / transparency / color / squash` key list starts at t = 0 and ends at t = 1 and ascends (`Kit.validate`, which also runs `FxCore.validateSpec`; unknown texture keys fail it). Low (phone) and Reduced drop layers marked optional; Reduced also drops spark layers and sprite spin; `EmitterLayers` halves counts on Low and softens `flash` layers itself, so the builder never halves counts (no double reduction). Handles are tracked: `Kit.Clear()` cancels all, `Kit.liveCount()`. Total live effects stay under `EmitterLayers`' own plays / particle budgets (a refused play returns nil and is harmless).
+`tools/gen_dice_vfx_clips.py` bakes die animation clips. `FxAnimLogic` / `FxAnimPlayer` play them through a profile beat's `clip = "<Id>_<stem>"`.
 
 ## Clip authoring (die animations)
 

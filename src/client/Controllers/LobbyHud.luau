@@ -8,6 +8,7 @@ local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
 local LevelUpFx = require(script.Parent.LevelUpFx)
 local Scroller = require(script.Parent.Scroller)
 local Sprites = require(script.Parent.Sprites)
@@ -147,7 +148,7 @@ end
 local function formatGold(value: number?): string
 	local n = math.max(0, math.floor(value or 0))
 	if n < 1e7 then
-		return (tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+		return NumberFormat.Commas(n)
 	end
 	local div, suffix = 1e6, "M"
 	if n >= 1e9 then
@@ -1395,9 +1396,6 @@ function LobbyHud:_paintXp(p: number)
 	end
 	self._lastLevel = level
 end
-
--- Meta.Rating: the profile block that showed the DR and rank emblem is gone from the lobby HUD (the Profile menu has them).
-function LobbyHud:SetRating(_rating) end
 
 -- ids: array of up to 5 die ids. Dice with art use it; others show Icon.Roll tinted by their Display colour; no id = the "+" slot.
 -- levels = { [dieId] = mastery level } (Meta.Mastery); omitted: the last ones stay.

@@ -1,6 +1,8 @@
 -- Bag pure logic: search filter, stable sort, count formatting, Meta + Catalog inventory rows, quantity stepper,
 -- loadout edits. No Roblox APIs (unit-tested headless).
 
+local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
+
 local BagLogic = {}
 
 BagLogic.MAX_QTY = 1_000_000 -- server's BagAction qty cap (Rules/Bag.MAX_QTY): a larger qty is a hard strike
@@ -75,17 +77,6 @@ function BagLogic.sort(items, key: string)
 	return out
 end
 
-local function group(n: number): string
-	local s = tostring(n)
-	while true do
-		local r, k = string.gsub(s, "^(-?%d+)(%d%d%d)", "%1,%2")
-		s = r
-		if k == 0 then
-			return s
-		end
-	end
-end
-
 -- 1,248 / 9,999 / 100K / 1.2M
 function BagLogic.formatCount(n: number): string
 	n = math.floor(n)
@@ -95,7 +86,7 @@ function BagLogic.formatCount(n: number): string
 	elseif n >= 100000 then
 		return string.format("%d", math.floor(n / 1000)) .. "K"
 	end
-	return group(n)
+	return NumberFormat.Commas(n)
 end
 
 -- Owned rows for the ITEMS / COSMETICS tabs (kind = "Items" | "Cosmetics"): Meta's owned

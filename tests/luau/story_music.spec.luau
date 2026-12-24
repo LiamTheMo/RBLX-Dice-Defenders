@@ -4,7 +4,7 @@ local Duck = require(Controllers.Roll.Cutscene.RollMusicDuck)
 
 test("music follows the logical map even when the layout is shared", function()
 	local seen = { [Music.Battle.id] = true, [Music.Lobby.id] = true }
-	for world, name in { "RiftDungeon", "InfiniteRooms", "SpiralTown", "CursedCity" } do
+	for world, name in { "RiftDungeon", "InfiniteRooms", "SpiralTown", "CursedSchool" } do
 		local track = Music.Select({ Phase = "Playing", World = world }, false)
 		expectEq(track.name, name)
 		expect(track.id > 0 and track.gain > 0 and track.gain <= 1, name)
@@ -13,6 +13,23 @@ test("music follows the logical map even when the layout is shared", function()
 	end
 	expectEq(Music.Select({ Phase = "Playing", World = 99 }, false), Music.Battle)
 	expectEq(Music.Select({ Phase = "Playing" }, false), Music.Battle)
+end)
+
+test("only an active raid replaces the current world score", function()
+	local state = { Phase = "Playing", World = 1, Raid = { Index = 1 } }
+	expectEq(Music.Select(state, false), Music.ByWorld[1])
+	for _, kind in { "Story", "Infinite", "Challenge", "Ranger" } do
+		state.RunKind = kind
+		expectEq(Music.Select(state, false), Music.ByWorld[1])
+	end
+	state.RunKind = "Raid"
+	expectEq(Music.Select(state, false), Music.Raid)
+	expect(Music.Raid.id > 0 and Music.Raid.gain > 0 and Music.Raid.id ~= Music.ByWorld[1].id)
+	expectEq(Music.Select(state, true), nil)
+	state.Phase = "Ended"
+	expectEq(Music.Select(state, false), Music.Lobby)
+	state.Phase = "Lobby"
+	expectEq(Music.Select(state, false), Music.Lobby)
 end)
 
 test("the Secret rest mutes the current music bed and restores ducked gain", function()

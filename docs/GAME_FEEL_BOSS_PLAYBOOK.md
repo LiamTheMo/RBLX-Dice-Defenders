@@ -4,7 +4,7 @@ Status 2026-12-16: research doc, no code changed. Goal: make every boss ability 
 
 ## 0. What the game already has (plug-in points)
 
-- `Effects/BossFx.luau`: per-variant hooks `Windup / Cast / Impact` (plus `BossFx.Generic`); `reduced()` reads `SettingsLogic.get("reducedMotion")`, `low()` uses `Fx.Tier`, `count(full)` halves particles on phones and zeroes them in reduced motion (`BossFxData.Count`). New abilities should add beats here, not new loops.
+- `Effects/BossFx.luau`: hooks `Windup / Cast / Impact`, routed to `Effects/Boss/*Fx` by `BossFxRegistry`; `reduced()` reads `SettingsLogic.get("reducedMotion")`, `low()` uses `Fx.Tier`, `count(full)` halves particles on phones and zeroes them in reduced motion (`BossFxData.Count`). New abilities should add beats here, not new loops.
 - `Effects/EmitterLayers.luau`: data-driven pooled ParticleEmitter layers (burst <= 40, rate <= 100, lifetime <= 2, `spark` dropped and `flash` softened under reduced motion). Use it for every burst below.
 - `Effects/BossObjectFx.luau`: breakable object visuals; hang break beats on `info.Mk` keys (e.g. `B.FrostSeal.break`).
 - `BossAbilityPlayer` + `BossAbilityData`: baked boss clips; `CastAt` / `ClipSeconds` per ability in `BossAbilityLib` define the telegraph and hold. The anatomy in section 2 maps onto these two numbers.

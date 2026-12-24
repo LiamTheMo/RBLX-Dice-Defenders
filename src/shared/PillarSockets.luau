@@ -34,7 +34,13 @@ local W3 = table.freeze({
 		row(Layout.DUEL_ORIGIN, 18, 13, 28, 13, 38, 13),
 	}),
 })
-local SETS = { W1, W1, W3 }
+-- World 4 (Cursed School): Solo's left yard, above the wide exit gate.
+local W4 = table.freeze({
+	Solo = table.freeze({ row(Layout.ORIGIN, -18, -9.2, -23, -9.2, -20.5, -4.6) }),
+	Coop = W1.Coop,
+	Duel = W3.Duel,
+})
+local SETS = { W1, W1, W3, W4 }
 
 -- Indexed by mode; follows Layout.World() (the server sets it around a weapon hit, the client per run).
 return setmetatable({}, {

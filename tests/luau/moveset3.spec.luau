@@ -736,6 +736,33 @@ test("Dmg shapes Chain, Behind (with overkill), Pick and Linked", function()
 	)
 end)
 
+-- The Cast remote carries only the die id (RemoteGuard.Specs.Cast), so a plain tap on a real pick die must still cast.
+test("a tap with no choice casts every shipped tap + pick ultimate: the server picks the target", function()
+	for _, id in { "C12", "E01", "E07", "E11", "R15" } do
+		local state = newState()
+		state.autoUlt = "Off"
+		place(state, 1, id, 7).cd = math.huge
+		place(state, 2, PROBE, 2).cd = math.huge
+		addEnemy(state, "Grunt", HUGE, 20)
+		local ok, code = Match.TryCast(state, id, 1)
+		expect(ok, id .. " casts: " .. tostring(code))
+		expect((Match.Seat(state, 1).castAt[id] or 0) > 0, id .. " spends its cooldown")
+	end
+end)
+
+test("a tap that has no other die to swap with or copy is refused and spends no cooldown", function()
+	for _, id in { "E01", "R15" } do
+		local state = newState()
+		state.autoUlt = "Off"
+		place(state, 1, id, 7).cd = math.huge
+		addEnemy(state, "Grunt", HUGE, 20)
+		local ok, code = Match.TryCast(state, id, 1)
+		expectEq(ok, false, id .. " refused")
+		expectEq(code, "NotReady", id .. " code")
+		expectEq((Match.Seat(state, 1).castAt or {})[id], nil, id .. " keeps its cooldown")
+	end
+end)
+
 test(
 	"tap + pick validates its choice on the server: missing, foreign or malformed picks are refused and cost nothing",
 	function()

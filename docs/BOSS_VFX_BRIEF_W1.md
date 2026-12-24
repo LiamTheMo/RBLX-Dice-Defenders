@@ -14,7 +14,7 @@ For the VFX agent. Data only: nothing client-side was touched. Kits and numbers:
   - `regen` `{ Id (boss enemy id), Pct, Until, ObjectId }`
   - `ward` `{ Id (enemy id), Mul, Until, ObjectId, Reflect }`
   - `slow` `{ Seat, Cell, Mul, Until }` a slowed die
-- `BossObjects` (existing) lists the standing breakable objects. Silenced dice show through the existing board lock; the cast record's `Info.Cells` / `Also[n].Cells` tells which.
+- Silenced dice show through the existing board lock; the cast record's `Info.Cells` / `Also[n].Cells` tells which.
 
 ## King Ant (kit HiveSovereign, look W1B1, variant GoblinKing)
 | Id | Name | Cast / clip | What it looks like and carries |

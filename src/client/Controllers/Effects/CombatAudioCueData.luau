@@ -65,16 +65,22 @@ local THEMES = {
 	L06 = { "Wind", 0.64 },
 	L07 = { "Crystal", 0.78 },
 	L08 = { "Chime", 0.68 },
+	L09 = { "Stone", 0.66 },
+	L10 = { "Crystal", 0.66 },
+	L11 = { "Machine", 0.84 },
 	M01 = { "Flame", 0.61 },
 	M02 = { "Flame", 0.78 },
 	M03 = { "Wind", 0.76 },
 	M04 = { "Shadow", 0.65 },
 	M05 = { "Chime", 0.72 },
 	M06 = { "Toxin", 0.62 },
+	M07 = { "Blade", 0.68 },
+	M08 = { "Shadow", 0.6 },
 	S01 = { "Machine", 0.57 },
 	S02 = { "Blade", 0.59 },
 	S03 = { "Shadow", 0.55 },
 	S04 = { "Blade", 0.73 },
+	S05 = { "Blade", 0.63 },
 }
 
 local BOSS_THEMES = {
@@ -84,12 +90,13 @@ local BOSS_THEMES = {
 	CrescentLord = "Blade",
 	DrumbeatFiend = "Strike",
 	MountainSerpent = "Crystal",
-	FlowerCurse = "Shadow",
 	HighwayHag = "Flame",
-	MothershipCore = "Machine",
-	SpiralIdol = "Electric",
-	FourHandSovereign = "Flame",
-	HollowCocoonColossus = "Stone",
+	CrimsonAcrobat = "Wind",
+	VoidSeer = "Shadow",
+	AbyssalTide = "Water",
+	BriarSentinel = "Stone",
+	SeamShifter = "Shadow",
+	HexEmperor = "Flame",
 	GoblinKing = "Toxin",
 	CursedKing = "Flame",
 	CourtJester = "Blade",
@@ -167,6 +174,37 @@ local bladeMoves = {
 	["S02.cleave"] = true,
 	["S04.slash"] = true,
 }
+
+-- These recordings begin at the cast and include their own windup and strike.
+-- Queen is available at pip one. Heavenfall and Freeze Frame are tap moves,
+-- while Behead and Jump Cut are separate automatic moves on the same dice.
+local signatures = {
+	S05 = { queen = "SigS05Queen", purelove = "SigS05" },
+	M07 = { heavenfall = "SigM07" },
+	M08 = { spiral = "SigM08" },
+	L09 = { sentence = "SigL09" },
+	L10 = { collapse = "SigL10" },
+	L11 = { freezeframe = "SigL11" },
+	M05 = { finale = "SigM05" },
+	M06 = { harvest = "SigM06" },
+}
+
+-- Region, gain and minimum seconds between repeats across the entire board.
+local moveCues = {
+	["S05.claw"] = { "S05Claw", 0.044, 0.35 },
+	["S05.borrow"] = { "S05Borrow", 0.056, 0.45 },
+	["S05.vowfield"] = { "S05VowField", 0.068, 0.65 },
+	["M07.nullify"] = { "M07Nullify", 0.063, 0.65 },
+	["M07.behead"] = { "M07Behead", 0.054, 0.35 },
+	["M08.absorb"] = { "M08Absorb", 0.025, 0.55 },
+	["M08.tide"] = { "M08Tide", 0.05, 0.65 },
+	["M08.possess"] = { "M08Possess", 0.073, 0.65 },
+	["L09.verdict"] = { "L09Verdict", 0.064, 0.36 },
+	["L09.confiscate"] = { "L09Cage", 0.072, 0.65 },
+	["L10.starfall"] = { "L10Starfall", 0.058, 0.42 },
+	["L11.still"] = { "L11Still", 0.06, 0.35 },
+}
+
 local moves = {}
 for id, def in Movesets.Dice do
 	-- The lead capstone can be automatic (Dream Rail, for example). Pip-seven
@@ -194,7 +232,10 @@ for id, def in Movesets.Dice do
 			accent = accent,
 			cast = move.on == "Tap",
 			staged = staged,
-			capstone = lead == move and string.match(id, "^[LMS]") ~= nil,
+			signatureCue = if signatures[id]
+				then signatures[id][move.id]
+				elseif lead == move and string.match(id, "^[LMS]") then "Sig" .. id
+				else nil,
 		}
 	end
 end
@@ -239,9 +280,6 @@ local arbiter = {
 	slam = { "ArbiterSlam", 0.085, 1 },
 }
 
--- TEMPORARY: no signature stem of their own yet (bank regions may not be listed twice).
-local SIGNATURE_ALIAS = { M05 = "M02", M06 = "M01" }
-
 function Cues.Dice(id, phase, beat, ctx)
 	local theme = THEMES[id]
 	if not theme then
@@ -253,6 +291,7 @@ function Cues.Dice(id, phase, beat, ctx)
 	local preferredPitch = 1
 	local name = phase
 	local arbiterKey
+	local castTimed = false
 	if phase == "fire" or phase == "launch" then
 		arbiterKey = "fire"
 		voice, volume, gap, priority = timbre, 0.035, 0.27, 1
@@ -292,13 +331,18 @@ function Cues.Dice(id, phase, beat, ctx)
 			accent = nil
 		end
 		volume, gap, priority = if signature then 0.115 else 0.06, 0.35, if signature then 3 else 2
-		if rule and rule.capstone then
+		local clip = moveCues[key]
+		if clip and not follow then
+			preferred, volume, gap = clip[1], clip[2], clip[3]
+			priority, castTimed = 2, true
+		elseif rule and rule.signatureCue then
 			if follow then
 				preferred = "Hit" .. voice
 				volume = 0.065
 			else
-				preferred = "Sig" .. (SIGNATURE_ALIAS[id] or id)
-				gap = 1
+				preferred = rule.signatureCue
+				gap, priority = 1, 3
+				castTimed = signatures[id] ~= nil
 			end
 		end
 		name ..= ":" .. tostring(ctx.markerDelayMs or 0)
@@ -323,6 +367,10 @@ function Cues.Dice(id, phase, beat, ctx)
 		accent = if voice == "Chime" then "Sparkle" elseif voice == "Blade" then "Strike" else nil
 	end
 	local onset, at = timing(beat)
+	if castTimed then
+		-- Allow distinct casts together. The move key still gates repeated victims.
+		onset, at, accent, group = 0, 0, nil, nil
+	end
 	return {
 		key = id .. ":" .. name,
 		gap = gap,
@@ -350,29 +398,49 @@ local function assign(ids, cast, impact)
 end
 assign("PortalSummon KnightMuster ShadowRanks", "Shadow", "Pop")
 assign("HammerLock FrostSeal IceShards WinterGuard GlacialArmor", "Crystal", "Stone")
-assign("DiceShuffle StitchSwap SashWhirl", "Wind", "Pop")
-assign("WhiteoutPillars GateBulwark WarBanner WarChant BarkArmor", "Stone", "Chime")
+assign("DiceShuffle SashWhirl", "Wind", "Pop")
+assign("WhiteoutPillars GateBulwark WarBanner WarChant", "Stone", "Chime")
 assign("WhiteoutDive BladeRush AxeCleave", "Blade", "Impact")
 assign("RiftSlam ThunderBeat", "Stone", "Impact")
-assign("AntSwarm BroodSac Spiderlings Saplings", "Toxin", "Pop")
+assign("AntSwarm BroodSac Spiderlings", "Toxin", "Pop")
 assign("ParryStance VowMark", "Blade", "Crystal")
-assign("CrimsonFury MoltenStride", "Flame", "Blade")
+assign("CrimsonFury", "Flame", "Blade")
 assign("WingGale Updraft HiveFrenzy", "Wind", "Toxin")
-assign("Chrysalis CocoonWeave Bloom CursedMend", "Chime", "Sparkle")
-assign("Devour Engulf", "Shadow", "Impact")
-assign("GravityHymn SpiralWail", "Shadow", "Chime")
+assign("Chrysalis CocoonWeave", "Chime", "Sparkle")
+assign("Devour", "Shadow", "Impact")
+assign("GravityHymn", "Shadow", "Chime")
 assign("RaiderCall", "Flame", "Pop")
-assign("HellfireMeteor MagmaVent Eruption", "Flame", "Impact")
-assign("HexBarrier DomainBarrier", "Crystal", "Shadow")
-assign("RibbonBind WebTrap RootBind", "Wind", "Crystal")
+assign("HellfireMeteor", "Flame", "Impact")
+assign("HexBarrier", "Crystal", "Shadow")
+assign("RibbonBind WebTrap", "Wind", "Crystal")
 assign("Encore DrumRoll OffBeat", "Strike", "Chime")
 assign("HighwayDash", "Wind", "Impact")
 assign("HairSnare", "Wind", "Blade")
 assign("EmberToll", "Flame", "Impact")
 assign("TunnelHowl", "Shadow", "Wind")
-assign("AbductionBeam DroneDeploy ShieldGrid", "Machine", "Electric")
-assign("SpiralCharge", "Electric", "Impact")
-assign("EyeBloom GazeLock", "Shadow", "Electric")
+assign("CrimsonPirouette", "Wind", "Blade")
+assign("TrapezeVault", "Wind", "Impact")
+assign("HatTrick", "Pop", "Shadow")
+assign("GrandFinale", "Chime", "Impact")
+assign("VoidPalm", "Shadow", "Strike")
+assign("EchoStep", "Electric", "Wind")
+assign("FateSpiral", "Shadow", "Electric")
+assign("Singularity", "Shadow", "Impact")
+assign("TidalSurge DrownedShore", "Water", "Impact")
+assign("ShoalStorm", "Water", "Blade")
+assign("PearlShell", "Chime", "Stone")
+assign("RootLash", "Wind", "Stone")
+assign("ThornOrbs", "Toxin", "Strike")
+assign("LeechBuds", "Toxin", "Pop")
+assign("LotusCannon", "Chime", "Impact")
+assign("SoulTwist", "Shadow", "Pop")
+assign("SoulSurge", "Shadow", "Wind")
+assign("StitchedIdol", "Shadow", "Stone")
+assign("TrueForm", "Shadow", "Impact")
+assign("SeveringLine", "Blade", "Impact")
+assign("WeighingCut", "Blade", "Crystal")
+assign("CinderArrow", "Flame", "Impact")
+assign("BoneShrine", "Shadow", "Blade")
 assign("TwinReap CrimsonGyre", "Blade", "Wind")
 assign("VenomBloom", "Toxin", "Pop")
 assign("ReapingGuard", "Blade", "Crystal")
@@ -420,9 +488,63 @@ function Cues.BossRegion(prefix, modelName, info)
 	return if model then prefix .. model else nil
 end
 
+-- Pip marks resolve by die. A merged or sold die produces an
+-- empty strike, and the later object cleanup must not repeat the sound.
+local MARKS = {
+	EmberToll = "EmberTollCollect",
+	FateSpiral = "FateStrike",
+	LeechBuds = "LeechBudDue",
+	WeighingCut = "HexSealDue",
+}
+local TIMEOUT = {
+	HairKnot = "HairKnotTighten",
+	PhantomHat = "PhantomHatVanish",
+	GiantClam = "PearlShellExpire",
+	RootKnot = "RootKnotExpire",
+	SoulIdol = "SoulIdolExpire",
+	BoneShrine = "BoneShrineExpire",
+}
+local HIT_BLOCK = {
+	HighwayHag = true,
+	CrimsonAcrobat = true,
+	VoidSeer = true,
+	AbyssalTide = true,
+	BriarSentinel = true,
+	SeamShifter = true,
+	HexEmperor = true,
+}
+
+function Cues.BossPenalty(record)
+	local info = record.Info
+	if not info or info.Cancelled then
+		return nil
+	end
+	if info.Op == "strike" and info.Cells and info.Cells[1] then
+		return MARKS[record.Ability]
+	elseif info.Op == "expire" and info.Mode == "Persist" and info.TimedOut then
+		return TIMEOUT[info.Kind]
+	end
+	return nil
+end
+
+function Cues.BossObject(record)
+	local op = record.Info and record.Info.Op
+	if op == "break" then
+		return "BossBreak"
+	end
+	-- Older kits use the block cue on spawn. The later banks use weapon hits.
+	local onHit = HIT_BLOCK[modelByAbility[record.Ability]]
+	if (onHit and op == "hit") or (not onHit and op == "spawn") then
+		return "BossBlock"
+	end
+	return nil
+end
+
 function Cues.Rise(modelName, variant, duration, ability)
 	local model = modelByAbility[ability] or (if BOSS_THEMES[modelName] then modelName else variant)
-	local long = duration > 2
+	-- Double speed shortens the lead but preserves the ultimate's identity.
+	local def = Bosses.Abilities[ability]
+	local long = duration > 2 or (HIT_BLOCK[model] and def and def.CastAt > 2)
 	return (if long then "LongRise" else "Rise") .. tostring(model), (if long then 3.5 else 1.4) / duration
 end
 

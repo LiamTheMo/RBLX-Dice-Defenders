@@ -7,7 +7,7 @@
 --   NetClient.Notice           : Signal (text), a display-only server line
 --   NetClient.Broadcast / .Gifted : Signals (text), the banner lines (Controllers/Banner)
 --   NetClient.Invite           : Signal (payload), a Co-op invite { FromUserId, FromName, Seconds }
---   NetClient.SecretRoll       : Signal (dieId), a global Secret-roll announcement
+--   NetClient.SecretRoll       : Signal (dieId, player name or nil), a global Secret-roll announcement
 --   NetClient.Last             : latest State snapshot or nil
 --   NetClient.Request(name, ...) -> (ok, code?)   yields
 --   NetClient.Rejected         : Signal (name, code) on every false result
@@ -30,7 +30,7 @@ NetClient.Notice = Signal.new() -- (text): a display-only server line (a claimed
 NetClient.Broadcast = Signal.new() -- (text): an admin announcement for every player (Remotes.Broadcast)
 NetClient.Gifted = Signal.new() -- (text): an admin or global gift just landed (Remotes.Gifted)
 NetClient.Invite = Signal.new() -- (payload { FromUserId, FromName, Seconds }): a friend invited this player to a Co-op party
-NetClient.SecretRoll = Signal.new() -- (dieId): a Secret die was rolled somewhere (global chat line)
+NetClient.SecretRoll = Signal.new() -- (dieId, player name or nil): a Secret die was rolled somewhere (global chat line)
 NetClient.Teleporting = Signal.new() -- (): this player is about to change servers (Remotes.Teleporting)
 NetClient.Last = nil
 NetClient.LastMeta = nil
@@ -45,10 +45,12 @@ local MIN_INTERVAL = {
 	EquipDeck = 0.1,
 	TeamAction = 0.1,
 	ClaimQuest = 0.1,
+	ClaimQuests = 1.0, -- server bucket 1/s, burst 3
 	RedeemCode = 1.0,
 	ClaimCommunity = 1.0,
 	ClaimBoardRewards = 1.0,
 	SetWorld = 0.3,
+	SetChallenge = 0.3,
 	StartChallenge = 1.0, -- server bucket 1/s, burst 3
 	StartRaid = 1.0, -- same bucket
 	StartRanger = 1.0, -- same bucket
@@ -130,10 +132,12 @@ function NetClient.Start()
 				"EquipDeck",
 				"TeamAction",
 				"ClaimQuest",
+				"ClaimQuests",
 				"RedeemCode",
 				"ClaimCommunity",
 				"ClaimBoardRewards",
 				"SetWorld",
+				"SetChallenge",
 				"StartChallenge",
 				"StartRaid",
 				"StartRanger",
@@ -195,7 +199,7 @@ function NetClient.Start()
 		end)
 		folder:WaitForChild("Announce").OnClientEvent:Connect(function(data)
 			if type(data) == "table" and type(data.Id) == "string" then
-				NetClient.SecretRoll:Fire(data.Id)
+				NetClient.SecretRoll:Fire(data.Id, if type(data.Name) == "string" then data.Name else nil)
 			end
 		end)
 		folder:WaitForChild("Notice").OnClientEvent:Connect(function(notice)

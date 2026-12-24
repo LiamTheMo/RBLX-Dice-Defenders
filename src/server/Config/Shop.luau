@@ -1,17 +1,17 @@
--- Shop offers (docs/_archive/MVP.md "Shop"; *tune*). Server-only: clients see the Catalog projection (ProductId included, it is no secret).
+-- Shop offers (docs/GDD.md; *tune*). Server-only: clients see the Catalog projection (ProductId included, it is no secret).
 --   Id        1..16 ASCII bytes, never reused (keys Purchases). GemsNNN ids keep their original NNN though the packs were
---             rebalanced 2026-12-08 (99 R$ = 1,000 Gems; ids key the first-buy bonus, so they must not change).
+--             rebalanced (2026-12-24: 49 R$ = 500 Gems; ids key the first-buy bonus, so they must not change).
 --   Tab       "Featured" | "Gems" | "Gold" | "Shards" | "Boosts" | "Crystals" (the Shop section that lists it)
 --   Currency  "Gold" | "Gems" (Remote Buy pays it) | "Robux" (only Marketplace receipts grant it; Price is display only)
 --   Grant     Rules/Rewards bundle given on purchase
 --   RandomDie optional rarity: the buyer also gets one random die of it (picked on the server at grant time)
 --   FirstBonus  optional true: the first purchase of this offer grants its Gems twice (counted in Profile.Purchases)
---   TabletPotion optional seconds: adds that much time to Profile.TabletPotionUntil (Config/Balance.TabletPotionMul drop boost)
+--   TabletPotion optional seconds: paid as Shard Potion items, 1800 s each (Config/Inventory; Balance.TabletPotionMul drop boost)
 --   DrRestore optional true: gives back the DR lost in the last Duel loss (Profile.Rating.LostDR), once
 --   RestoreFallbackGems  required with DrRestore: Gems paid instead when no loss is left to restore at receipt time
 --   DoubleRun optional true: grants the last Solo/Co-op run's Gold, Gems, Xp, Crystals and shards a second time (Profile.DoubleRun), once
 --   DoubleFallbackGems   required with DoubleRun: Gems paid instead when no run is left to double at receipt time
---   RollPotion      optional seconds: adds that much time to Profile.RollPotionUntil (Config/Roll.LuckMul odds boost)
+--   RollPotion      optional seconds: paid as Roll Potion items, 1800 s each (Config/Inventory; Config/Roll.LuckMul odds boost)
 --   Limit     optional: purchases per account (Profile.Purchases)
 --   ProductId developer product id of a Robux offer (created via Open Cloud). An offer without one is not available
 --             (the client shows "Not available yet"). Never invent one.
@@ -48,17 +48,17 @@ local list = {
 		Name = "Mythic Bundle",
 		Currency = "Robux",
 		Price = 499, -- *tune*
-		Limit = 1, -- one-time: the shop card then reads "Purchased"
+		Limit = 3, -- per account; a used-up bundle leaves the shop
 		ProductId = 3738128771, -- created via Open Cloud 2026-12-01
 		RandomDie = "Mythic",
 		Grant = { Gems = 25000, Gold = 40000, TraitCrystals = 25, Items = table.freeze({ TabletMythic = 3 }) },
 	}),
 	offer({
-		Id = "Gems400",
+		Id = "Gems400", -- 2026-12-24: the gem packs cost about a quarter of before (500 Gems = 49, as the 2x Rewards fallback pays), same value tags
 		Tab = "Gems",
 		Name = "500 Gems",
 		Currency = "Robux",
-		Price = 200,
+		Price = 49,
 		ProductId = 3738121902, -- created via Open Cloud 2026-12-01
 		Grant = { Gems = 500 },
 	}),
@@ -67,7 +67,7 @@ local list = {
 		Tab = "Gems",
 		Name = "1k Gems",
 		Currency = "Robux",
-		Price = 267, -- value tag +50%,
+		Price = 65, -- value tag +50%,
 		ProductId = 3738121987, -- created via Open Cloud 2026-12-01
 		Grant = { Gems = 1000 },
 	}),
@@ -76,7 +76,7 @@ local list = {
 		Tab = "Gems",
 		Name = "2.5k Gems",
 		Currency = "Robux",
-		Price = 500, -- value tag +100%,
+		Price = 119, -- value tag +100%,
 		ProductId = 3738122006, -- created via Open Cloud 2026-12-01
 		Grant = { Gems = 2500 },
 	}),
@@ -85,7 +85,7 @@ local list = {
 		Tab = "Gems",
 		Name = "5k Gems",
 		Currency = "Robux",
-		Price = 800, -- value tag +150%,
+		Price = 195, -- value tag +150%,
 		ProductId = 3738122026, -- created via Open Cloud 2026-12-01
 		Grant = { Gems = 5000 },
 	}),
@@ -94,7 +94,7 @@ local list = {
 		Tab = "Gems",
 		Name = "25k Gems",
 		Currency = "Robux",
-		Price = 2500, -- value tag +300%,
+		Price = 599, -- value tag +300%,
 		ProductId = 3741862804, -- created via Open Cloud 2026-12-09
 		Grant = { Gems = 25000 },
 	}),
@@ -258,7 +258,7 @@ local list = {
 	offer({
 		Id = "DoubleRewards",
 		Tab = "Results",
-		Name = "Double Rewards",
+		Name = "2x Rewards",
 		Currency = "Robux",
 		Price = 49,
 		ProductId = 3745363971, -- created via Open Cloud 2026-12-14
@@ -301,7 +301,7 @@ for _, o in list do
 	assert(o.Limit == nil or Validate.IsInt(o.Limit, 1, Validate.MAX_INT), "Shop: bad Limit on " .. o.Id)
 	assert(Rewards.Valid(o.Grant), "Shop: bad Grant on " .. o.Id)
 	assert(o.Currency == "Robux" or o.ProductId == nil, "Shop: ProductId on a currency offer " .. o.Id)
-	assert(o.TabletPotion == nil or Validate.IsInt(o.TabletPotion, 1, 86400 * 30), "Shop: bad TabletPotion on " .. o.Id)
+	assert(o.TabletPotion == nil or (Validate.IsInt(o.TabletPotion, 1, 86400 * 30) and o.TabletPotion % 1800 == 0), "Shop: bad TabletPotion on " .. o.Id)
 	assert(
 		o.FirstBonus == nil or (o.FirstBonus == true and o.Grant.Gems ~= nil),
 		"Shop: FirstBonus needs a Gems grant on " .. o.Id
@@ -318,7 +318,7 @@ for _, o in list do
 			and (o.DoubleFallbackGems == nil or Validate.IsInt(o.DoubleFallbackGems, 1, Validate.MAX_INT)),
 		"Shop: DoubleRun needs DoubleFallbackGems (and only it) on " .. o.Id
 	)
-	assert(o.RollPotion == nil or Validate.IsInt(o.RollPotion, 1, 86400 * 30), "Shop: bad RollPotion on " .. o.Id)
+	assert(o.RollPotion == nil or (Validate.IsInt(o.RollPotion, 1, 86400 * 30) and o.RollPotion % 1800 == 0), "Shop: bad RollPotion on " .. o.Id)
 	if o.RandomDie then
 		local any = false
 		for _, d in Dice.Types do

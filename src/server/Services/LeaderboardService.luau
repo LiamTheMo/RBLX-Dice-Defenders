@@ -20,12 +20,14 @@ local ShopService = require(script.Parent.ShopService)
 local LeaderboardService = {}
 
 local REFRESH_SECONDS = 120
+local SETTLE_SECONDS = 60 -- after a season ends: time for every server's last runs to reach its boards before they are ranked
 local SUFFIX = if RunService:IsStudio() then "_Studio" else "" -- test progress never touches the live boards
 
-local stores = {} -- "DR" | "Wave" -> OrderedDataStore, or nil when unavailable (Studio without API access)
-local closedStores = {} -- "Wave" | "Wave2" -> the previous season's store (read only), when there is one
+local stores = {} -- "DR" | a Rules.WaveBoards name -> OrderedDataStore, or nil when unavailable (Studio without API access)
+local closedStores = {} -- a Rules.WaveBoards name -> the previous season's store (read only), when there is one
 local closedWaves = {} -- board -> the closed season's top waves, read once per server (it never changes)
 local values: Folder
+local season, seasonEnds = 0, 0 -- the running Wave season (open)
 local names = {} -- userId -> name, resolved once per server
 
 local function nameOf(userId: number): string
@@ -36,20 +38,55 @@ local function nameOf(userId: number): string
 	return names[userId]
 end
 
+-- Opens the running season's boards, and the season before it (read only) to pay placements from.
+local function open()
+	season, seasonEnds = Rules.SeasonAt(os.time())
+	table.clear(closedWaves)
+	for _, board in Rules.WaveBoards do
+		for of, into in { [season] = stores, [season - 1] = closedStores } do
+			local ok, store =
+				pcall(DataStoreService.GetOrderedDataStore, DataStoreService, Rules.StoreName(board, of) .. SUFFIX)
+			into[board] = if ok then store else nil
+		end
+	end
+	values:SetAttribute("Season", season) -- the client's countdown and menu
+	values:SetAttribute("SeasonEnds", seasonEnds)
+end
+
+local placeOnClosedBoards
+
+-- The season ended: move on to the next one and place everyone here on the boards that just closed.
+local function sync()
+	if os.time() < seasonEnds then
+		return
+	end
+	open()
+	for _, player in Players:GetPlayers() do
+		for _, board in Rules.WaveBoards do
+			player:SetAttribute("BoardRank" .. board, nil) -- last season's rank must not be paid again
+		end
+		ProfileService.MarkChanged(player) -- Meta: the new season's reward is not claimed yet
+		task.delay(SETTLE_SECONDS, function()
+			if player.Parent then
+				placeOnClosedBoards(player)
+			end
+		end)
+	end
+end
+
 function LeaderboardService.DR(player: Player, dr: number)
 	local store = stores.DR
-	if store == nil then
+	if store == nil or Rules.Exempt[tostring(player.UserId)] then
 		return
 	end
 	task.spawn(pcall, store.SetAsync, store, tostring(player.UserId), dr)
 end
 
 function LeaderboardService.Wave(player: Player, wave: number, mode: string?, world: number?)
-	if world ~= nil and world >= 3 then
-		return -- worlds 3 and 4 have no board yet
-	end
-	local store = if world == 2 then stores.Wave2 else stores.Wave -- Infinite Rooms has its own board
-	if store == nil then
+	sync()
+	local board = Rules.WaveBoards[world or 1]
+	local store = if board then stores[board] else nil
+	if store == nil or Rules.Exempt[tostring(player.UserId)] then
 		return
 	end
 	task.spawn(pcall, store.UpdateAsync, store, tostring(player.UserId), function(old)
@@ -60,23 +97,39 @@ end
 -- The closed season's top waves for `board`, cached; nil when the read failed (tried again next time).
 local function finalWaves(board: string): { number }?
 	if closedWaves[board] == nil then
+		local at = season
 		local ok, waves = pcall(function()
 			local out = {}
-			for _, entry in closedStores[board]:GetSortedAsync(false, Rules.Size):GetCurrentPage() do
+			for _, entry in Rules.Ranked(closedStores[board]:GetSortedAsync(false, Rules.Size):GetCurrentPage()) do
 				table.insert(out, (Rules.DecodeWave(entry.value)))
 			end
 			return out
 		end)
+		if season ~= at then
+			return nil -- it ended while reading: these are an older season's waves
+		end
 		closedWaves[board] = if ok then waves else nil
 	end
 	return closedWaves[board]
 end
 
 -- Attribute BoardRank<board>: the player's placement on the closed season's board (0 = unplaced, unset = unknown). The NPC pays from it.
-local function placeOnClosedBoards(player: Player)
-	for board, store in closedStores do
+function placeOnClosedBoards(player: Player)
+	local at = season
+	for _, board in Rules.WaveBoards do
+		local store = closedStores[board]
+		if store == nil then
+			continue
+		end
+		if Rules.Exempt[tostring(player.UserId)] then
+			player:SetAttribute("BoardRank" .. board, 0)
+			continue
+		end
 		local waves = finalWaves(board)
 		local ok, mine = pcall(store.GetAsync, store, tostring(player.UserId))
+		if season ~= at then
+			return -- it ended while reading: sync places the player again
+		end
 		if waves and ok and player.Parent then
 			player:SetAttribute(
 				"BoardRank" .. board,
@@ -87,7 +140,7 @@ local function placeOnClosedBoards(player: Player)
 end
 
 function LeaderboardService.Claimed(profile): boolean
-	return profile.BoardClaims[Rules.Season - 1] == true
+	return profile.BoardClaims[season - 1] == true
 end
 
 local function handleClaim(player: Player): (boolean, string?)
@@ -95,7 +148,8 @@ local function handleClaim(player: Player): (boolean, string?)
 	if profile == nil or player.Parent == nil then
 		return false, "NotLoaded"
 	end
-	if Rules.Season < 2 or LeaderboardService.Claimed(profile) then
+	sync()
+	if LeaderboardService.Claimed(profile) then
 		return false, "AlreadyClaimed"
 	end
 	local bundles, known = {}, false
@@ -116,14 +170,8 @@ local function handleClaim(player: Player): (boolean, string?)
 	if not ok then
 		return false, code
 	end
-	profile.BoardClaims[Rules.Season - 1] = true
-	Analytics.Settle(
-		player,
-		profile,
-		before,
-		Analytics.Reason.CodeRedeem,
-		{ fields = { "board_s" .. (Rules.Season - 1) } }
-	)
+	profile.BoardClaims[season - 1] = true
+	Analytics.Settle(player, profile, before, Analytics.Reason.CodeRedeem, { fields = { "board_s" .. (season - 1) } })
 	ShopService.FireGain(player, profile, holdings)
 	ProfileService.MarkChanged(player)
 	return true, nil
@@ -145,7 +193,7 @@ local function refresh(board: string)
 				table.move(pages:GetCurrentPage(), 1, Rules.Size, #all + 1, all)
 			end
 		end
-		return all
+		return Rules.Ranked(all)
 	end)
 	if not ok then
 		return
@@ -159,7 +207,7 @@ local function refresh(board: string)
 			end
 			if i <= Rules.Size then
 				local value, mode = entry.value, nil
-				if board == "Wave" or board == "Wave2" then
+				if board ~= "DR" then
 					value, mode = Rules.DecodeWave(entry.value)
 				end
 				table.insert(out, { U = userId, N = nameOf(userId), V = value, M = mode })
@@ -177,26 +225,15 @@ end
 function LeaderboardService.Init()
 	values = Instance.new("Folder")
 	values.Name = "Leaderboards"
-	for _, board in { "DR", "Wave", "Wave2" } do
+	for _, board in { "DR", table.unpack(Rules.WaveBoards) } do
 		local value = Instance.new("StringValue")
 		value.Name = board
 		value.Value = "[]"
 		value.Parent = values
-		local ok, store = pcall(
-			DataStoreService.GetOrderedDataStore,
-			DataStoreService,
-			Rules.StoreName(board, Rules.Season) .. SUFFIX
-		)
-		stores[board] = if ok then store else nil
-		if board ~= "DR" and Rules.Season > 1 then
-			local okOld, old = pcall(
-				DataStoreService.GetOrderedDataStore,
-				DataStoreService,
-				Rules.StoreName(board, Rules.Season - 1) .. SUFFIX
-			)
-			closedStores[board] = if okOld then old else nil
-		end
 	end
+	local ok, dr = pcall(DataStoreService.GetOrderedDataStore, DataStoreService, Rules.StoreName("DR", 1) .. SUFFIX)
+	stores.DR = if ok then dr else nil
+	open()
 	values.Parent = ReplicatedStorage
 	Net.Handle("ClaimBoardRewards", handleClaim)
 end
@@ -208,20 +245,18 @@ function LeaderboardService.Start()
 		if profile.RunsPlayed > 0 or r.Wins + r.Losses + r.Draws > 0 then -- 0 DR counts, but only once they have played
 			LeaderboardService.DR(player, r.DR)
 		end
-		if Rules.Season == 1 then -- later seasons start empty: only runs played in the season count
-			LeaderboardService.Wave(player, profile.BestWave, nil)
-			if (profile.BestWave2 or 0) > 0 then
-				LeaderboardService.Wave(player, profile.BestWave2, nil, 2)
-			end
-		end
+		-- a season's Wave boards start empty: only runs played in it count
 		task.spawn(placeOnClosedBoards, player)
 	end)
 	task.spawn(function()
 		while true do
-			for board in stores do
-				refresh(board)
+			sync()
+			for _, board in { "DR", table.unpack(Rules.WaveBoards) } do
+				if stores[board] then
+					refresh(board)
+				end
 			end
-			task.wait(REFRESH_SECONDS)
+			task.wait(math.clamp(seasonEnds - os.time(), 1, REFRESH_SECONDS))
 		end
 	end)
 end

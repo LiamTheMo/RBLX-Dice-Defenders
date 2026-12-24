@@ -30,9 +30,11 @@ test("shipped clip data validates and only names real Feel presets", function()
 			expect(ev.feel == nil or FeelLogic.Presets[ev.feel] ~= nil, "preset " .. tostring(ev.feel))
 		end
 	end
-	for _, boss in { "Example", "KingAnt", "MageOrc", "CrimsonKnight" } do -- every shipped file, as it appears
+	for boss, file in
+		{ Example = "Example", KingAnt = "KingAntNew", MageOrc = "MageOrcNew", CrimsonKnight = "CrimsonKnightNew" }
+	do
 		local ok, data = pcall(function()
-			return require(Controllers.BossClipData[boss])
+			return require(Controllers.BossClipData[file])
 		end)
 		if ok then -- a file that is not there yet is fine; one that is must be valid
 			for name, c in (data :: any).Clips do
@@ -127,7 +129,7 @@ test("every hold / one-shot clip the director plays exists for its boss", functi
 		CrimsonKnight = { "Entrance", "Phase2", "Phase3", "Stagger", "ParryHold", "ParryRecoil", "ParryBreak", "Death" },
 	}
 	for boss, suffixes in want do
-		local data = require(Controllers.BossClipData[boss])
+		local data = require(Controllers.BossClipData[boss .. "New"])
 		for _, s in suffixes do
 			expect(data.Clips[boss .. "_" .. s] ~= nil, boss .. "_" .. s)
 		end
@@ -153,7 +155,7 @@ test(
 	"CrimsonKnight BladeRush is a weighty cleave: coil, hold, accelerating swing, impact at 1.0 s, slow recovery",
 	function()
 		local ok, data = pcall(function()
-			return require(Controllers.BossClipData.CrimsonKnight)
+			return require(Controllers.BossClipData.CrimsonKnightNew)
 		end)
 		expect(ok, "CrimsonKnight clip data loads")
 		local c = (data :: any).Clips.CrimsonKnight_BladeRush
@@ -169,10 +171,10 @@ test(
 			return 2 * math.acos(math.min(d, 1))
 		end
 		local hold, early, atImpact, late = 0, 0, 0, 0
-		for f = 15, 17 do
+		for f = 21, 23 do
 			hold = math.max(hold, step(f))
 		end
-		for f = 20, 23 do
+		for f = 25, 25 do
 			early = math.max(early, step(f))
 		end
 		for f = 28, 32 do

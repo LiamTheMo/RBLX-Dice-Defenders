@@ -1,8 +1,8 @@
-# Moveset Framework (all 43 dice)
+# Moveset framework (design record)
 
-Status: **DESIGN DRAFT for owner review, 2026-12-15. Built: the pilots C01-C05, M01, S02 and the complete engine vocabulary (section 13); the other 36 dice are still on the PLACEHOLDER pip rows (`Shared/PipTiers`), pip text is generated from the move data (authoring guide: [MOVESET_AUTHORING.md](MOVESET_AUTHORING.md)).** Written from the owner's "rewrite everything" decision: every die gets a new, much more varied moveset tied to its world's anime homage. The owner redrafts this first; then the simulator (`tools/sim`) tunes numbers together with the owner. Numbers are RELATIVE TAGS only (section 2.4), never final values.
+Status: **built.** The engine and all 66 movesets are live (`src/shared/Movesets`). Sections 1 to 6 are the 2026-12-15 design for the older 43 dice and are kept for the reasoning; sections 7 to 16 record what each phase added. To write or change a moveset use [MOVESET_AUTHORING.md](MOVESET_AUTHORING.md).
 
-Fixed inputs: pip thresholds 3 / 5 / 7 ([REVAMP_PLAN.md](REVAMP_PLAN.md) section 5, rows shown as **Pip 1-2 / 3+ / 5+ / 7**), evolution for Legendary, Mythic and Secret only (section 6 there), names from [DICE_NAMES_V2.md](DICE_NAMES_V2.md), worlds from [WORLDS_AND_DICE_DRAFT.md](WORLDS_AND_DICE_DRAFT.md), roster mapping from [DICE_ROSTER_DRAFT.md](DICE_ROSTER_DRAFT.md). Dice ids, rarities and the starter deck C01-C05 stay.
+Fixed inputs: pip thresholds 3 / 5 / 7 ([REVAMP_PLAN.md](REVAMP_PLAN.md) section 5, rows shown as **Pip 1-2 / 3+ / 5+ / 7**), evolution for Legendary, Mythic and Secret only (section 6 there), names from [DICE_NAMES_V2.md](_archive/DICE_NAMES_V2.md), worlds from [WORLDS_AND_DICE_DRAFT.md](_archive/WORLDS_AND_DICE_DRAFT.md), roster mapping from [DICE_ROSTER_DRAFT.md](_archive/DICE_ROSTER_DRAFT.md). Dice ids, rarities and the starter deck C01-C05 stay.
 
 **Homage rule (owner addition).** Every move is a homage to a recognisable anime scene type, written in OUR OWN words and move names. Each move carries a **Reference moment** (the `Ref` line). The Ref text names the inspiring scene plainly **so the owner can judge the homage. It is design-notes-only and must never reach a player-facing string, an asset name or a store listing.** Move names, descriptions and icons are original (the existing names in DICE_NAMES_V2 are the pattern).
 
@@ -610,7 +610,7 @@ Legend for risk: **R1** cheap, **R2** medium, **R3** expensive (its costliest pa
 - Ref: mass entanglement; pulling foes together.
 - Uses: A-THREAD T-SPAWN T-KILLA T-NTH ST-LINK S-ALL E-GATHER E-DMG C-LANE
 
-### 4.4 Event world: Cursed City (Jujutsu Kaisen homage), 9 dice
+### 4.4 Event world: Cursed School (Jujutsu Kaisen homage), 9 dice
 
 **E13 Curse Coin** (Epic, R3).
 - Base: A-LOB cursed coin flip.
@@ -901,7 +901,7 @@ Built headless and in specs (`tests/luau/evolution.spec.luau`, `moveset.spec.lua
 | Question | Ruling |
 |---|---|
 | Who evolves | Legendary, Mythic, Secret only. One stage for all; a second stage for `L01, M01, M02, S01, S02` (`Shared/PipTiers.SecondEvo`, open question 8 default). Stage 2 needs stage 1. |
-| Trigger | A lobby action (`EvolveDie` remote, `Rules/Evolution.Evolve`), never in a match. The die must be at its rarity's **top level** (`Progression.MaxLevel`), so evolving is the capstone after levelling. |
+| Trigger | A lobby action (`EvolveDie` remote, `Rules/Evolution.Evolve`), never in a match. Any die level may evolve (the top-level requirement was removed 2026-12-22). |
 | Cost | World materials only (no Gold). `Balance.Evolution.Cost[rarity][stage] = {Tier, Amount}`: Legendary 10 of tier 3 then 20 of tier 4; Mythic 15 of tier 4 then 25 of tier 5; Secret 20 then 40 of tier 5. A tier's material may come from **either world** (Dice Kingdom `DkMat<t>` is spent first, then Frost Peaks `FpMat<t>`), so World 2 is not a hard gate. |
 | What it changes | An **Evo row** on top of pip 7: it applies only while the die is at pip 7 *and* evolved. Move data marks it `evo = 1|2` with `pip = 7`; a die with no moveset yet gets the placeholder `PipTiers.Evo` bonus (+15% damage, +8% attack speed per stage). Rows never replace earlier rows. |
 | Profile | `Dice[id].Evo` = 0/nil, 1 or 2 (schema **v20**; the old never-set `Evolved` flag migrates to `Evo = 1`; stages above the die's maximum are dropped on load). |
@@ -913,7 +913,7 @@ Built headless and in specs (`tests/luau/evolution.spec.luau`, `moveset.spec.lua
 
 - **Placeholder tiers.** `Shared/PipTiers` holds one table of generic rows: pip 3 = +6% damage; pip 5 = +8% damage, +4% attack speed; pip 7 = +10% damage, +6% attack speed (cumulative: +24% / +10% at pip 7). Every row has `placeholder = true`. `Moveset.Bonus(seat, die)` returns them for any die **with no `Config/Movesets` entry**; `Match.attack` multiplies the class damage and adds the speed. A die with an entry (C01-C05, M01, S02, later all 43) gets nothing extra and runs only its own moves; an entry with no Evo data keeps only the placeholder Evo bonus. The placeholder applies to none once all 43 dice have entries (`tests/luau/piptext.spec.luau` lists the dice still on it). The texts in `Shared/PipAbilities` for non-pilot dice are generated from the same table (`PipTiers.Text`), and a spec checks every die's rows against it. To replace a die: add its `Movesets.Dice` entry and hand-write its four texts like C01.
 - **Snapshot.** `State.Moves` (Playing only) = `Moveset.View` rows for every deck die: `{Id, Pip, Tier (rows on 0..3), Evo, Tap, TapPip, CdLeft, ReadyAt (sim time), CdTotal, Charge, Max, Need, Meters = {{Key, Value, Max}}}`. A snapshot is pushed when a tap move fires or a meter changes.
-- **Hud.** Each power-up slot got three tier dots (Pip 3+ / 5+ / 7, left edge, lit for the highest copy), a gold star once evolved, and a round **tap button** (top right, 56 design px) with a radial ring: cooling (ring fills), charging (cyan ring = Charge / Need), ready (full ring, bright), locked (dim star below the tap pip). Logic is `HudLogic.castInfo` / `tierDots` (specs), the view is `Controllers/CastButton.luau`; a tap calls `NetClient.Request("Cast", id)`. Same layout on phone and desktop (slot design px under the Hud's root scale). Toasts for `NotReady`, `Cooldown`, `NoTarget`, `NotCastable`.
+- **Hud.** Each power-up slot got three tier dots (Pip 3+ / 5+ / 7, left edge, lit for the highest copy), a gold star once evolved, and a round **tap button** (bottom right, 56 design px) with a radial ring: cooling (seconds left, ring fills), charging (cyan ring = Charge / Need), ready (orange disc with a star and a soft pulse). It is hidden while no copy is at the tap pip. Logic is `HudLogic.castInfo` / `tierDots` (specs), the view is `Controllers/CastButton.luau`; a tap calls `NetClient.Request("Cast", id)`. Same layout on phone and desktop (slot design px under the Hud's root scale). Toasts for `NotReady`, `Cooldown`, `NoTarget`, `NotCastable`.
 - **Settings.** `autoUltimate` ("Auto Ultimate": Default / On / Off) moved from the HIDDEN tab to **GAMEPLAY**, so the existing select row draws it.
 - **Simulator.** `tools/sim/search.spec.luau` accepts a job field `evo = {L01 = 2}`; the placeholder tiers need no change. Evolution only matters once a die reaches pip 7 (the sim bots rarely do with a mixed deck).
 

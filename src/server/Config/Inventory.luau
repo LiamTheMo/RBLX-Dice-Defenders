@@ -3,6 +3,7 @@
 -- placeholder numbers.
 --   Sell = Gold paid per unit sold (absent: not sellable)
 --   Use  = reward bundle (Rules/Rewards) granted per unit used
+--   Potion = { Until = profile field, Seconds } : boost time one unit adds when used (Rules/Bag)
 --   Icon = BagSprites key (absent: the tab glyph tinted by rarity)
 --   Slot = cosmetic equip slot
 local Dice = require(script.Parent.Dice)
@@ -12,6 +13,9 @@ local EvoMats = require(script.Parent.EvoMats)
 local function entry(fields)
 	if fields.Use then
 		table.freeze(fields.Use)
+	end
+	if fields.Potion then
+		table.freeze(fields.Potion)
 	end
 	return table.freeze(fields)
 end
@@ -153,31 +157,31 @@ Inventory.Items = table.freeze({
 		Name = "Curse Shard",
 		Rarity = "Common",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Cursed City stage 1. Used to evolve dice.",
+		Description = "Earned by clearing Cursed School stage 1. Used to evolve dice.",
 	}),
 	W4Mat2 = entry({
 		Name = "Talisman Scrap",
 		Rarity = "Rare",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Cursed City stage 2. Used to evolve dice.",
+		Description = "Earned by clearing Cursed School stage 2. Used to evolve dice.",
 	}),
 	W4Mat3 = entry({
 		Name = "Cursed Knot",
 		Rarity = "Epic",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Cursed City stage 3. Used to evolve dice.",
+		Description = "Earned by clearing Cursed School stage 3. Used to evolve dice.",
 	}),
 	W4Mat4 = entry({
 		Name = "Barrier Seal",
 		Rarity = "Legendary",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Cursed City stage 4. Used to evolve dice.",
+		Description = "Earned by clearing Cursed School stage 4. Used to evolve dice.",
 	}),
 	W4Mat5 = entry({
 		Name = "Void Crest",
 		Rarity = "Mythic",
 		Kind = "Material", -- the Items menu's Materials tab; the evolving system spends it
-		Description = "Earned by clearing Cursed City stage 5. Used to evolve dice.",
+		Description = "Earned by clearing Cursed School stage 5. Used to evolve dice.",
 	}),
 	GoldPouch = entry({
 		Name = "Gold Pouch",
@@ -186,7 +190,23 @@ Inventory.Items = table.freeze({
 		Icon = "Coins",
 		Use = { Gold = 200 }, -- *tune*; no Sell: it already is Gold
 	}),
+	-- Not "Tablet...": ids that start so are shards everywhere.
+	PotionRoll = entry({
+		Name = "Roll Potion",
+		Rarity = "Rare",
+		Description = "x1.5 luck for Legendary and better dice while it lasts. Each one adds 30 minutes.",
+		Potion = { Until = "RollPotionUntil", Seconds = 1800 },
+	}),
+	PotionShard = entry({
+		Name = "Shard Potion",
+		Rarity = "Rare",
+		Description = "x1.5 shard drops while it lasts. Each one adds 30 minutes.",
+		Potion = { Until = "TabletPotionUntil", Seconds = 1800 },
+	}),
 })
+
+-- The item each potion reward (Config/Shop, Daily and Quests, written in seconds) is paid as.
+Inventory.PotionOf = table.freeze({ RollPotion = "PotionRoll", TabletPotion = "PotionShard" })
 
 Inventory.Cosmetics = table.freeze({
 	ThornDice = entry({

@@ -10,7 +10,6 @@
 --                   cancels the whole ability; "Persist" = spawns at the cast, the Ops' seal lasts until it is broken or expires),
 --                   Anchor (Route / Cell / Socket), Hits (equipped-weapon hits), Seconds (Persist life), OnBreak / OnExpire (op lists),
 --                   KeepAfterBossDeath (optional bool; default = Persist and not boss-only: see A() and docs/BOSS_ABILITY_AUTHORING.md)
---   Fx              client BossFx hook set: a legacy boss key (the hand-made VFX) or "Generic" (placeholder ring + Marks)
 --   Marks           VFX beat keys ("B.<id>.<beat>"): Windup, Cast, Cancel; objects add Object (spawn), Break, Expire
 --   Color           placeholder VFX colour; Hits = what it touches (doc only): Lane (enemies), Board (dice), Boss (self)
 local Lib = {}
@@ -60,7 +59,6 @@ local function A(id: string, theme: string, name: string, def: any)
 	def.Id, def.Name, def.Theme = id, name, theme
 	def.CastAt = def.CastAt or 1.0
 	def.ClipSeconds = def.ClipSeconds or (def.CastAt + 0.8)
-	def.Fx = def.Fx or "Generic"
 	def.Color = def.Color or "#FFFFFF"
 	local marks = { Windup = `B.{id}.windup`, Cast = `B.{id}.cast` }
 	if def.Object then
@@ -84,10 +82,9 @@ local function A(id: string, theme: string, name: string, def: any)
 	abilities[id] = def
 end
 
--- ===== Legacy (migrated unchanged from Bosses.Ability; the hand-made BossFx sets keep playing them) =====
+-- ===== Legacy (migrated unchanged from Bosses.Ability) =====
 A("PortalSummon", "Gate", "Rift Gate", {
 	Hits = "Lane",
-	Fx = "GoblinKing",
 	Color = "#6B7F99",
 	CastAt = 1.0,
 	ClipSeconds = 1.8,
@@ -106,31 +103,26 @@ A("PortalSummon", "Gate", "Rift Gate", {
 })
 A("HammerLock", "Frost", "Frost Lock", {
 	Hits = "Board",
-	Fx = "CursedKing",
 	Color = "#9B30FF",
 	Ops = { { Op = "Lock", LockCount = 3, MaxLocked = 6, LockHits = 3, LockOnSeconds = 0.8 } },
 })
 A("DiceShuffle", "Orc", "War Dice", {
 	Hits = "Board",
-	Fx = "CourtJester",
 	Color = "#FF40D0",
 	Ops = { { Op = "Shuffle", Dice = 5, Change = 2 } },
 })
 A("GlacialArmor", "Ribbon", "Ribbon Veil", {
 	Hits = "Boss",
-	Fx = "AvalancheKing",
 	Color = "#84F2FD",
 	Ops = { { Op = "Shield", ShieldAdd = 0.15, ShieldCap = 0.30 } },
 })
 A("WhiteoutPillars", "Drum", "Drum Totems", {
 	Hits = "Board",
-	Fx = "BlizzardShaman",
 	Color = "#7ADCFC",
 	Ops = { { Op = "Pillar", Dice = 3, Sockets = 3, Hits = 10 } },
 })
 A("WhiteoutDive", "Silk", "Thread Lunge", {
 	Hits = "Lane",
-	Fx = "IceDragon",
 	Color = "#B4EEFD",
 	Ops = { { Op = "Dive", Advance = 0.25, MaxRouteFraction = 0.9 } },
 })
@@ -479,7 +471,7 @@ A("CocoonWeave", "Silk", "Cocoon Weave", {
 	},
 })
 
--- ===== World 3, Spiral Town: Highway Hag (road yokai: dash, hair, toll fire, howl), Core Mothership (abduction, machines), Black Mound (eyes) =====
+-- ===== World 3, Spiral Town: Highway Hag (road yokai: dash, hair, toll fire, howl), Crimson Acrobat (ribbons, hat, curtain), Void Seer (palm, echoes, fate, black hole) =====
 A("HighwayDash", "Yokai", "Highway Dash", {
 	Hits = "Lane",
 	Color = "#FF8129",
@@ -536,205 +528,320 @@ A("TunnelHowl", "Yokai", "Tunnel Howl", {
 		OnBreak = { { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.04 } },
 	},
 })
-A("AbductionBeam", "Alien", "Abduction Beam", {
+A("CrimsonPirouette", "Circus", "Crimson Pirouette", {
 	Hits = "Board",
-	Color = "#2EE6C8",
+	Color = "#E0205E",
 	CastAt = 1.2,
 	ClipSeconds = 2.0,
-	Ops = { { Op = "Swap", Pairs = 2 }, { Op = "Silence", Dice = 2, Seconds = 8, Pick = "Random", Seal = true } },
+	Ops = { { Op = "Slash", Line = "Col", Seconds = 5 }, { Op = "Swap", Pairs = 1 } },
+})
+A("TrapezeVault", "Circus", "Trapeze Vault", {
+	Hits = "Lane",
+	Color = "#FF6FB0",
+	Ops = {
+		{ Op = "Dive", Advance = 0.14, MaxRouteFraction = 0.9 },
+		{ Op = "ShieldAura", Pct = 0.3, Radius = 16 },
+	},
+})
+A("HatTrick", "Circus", "Hat Trick", {
+	Hits = "Board",
+	Color = "#C4215F",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Silence", Dice = 2, Seconds = 9, Pick = "Top", Seal = true } },
 	Object = {
-		Kind = "BeamPylon",
+		Kind = "PhantomHat",
 		Mode = "Persist",
 		Anchor = "Socket",
 		Hits = 4,
-		Seconds = 8,
-		OnBreak = { { Op = "Cleanse" }, { Op = "Sp", Amount = 15 } },
-		OnExpire = { { Op = "Haste", Mul = 1.25, Seconds = 3, Radius = 60 } },
-	},
-})
-A("DroneDeploy", "Alien", "Drone Deploy", {
-	Hits = "Lane",
-	Color = "#39E0C8",
-	Ops = { { Op = "Summon", Kinds = { "Runner", "Runner" }, HpMul = 1.4, Gap = 0.3 } },
-})
-A("ShieldGrid", "Alien", "Shield Grid", {
-	Hits = "Boss",
-	Color = "#1FA39A",
-	CastAt = 3.0,
-	ClipSeconds = 3.8,
-	Ops = { { Op = "Shield", ShieldAdd = 0.15, ShieldCap = 0.30 }, { Op = "ShieldAura", Pct = 0.5, Radius = 16 } },
-	Object = {
-		Kind = "ShieldNode",
-		Mode = "Cancel",
-		Anchor = "Socket",
-		Hits = 5,
-		OnBreak = { { Op = "Sp", Amount = 20 } },
-	},
-})
-A("SpiralCharge", "Alien", "Spiral Charge", {
-	Hits = "Board",
-	Color = "#E0359A",
-	CastAt = 4.0,
-	ClipSeconds = 4.8,
-	Ops = { { Op = "Silence", Dice = 4, Seconds = 5, Pick = "Top" } },
-	Object = {
-		Kind = "Capacitor",
-		Mode = "Cancel",
-		Anchor = "Route",
-		Hits = 4,
-		OnBreak = { { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.05 } },
-	},
-})
-A("EyeBloom", "Mass", "Eye Bloom", {
-	Hits = "Lane",
-	Color = "#E87FA8",
-	Ops = { { Op = "Summon", Kinds = { "Grunt", "Grunt" }, HpMul = 1.8, Gap = 0.4 } },
-})
-A("Engulf", "Mass", "Engulf", {
-	Hits = "Lane",
-	Color = "#0F0F12",
-	CastAt = 3.0,
-	ClipSeconds = 3.8,
-	Ops = { { Op = "Heal", Pct = 0.20, Radius = 18 }, { Op = "ShieldAura", Pct = 0.3, Radius = 18 } },
-	Object = {
-		Kind = "Eyeball",
-		Mode = "Cancel",
-		Anchor = "Route",
-		Hits = 4,
-		OnBreak = { { Op = "BossHit", Pct = 0.03 } },
-	},
-})
-A("GazeLock", "Mass", "Gaze Lock", {
-	Hits = "Board",
-	Color = "#FFE6F0",
-	CastAt = 1.2,
-	ClipSeconds = 2.0,
-	Ops = { { Op = "Silence", Dice = 3, Seconds = 6, Pick = "Random", Seal = true } },
-	Object = {
-		Kind = "Eye",
-		Mode = "Persist",
-		Anchor = "Cell",
-		Hits = 3,
-		Seconds = 6,
-		OnBreak = { { Op = "Cleanse" }, { Op = "Sp", Amount = 10 } },
-	},
-})
-A("SpiralWail", "Mass", "Spiral Wail", {
-	Hits = "Board",
-	Color = "#E87FA8",
-	Ops = { { Op = "Shuffle", Dice = 3, Change = 1, Mode = "Down" } },
-})
-
--- ===== World 4, Cursed City (event): Patchwork Calamity (barrier domain), Ember Colossus (volcano), Grove Titan (forest) =====
-A("DomainBarrier", "Domain", "Domain Barrier", {
-	Hits = "Board",
-	Color = "#2D7BFF",
-	CastAt = 1.5,
-	ClipSeconds = 2.3,
-	Ops = { { Op = "Silence", Dice = 5, Seconds = 12, Pick = "Top", Seal = true } },
-	Object = {
-		Kind = "BarrierTalisman",
-		Mode = "Persist",
-		Anchor = "Socket",
-		Hits = 5,
-		Seconds = 12,
-		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.05 } },
-		OnExpire = { { Op = "Haste", Mul = 1.3, Seconds = 6, Radius = 60 } },
-	},
-})
-A("CursedMend", "Domain", "Cursed Mend", {
-	Hits = "Lane",
-	Color = "#B07AA8",
-	Ops = { { Op = "Heal", Pct = 0.15, Radius = 16 } },
-})
-A("StitchSwap", "Domain", "Stitch Swap", {
-	Hits = "Board",
-	Color = "#E6A8E0",
-	Ops = { { Op = "Swap", Pairs = 3 }, { Op = "Shuffle", Dice = 2, Change = 1, Mode = "Down" } },
-})
-A("MagmaVent", "Volcano", "Magma Vent", {
-	Hits = "Board",
-	Color = "#E86A1E",
-	CastAt = 1.2,
-	ClipSeconds = 2.0,
-	Ops = { { Op = "Silence", Dice = 3, Seconds = 10, Pick = "Random", Seal = true } },
-	Object = {
-		Kind = "Vent",
-		Mode = "Persist",
-		Anchor = "Cell",
-		Hits = 4,
-		Seconds = 10,
-		OnBreak = { { Op = "Cleanse" } },
+		Seconds = 9,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
 		OnExpire = { { Op = "Shuffle", Dice = 2, Change = 1, Mode = "Down" } },
 	},
 })
-A("Eruption", "Volcano", "Eruption", {
+A("GrandFinale", "Circus", "Grand Finale", {
 	Hits = "Board",
-	Color = "#FFB347",
-	CastAt = 4.0,
-	ClipSeconds = 4.8,
-	Ops = { { Op = "Shuffle", Dice = 4, Change = 2, Mode = "Down" } },
+	Color = "#FFD6E6",
+	CastAt = 3.0,
+	ClipSeconds = 3.8,
+	Ops = {
+		{ Op = "Slow", Dice = 4, Mul = 0.5, Seconds = 6 },
+		{ Op = "Haste", Mul = 1.35, Seconds = 5, Radius = 60 },
+	},
 	Object = {
-		Kind = "CoolingRune",
+		Kind = "HexBrooch",
+		Mode = "Cancel",
+		Anchor = "Route",
+		Hits = 5,
+		OnBreak = { { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.04 } },
+	},
+})
+A("VoidPalm", "Void", "Void Palm", {
+	Hits = "Board",
+	Color = "#F03CD8",
+	Ops = { { Op = "Slash", Line = "Row", Seconds = 5 } },
+})
+A("EchoStep", "Void", "Echo Step", {
+	Hits = "Lane",
+	Color = "#7B3FE0",
+	Ops = {
+		{ Op = "Dive", Advance = 0.14, MaxRouteFraction = 0.9 },
+		{ Op = "Ward", Mul = 0.6, Seconds = 4, Radius = 16 }, -- he and the enemies near him take 40% less
+	},
+})
+A("FateSpiral", "Void", "Fate Spiral", {
+	Hits = "Board",
+	Color = "#F03CD8",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Mark", Dice = 3, Delay = 6, Pips = 1, Pick = "Random" } },
+	Object = {
+		Kind = "FateEye",
+		Mode = "Persist",
+		Anchor = "Cell",
+		Hits = 4,
+		Seconds = 6,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 } },
+	},
+})
+A("Singularity", "Void", "Singularity", {
+	Hits = "Board",
+	Color = "#7B3FE0",
+	CastAt = 3.0,
+	ClipSeconds = 3.8,
+	Ops = { { Op = "Swap", Pairs = 3 }, { Op = "Silence", Dice = 3, Seconds = 5, Pick = "Random" } },
+	Object = {
+		Kind = "VoidCore",
 		Mode = "Cancel",
 		Anchor = "Socket",
 		Hits = 5,
-		OnBreak = { { Op = "Sp", Amount = 20 }, { Op = "BossHit", Pct = 0.03 } },
+		OnBreak = { { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.04 } },
 	},
 })
-A("MoltenStride", "Volcano", "Molten Stride", {
-	Hits = "Lane",
-	Color = "#C1121F",
-	Ops = { { Op = "Dive", Advance = 0.22, MaxRouteFraction = 0.9 } },
-})
-A("RootBind", "Forest", "Root Bind", {
+
+-- ===== World 4, Cursed School (event): Abyssal Tide (sea: wave, shoal, clam, his own shore), Briar Sentinel (roots, thorn balls, leech buds, lotus), Seam Shifter (clay: reshaping hands, surge, idol, cocoon). Raid: Hex Emperor (cuts, seals, fire arrow, shrine) =====
+A("TidalSurge", "Ocean", "Tidal Surge", {
 	Hits = "Board",
-	Color = "#7A4A2A",
+	Color = "#2FC7C9",
 	CastAt = 1.2,
 	ClipSeconds = 2.0,
-	Ops = { { Op = "Silence", Dice = 4, Seconds = 9, Pick = "Random", Seal = true } },
+	Ops = {
+		{ Op = "Slash", Line = "Row", Seconds = 5 },
+		{ Op = "Haste", Mul = 1.25, Seconds = 4, Radius = 18 },
+	},
+})
+A("ShoalStorm", "Ocean", "Shoal Storm", {
+	Hits = "Lane",
+	Color = "#3E8FD0",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Summon", Kinds = { "Runner", "Runner", "Runner" }, HpMul = 1.5, Gap = 0.35 } },
+})
+A("PearlShell", "Ocean", "Pearl Shell", {
+	Hits = "Board",
+	Color = "#FF8E7A",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Silence", Dice = 3, Seconds = 9, Pick = "Top", Seal = true } },
 	Object = {
-		Kind = "Root",
+		Kind = "GiantClam",
 		Mode = "Persist",
 		Anchor = "Cell",
-		Hits = 3,
+		Hits = 4,
 		Seconds = 9,
-		OnBreak = { { Op = "Cleanse" }, { Op = "Sp", Amount = 10 } },
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
 		OnExpire = { { Op = "Heal", Pct = 0.05, Radius = 60 } },
 	},
 })
-A("Bloom", "Forest", "Bloom", {
-	Hits = "Lane",
-	Color = "#A8E86A",
+A("DrownedShore", "Ocean", "Drowned Shore", {
+	Hits = "Board",
+	Color = "#8FF0E4",
 	CastAt = 3.0,
 	ClipSeconds = 3.8,
-	Ops = { { Op = "Heal", Pct = 0.30, Radius = 20 } },
+	Ops = {
+		{ Op = "Slow", Dice = 4, Mul = 0.5, Seconds = 6 },
+		{ Op = "Heal", Pct = 0.08, Radius = 60 },
+	},
 	Object = {
-		Kind = "FlowerBud",
+		Kind = "TideIdol",
 		Mode = "Cancel",
 		Anchor = "Route",
-		Hits = 3,
-		OnBreak = { { Op = "BossHit", Pct = 0.05 }, { Op = "Sp", Amount = 15 } },
+		Hits = 5,
+		OnBreak = { { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.04 } },
 	},
 })
-A("Saplings", "Forest", "Saplings", {
-	Hits = "Lane",
-	Color = "#4C5E2E",
-	Ops = { { Op = "Summon", Kinds = { "Grunt", "Grunt", "Grunt" }, HpMul = 1.6, Gap = 0.35 } },
+A("RootLash", "Briar", "Root Lash", {
+	Hits = "Board",
+	Color = "#C2334D",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Silence", Dice = 3, Seconds = 8, Pick = "Random", Seal = true } },
+	Object = {
+		Kind = "RootKnot",
+		Mode = "Persist",
+		Anchor = "Cell",
+		Hits = 3,
+		Seconds = 8,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 } },
+		OnExpire = { { Op = "Heal", Pct = 0.05, Radius = 60 } },
+	},
 })
-A("BarkArmor", "Forest", "Bark Armor", {
-	Hits = "Boss",
-	Color = "#7A4A2A",
-	Ops = { { Op = "Shield", ShieldAdd = 0.15, ShieldCap = 0.30 }, { Op = "ShieldAura", Pct = 0.3, Radius = 14 } },
+A("ThornOrbs", "Briar", "Thorn Orbs", {
+	Hits = "Board",
+	Color = "#F2C65A",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = {
+		{ Op = "Slash", Line = "Col", Seconds = 5 },
+		{ Op = "Swap", Pairs = 1 },
+	},
+})
+A("LeechBuds", "Briar", "Leech Buds", {
+	Hits = "Board",
+	Color = "#A0203F",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Mark", Dice = 2, Delay = 7, Pips = 1, Pick = "Top" } },
+	Object = {
+		Kind = "LeechBud",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 4,
+		Seconds = 7,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("LotusCannon", "Briar", "Lotus Cannon", {
+	Hits = "Board",
+	Color = "#FFD27A",
+	CastAt = 3.0,
+	ClipSeconds = 3.8,
+	Ops = {
+		{ Op = "Silence", Dice = 4, Seconds = 5, Pick = "Random" },
+		{ Op = "ShieldAura", Pct = 0.3, Radius = 16 },
+	},
+	Object = {
+		Kind = "SunLotus",
+		Mode = "Cancel",
+		Anchor = "Route",
+		Hits = 5,
+		OnBreak = { { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.04 } },
+	},
+})
+A("SoulTwist", "Clay", "Soul Twist", {
+	Hits = "Board",
+	Color = "#9A8BD0",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = {
+		{ Op = "Swap", Pairs = 2 },
+		{ Op = "Shuffle", Dice = 2, Change = 1, Mode = "Down" },
+	},
+})
+A("SoulSurge", "Clay", "Soul Surge", {
+	Hits = "Lane",
+	Color = "#4FE3EC",
+	Ops = {
+		{ Op = "Dive", Advance = 0.14, MaxRouteFraction = 0.9 },
+		{ Op = "Haste", Mul = 1.25, Seconds = 5, Radius = 16 },
+	},
+})
+A("StitchedIdol", "Clay", "Stitched Idol", {
+	Hits = "Board",
+	Color = "#7A1F45",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Silence", Dice = 2, Seconds = 9, Pick = "Top", Seal = true } },
+	Object = {
+		Kind = "SoulIdol",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 4,
+		Seconds = 9,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+		OnExpire = { { Op = "Summon", Kinds = { "Brute" }, HpMul = 1.2 } },
+	},
+})
+A("TrueForm", "Clay", "True Form", {
+	Hits = "Lane",
+	Color = "#B7F6FF",
+	CastAt = 3.0,
+	ClipSeconds = 3.8,
+	Ops = {
+		{ Op = "Heal", Pct = 0.1, Radius = 16 },
+		{ Op = "Ward", Mul = 0.6, Seconds = 5, Radius = 16 },
+	},
+	Object = {
+		Kind = "SoulCocoon",
+		Mode = "Cancel",
+		Anchor = "Route",
+		Hits = 5,
+		OnBreak = { { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.04 } },
+	},
+})
+A("SeveringLine", "Hex", "Severing Line", {
+	Hits = "Board",
+	Color = "#E0243C",
+	Ops = {
+		{ Op = "Slash", Line = "Row", Seconds = 5 },
+		{ Op = "Slash", Line = "Col", Seconds = 5 },
+	},
+})
+A("WeighingCut", "Hex", "Weighing Cut", {
+	Hits = "Board",
+	Color = "#FF5A5A",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Mark", Dice = 3, Delay = 6, Pips = 1, Pick = "Top" } },
+	Object = {
+		Kind = "HexSeal",
+		Mode = "Persist",
+		Anchor = "Cell",
+		Hits = 4,
+		Seconds = 6,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 } },
+	},
+})
+A("CinderArrow", "Hex", "Cinder Arrow", {
+	Hits = "Board",
+	Color = "#FF9A3A",
+	CastAt = 3.0,
+	ClipSeconds = 3.8,
+	Ops = { { Op = "Silence", Dice = 4, Seconds = 6, Pick = "Random" } },
+	Object = {
+		Kind = "CinderCore",
+		Mode = "Cancel",
+		Anchor = "Socket",
+		Hits = 5,
+		OnBreak = { { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.04 } },
+	},
+})
+A("BoneShrine", "Hex", "Bone Shrine", {
+	Hits = "Board",
+	Color = "#8A1C2B",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = { { Op = "Silence", Dice = 4, Seconds = 10, Pick = "Top", Seal = true } },
+	Object = {
+		Kind = "BoneShrine",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 6,
+		Seconds = 10,
+		OnBreak = { { Op = "Cleanse" }, { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.05 } },
+		OnExpire = { { Op = "Haste", Mul = 1.3, Seconds = 6, Radius = 60 } },
+	},
 })
 
 -- World 2's three themed kits use distinct IDs, leaving the legacy abilities
 -- available to old variants and other worlds.
-for _, module in {
-	script.Parent.CrescentLordAbilities,
-	script.Parent.MeridianFistAbilities,
-	script.Parent.LotusOracleAbilities,
-} do
+for _, module in
+	{
+		script.Parent.CrescentLordAbilities,
+		script.Parent.MeridianFistAbilities,
+		script.Parent.LotusOracleAbilities,
+	}
+do
 	for _, entry in require(module) do
 		A(entry[1], entry[2], entry[3], entry[4])
 	end

@@ -20,7 +20,7 @@ test("each World 1 look has an uploaded model, walk data and extras", function()
 			expect(EnemyFxData[look.Id] ~= nil, "extras row " .. look.Id)
 		end
 	end
-	expectEq(seen, 12, "twelve uploaded World 1 models")
+	expectEq(seen, 13, "twelve uploaded World 1 models and the raid boss")
 end)
 
 test("King Ant animates both wings and pinions in its main rig", function()
@@ -60,6 +60,8 @@ test("role target heights are ordered fast < normal < elite < boss with explicit
 					or (w == 2 and (v.Role == "Grunt" or v.Role == "Brute"))
 				if enlarged then
 					expectEq(v.Scale, 2, "requested scale " .. v.Id)
+				elseif w >= 3 and v.Role == "Grunt" then
+					expectEq(v.Scale, 1.25, "requested scale " .. v.Id)
 				else
 					expect(v.Scale >= 0.9 and v.Scale <= 1.1, "fine-tune range " .. v.Id)
 				end
@@ -106,13 +108,14 @@ test("every boss look resolves to its own model, never another boss's", function
 	end
 end)
 
-test("Scout Ant wings and Flower Curse own assets", function()
+test("Scout Ant wings and the raid boss own assets", function()
 	local scout = EnemyAssets.Models.ScoutAnt
 	expect(scout.Wings ~= nil and scout.Wings.AssetId > 0 and scout.Wings.Texture ~= scout.Texture, "Scout Ant wings")
 	expect(scout.Wings.Transparency > 0.2 and scout.Wings.Transparency < 0.6, "translucent Scout Ant wings")
-	local flower = Worlds.Looks.W4B1
-	expectEq(flower.Model, "FlowerCurse", "world 4 boss")
-	expectEq(EnemyAssets.Models.FlowerCurse.Variant, flower.Id, "registry")
-	expect(BossWalk.Has(flower.Model), "walk")
-	expect(EnemyFxData.W4B1 ~= nil, "extras")
+	local raid = Worlds.Looks.RB1
+	expectEq(Worlds.Look(1, "Boss", "HexEmperor", 1, 1), "RB1", "the raid boss has its own look in World 1")
+	expectEq(table.find(Worlds.Info[1].ByRole.Boss, raid), nil, "but is never one of its bosses")
+	expectEq(EnemyAssets.Models[raid.Model].Variant, raid.Id, "registry")
+	expect(BossWalk.Has(raid.Model), "walk")
+	expect(EnemyFxData.RB1 ~= nil, "extras")
 end)

@@ -7,6 +7,7 @@ local RemoteGuard = require(Server.Infrastructure.RemoteGuard)
 local Balance = require(Server.Config.Balance)
 
 local P = table.pack
+local REGISTRY = #require(game:GetService("ReplicatedStorage").Shared.SettingsDefs).DEFS
 
 -- A SaveSettings patch of n well-formed entries with distinct keys.
 local function entries(n)
@@ -95,6 +96,19 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "Load", NAN),
 			P(1, "Load", 1, 1),
 		},
+		ClaimQuests = {
+			P(),
+			P(1),
+			P(1, "S1"),
+			P(1, {}),
+			P(1, { "" }),
+			P(1, { ("x"):rep(17) }),
+			P(1, { 5 }),
+			P(1, { "S1", "S1" }),
+			P(1, { [2] = "S1" }),
+			P(1, { a = "S1" }),
+			P(1, { "S1" }, 1),
+		},
 		ClaimQuest = {
 			P(),
 			P(1),
@@ -139,7 +153,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "shadows"),
 			P(1, 5),
 			P(1, true),
-			P(1, entries(23)), -- more entries than the registry has
+			P(1, entries(REGISTRY + 1)), -- more entries than the registry has
 			P(1, { true }), -- array: a number key
 			P(1, { [1] = true, shadows = true }),
 			P(1, { [true] = true }),
@@ -327,6 +341,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "Reset", 123, "", "", 0),
 			P(1, "Tutorial", 123, "", "", 1),
 			P(1, "Stages", 123, "All", "STAGES", 1),
+			P(1, "FirstRun", 123, "All", "FIRSTRUN", 1),
 			P(1, "Level", 123, "Dice", "C01", 0),
 			P(1, "Level", 123, "Dice", "C01", 99),
 			P(1, "Level", 123, "Dice", "Nope", 1),
@@ -395,7 +410,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "Leave", false, 2),
 		},
 		QueueDuel = { P(1), P(1, "true"), P(1, true, 2), P(1, 1), P(1, nil), P(1, {}) },
-		SetSpeed = { P(1), P(1, "true"), P(1, true, 2) },
+		SetSpeed = { P(1), P(1, "2"), P(1, true), P(1, 4), P(1, 2, 2) },
 		WeaponSwing = { P(), P(1, true), P(1, 1) },
 		Surrender = { P(), P(1, true), P(1, 1) },
 		LeaveDuel = { P(), P(1, true), P(1, 1) },
@@ -414,6 +429,24 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, 1, 7),
 			P(1, 1, 1.5),
 			P(1, 1, 2, 2),
+		},
+		SetChallenge = {
+			P(),
+			P(1),
+			P(1, "Hourly"),
+			P(1, "Hourly", 2),
+			P(1, "Hourly", 1),
+			P(1, "Half", 2),
+			P(1, "Weekly", 2),
+			P(1, "Daily", 0),
+			P(1, "Daily", 4),
+			P(1, "Daily", 1.5),
+			P(1, "Daily", NAN),
+			P(1, 1, 1),
+			P(1, nil, 1),
+			P(1, {}, 1),
+			P(1, "Daily", "1"),
+			P(1, "Daily", 1, 1),
 		},
 		StartChallenge = {
 			P(),
@@ -507,6 +540,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		EquipDeck = P(1, { "C01", "C02", "C03", "C04", "C05" }),
 		TeamAction = P(1, "Save", 1),
 		ClaimQuest = P(1, "S1"),
+		ClaimQuests = P(1, { "S1", "DCH" }),
 		RedeemCode = P(1, "WELCOME"),
 		SaveSettings = P(1, { shadows = false }),
 		BagAction = P(1, "Sell", "Fragment", 1),
@@ -529,13 +563,14 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		CoopReady = P(1, true),
 		PartyAction = P(1, "Join", "ab2cd"),
 		QueueDuel = P(1, true),
-		SetSpeed = P(1, true),
+		SetSpeed = P(1, 3),
 		WeaponSwing = P(1),
 		Surrender = P(1),
 		LeaveDuel = P(1),
 		ClaimCommunity = P(1),
 		ClaimBoardRewards = P(1),
 		SetWorld = P(1, 2, 3),
+		SetChallenge = P(1, "Daily", 3),
 		StartChallenge = P(1, "Daily", 3),
 		StartRaid = P(1, 1),
 		StartRanger = P(1, 1, 1),
@@ -903,7 +938,7 @@ test("RedeemCode soft codes are not counted and never kick", function()
 	expectEq(#env.kicks, 0, "no kick")
 end)
 
-test("SaveSettings passes the patch through; 21 entries and 1/32-byte keys and values are well formed", function()
+test("SaveSettings passes the patch through; a full patch and 1/32-byte keys and values are well formed", function()
 	local env, owner = make(), {}
 	local got
 	env.handler = function(_, ...)
@@ -914,7 +949,7 @@ test("SaveSettings passes the patch through; 21 entries and 1/32-byte keys and v
 	expect(env.call(owner, "SaveSettings", 1, patch), "ok")
 	expect(got.n == 1 and got[1] == patch, "patch passed unchanged")
 	expect(env.call(owner, "SaveSettings", 2, {}), "empty patch")
-	expect(env.call(owner, "SaveSettings", 3, entries(19)), "19 entries (the registry size)")
+	expect(env.call(owner, "SaveSettings", 3, entries(REGISTRY)), "one entry per setting")
 	expect(
 		env.call(owner, "SaveSettings", 4, { k = ("x"):rep(32), [("k"):rep(32)] = "" }),
 		"1/32-byte keys, 32/0-byte values"

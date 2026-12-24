@@ -20,4 +20,6 @@ return {
 	M06 = entry(
 		"Every 30s: +1 pip and it turns into a random die from your deck, even another Growth. Stops at pip 7."
 	),
+	M07 = entry("Spear hits the strongest enemy. +40% damage to bosses."),
+	M08 = entry("Spirit stream 100%. Every kill on your lane stores a spirit, max 20: each adds 2% damage."),
 }

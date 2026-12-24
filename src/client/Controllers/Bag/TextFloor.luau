@@ -102,7 +102,8 @@ local function onButton(l: Instance): boolean
 	return false
 end
 
--- One label: grow toward the floor, drop "...", hide plain words that stay unreadable. Returns true when it hid the label.
+-- One label: grow toward the floor, drop "...", hide plain words that stay unreadable (never one with the FloorKeep attribute).
+-- Returns true when it hid the label.
 local function visit(root: GuiObject, l, k0: number, floorReal: number): boolean
 	local applied, base = l:GetAttribute("FloorApplied"), l:GetAttribute("FloorBase")
 	if not base or l.TextSize ~= applied then
@@ -124,7 +125,7 @@ local function visit(root: GuiObject, l, k0: number, floorReal: number): boolean
 		l.TextTruncate = Enum.TextTruncate:FromValue(oldTrunc) or l.TextTruncate
 		l:SetAttribute("FloorTrunc", nil)
 	end
-	if floorReal > 0 and l.Visible and not onButton(l) then
+	if floorReal > 0 and l.Visible and not l:GetAttribute("FloorKeep") and not onButton(l) then
 		local box = l.AbsoluteSize.X / k
 		local cutOff = not l.TextWrapped
 			and l:GetAttribute("FloorTrunc") == nil

@@ -1,6 +1,7 @@
 -- Quest Log pure logic: row building, filtering, sorting, text formatting. No Instances (unit-tested headless).
 -- Display only: claim states and targets just enable buttons; the server re-checks every ClaimQuest.
 
+local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local PlayLogic = require(script.Parent.Parent.Play.PlayLogic)
 local Sprites = require(script.Parent.Parent.Sprites)
@@ -10,7 +11,34 @@ local QuestLogic = {}
 
 local DAY, HOUR, MIN = 86400, 3600, 60
 local SECTION_ICON = { Daily = "IconDie", Weekly = "IconGalaxyDie", Dice = "IconDie", Event = "IconCrown" }
-local SECTION_ORDER = { "Daily", "Weekly", "Event" } -- the Dice rows (QuestLogic.diceRows) follow these
+local ART = Sprites.Quest
+-- A quest's faint art, by the server counter it reads (a QuestSprites key or an image id); others take their section's icon.
+local COUNTER_ICON = {
+	Kills = Sprites.Wave.Regular,
+	CoopKills = ART.Coop,
+	BossKills = Sprites.Wave.Boss,
+	Runs = ART.Runs,
+	CoopRuns = ART.Coop,
+	StageClears = ART.Stages,
+	RangerClears = ART.Ranger,
+	ChallengeClears = ART.Challenge,
+	InfWave10 = ART.Infinite,
+	InfWave15 = ART.Infinite,
+	InfWave20 = ART.Infinite,
+	InfWave30 = ART.Infinite,
+	InfWaves = ART.Infinite,
+	Summons = ART.Summon,
+	Merges = ART.Merge,
+	Rolls = Sprites.HudIcon.Roll,
+	Rerolls = Sprites.TraitCrystal,
+	Shards = ART.Shards,
+	Pip5 = ART.Pips,
+	Pip7 = ART.Pips,
+	Upgrades = ART.Upgrade,
+	Evolves = ART.Evolve,
+	DuelWins = ART.Duel,
+}
+local SECTION_ORDER = { "Daily", "Weekly", "Endless", "Event" } -- the Dice rows (QuestLogic.diceRows) follow these
 -- Reward line Kind -> icon: a QuestSprites key, or the HUD coin / gem asset id (menus reuse the HUD currency icons).
 local REWARD_ICON = {
 	Gold = Sprites.Coin,
@@ -26,16 +54,7 @@ local CATALOG_LIST = { Material = "Items", Item = "Items", Cosmetic = "Cosmetics
 
 -- 2,500 / -2,500
 function QuestLogic.format(n: number): string
-	n = math.floor(n)
-	local s = tostring(math.abs(n))
-	while true do
-		local r, k = string.gsub(s, "^(%d+)(%d%d%d)", "%1,%2")
-		s = r
-		if k == 0 then
-			break
-		end
-	end
-	return (if n < 0 then "-" else "") .. s
+	return NumberFormat.Commas(math.floor(n))
 end
 
 function QuestLogic.percent(progress: number, goal: number): number
@@ -64,12 +83,6 @@ function QuestLogic.resetText(secondsLeft: number): string
 	return "<1m"
 end
 
--- Next Monday 00:00 UTC strictly after `now` (epoch day 0 was a Thursday). The Roll sample rotation timer only.
-function QuestLogic.weeklyResetAt(now: number): number
-	local day = now // DAY
-	return (day + 7 - (day + 3) % 7) * DAY
-end
-
 local function complete(row): boolean
 	return row.Goal > 0 and row.Progress >= row.Goal
 end
@@ -94,7 +107,9 @@ local function realRow(q)
 		Id = q.Id,
 		Name = q.Name,
 		Desc = if type(q.Desc) == "string" then q.Desc else "",
-		Icon = if q.Chest == true then "IconChest" else SECTION_ICON[q.Section] or "IconQuestScroll",
+		Icon = if q.Chest == true
+			then "IconChest"
+			else COUNTER_ICON[q.Counter] or SECTION_ICON[q.Section] or "IconQuestScroll",
 		Chest = q.Chest == true,
 		Chapter = if type(q.Chapter) == "number" then q.Chapter else 1,
 		Goal = q.Goal,
@@ -103,20 +118,44 @@ local function realRow(q)
 		Gems = if type(q.Gems) == "number" and q.Gems > 0 then q.Gems else nil, -- nil hides the gems box
 		TraitCrystals = if type(q.TraitCrystals) == "number" and q.TraitCrystals > 0 then q.TraitCrystals else nil,
 		RandomDie = if type(q.RandomDie) == "string" then q.RandomDie else nil,
-		Tablet = if type(q.Tablet) == "table"
-				and type(q.Tablet.Id) == "string"
-				and type(q.Tablet.Amount) == "number"
-			then { Id = q.Tablet.Id, Amount = q.Tablet.Amount }
-			else nil,
+		Items = if type(q.Items) == "table" then q.Items else nil,
 		Section = q.Section,
 		Claimed = q.Claimed == true,
 		Soon = q.Soon == true, -- the server says this step is not open yet (a locked feature; never for an admin)
 	}
 end
 
--- Meta.Quests (may be nil/malformed) grouped Daily, Weekly, Event by their Section.
+-- A quest or die row's rewards as reward-cell chips (Controllers/RewardCell): gold, gems, crystals, dice, then shards and materials.
+function QuestLogic.rewardChips(row)
+	local chips = {}
+	local function add(kind: string, n: any, extra)
+		if type(n) == "number" and n > 0 then
+			local chip = extra or {}
+			chip.Kind, chip.Text = kind, QuestLogic.short(n)
+			table.insert(chips, chip)
+		end
+	end
+	add("Coin", row.Gold)
+	add("Gem", row.Gems)
+	add("TraitCrystal", row.TraitCrystals)
+	add("RandomDie", if row.RandomDie then 1 else nil, { Id = row.RandomDie })
+	add("Die", row.Copies, { Id = row.Die })
+	for _, item in row.Items or {} do
+		if type(item) == "table" and type(item.Id) == "string" then
+			local shard = string.sub(item.Id, 1, 6) == "Tablet" -- the cell names and colours a shard by its id
+			add("Item", item.Amount, {
+				Id = item.Id,
+				Label = if shard then nil else item.Name,
+				Rarity = if shard then nil else item.Rarity,
+			})
+		end
+	end
+	return chips
+end
+
+-- Meta.Quests (may be nil/malformed) grouped Daily, Weekly, Endless, Event by their Section.
 function QuestLogic.questRows(quests)
-	local buckets = { Daily = {}, Weekly = {}, Event = {} }
+	local buckets = { Daily = {}, Weekly = {}, Endless = {}, Event = {} }
 	if type(quests) == "table" then
 		for _, q in quests do
 			local row = realRow(q)
@@ -213,6 +252,16 @@ function QuestLogic.guidePoint(first, guideSeen: boolean, donePointed: boolean):
 	return nil
 end
 
+-- The Chapter I step whose reward waits after a run (its id), or nil: a step still in progress is never forced on the player.
+function QuestLogic.guideReward(quests): string?
+	for _, row in QuestLogic.guideRows(quests) do
+		if row.Chapter == 1 and not row.Claimed and not row.Soon then
+			return if QuestLogic.claimState(row) == "Claim" then row.Id else nil
+		end
+	end
+	return nil -- only the chapter reward is left: the arrow on the Guide button points at it
+end
+
 -- How many quests are complete and not yet claimed (the red number on the lobby's Quests button).
 function QuestLogic.claimableCount(quests, diceQuests): number
 	local n = 0
@@ -239,7 +288,17 @@ local function matches(item, q: string): boolean
 		or string.find(string.lower(item.Desc or ""), q, 1, true) ~= nil
 end
 
--- mode: All | Daily | Weekly | Dice | Event | Claimable
+-- The rows with something to claim first; the order is kept otherwise.
+function QuestLogic.readyFirst(rows)
+	local out, rest = {}, {}
+	for _, row in rows do
+		table.insert(if QuestLogic.claimState(row) == "Claim" then out else rest, row)
+	end
+	table.move(rest, 1, #rest, #out + 1, out)
+	return out
+end
+
+-- mode: All | Daily | Weekly | Endless | Dice | Event | Claimable
 function QuestLogic.filterQuests(rows, query: string?, mode: string?)
 	local q = trimLower(query)
 	local out = {}
@@ -478,8 +537,8 @@ end
 
 -- The Dice tab: one row per die (owned dice first in roster order, then the unowned ones locked and greyed).
 -- `meta` = Meta.DiceQuests { {Id, Kills, Boss, Pip, Level, Evo, Claimed = bitmask} }. A row: Id "DIE_<die>", Goal = the die's quest count,
--- Progress = quests done, Desc = the next open quest with its count, ClaimIds = the ClaimQuest ids of the finished ones (Gems / Gold
--- sum the waiting rewards), Pips = { { Done, Claimed } } for the bar, Unowned = true for a die the player does not have.
+-- Progress = quests done, Desc = the next open quest with its count, ClaimIds = the ClaimQuest ids of the finished ones (Gems / Gold /
+-- TraitCrystals / Copies sum the waiting rewards, or show the next open quest's when none waits), Pips = { { Done, Claimed } } for the bar, Unowned = true for a die the player does not have.
 function QuestLogic.diceRows(meta)
 	local byDie = {}
 	if type(meta) == "table" then
@@ -519,7 +578,13 @@ function QuestLogic.diceRows(meta)
 			Unowned = e == nil,
 			Claimed = false,
 		}
-		local gems, gold, nextText = 0, 0, nil
+		local total, nextReward, nextText = { Gems = 0, Gold = 0, TraitCrystals = 0, Copies = 0 }, nil, nil
+		local function pay(reward)
+			total.Gems += reward.Gems
+			total.Gold += reward.Gold
+			total.TraitCrystals += reward.TraitCrystals or 0
+			total.Copies += reward.Dice and reward.Dice[die] or 0
+		end
 		for slot = 1, count do
 			local goal = DiceQuestDefs.Goal(die, slot)
 			local progress = DiceQuestDefs.Progress(die, slot, state)
@@ -531,16 +596,21 @@ function QuestLogic.diceRows(meta)
 			end
 			if done and not claimed then
 				table.insert(row.ClaimIds, DiceQuestDefs.QuestId(die, slot))
-				local reward = DiceQuestDefs.Reward(die, slot)
-				gems += reward.Gems
-				gold += reward.Gold
+				pay(DiceQuestDefs.Reward(die, slot))
 			elseif not done and nextText == nil then
+				nextReward = DiceQuestDefs.Reward(die, slot)
 				nextText = `{DiceQuestDefs.Desc(die, slot)} ({QuestLogic.format(progress)} / {QuestLogic.format(goal)})`
 			end
 		end
-		row.Gems, row.Gold = if gems > 0 then gems else nil, gold
+		if #row.ClaimIds == 0 and nextReward then
+			pay(nextReward)
+		end
+		row.Gold, row.Copies, row.TraitCrystals = total.Gold, total.Copies, total.TraitCrystals
+		row.Gems = if total.Gems > 0 then total.Gems else nil
 		row.Claimed = e ~= nil and #row.ClaimIds == 0 and row.Progress >= count
-		row.Desc = if e == nil then "Not owned yet: roll or earn this die to start its quests" else nextText or "All quests complete"
+		row.Desc = if e == nil
+			then "Not owned yet: roll or earn this die to start its quests"
+			else nextText or "All quests complete"
 		row.Progress = math.min(row.Progress, count)
 		table.insert(if e == nil then locked else owned, row)
 	end

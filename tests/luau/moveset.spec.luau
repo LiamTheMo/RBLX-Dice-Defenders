@@ -432,7 +432,7 @@ test("Auto Ultimate: on by default in Solo, off in Duel, off when chosen, only f
 	expect(Match.SetAutoUlt(state, 1, "On") and state.autoUlt == "On", "a good value is kept")
 	local crowd = newState()
 	place(crowd, 5, "C03", 7)
-	for i = 1, Data.Dice.C03.moves[3].auto.enemies do
+	for i = 1, Data.Dice.C03.moves[1].auto.enemies do
 		addEnemy(crowd, "Grunt", HUGE, 10 + i)
 	end
 	runFor(crowd, 1)

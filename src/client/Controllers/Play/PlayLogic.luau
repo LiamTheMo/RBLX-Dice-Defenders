@@ -17,7 +17,7 @@ PlayLogic.UNLOCK_WAVE = 50 -- the best wave in a world that opens the next one
 PlayLogic.LOCKED_WORLDS = table.freeze({
 	table.freeze({ Id = "MoonlitMountain", Name = "INFINITE ROOMS", Art = "WorldFrost", World = 2 }),
 	table.freeze({ Id = "SpiralTown", Name = "SPIRAL TOWN", Art = "WorldMagma", World = 3 }),
-	table.freeze({ Id = "CursedCity", Name = "CURSED CITY", Art = "WorldShadow", World = 4, Event = true }),
+	table.freeze({ Id = "CursedSchool", Name = "CURSED SCHOOL", Art = "WorldShadow", World = 4, Event = true }),
 })
 
 -- 1v1 rank ladder (names; Art = the RankSprites prefix: "<Art><tier>"; the server owns DR ranges). Colours live in RatingLogic.
@@ -26,16 +26,6 @@ PlayLogic.RANKS = table.freeze({
 	table.freeze({ Id = "Silver", Name = "SILVER", Art = "Silver", Locked = false }),
 	table.freeze({ Id = "Gold", Name = "GOLD", Art = "Gold", Locked = false }),
 })
-
--- Repeat-reward tiles. Only materials drop from a run (Verdant Fragments); the rest are placeholders marked Soon.
-PlayLogic.TILES = table.freeze({
-	table.freeze({ Label = "ITEMS", Icon = "IconCrystals" }),
-	table.freeze({ Label = "COSMETICS", Icon = "Crown", Soon = true }),
-	table.freeze({ Label = "RARE DICE", Icon = "IconGalaxyDie", Soon = true }),
-})
-
--- Card denominator only (every world card reads "/ 100"); not the server's playable wave count.
-PlayLogic.DISPLAY_WAVES = 100
 
 -- Reward kinds (Rewards.Lines): counters read as a word, the rest by their Catalog name.
 local COUNTER = { Gold = "GOLD", Gems = "GEMS", Xp = "XP" }
@@ -63,17 +53,6 @@ function PlayLogic.short(n: number): string
 		end
 	end
 	return tostring(n)
-end
-
--- BEST pill text. `shown` lets the view pass a rich-text-wrapped number in place of `best`.
-function PlayLogic.bestWaveText(best: string, form: "full" | "short" | "min", shown: string?): string
-	local n = shown or best
-	if form == "full" then
-		return `BEST WAVE {n}`
-	elseif form == "short" then
-		return `BEST {n}`
-	end
-	return n
 end
 
 function PlayLogic.bestText(best: number?): string
@@ -355,38 +334,6 @@ function PlayLogic.claimTarget(row: any, pending: { [string]: boolean }): string
 	return nil
 end
 
--- The real per-run payout (Catalog.Repeat) as payout-box lines of tokens; a token ending in ":" is a heading.
---   { {"PER WAVE:"}, {"+5 GOLD", "+1 GEM", "+10 XP"}, {"+1 FRAGMENT"}, {"BOSS WAVE:", "+3 GEMS"} }
-function PlayLogic.repeatLines(catalog: any): { { string } }
-	local rep = catalog and catalog.Repeat
-	if type(rep) ~= "table" then
-		return {}
-	end
-	local lines: { { string } } = { { "PER WAVE:" } }
-	local function add(rewards: any, head: string?)
-		local counters: { string } = if head then { head } else {}
-		local named: { { string } } = {}
-		for _, r in (if type(rewards) == "table" then rewards else {}) :: { any } do
-			if type(r) ~= "table" then
-				continue
-			end
-			local text = PlayLogic.rewardText(r, catalog, "Short")
-			if COUNTER[r.Kind] then
-				table.insert(counters, text)
-			else
-				table.insert(named, { text })
-			end
-		end
-		if #counters > (if head then 1 else 0) then -- a heading alone is no line
-			table.insert(lines, counters)
-		end
-		table.move(named, 1, #named, #lines + 1, lines)
-	end
-	add(rep.PerWave)
-	add(rep.BossWave, "BOSS WAVE:")
-	return lines
-end
-
 -- Repeat-reward tiles: one per reward kind the server pays every wave (Catalog.Repeat.PerWave, its order), plus the boss-wave
 -- payout as one line (nil if none). Tile = { Label, Icon (view key), Text = "+5" }; real kinds only.
 local TILE = {
@@ -456,8 +403,9 @@ local function addDrops(tiles: { any }, rep: any)
 	end
 end
 
--- The repeat rewards as World 2 pays them (display copy of the server's rules): amounts and drop chances x RewardMul, no boss dice.
-local function world2Rep(rep: any, w2: any): any
+-- The repeat rewards as a hard world pays them (display copy of the server's rules): amounts x `pay` { Gold, Gems, Xp }, shard chances
+-- x RewardMul, no boss dice.
+local function hardRep(rep: any, w2: any, pay: any): any
 	local mul = w2.RewardMul
 	local function scaled(lines: any): any
 		local out = {}
@@ -465,7 +413,7 @@ local function world2Rep(rep: any, w2: any): any
 			out[i] = if type(r) == "table" and type(r.Amount) == "number"
 				then (function()
 					local c = table.clone(r)
-					c.Amount = math.floor(r.Amount * mul)
+					c.Amount = math.floor(r.Amount * (pay[r.Kind] or 1))
 					return c
 				end)()
 				else r
@@ -474,16 +422,6 @@ local function world2Rep(rep: any, w2: any): any
 	end
 	local out = table.clone(rep)
 	out.PerWave, out.BossWave = scaled(rep.PerWave), scaled(rep.BossWave)
-	if type(rep.Schedule) == "table" then
-		local sched = table.clone(rep.Schedule)
-		sched.Bands = {}
-		for i, b in (if type(rep.Schedule.Bands) == "table" then rep.Schedule.Bands else {}) :: { any } do
-			local c = table.clone(b)
-			c.Wave, c.Brute, c.Boss = b.Wave * mul, b.Brute * mul, b.Boss * mul
-			sched.Bands[i] = c
-		end
-		out.Schedule = sched
-	end
 	if type(rep.Drops) == "table" then
 		local drops = { Tablets = {} }
 		for i, d in (if type(rep.Drops.Tablets) == "table" then rep.Drops.Tablets else {}) :: { any } do
@@ -496,7 +434,7 @@ local function world2Rep(rep: any, w2: any): any
 	return out
 end
 
--- `world` 2-4 (Infinite Rooms, Spiral Town, Cursed City): the same tiles with the hard-world rules (x1.5 rewards, no boss dice) plus the Trait Crystal chance.
+-- `world` 2-4 (Infinite Rooms, Spiral Town, Cursed School): the same tiles with the world's own pay (Catalog.WorldPay), no boss dice, plus the Trait Crystal chance.
 function PlayLogic.repeatTiles(
 	catalog: any,
 	world: number?
@@ -509,10 +447,15 @@ function PlayLogic.repeatTiles(
 			and world >= 2
 			and catalog
 			and type(catalog.World2) == "table"
+			and type(catalog.WorldPay) == "table"
+			and type(catalog.WorldPay[world]) == "table"
 		then catalog.World2
 		else nil
+	local pay: any = { Gold = 1, Gems = 1 } -- the world's pay over World 1's (Formulas.WorldMul)
 	if w2 then
-		rep = world2Rep(rep, w2)
+		local base, own = catalog.WorldPay[1], catalog.WorldPay[world]
+		pay = { Gold = own.Gold / base.Gold, Gems = own.Gems / base.Gems, Xp = w2.RewardMul }
+		rep = hardRep(rep, w2, pay)
 	end
 	local tiles = {}
 	for _, r in (if type(rep.PerWave) == "table" then rep.PerWave else {}) :: { any } do
@@ -541,8 +484,8 @@ function PlayLogic.repeatTiles(
 	for _, t in tiles do
 		local rows = { { Icon = t.Icon, Text = `{t.Text} every wave` } }
 		local mul = if t.Kind == "Gems"
-			then 1
-			elseif t.Kind == "Gold" and type(sched) == "table" then sched.GoldPerGem
+			then pay.Gems
+			elseif t.Kind == "Gold" and type(sched) == "table" then sched.GoldPerGem * pay.Gold
 			else nil
 		if mul and type(sched) == "table" and type(sched.Bands) == "table" then
 			rows = {}
@@ -584,7 +527,7 @@ function PlayLogic.repeatTiles(
 		addDrops(tiles, rep)
 	end
 	if w2 then
-		local text = `{pct(w2.CrystalPct)}%`
+		local text = `{pct(catalog.WorldPay[world].CrystalPct)}%`
 		table.insert(tiles, {
 			Label = "TRAIT",
 			Icon = "IconCrystals",
@@ -639,7 +582,7 @@ end
 -- Party: "None" | "Waiting" (alone in a party) | "NotReady" | "Ready" (partner pressed READY in the CO-OP popup; the server re-checks).
 function PlayLogic.raid(meta: any, now: number, snap: any?, myUserId: number)
 	local r = meta and meta.Raid
-	if type(r) ~= "table" or type(r.Attempts) ~= "number" then
+	if type(r) ~= "table" or type(r.Index) ~= "number" then
 		return nil
 	end
 	local party = "None"
@@ -654,24 +597,28 @@ function PlayLogic.raid(meta: any, now: number, snap: any?, myUserId: number)
 	end
 	local soon = snap == nil or not snap.FeatureAccess or snap.FeatureAccess.Raids ~= true -- COMING SOON for non-admins
 	local locked = soon or r.Locked == true or (snap ~= nil and snap.CanSolo == false)
+	local chips = PlayLogic.chips(r.Rewards)
+	for _, chip in chips do
+		chip.Rarity = if chip.Id == "EmperorHeart" then "Secret" else nil -- as in EvoMats
+	end
+	for _, d in (if type(r.Dice) == "table" then r.Dice else {}) :: { any } do -- raid dice: a chance on every clear
+		table.insert(chips, { Kind = "Die", Id = d.Id, Text = "1", Badge = PlayLogic.chance(d.Chance) })
+	end
 	local out: any = {
 		Index = r.Index,
 		Name = tostring(r.Name),
 		Desc = tostring(r.Desc),
 		Portrait = r.Portrait,
 		BossName = tostring(r.BossName),
-		Attempts = r.Attempts,
-		Max = r.MaxAttempts,
 		FirstDone = r.FirstDone == true,
-		Chips = PlayLogic.chips(r.Rewards),
+		Chips = chips,
 		Party = party,
 		Locked = locked,
 		Soon = soon,
-		State = if locked then "Locked" elseif r.Attempts <= 0 then "Spent" else "Ready",
-		DayClock = PlayLogic.countdown(r.DayEndsAt or 0, now),
-		DayEndsAt = r.DayEndsAt or 0,
+		State = if locked then "Locked" else "Ready",
+		WeekClock = PlayLogic.countdown(r.WeekEndsAt or 0, now), -- when the first-clear pay is open again
 	}
-	out.Key = `{r.Index}|{r.Attempts}|{party}|{out.State}|{soon}|{out.FirstDone}|{r.Boss}`
+	out.Key = `{r.Index}|{party}|{out.State}|{soon}|{out.FirstDone}|{r.Boss}`
 	return out
 end
 
@@ -711,10 +658,10 @@ function PlayLogic.worldId(world: number): string
 end
 
 PlayLogic.BANNER = { -- world id -> PlaySprites key of its picture (Play menu pages, the lobby's challenge holograms)
-	RiftDungeon = "BannerDice", -- TODO art: Cursed City still reuses an old Play banner
+	RiftDungeon = "BannerDice",
 	MoonlitMountain = "BannerFrost",
 	SpiralTown = "BannerMagma",
-	CursedCity = "BannerShadow",
+	CursedSchool = "BannerSchool",
 }
 
 local RELIC_RARITY = { L = "Legendary", M = "Mythic", S = "Secret" } -- a relic id is "Relic" .. die id
@@ -749,7 +696,7 @@ function PlayLogic.challenges(meta: any, now: number, snap: any?)
 				Badge = PlayLogic.chance(d.Chance),
 			})
 		end
-		table.insert(keys, `{r.Key}{if r.Done then "!" else ""}`)
+		table.insert(keys, `{r.Key}{if r.Done then "!" else ""}{if r.Locked then "L" else ""}`)
 		clocks[id] = PlayLogic.countdown(r.EndsAt or 0, now)
 		return {
 			Id = id,
@@ -760,22 +707,23 @@ function PlayLogic.challenges(meta: any, now: number, snap: any?)
 			Desc = tostring(r.Desc),
 			World = r.World,
 			Map = string.upper(PlayLogic.worldName(r.World or 1)),
-			HpText = `x{mul(r.HpMul)} HP`,
+			HpText = `x{mul(r.HpMul)} STORY HP`,
 			PayText = `STORY PAY x{mul(r.RewardMul)}`,
 			Chips = chips,
-			State = if r.Done == true then "Done" else "Ready",
+			State = if r.Done == true then "Done" elseif r.Locked == true then "Locked" else "Ready",
+			Note = `CLEAR {string.upper(PlayLogic.worldName(r.World or 1))} STORY`, -- what opens a Locked one
 		}
 	end
 	local soon = snap == nil or not snap.FeatureAccess or snap.FeatureAccess.Challenges ~= true -- COMING SOON for non-admins
-	local out: any = { Soon = soon, Locked = soon or c.Locked == true or (snap ~= nil and snap.CanSolo == false) } -- Stage 6 not cleared, or no Solo run here (a Duel server)
+	local out: any = { Soon = soon, Locked = soon or (snap ~= nil and snap.CanSolo == false) } -- the whole page: no Solo run here (a Duel server)
 	out.Rows = { row(c.Half) }
 	for _, r in c.Daily :: { any } do
 		table.insert(out.Rows, row(r))
 	end
 	table.insert(out.Rows, row(c.Weekly))
 	out.Clocks = clocks
-	out.NeedsClear = c.Locked == true -- the lock is the Story, not the build or the server
-	out.Key = `{table.concat(keys, ",")}|{out.Locked}|{soon}|{out.NeedsClear}`
+	out.CanCoop = snap ~= nil and snap.CanParty ~= false -- as CoopLogic.canOpen
+	out.Key = `{table.concat(keys, ",")}|{out.Locked}|{soon}|{out.CanCoop}`
 	return out
 end
 
@@ -791,15 +739,8 @@ function PlayLogic.ranger(meta: any, snap: any?, world: number?)
 	if type(r[w]) ~= "table" then
 		return nil
 	end
-	local flags = if snap and type(snap.StagesCleared) == "table" then snap.StagesCleared else {}
 	local stories = PlayLogic.worlds(snap) -- index = world number
-	-- what opens level 1 of world `i`, when the server has it shut
-	local function firstNote(i: number): string
-		if flags[`W{i}S{PlayLogic.STAGE_COUNT}`] ~= true or i == 1 then
-			return "CLEAR ALL STORY STAGES"
-		end
-		return `CLEAR {stories[i - 1].Name} RANGER`
-	end
+	local storyNote = "CLEAR ALL STORY STAGES" -- what opens level 1 of a world, when the server has it shut
 	local keys, cards = {}, {}
 	for i, story in stories do
 		local list = r[i]
@@ -814,7 +755,7 @@ function PlayLogic.ranger(meta: any, snap: any?, world: number?)
 		local shut = first ~= nil and first.Locked == true
 		local sub = if story.Locked
 			then (if story.Soon then "COMING SOON" elseif story.Event then "EVENT" else `CLEAR {story.After} STAGES`)
-			elseif shut then firstNote(i)
+			elseif shut then storyNote
 			else `{done}/{#list} LEVELS`
 		table.insert(cards, {
 			World = i,
@@ -840,6 +781,10 @@ function PlayLogic.ranger(meta: any, snap: any?, world: number?)
 			})
 			table.insert(keys, `{d.Id}{d.Chance}`)
 		end
+		-- the relics come first: they are what Ranger is played for, and a long row scrolls
+		for _, p in (if type(l.Pay) == "table" then l.Pay else {}) :: { any } do
+			table.insert(chips, { Kind = CHIP[p.Kind] or "Other", Id = p.Id, Text = PlayLogic.short(p.Amount) })
+		end
 		local shut = stories[w].Locked -- a world the player cannot enter has no open level
 		local locked = shut or l.Locked == true
 		table.insert(keys, `{l.Level}{if locked then "L" else ""}{if l.Cleared then "C" else ""}`)
@@ -847,14 +792,14 @@ function PlayLogic.ranger(meta: any, snap: any?, world: number?)
 			Level = l.Level,
 			Id = l.Level,
 			Title = `LEVEL {l.Level}`,
-			HpText = `x{mul(l.HpMul)} HP`,
+			HpText = `x{mul(l.HpMul)} STORY HP`,
 			PayText = `STORY PAY x{mul(l.RewardMul)}`,
-			Crystals = l.FirstTraitCrystals or 0,
 			Chips = chips,
+			HasRelics = type(l.Drops) == "table" and #l.Drops > 0,
 			Note = if not locked
 				then nil
 				elseif shut and stories[w].Soon then "COMING SOON"
-				elseif l.Level <= 1 then firstNote(w)
+				elseif l.Level <= 1 or r[w][l.Level - 1].Cleared then storyNote
 				else `CLEAR LEVEL {l.Level - 1}`,
 			State = if locked then "Locked" elseif l.Cleared == true then "Cleared" else "Ready",
 		})
@@ -978,7 +923,6 @@ function PlayLogic.modes(snap: any, meta: any, now: number, myUserId: number, ra
 			local r = PlayLogic.raid(meta, now, snap, myUserId)
 			if r then
 				row.Portrait = r.Portrait
-				table.insert(row.Lines, `ATTEMPTS: {r.Attempts}/{r.Max}`)
 				table.insert(row.Lines, `BOSS: {string.upper(r.BossName)}`)
 			end
 		end
@@ -987,10 +931,6 @@ function PlayLogic.modes(snap: any, meta: any, now: number, myUserId: number, ra
 		table.insert(out, row)
 	end
 	return out
-end
-
-function PlayLogic.worldClear(snap: any): boolean
-	return snap ~= nil and snap.TrialCleared == true
 end
 
 return PlayLogic

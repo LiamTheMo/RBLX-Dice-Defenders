@@ -1,4 +1,4 @@
--- Formulas from docs/_archive/MVP.md. Random rolls use a caller-supplied server RNG.
+-- Formulas from docs/GDD.md. Random rolls use a caller-supplied server RNG.
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Enemies = require(script.Parent.Parent.Config.Enemies)
@@ -81,6 +81,17 @@ function Formulas.RewardGems(waves: number): number
 		sum += Formulas.WaveGems(w)
 	end
 	return sum
+end
+
+-- { Gold, Gems, Xp } multipliers of a world's run pay over World 1 (Balance.WorldPay); 1 for World 1 or no world.
+function Formulas.WorldMul(world: number?): { Gold: number, Gems: number, Xp: number }
+	local base = Balance.WorldPay[1]
+	local pay = Balance.WorldPay[world or 1] or base
+	return {
+		Gold = pay.Gold / base.Gold,
+		Gems = pay.Gems / base.Gems,
+		Xp = if pay == base then 1 else Balance.World2.RewardMul,
+	}
 end
 
 -- Gems with a gem bonus (whole percent, e.g. 25 for +25%) added on, rounded UP. Integer maths: 100 gems at +10% is exactly 110.

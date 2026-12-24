@@ -5,6 +5,7 @@
 local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
 
+local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
 local UiKit = require(script.Parent.Parent.UiKit)
 local Sprites = require(script.Parent.BagSprites)
 local Chrome = require(script.Parent.Chrome)
@@ -2391,8 +2392,7 @@ function Parts.Detail(parent)
 				-- cost tag above UPGRADE: coin and the gold price (red when short), centred; the crit gain shows in the inventory
 				local c = compact()
 				local size, h = if c then 17 else 16, if c then 26 else 24
-				local spaced = string.gsub(string.reverse(tostring(cost.Amount)), "(%d%d%d)", "%1,")
-				local price = string.gsub(string.reverse(spaced), "^,", "")
+				local price = NumberFormat.Commas(cost.Amount)
 				local amountColor = if cost.Afford then GOLD_TEXT else "#FF7A7A"
 				local rich = ('<font color="%s">%s</font>'):format(amountColor, price)
 				local coin = h - 6

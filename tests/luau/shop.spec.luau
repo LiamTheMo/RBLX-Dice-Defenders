@@ -113,17 +113,17 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	)
 end)
 
-test("value tags: the Starter Pack reads 10X, the base pack has none, bigger packs read a percent", function()
+test("value tags: a bundle counts everything in it, the base pack has none, bigger packs read a percent", function()
 	local s = ShopLogic.sections(data(0, 0))
-	expectEq((section(s, "STARTER PACK").Items :: { any })[1].Value, "+2623% VALUE", "starter")
+	expectEq((section(s, "STARTER PACK").Items :: { any })[1].Value, "+1895% VALUE", "starter, Roll Potion included")
 	local packs = section(s, "GEMS").Items :: { any }
 	expectEq(find(packs, "Gems400").Value, nil, "base pack")
 	local big = find(packs, "Gems8000").Value
 	expect(type(big) == "string" and string.find(big, "VALUE") ~= nil, "a bigger pack carries a value tag")
 	expectEq(
 		(section(s, "MYTHIC BUNDLE").Items :: { any })[1].Value,
-		"+2947% VALUE",
-		"25k Gems for 499 against the 500-gem base"
+		"+2566% VALUE",
+		"everything in it at the shop's own prices"
 	)
 end)
 
@@ -131,7 +131,7 @@ test("one page contains every pack, the Roll Potion text and upcoming features",
 	local s = ShopLogic.sections(data(0, 0))
 	expectEq(
 		ids(section(s, "GEMS")),
-		"Gems400:200,Gems1200:267,Gems3500:500,Gems8000:800,Gems16000:2500",
+		"Gems400:49,Gems1200:65,Gems3500:119,Gems8000:195,Gems16000:599",
 		"gem packs and Robux prices"
 	)
 	expectEq(ids(section(s, "GOLD")), "Gold5k:49,Gold20k:179,Gold60k:499", "gold packs")
@@ -185,14 +185,21 @@ test("button state: Robux offers without a product say Not available yet and are
 	expect(pack.Label == nil and pack.Enabled == true, "a gem pack with its created product is on")
 end)
 
-test("button state: a Robux offer with a product is on; Purchased once the limit is reached", function()
+test("button state: a Robux offer with a product is on; a bundle leaves the shop once its limit is reached", function()
 	local d = data(0, 0, nil, withProducts)
 	local hero = (section(ShopLogic.sections(d), "STARTER PACK").Items :: { any })[1]
 	expect(hero.Label == nil and hero.Enabled == true, "Starter ready")
 	local owned = data(0, 0, { { Id = "Starter", Count = 1 } }, withProducts)
 	local o = ShopLogic.sections(owned)
-	local h2 = (section(o, "STARTER PACK").Items :: { any })[1]
-	expect(h2.Label == "Purchased" and h2.Enabled == false, "Starter purchased")
+	expect(o[1].Heading == "MYTHIC BUNDLE" and o[1].Title == "BUNDLES", "Starter gone, the next bundle takes the title")
+	expectEq(hero.Left, "1/1 LEFT", "Starter limit")
+	expectEq((o[1].Items :: { any })[1].Left, "3/3 LEFT", "Mythic limit")
+	local function mythic(count)
+		return data(0, 0, { { Id = "Starter", Count = 1 }, { Id = "MythBundle", Count = count } }, withProducts)
+	end
+	expectEq((ShopLogic.sections(mythic(2))[1].Items :: { any })[1].Left, "1/3 LEFT", "two bought")
+	expect(ShopLogic.key(mythic(1)) ~= ShopLogic.key(mythic(2)), "each purchase redraws the count")
+	expectEq(ShopLogic.sections(mythic(3))[1].Heading, "GAMEPASSES", "no bundle left")
 	local pack = find(section(o, "GEMS").Items :: { any }, "Gems400")
 	expect(pack.Label == nil and pack.Enabled == true, "an unlimited pack stays on")
 end)
@@ -291,6 +298,18 @@ test("GAMEPASSES: Display All sells for its price, then reads Owned and redraws 
 	expect(sale.Name == "Display All" and sale.Price == 89 and sale.Enabled, "89 Robux, buyable")
 	expectEq(ShopLogic.passKey(ShopLogic.DISPLAY_ID), "DisplayAll", "the press reads the offer")
 	local owned, after = at({ DisplayAllOwned = true })
+	expect(owned.Label == "Owned" and not owned.Enabled and before ~= after, "Owned, and the shop redraws")
+end)
+
+test("GAMEPASSES: 3x Speed sells for its price, then reads Owned and redraws the shop", function()
+	local function at(meta)
+		meta.Purchases = {}
+		local d = ShopLogic.data(Catalog.Build(), meta, {})
+		return ShopLogic.passItem(d, ShopLogic.SPEED_ID), ShopLogic.key(d)
+	end
+	local sale, before = at({ TripleSpeedOffer = { PassId = 9, Robux = 59 } })
+	expect(sale.Name == "3x Speed" and sale.Price == 59 and sale.Enabled, "59 Robux, buyable")
+	local owned, after = at({ TripleSpeedOwned = true })
 	expect(owned.Label == "Owned" and not owned.Enabled and before ~= after, "Owned, and the shop redraws")
 end)
 

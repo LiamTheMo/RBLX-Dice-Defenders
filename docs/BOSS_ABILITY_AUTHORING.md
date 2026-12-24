@@ -64,6 +64,6 @@ Then name it in a kit phase. Rules:
 
 ## Replication and client
 - `A` records (the enemies batch): `windup` (`Info = { Lead, Clip, Mk, Phase, ObjectId? }`), `cast` (`Target`, `Info` with `Mk`, `Cancelled`, `ObjectId`, `Also`), `state` (legacy portal / pillar / shield counters) and `object` (`Info = { Op = spawn|hit|break|expire, ObjectId, Kind, Hits, MaxHits, Anchor, Dist / Cell / Socket, Seat, Arena, ExpireAt, Mk }`).
-- The State snapshot has `BossObjects` (same view, `Op = "state"`) while objects stand, and `BossEffects` (marks, regeneration, wards, slowed dice) while any run; per-ability data for VFX: `docs/BOSS_VFX_BRIEF_W1.md`.
+- The State snapshot has `BossEffects` (marks, regeneration, wards, slowed dice) while any run; per-ability data for VFX: `docs/BOSS_VFX_BRIEF_W1.md`.
 - New `Phase = "state"` records (`Info.Op` = `strike` / `clear` mark, `reflect`, `ward_end`) are ignored by EnemyView until a hook reads them.
 - The client picks the hook set from the ability's `Fx` (a legacy boss key for the hand-made VFX, which only plays on its own boss, else `Generic`).

@@ -5,14 +5,22 @@
 -- Rings/flashes lie flat in Roblox XZ. source = FBX file stem the mesh was built from.
 -- Ids are stored as numbers and joined at load: Preload's test requires literal rbxassetid:// strings to live in *Sprites
 -- modules, and meshes are loaded by FxLib.Warm (CreateMeshPartAsync), not by the sprite preload.
-export type MeshInfo = { MeshId: string, Size: Vector3, source: string }
+-- Texture = colour map of a multi-colour prop (tools/gen_joker_growth_props.py); such a part ignores its Color.
+export type MeshInfo = { MeshId: string, Size: Vector3, source: string, Texture: string? }
 
 local PREFIX = "rbxassetid://"
 local function mesh(id: number, size: Vector3, source: string): MeshInfo
 	return { MeshId = PREFIX .. tostring(id), Size = size, source = source }
 end
 
-return table.freeze({
+local JOKER, GROWTH = 81549130704952, 122150181232695
+local function skinned(id: number, size: Vector3, source: string, texture: number): MeshInfo
+	local info = mesh(id, size, source)
+	info.Texture = PREFIX .. tostring(texture)
+	return info
+end
+
+local meshes: { [string]: MeshInfo } = {
 	Fx_Diamond = mesh(138594721848683, Vector3.new(0.3, 1.0, 0.2598), "Fx_Diamond"),
 	Fx_Orb = mesh(115809693812905, Vector3.new(0.9045, 1.0, 0.9511), "Fx_Orb"),
 	Fx_Ring = mesh(83491008235317, Vector3.new(1.0, 0.0353, 1.0), "Fx_Ring"),
@@ -134,8 +142,41 @@ return table.freeze({
 	W2_SummonRing = mesh(82915572737264, Vector3.new(10.0, 0.035002, 10.0), "W2_SummonRing"),
 	W2_UpdraftHelixA = mesh(76376466354673, Vector3.new(9.098886, 5.435201, 8.771702), "W2_UpdraftHelixA"),
 	W2_UpdraftHelixB = mesh(128154155357294, Vector3.new(9.359764, 4.281219, 8.507032), "W2_UpdraftHelixB"),
+	AcroBow = mesh(76802651795375, Vector3.new(5.449634, 6.053421, 5.407311), "AcroBow"),
+	AcroBrooch = mesh(74706811228118, Vector3.new(3.290896, 3.8, 0.800001), "AcroBrooch"),
+	AcroCurtain = mesh(117227539721037, Vector3.new(6.6, 10.2, 1.892334), "AcroCurtain"),
+	AcroHat = mesh(77175372628797, Vector3.new(5.27325, 2.205, 4.361693), "AcroHat"),
+	FateEye = mesh(71950516256276, Vector3.new(6.4, 3.5, 1.37), "FateEye"),
+	SeerDash = mesh(84470744846107, Vector3.new(5.167399, 7.544933, 7.050958), "SeerDash"),
+	SeerGhost = mesh(72904478358307, Vector3.new(8.250441, 10.659655, 4.014338), "SeerGhost"),
+	VoidCore = mesh(78895841184793, Vector3.new(3.4, 5, 3.4), "VoidCore"),
+	VoidHand = mesh(73310789792426, Vector3.new(7.590461, 1.9, 8.281515), "VoidHand"),
 	HagCoin = mesh(98128223943220, Vector3.new(2.864027, 0.681422, 2.864027), "HagCoin"),
 	HagKnot = mesh(133193757605412, Vector3.new(3.963579, 1.61695, 3.995203), "HagKnot"),
 	HagLantern = mesh(100752898692251, Vector3.new(3.1, 5.57, 3.1), "HagLantern"),
 	HagWrap = mesh(129892553429234, Vector3.new(6.808296, 4.370162, 6.802512), "HagWrap"),
-}) :: { [string]: MeshInfo }
+	GrowBlossom = skinned(108163664080932, Vector3.new(8.0, 3.2159, 6.9282), "GrowBlossom", GROWTH),
+	GrowBolt = skinned(127329737924610, Vector3.new(2.7, 1.5, 2.7), "GrowBolt", GROWTH),
+	GrowBramble = skinned(114138903391330, Vector3.new(7.077, 5.0367, 20.3502), "GrowBramble", GROWTH),
+	GrowBud = skinned(114264436780274, Vector3.new(2.2939, 2.4093, 2.2997), "GrowBud", GROWTH),
+	GrowGarden = skinned(80862207502099, Vector3.new(7.2547, 1.5054, 7.2517), "GrowGarden", GROWTH),
+	GrowPod = skinned(103735061765296, Vector3.new(3.1188, 2.4099, 2.9633), "GrowPod", GROWTH),
+	GrowRoots = skinned(98256767421181, Vector3.new(12.3896, 1.7813, 12.4977), "GrowRoots", GROWTH),
+	GrowSeed = skinned(104245231934279, Vector3.new(4.9285, 2.211, 2.5), "GrowSeed", GROWTH),
+	GrowSprouts = skinned(115987070401027, Vector3.new(12.36, 1.5732, 10.8302), "GrowSprouts", GROWTH),
+	GrowThorns = skinned(123563984935843, Vector3.new(8.9205, 4.5962, 9.0337), "GrowThorns", GROWTH),
+	GrowTwist = skinned(113228188158463, Vector3.new(8.1453, 7.8658, 8.019), "GrowTwist", GROWTH),
+	GrowVines = skinned(109537248176644, Vector3.new(7.9558, 5.1846, 7.3663), "GrowVines", GROWTH),
+	GrowWings = skinned(129357145926237, Vector3.new(8.6, 3.5274, 1.3963), "GrowWings", GROWTH),
+	JokerCard = skinned(91123159388952, Vector3.new(2.0, 3.0, 0.1), "JokerCard", JOKER),
+	JokerCards = skinned(131612777987723, Vector3.new(7.0368, 2.3497, 6.7591), "JokerCards", JOKER),
+	JokerCrown = skinned(92230861256146, Vector3.new(4.14, 2.79, 1.8847), "JokerCrown", JOKER),
+	JokerFan = skinned(122928105180742, Vector3.new(9.3921, 4.502, 0.31), "JokerFan", JOKER),
+	JokerHalfGold = skinned(79664760415418, Vector3.new(0.8477, 4.9571, 4.1138), "JokerHalfGold", JOKER),
+	JokerHalfPink = skinned(132157450555861, Vector3.new(0.8477, 4.9571, 4.1138), "JokerHalfPink", JOKER),
+	JokerStorm = skinned(115948254089279, Vector3.new(5.4481, 5.631, 16.2766), "JokerStorm", JOKER),
+}
+for key, info in require(script.Parent.Dice.PropMeshes) :: any do -- the modelled dice props (tools/gen_dice_props.py)
+	meshes[key] = info
+end
+return table.freeze(meshes)

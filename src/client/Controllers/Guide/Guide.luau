@@ -32,6 +32,7 @@ local STEP_ICON = { -- Art: a menu button icon (Tint) or a ready-coloured item /
 	S1 = menu("Roll", Color3.fromRGB(120, 235, 120)),
 	G11 = menu("Bag", Color3.fromRGB(255, 200, 60)),
 	G3 = menu("Play", Color3.fromRGB(255, 110, 110)),
+	G18 = { Art = Sprites.Quest.Merge },
 	G5 = { Art = BagSprites.MatTabletEpic },
 	G6 = menu("Bag", Color3.fromRGB(255, 200, 60)),
 	G8 = { Art = Sprites.TraitCrystal },
@@ -230,6 +231,7 @@ local function build(root, Z, onShow)
 		end
 	end)
 
+	local lastChapter = nil
 	local rowCache = {} -- [quest id] = { Sig, Row }
 	local cellsSig = nil
 	local ROW_H, ROW_W = 122, LEFT_W - 24 - 12 - 5
@@ -238,9 +240,10 @@ local function build(root, Z, onShow)
 	function render()
 		local meta = NetClient.LastMeta
 		local current = QuestLogic.guideChapter(meta and meta.Quests) -- II once every chapter I step is claimed
-		if tab == nil or tab > current then
+		if tab == nil or tab > current or current ~= lastChapter then -- a chapter just unlocked: the book turns to it
 			tab = current
 		end
+		lastChapter = current
 		local chapter = tab -- the chapter the list, progress panel and final reward follow
 		for c, b in tabBtn do
 			Parts.setButton(b, {
@@ -272,12 +275,13 @@ local function build(root, Z, onShow)
 		local step = rows[cur]
 		nextUp.Visible = true
 		local stepReady = step ~= nil and QuestLogic.claimState(step) == "Claim" and not step.Locked
-		nextUp.BackgroundColor3 = if stepReady then Color3.fromRGB(40, 28, 10) else Color3.fromRGB(14, 18, 30)
-		nextStroke.Color = if stepReady then GOLD else BLUE
-		nextHead.TextColor3 = if stepReady then GOLD else BLUE
-		nextIcon.Visible = step ~= nil
+		local bookReward = QuestLogic.guideFinal(meta and meta.Quests, chapter)
+		local bookReady = step == nil and bookReward ~= nil and QuestLogic.claimState(bookReward) == "Claim"
+		nextUp.BackgroundColor3 = if stepReady or bookReady then Color3.fromRGB(40, 28, 10) else Color3.fromRGB(14, 18, 30)
+		nextStroke.Color = if stepReady or bookReady then GOLD else BLUE
+		nextHead.TextColor3 = if stepReady or bookReady then GOLD else BLUE
+		setStepIcon(nextIcon, if step then step.Id else "Guide") -- the book itself once every step is done
 		if step then
-			setStepIcon(nextIcon, step.Id)
 			if stepReady then
 				nextHead.Text = `READY!  <font color="#FFFFFF">Claim {step.Name}</font>`
 				nextDesc.Text = "Press CLAIM! on its card for the reward."
@@ -285,6 +289,9 @@ local function build(root, Z, onShow)
 				nextHead.Text = `NEXT UP  <font color="#FFFFFF">{step.Name}</font>`
 				nextDesc.Text = step.Desc
 			end
+		elseif bookReady then
+			nextHead.Text = `READY!  <font color="#FFFFFF">Claim the chapter reward</font>`
+			nextDesc.Text = "Press CLAIM on the right."
 		else
 			nextHead.Text = `<font color="#FFFFFF">All steps done!</font>`
 			nextDesc.Text = "You know the basics. Good luck out there."
@@ -553,22 +560,8 @@ local function build(root, Z, onShow)
 				end
 				pending[q.Id] = true
 				task.spawn(function()
-					local ok = NetClient.Request("ClaimQuest", q.Id)
+					NetClient.Request("ClaimQuest", q.Id)
 					pending[q.Id] = nil
-					if ok and onShow then -- play the next step's walkthrough (skips SOON steps and ones already waiting to be claimed)
-						local meta = NetClient.LastMeta
-						local after = false
-						for _, nxt in QuestLogic.guideRows(meta and meta.Quests) do
-							if after and not nxt.Claimed and not nxt.Soon then
-								if QuestLogic.claimState(nxt) ~= "Claim" then
-									task.wait(0.8) -- let the claim's reward effect play first
-									onShow(nxt.Id)
-								end
-								break
-							end
-							after = after or nxt.Id == q.Id
-						end
-					end
 				end)
 			end)
 			if q.Locked or done then -- greyed out until the steps before it are claimed, and once taken

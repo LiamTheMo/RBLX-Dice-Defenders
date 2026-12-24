@@ -141,8 +141,34 @@ local function makeNode(path)
 	})
 end
 
-function __defineModule(path, loader)
+function __defineModule(path, loader) -- a spec's own fake module
 	loaders[table.concat(path, "/")] = { path = path, loader = loader }
+end
+
+getfenv() -- turns off builtin fast calls, so modules compiled below see a spec's fake `typeof`, `math` ...
+
+-- Module source text, compiled on its first require: most specs need a few of the ~700 modules.
+function __defineSource(path, source)
+	local key = table.concat(path, "/")
+	loaders[key] = {
+		path = path,
+		source = source,
+		loader = function(node)
+			return assert(loadstring(source, "=" .. key))(node)
+		end,
+	}
+end
+
+function __checkSyntax()
+	local bad = 0
+	for key, entry in loaders do
+		local chunk, message = loadstring(entry.source, "=" .. key)
+		if chunk == nil then
+			bad += 1
+			print("SYNTAX ERROR " .. tostring(message))
+		end
+	end
+	print(if bad == 0 then "SYNTAX OK" else bad .. " modules do not compile")
 end
 
 local builtinRequire = require

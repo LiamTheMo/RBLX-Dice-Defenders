@@ -6,6 +6,7 @@
 --   victim.pressLog               { at, dur } of timed moves: their total in any Window seconds is capped at Cap x Window
 -- Every number is in Config/Movesets.Pressure. The effects below are no-ops outside a Duel (Solo / Co-op have no opponent).
 local Balance = require(script.Parent.Parent.Config.Balance)
+local Board = require(script.Parent.Board)
 local Data = require(script.Parent.Parent.Config.Movesets)
 local Economy = require(script.Parent.Economy)
 local Formulas = require(script.Parent.Formulas)
@@ -71,17 +72,6 @@ local function note(ctx, kind: string, index: number, secs: number, scale: numbe
 	ctx.state.out.dirty = true
 end
 
-local function pick(rng, list: { number }, n: number): { number }
-	local pool, out = table.clone(list), {}
-	for _ = 1, math.min(n, #pool) do
-		local at = rng:NextInteger(1, #pool)
-		table.insert(out, pool[at])
-		pool[at] = pool[#pool]
-		pool[#pool] = nil
-	end
-	return out
-end
-
 local function free(seat, now: number): { number }
 	local cells = {}
 	for cell = 1, Balance.BoardCells do
@@ -101,7 +91,7 @@ function Duel.FX.DLock(ctx, e, rng, tag)
 	if not scale then
 		return
 	end
-	local cells = pick(rng, free(seat, ctx.now), math.max(1, math.floor((e.n or 1) * scale)))
+	local cells = Board.Pick(rng, free(seat, ctx.now), math.max(1, math.floor((e.n or 1) * scale)))
 	for _, cell in cells do
 		seat.board[cell].lockedUntil = ctx.now + secs
 	end
@@ -194,7 +184,7 @@ function Duel.FX.DSwap(ctx, _e, rng, _tag)
 	if #cells < 2 then
 		return
 	end
-	local two = pick(rng, cells, 2)
+	local two = Board.Pick(rng, cells, 2)
 	seat.board[two[1]], seat.board[two[2]] = seat.board[two[2]], seat.board[two[1]] -- the dice keep their ids
 	note(ctx, "Swap", index, 0, scale, two)
 end

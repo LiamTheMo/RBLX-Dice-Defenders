@@ -1,6 +1,8 @@
 -- Match HUD pure logic: hearts, text, summon state, visibility. No Roblox APIs (unit-tested headless).
 -- Display hints only: the server decides every Summon; affordability here just styles the button.
 
+local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
+
 local HudLogic = {}
 
 HudLogic.MAX_HEARTS = 10 -- drawing cap; the server's MaxLives is far below it
@@ -12,17 +14,6 @@ local function whole(n: any): number -- finite integer >= 0, else 0
 		return 0
 	end
 	return math.floor(math.clamp(n, 0, HudLogic.MAX_SHOWN))
-end
-
-local function thousands(n: number): string
-	local s = tostring(n)
-	while true do
-		local out, count = string.gsub(s, "^(%d+)(%d%d%d)", "%1,%2")
-		s = out
-		if count == 0 then
-			return s
-		end
-	end
 end
 
 -- Hearts to draw: full + empty = max (MaxLives, or Lives when the snapshot has none), capped at MAX_HEARTS.
@@ -38,16 +29,7 @@ function HudLogic.waveText(wave: number?, total: number?): string
 end
 
 function HudLogic.mpText(mp: number?): string
-	return thousands(whole(mp)) .. " MP"
-end
-
--- Gems earned so far this run ("1,240") and the gems the current wave pays when cleared ("+30"); "" when the server sent none.
-function HudLogic.gemsText(gems: number?): string
-	return if gems then thousands(whole(gems)) else ""
-end
-
-function HudLogic.waveGemsText(gems: number?): string
-	return if gems and gems > 0 then thousands(whole(gems)) else ""
+	return NumberFormat.Commas(whole(mp)) .. " MP"
 end
 
 -- "idle" when MP covers SummonCost, else "insufficient" (also when SummonCost is unknown).
@@ -59,7 +41,7 @@ function HudLogic.summonState(summonCost: number?, mp: number?): string
 end
 
 function HudLogic.summonCostText(summonCost: number?): string
-	return thousands(whole(summonCost)) .. " MP"
+	return NumberFormat.Commas(whole(summonCost)) .. " MP"
 end
 
 -- Which parts show per snapshot phase (mirrors the old Hud.render): everything is Playing-only; the hint also
@@ -75,20 +57,17 @@ function HudLogic.visibility(phase: string?, wave: number?, tierRows: number?)
 end
 
 -- Tap-to-cast button of one deck slot (a State snapshot Moves row, Moveset.View) at sim time `now`. Display hints only: the server
--- decides every Cast. States: "none" (the die has no tap move: no button), "locked" (no copy at the tap pip yet), "cooling" (ring
--- fills as the cooldown runs out), "charging" (meter below Need: ring = Charge / Need), "ready" (glow, tappable). Fill is 0..1.
-function HudLogic.castInfo(row: any, now: number?): { State: string, Fill: number, CanTap: boolean }
-	if type(row) ~= "table" or row.Tap ~= true then
+-- decides every Cast. States: "none" (no button: the die has no tap move, or no copy at the tap pip yet), "cooling" (ring
+-- fills as the cooldown runs out, Left = its seconds), "charging" (meter below Need: ring = Charge / Need), "ready" (glow, tappable). Fill is 0..1.
+function HudLogic.castInfo(row: any, now: number?): { State: string, Fill: number, CanTap: boolean, Left: number? }
+	if type(row) ~= "table" or row.Tap ~= true or (tonumber(row.Pip) or 0) < (tonumber(row.TapPip) or 7) then
 		return { State = "none", Fill = 0, CanTap = false }
 	end
 	local t = if type(now) == "number" and now == now then now else 0
-	if (tonumber(row.Pip) or 0) < (tonumber(row.TapPip) or 7) then
-		return { State = "locked", Fill = 0, CanTap = false }
-	end
 	local left = math.max(0, (tonumber(row.ReadyAt) or 0) - t)
 	if left > 0 then
 		local total = math.max(tonumber(row.CdTotal) or 1, 0.001)
-		return { State = "cooling", Fill = math.clamp(1 - left / total, 0, 1), CanTap = false }
+		return { State = "cooling", Fill = math.clamp(1 - left / total, 0, 1), CanTap = false, Left = left }
 	end
 	local need = tonumber(row.Need)
 	if need and need > 0 and (tonumber(row.Charge) or 0) < need then

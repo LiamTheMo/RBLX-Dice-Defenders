@@ -36,7 +36,6 @@ Logic.RANK = table.freeze(RANK)
 local function clamp01(x: number): number
 	return math.clamp(x, 0, 1)
 end
-Logic.Clamp01 = clamp01
 
 function Logic.QuadOut(u: number): number
 	u = clamp01(u)
@@ -140,26 +139,6 @@ local function axisAngle(k: Vec, a: number): Mat
 		t * z * z + c,
 	}
 end
-Logic.AxisAngle = axisAngle
-
--- Smallest rotation taking direction a onto direction b.
-local function minRot(a: Vec, b: Vec): Mat
-	a, b = unit(a), unit(b)
-	local c = cross(a, b)
-	local s, d = len(c), dot(a, b)
-	if s < 1e-9 then
-		if d > 0 then
-			return IDENTITY
-		end
-		local p = cross(a, { 1, 0, 0 })
-		if len(p) < 1e-3 then
-			p = cross(a, { 0, 1, 0 })
-		end
-		return axisAngle(p, math.pi)
-	end
-	return axisAngle(c, math.atan2(s, d))
-end
-Logic.MinRot = minRot
 
 -- Rarity and schedule ------------------------------------------------------------------------------------------------
 
@@ -542,27 +521,6 @@ end
 
 function Logic.TumbleStep(R: Mat, axis: Vec, omega: number, dt: number): Mat
 	return mulMM(axisAngle(axis, omega * dt), R)
-end
-
--- Face lock target: the die axis (column of R, either sign) most aligned with camDir turned onto camDir.
-function Logic.FaceLock(R: Mat, camDir: Vec): Mat
-	local d = unit(camDir)
-	local best, bestDot = { R[1], R[4], R[7] }, -math.huge
-	for j = 1, 3 do
-		local col = { R[j], R[3 + j], R[6 + j] }
-		for _, sgn in { 1, -1 } do
-			local c = scale(col, sgn)
-			local k = dot(c, d)
-			if k > bestDot then
-				best, bestDot = c, k
-			end
-		end
-	end
-	return mulMM(minRot(best, d), R)
-end
-
-function Logic.FaceLockWeight(u: number): number
-	return Logic.Smoothstep(u / Data.Camera.faceLockU)
 end
 
 -- Pips ---------------------------------------------------------------------------------------------------------------

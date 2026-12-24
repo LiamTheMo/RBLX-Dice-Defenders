@@ -175,6 +175,7 @@ test("bosses: R05 fog never freezes a boss but slows it; R01 judgement takes onl
 	local die = put(state, 1, "R05", 7)
 	die.cd = HUGE
 	local boss, grunt = enemy(state, "Boss", HUGE, 30), enemy(state, "Grunt", HUGE, 25)
+	grunt.holdMark, grunt.holdAt = math.huge, math.huge -- it stands still on purpose: keep Balance.HoldLimit out of it
 	run(state, 41) -- a cast starts on its cooldown
 	local ok, code = Match.TryCast(state, "R05", 1)
 	expect(ok, "fog casts: " .. tostring(code))

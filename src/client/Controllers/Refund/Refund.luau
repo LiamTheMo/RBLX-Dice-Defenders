@@ -4,7 +4,6 @@
 -- The client holds no rules: the server (RefundService, ClaimRefund) pays what it stored once; a repeat claim pays nothing.
 
 local ContextActionService = game:GetService("ContextActionService")
-local GuiService = game:GetService("GuiService")
 
 local Bag = require(script.Parent.Parent.Bag.Parts)
 local NetClient = require(script.Parent.Parent.NetClient)
@@ -116,20 +115,7 @@ function Refund.new(parent, deps)
 		end)
 	)
 	table.insert(conns, NetClient.Meta:Connect(refresh))
-	table.insert(
-		conns,
-		NetClient.State:Connect(function(snap)
-			if shell:IsOpen() and snap.Phase ~= "Lobby" and snap.Phase ~= "Ended" then
-				shell:Close() -- a match started
-			end
-		end)
-	)
-	table.insert(
-		conns,
-		GuiService.MenuOpened:Connect(function()
-			shell:Close()
-		end)
-	)
+	shell:AutoClose(conns)
 	shell:OnClose(function()
 		ContextActionService:UnbindAction(ACTION)
 		hud:SetBagMode(false)

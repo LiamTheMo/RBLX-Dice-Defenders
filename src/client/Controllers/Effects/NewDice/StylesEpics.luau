@@ -559,12 +559,4 @@ function StylesEpics.isMerge(before, now): boolean
 	return (before and now and now.P ~= nil and before.P ~= nil and now.P > before.P and Cues[now.T] ~= nil) == true
 end
 
--- Parts each cue may hold at once (budget <= 12 per effect).
-StylesEpics.PARTS = {
-	E11 = Cues.E11.segments * Cues.E11.chords, -- ring chords (the sweep is a beam, the ghost is UI)
-	XE12 = 6, -- 3 node rings + 3 darts (+ 3 pooled beams)
-	XE13 = 2, -- timer plate + pop coin (+ stamp ring at merge)
-	XE14 = 2 + Cues.XE14.chevrons * 2 + 1, -- pad ring, bolt, 3 chevrons x 2 arms, glow shell
-}
-
 return StylesEpics

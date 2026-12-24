@@ -6,10 +6,9 @@
 -- Object(record), Spawned(e, enemies), Hp(e), Killed(e), Removed(e), Clear().
 
 local Registry = {}
-local Art = require(script.Parent.WorldBossArt)
 
 -- ability id / object kind / boss look -> module name (a ModuleScript next to this one)
-local abilities: { [string]: string } = {
+Registry.Abilities = table.freeze({
 	WingGale = "KingAntFx",
 	BroodSac = "KingAntFx",
 	Chrysalis = "KingAntFx",
@@ -43,11 +42,31 @@ local abilities: { [string]: string } = {
 	HairSnare = "HighwayHagFx",
 	EmberToll = "HighwayHagFx",
 	TunnelHowl = "HighwayHagFx",
-}
-for id in Art.ByAbility do
-	abilities[id] = abilities[id] or "WorldBossFx"
-end
-Registry.Abilities = table.freeze(abilities)
+	CrimsonPirouette = "CrimsonAcrobatFx",
+	TrapezeVault = "CrimsonAcrobatFx",
+	HatTrick = "CrimsonAcrobatFx",
+	GrandFinale = "CrimsonAcrobatFx",
+	VoidPalm = "VoidSeerFx",
+	EchoStep = "VoidSeerFx",
+	FateSpiral = "VoidSeerFx",
+	Singularity = "VoidSeerFx",
+	TidalSurge = "AbyssalTideFx",
+	ShoalStorm = "AbyssalTideFx",
+	PearlShell = "AbyssalTideFx",
+	DrownedShore = "AbyssalTideFx",
+	RootLash = "BriarSentinelFx",
+	ThornOrbs = "BriarSentinelFx",
+	LeechBuds = "BriarSentinelFx",
+	LotusCannon = "BriarSentinelFx",
+	SoulTwist = "SeamShifterFx",
+	SoulSurge = "SeamShifterFx",
+	StitchedIdol = "SeamShifterFx",
+	TrueForm = "SeamShifterFx",
+	SeveringLine = "HexEmperorFx",
+	WeighingCut = "HexEmperorFx",
+	CinderArrow = "HexEmperorFx",
+	BoneShrine = "HexEmperorFx",
+})
 Registry.Objects = table.freeze({
 	EggSac = "KingAntFx",
 	Chrysalis = "KingAntFx",
@@ -68,27 +87,36 @@ Registry.Objects = table.freeze({
 	HairKnot = "HighwayHagFx",
 	TollLantern = "HighwayHagFx",
 	SpiralCoin = "HighwayHagFx",
-	BeamPylon = "WorldBossFx",
-	ShieldNode = "WorldBossFx",
-	Capacitor = "WorldBossFx",
-	Eyeball = "WorldBossFx",
-	Eye = "WorldBossFx",
-	BarrierTalisman = "WorldBossFx",
-	Vent = "WorldBossFx",
-	CoolingRune = "WorldBossFx",
-	Root = "WorldBossFx",
-	FlowerBud = "WorldBossFx",
+	PhantomHat = "CrimsonAcrobatFx",
+	HexBrooch = "CrimsonAcrobatFx",
+	FateEye = "VoidSeerFx",
+	VoidCore = "VoidSeerFx",
+	GiantClam = "AbyssalTideFx",
+	TideIdol = "AbyssalTideFx",
+	RootKnot = "BriarSentinelFx",
+	LeechBud = "BriarSentinelFx",
+	SunLotus = "BriarSentinelFx",
+	SoulIdol = "SeamShifterFx",
+	SoulCocoon = "SeamShifterFx",
+	HexSeal = "HexEmperorFx",
+	CinderCore = "HexEmperorFx",
+	BoneShrine = "HexEmperorFx",
 })
-local bosses: { [string]: string } = {
+Registry.Bosses = table.freeze({
 	W1B1 = "KingAntFx",
 	W1B2 = "MageOrcFx",
 	W1B3 = "CrimsonKnightFx",
+	W2B1 = "CrescentLordFx",
+	W2B2 = "MeridianFistFx",
+	W2B3 = "LotusOracleFx",
 	W3B1 = "HighwayHagFx",
-}
-for look in Art.Looks do
-	bosses[look] = "WorldBossFx"
-end
-Registry.Bosses = table.freeze(bosses)
+	W3B2 = "CrimsonAcrobatFx",
+	W3B3 = "VoidSeerFx",
+	W4B1 = "AbyssalTideFx",
+	W4B2 = "BriarSentinelFx",
+	W4B3 = "SeamShifterFx",
+	RB1 = "HexEmperorFx",
+})
 
 local loaded: { [string]: any } = {}
 
@@ -133,19 +161,14 @@ function Registry.Ability(hook: string, model: Model, rig: any, info: any): bool
 	if type(owner) ~= "table" or type(owner.Ability) ~= "function" then
 		return false -- preserve the generic effect if this module cannot load
 	end
-	-- World 2 has dedicated mesh choreography in addition to the shared seal and release.
-	if name ~= "WorldBossFx" and Art.ByAbility[info.Ability] then
-		call(module("WorldBossFx"), "Ability", info.Ability, hook, model, rig, info)
-	end
-	local handled = call(owner, "Ability", info.Ability, hook, model, rig, info)
-	if handled and name ~= "WorldBossFx" then
-		call(module("RiftCourtFx"), "Ability", info.Ability, hook, model, rig, info)
-	end
-	return handled
+	return call(owner, "Ability", info.Ability, hook, model, rig, info)
 end
 
 -- A Phase = "state" A record (strike / clear / reflect / ward_end ...): routed by its ability id.
 function Registry.State(record: any, enemies: any): boolean
+	if record.Info and record.Info.Op == "strike" then
+		Registry.Sound(record.Ability, "State", record)
+	end
 	local name = Registry.Abilities[record.Ability]
 	if name == nil then
 		for _, m in loaded do -- a shared state id (GlacialArmor = a boss shield fraction): every loaded module may read it
@@ -159,11 +182,7 @@ end
 
 -- True when a module draws this breakable object kind.
 function Registry.Object(record: any): boolean
-	if record.Info and record.Info.Op == "break" and record.Info.Mode == "Cancel" then
-		call(loaded.WorldBossFx, "Cancel", record.Id)
-		call(loaded.RiftCourtFx, "Cancel", record.Id)
-	end
-	if record.Info and (record.Info.Op == "spawn" or record.Info.Op == "break" or record.Info.Op == "expire") then
+	if record.Info then
 		Registry.Sound(record.Info.Kind, "Object", record)
 	end
 	local name = Registry.Objects[record.Info and record.Info.Kind]
@@ -198,12 +217,8 @@ function Registry.Sound(variant: string, hook: string, info: any, model: Model?)
 	end
 	call(audio, "Boss", variant, hook, info, if model then model.Name else nil)
 end
-local W2_LIFECYCLE = table.freeze({ W2B1 = true, W2B2 = true, W2B3 = true })
 local function lifecycle(hook: string, e: any, ...: any)
 	call(module(Registry.Bosses[e.look]), hook, e, ...)
-	if W2_LIFECYCLE[e.look] then
-		call(module("RiftCourtFx"), hook, e, ...)
-	end
 end
 
 function Registry.Spawned(e: any, enemies: any)

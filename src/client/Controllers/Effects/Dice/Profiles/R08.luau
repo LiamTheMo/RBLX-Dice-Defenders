@@ -1,152 +1,101 @@
 --!strict
--- Bamboo: sakura flame darts, green binding leaves, and a short pink rage aura.
-local B = require(script.Parent.Parent.W1CommonsBuild)
-local G = require(script.Parent.Parent.W1EpicRareFx)
-local em = B.em
-local PINK, ROSE, DEEP, GREEN, LEAF = "#FFC1E4", "#E65C9E", "#A83872", "#86BC62", "#3F6B2D"
-local RAMP = { PINK, ROSE, DEEP }
-local GREEN_RAMP = { GREEN, LEAF, LEAF }
+-- R08 Bamboo: bamboo ring with cherry blossom, bamboo gag halves, pink flame shot, flame crown and bamboo spears
+-- (props: tools/dice_props/R08.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R08_Bamboo/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local function firePulse(id: string, tex: string, size: number, n: number, ground: boolean?)
-	return {
-		name = id, dur_ms = 400,
-		layers = {
-			G.flash(id .. "_flame", tex, "low", 0, size, RAMP, { light_emission = 0.35 }),
-			G.burst(id .. "_leaves", "Leaf", "full", 0, 0.35, n, 6, 0.5, GREEN_RAMP, { neon = false }),
-			G.ring(id .. "_ring", "RingThin", "low", 0, 350, size * 1.2, RAMP, { anchor = if ground then "ground" else nil, light_emission = 0.3 }),
-		},
-	}
+local function gag(side: number)
+	return keys({
+		{ 0, { x = side * 3.6, y = 0.6, z = -2.4, s = 1 } },
+		{ 0.45, { x = side * 0.05, y = 0.6, z = -2.6, s = 1.2 }, "in" },
+		{ 0.6, { x = side * 0.25 } },
+		{ 1, { x = side * 0.6, y = 0.9, roll = -side * 0.2 } },
+	})
+end
+local function fire(y: number, s: number)
+	return hover({ y = y, s = s }, { turn = 1, bob = 0.1, beats = 2 })
 end
 
-local function burning(id: string, tint: { string }, life: number)
-	return {
-		name = id, dur_ms = 1000, loop = true,
-		layers = {
-			em(id .. "_flame", "GLOW", "CK_Flame", "low", 0, 1000, 1.9, tint, "easeOut", "linearOut", {
-				count = 1, rate = 3, lifetime = life, speed = 0.8, emit_dir = "Top", anchor = "enemy", att_offset = { 0, 2.4, 0 },
-				alpha_keys = { { 0, 0.4 }, { 0.25, 0.15 }, { 0.75, 0.35 }, { 1, 1 } }, light_emission = 0.4, hold = true,
-			}),
-			em(id .. "_petals", "SPARKS", "Leaf", "full", 0, 1000, 0.45, GREEN_RAMP, "snap", "linearOut", {
-				rate = 2, lifetime = 0.8, speed = 1, emit_dir = "Top", spread = 65, anchor = "enemy",
-				rot_speed = { -90, 90 }, neon = false, hold = true,
-			}),
-		},
-	}
-end
-
-return {
-	schema = 2, id = "R08", name = "Bamboo",
-	palette = { hot = PINK, mid = ROSE, cool = DEEP },
+return PropBuild.die({
+	id = "R08",
+	name = "Bamboo",
+	palette = { cool = "#A83872", hot = "#FFC1E4", mid = "#E65C9E" },
 	muzzleOffset = { 0, 2.05, 0 },
-	moveBeats = { bite = { 1 }, spark = { 2, 3 }, bloodfire = { 4, 5 }, nap = { 6 }, rage = { 7, 8 } },
+	moveBeats = { bite = { 1 }, bloodfire = { 4, 5 }, nap = { 6 }, rage = { 7, 8 }, spark = { 2, 3 } },
+	fx = { chip = "Leaf", star = "Star4", mote = "Ember" },
+	ability = { "bite", "spark", "spark_victim", "bloodfire", "bloodfire_victim", "nap", "rage", "rage_victim" },
 	beats = {
-		idle = {
-			dur_ms = 2000, loop = true,
-			layers = {
-				em("idle_ring", "RING", "RingThin", "low", 0, 2000, 4.5, GREEN_RAMP, "snap", "linearOut", {
-					rate = 0.5, lifetime = 2, speed = 0.01, orient = "VelocityPerpendicular", emit_dir = "Top",
-					att_offset = { 0, -1.9, 0 }, alpha_keys = { { 0, 1 }, { 0.2, 0.55 }, { 0.8, 0.55 }, { 1, 1 } },
-					hold = true, light_emission = 0.3,
-				}),
-				em("idle_flame", "GLOW", "CK_Flame", "low", 0, 2000, 0.8, RAMP, "easeOut", "linearOut", {
-					rate = 1.5, lifetime = 1.4, emit_dir = "Top", speed = 0.7, spread = 30, att_offset = { 0, 2.05, 0 },
-					alpha_keys = { { 0, 1 }, { 0.2, 0.45 }, { 0.75, 0.6 }, { 1, 1 } }, light_emission = 0.3, hold = true,
-				}),
-				em("idle_leaf", "SPARKS", "Leaf", "full", 0, 2000, 0.45, GREEN_RAMP, "snap", "linearOut", {
-					rate = 0.8, lifetime = 1.2, emit_dir = "Top", speed = 1, spread = 60, att_offset = { 0, 1.9, 0 },
-					neon = false, hold = true,
-				}),
-			},
+		idle = { { "ring", "BmbRing", hover({ y = -0.9, s = 0.98 }, { turn = 1, bob = 0.15 }) }, seconds = 6 },
+		summon = {
+			{ "spears", "BmbSpears", P.rise(-6, FLOOR, 0.85, { turn = 0.3 }) },
+			{ "sakura", "BmbSakura", P.pop(3.6, 0.8, { at = 0.3, turn = 1 }) },
+			seconds = 0.95,
+			fx = "rise",
 		},
-		fire = {
-			dur_ms = 220, layers = {
-				G.flash("fire_pink", "CK_Flame", "low", 0, 1.6, RAMP, { att_offset = { 0, 2.05, 0 }, light_emission = 0.35 }),
-				G.burst("fire_leaf", "Leaf", "full", 0, 0.2, 3, 4, 0.4, GREEN_RAMP, { att_offset = { 0, 2, 0 }, neon = false }),
+		merge = (function()
+			local l, r = P.pair("BmbHalfL", "BmbHalfR", gag)
+			return { l, r, { "sakura", "BmbSakura", P.pop(3.4, 0.9, { at = 0.42, turn = 1 }) }, seconds = 0.9 }
+		end)(),
+		flight = { { "flame", "BmbShot", P.shot(0.78, 2) }, seconds = 0.4, kind = "aim" },
+		hit = { { "sakura", "BmbSakura", P.pop(0.4, 0.6, { turn = 0.8, z = -0.6 }) }, seconds = 0.4 },
+		bite = {
+			{
+				"spears",
+				"BmbSpears",
+				keys({
+					{ 0, { y = -5, s = 0.55 } },
+					{ 0.14, { y = 0 }, "back" },
+					{ 0.85, { y = -0.2 } },
+					{ 1, { y = -2 } },
+				}, 0.03, 0.88),
+				GROUND,
 			},
+			seconds = 1.5,
+			at = 0.1,
+			fx = "rise",
 		},
-		flight = {
-			dur_ms = 400, layers = {
-				em("fl_head", "CORE", "FlameStream", "low", 0, 400, 1.3, RAMP, "snap", "linearOut", {
-					count = 1, lifetime = 0.4, speed = 0.05, orient = "VelocityParallel", emit_dir = "Front", locked_to_part = true,
-					aim = true, light_emission = 0.3, alpha_keys = { { 0, 0.05 }, { 0.9, 0.15 }, { 1, 1 } },
-				}),
-				{ id = "fl_tail", role = "TRAIL", kind = "trail", tier = "low", start_ms = 0, dur_ms = 400,
-					lifetime = 0.12, curves = { size = "linearOut", alpha = "linearOut" },
-					colors = { ROSE, DEEP }, size_studs = { 0.36, 1, 1 }, count = 0 },
-				em("fl_leaves", "SPARKS", "Leaf", "full", 0, 400, 0.35, GREEN_RAMP, "snap", "linearOut", {
-					count = 1, rate = 8, lifetime = 0.25, speed = 0.8, emit_dir = "Back", spread = 20, neon = false,
-				}),
+		spark = { { "fire", "BmbFire", P.spread(FLOOR, 0.4, 1.3, { turn = 0.8 }) }, seconds = 0.55, fx = "rise" },
+		spark_victim = { { "fire", "BmbFire", fire(-1.8, 0.4), { anchor = "enemy" } }, loop = true, seconds = 1 },
+		bloodfire = {
+			{
+				"fire",
+				"BmbFire",
+				keys({
+					{ 0, { y = 0.03, s = 0.5, sy = 0.2 } },
+					{ 0.35, { yaw = 0.6, s = 1.1, sy = 1.3 }, "back" },
+					{ 1, { yaw = 1.2, s = 1.3, sy = 0.9 }, "line" },
+				}, 0.08, 0.68),
+				GROUND,
 			},
+			{ "sakura", "BmbSakura", P.pop(3, 0.9, { at = 0.2, turn = 1 }), GROUND },
+			seconds = 0.6,
+			fx = "rise",
 		},
-		hit = { normal = firePulse("normal", "CK_Flame", 2.1, 3, true), heavy = firePulse("heavy", "CK_Flame", 2.7, 4, true), boss = firePulse("boss", "CK_Flame", 3.4, 6, true) },
-		ability = {
-			{
-				name = "bite", dur_ms = 1500, layers = {
-					G.flash("bite_jaws", "MandibleCrescent", "low", 0, 3.3, RAMP, {
-						att_offset = { 0, 1.65, 0 }, speed = 6, emit_dir = "Bottom", rot = { -90, -90 },
-						size_start = 3.3, light_emission = 0.35,
-					}),
-					G.flash("bite_lower", "MandibleCrescent", "low", 0, 3.3, RAMP, {
-						att_offset = { 0, -1.65, 0 }, speed = 6, emit_dir = "Top", rot = { 90, 90 },
-						size_start = 3.3, light_emission = 0.35,
-					}),
-					em("bite_bind", "RING", "W1WindRing", "low", 0, 1500, 3.2, GREEN_RAMP, "snap", "linearOut", {
-						count = 1, rate = 0.9, lifetime = 1.1, orient = "VelocityPerpendicular", emit_dir = "Top",
-						speed = 0.01, rot_speed = { 125, 125 }, anchor = "ground", alpha_keys = { { 0, 0.35 }, { 0.7, 0.45 }, { 1, 1 } }, light_emission = 0.3,
-					}),
-				},
-			},
-			{
-				name = "spark", dur_ms = 550, layers = {
-					G.plate("spark_ring", "FlameCrown", "low", 0, 500, 12, RAMP, 70, { anchor = "ground", light_emission = 0.35 }),
-					G.burst("spark_petals", "CK_Flame", "full", 0, 0.5, 6, 7, 0.8, RAMP, { neon = false }),
-				},
-			},
-			burning("spark_victim", RAMP, 0.8),
-			{
-				name = "bloodfire", dur_ms = 600, layers = {
-					G.plate("bloodfire_ring", "FlameCrown", "low", 0, 600, 16, RAMP, 150, { anchor = "ground", light_emission = 0.35 }),
-					G.burst("bloodfire_petals", "CK_Flame", "full", 0, 0.5, 8, 6, 1.0, RAMP, { spread = 170, light_emission = 0.3 }),
-				},
-			},
-			burning("bloodfire_victim", { ROSE, DEEP, DEEP }, 0.9),
-			{
-				name = "nap", dur_ms = 1000, loop = true, layers = {
-					em("nap_halo", "CORE", "DreamZz", "low", 0, 1000, 2.2, RAMP, "easeOut", "linearOut", {
-						count = 1, rate = 0.7, lifetime = 1.4, att_offset = { 0, 4.0, -1.5 }, speed = 0.2, emit_dir = "Top",
-						alpha_keys = { { 0, 0.25 }, { 0.3, 0.1 }, { 0.8, 0.3 }, { 1, 1 } }, light_emission = 0.4, hold = true,
-					}),
-					em("nap_leaf", "SPARKS", "Leaf", "full", 0, 1000, 0.45, GREEN_RAMP, "snap", "linearOut", {
-						rate = 1, lifetime = 1.2, speed = 0.4, emit_dir = "Top", att_offset = { 0, 2, 0 }, neon = false, hold = true,
-					}),
-				},
-			},
-			{
-				name = "rage", dur_ms = 1000, loop = true, layers = {
-					em("rage_flame", "GLOW", "FlameCrown", "low", 0, 1000, 4.5, RAMP, "easeOut", "linearOut", {
-						rate = 2, lifetime = 1, att_offset = { 0, 1.8, 0 }, speed = 0.6, emit_dir = "Top",
-						alpha_keys = { { 0, 0.7 }, { 0.3, 0.3 }, { 0.8, 0.45 }, { 1, 1 } }, light_emission = 0.35, hold = true,
-					}),
-					em("rage_leaf", "SPARKS", "Leaf", "full", 0, 1000, 0.6, GREEN_RAMP, "snap", "linearOut", {
-						rate = 3, lifetime = 1, speed = 2, emit_dir = "Top", spread = 90, att_offset = { 0, 2, 0 }, neon = false, hold = true,
-					}),
-				},
-			},
-			burning("rage_victim", { PINK, ROSE, DEEP }, 1.0),
+		bloodfire_victim = { { "fire", "BmbFire", fire(-1.8, 0.55), { anchor = "enemy" } }, loop = true, seconds = 1 },
+		nap = {
+			{ "sakura", "BmbSakura", hover({ y = 3.4, s = 0.55 }, { bob = 0.3, rock = 0.3 }) },
+			loop = true,
+			seconds = 1,
+		},
+		-- Ultimate: flame crown and spinning bamboo while the rage lasts.
+		rage = {
+			{ "fire", "BmbFire", fire(FLOOR, 1.25) },
+			{ "ring", "BmbRing", hover({ y = 1.6, s = 0.85 }, { turn = 1 }) },
+			loop = true,
+			seconds = 1,
+		},
+		rage_victim = {
+			{ "fire", "BmbFire", fire(-1.8, 0.6), { anchor = "enemy" } },
+			{ "sakura", "BmbSakura", hover({ y = 2.4, s = 0.4 }, { bob = 0.2 }), { anchor = "enemy" } },
+			loop = true,
+			seconds = 1,
 		},
 		status = {
-			start = { dur_ms = 300, layers = { G.burst("slow_leaf", "Leaf", "low", 0, 0.25, 3, 3, 0.4, GREEN_RAMP, { neon = false }) } },
-			loop = {
-				dur_ms = 1000, loop = true, layers = {
-					em("slow_ring", "RING", "RingThin", "low", 0, 1000, 2.8, GREEN_RAMP, "snap", "linearOut", {
-						rate = 1, lifetime = 1, orient = "VelocityPerpendicular", speed = 0.01, emit_dir = "Top", anchor = "ground",
-						alpha_keys = { { 0, 0.85 }, { 0.5, 0.55 }, { 1, 0.85 } }, hold = true, neon = false,
-					}),
-				},
-			},
-			stop = { dur_ms = 220, layers = { G.burst("slow_release", "Leaf", "low", 0, 0.2, 2, 2, 0.4, GREEN_RAMP, { neon = false }) } },
+			start = { { "fire", "BmbFire", P.rise(-3, -1.8, 0.45, { turn = 1 }) }, seconds = 0.3, fx = "rise" },
+			loop = { { "fire", "BmbFire", fire(-1.8, 0.4), { anchor = "enemy" } }, loop = true, seconds = 1 },
+			stop = { { "sakura", "BmbSakura", P.pop(0.6, 0.4) }, seconds = 0.22, fx = "none" },
 		},
-		merge = G.merge("r08", "R", { ramp = RAMP, glint = PINK, ring = "FangRing", mote = "Leaf" }),
-		summon = G.summon("r08", "R", { ramp = RAMP, mote = "Leaf" }),
 	},
-}
+})

@@ -1,7 +1,12 @@
--- Tap-to-cast button of one deck slot (Rules/Moveset tap moves): a round gold-star button with a radial ring. Display only: Hud feeds it
+-- Tap-to-cast button of one deck slot (Rules/Moveset tap moves), in the SUMMON button's look. Display only: Hud feeds it
 -- HudLogic.castInfo each frame and the server decides every cast. Sizes are design px (the Hud's root UIScale scales them).
---   ring fills while cooling down (grey-gold) or charging (cyan), is full and glowing when ready, and the star is dim while locked.
+--   ready: an orange disc with a star that pops in and sends out a soft pulse; cooling: a dark disc with the seconds left and a gold
+--   ring filling up; charging: a dimmed star and a cyan ring. Hidden while the die has no ability to use.
 -- Radial ring: two half-circle clips, each a circle outline whose UIGradient step is rotated (right half 0..180, left half 180..360).
+local TweenService = game:GetService("TweenService")
+
+local RollSprites = require(script.Parent.Roll.RollSprites)
+local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local UiKit = require(script.Parent.UiKit)
 
 local make = UiKit.make
@@ -10,12 +15,24 @@ local CastButton = {}
 
 CastButton.SIZE = 56 -- design px: over the 44 px touch minimum at the Hud's phone scale floor
 local THICK = 5
-local INK = Color3.fromRGB(14, 16, 30)
-local COLOR = {
-	locked = Color3.fromRGB(120, 120, 130),
-	cooling = Color3.fromRGB(226, 172, 78),
-	charging = Color3.fromRGB(80, 240, 244),
-	ready = Color3.fromRGB(255, 226, 150),
+local PULSE_SECONDS = 1.4
+local RIM = Color3.fromRGB(255, 226, 150)
+local LOOK = { -- disc gradient, ring colour, star tint
+	ready = {
+		ColorSequence.new(Color3.fromRGB(255, 200, 96), Color3.fromRGB(240, 150, 36)),
+		RIM,
+		Color3.new(1, 1, 1),
+	},
+	cooling = {
+		ColorSequence.new(Color3.fromRGB(48, 44, 58), Color3.fromRGB(24, 22, 32)),
+		Color3.fromRGB(255, 178, 60),
+		Color3.fromRGB(120, 116, 130),
+	},
+	charging = {
+		ColorSequence.new(Color3.fromRGB(48, 44, 58), Color3.fromRGB(24, 22, 32)),
+		Color3.fromRGB(80, 240, 244),
+		Color3.fromRGB(150, 146, 160),
+	},
 }
 local STEP = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 0),
@@ -51,25 +68,54 @@ function CastButton.Create(parent: Instance, onTap: () -> ())
 		Name = "Cast",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Size = UDim2.fromOffset(CastButton.SIZE, CastButton.SIZE),
-		BackgroundColor3 = INK,
-		BackgroundTransparency = 0.2,
+		BackgroundTransparency = 1,
 		AutoButtonColor = false,
 		Text = "",
 		ZIndex = 9,
 	}, parent)
-	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, hit)
-	local star = make("TextLabel", {
+	local function circle(name: string, holder: Instance, z: number): Frame
+		local frame = make("Frame", {
+			Name = name,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BorderSizePixel = 0,
+			ZIndex = z,
+		}, holder)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, frame)
+		return frame
+	end
+	local pulse = circle("Pulse", hit, 8)
+	pulse.BackgroundTransparency = 1
+	local pulseStroke = make("UIStroke", { Color = RIM, Thickness = 4 }, pulse)
+	local disc = circle("Disc", hit, 9)
+	local scale = make("UIScale", {}, disc)
+	local fill = make("UIGradient", { Rotation = 90 }, disc)
+	make("UIStroke", { Color = Color3.fromRGB(14, 12, 20), Thickness = 3 }, disc) -- dark edge: reads on any die behind it
+	local star = make("ImageLabel", {
 		Name = "Star",
+		BackgroundTransparency = 1,
+		Image = RollSprites.StarCommon.Image,
+		ScaleType = Enum.ScaleType.Fit,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.48),
+		Size = UDim2.fromScale(0.66, 0.66),
+		ZIndex = 10,
+	}, disc)
+	local seconds = make("TextLabel", {
+		Name = "Seconds",
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		Font = Enum.Font.FredokaOne,
-		Text = "\u{2605}",
-		TextSize = 30,
-		TextColor3 = COLOR.ready,
-		ZIndex = 10,
-	}, hit)
+		Text = "",
+		TextSize = 24,
+		TextColor3 = Color3.new(1, 1, 1),
+		ZIndex = 11,
+	}, disc)
+	make("UIStroke", { Color = Color3.fromRGB(14, 12, 20), Thickness = 2 }, seconds)
 	local ring =
-		make("Frame", { Name = "Ring", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 10 }, hit)
+		make("Frame", { Name = "Ring", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 10 }, disc)
 	local rightGrad, rightStroke = half(ring, true)
 	local leftGrad, leftStroke = half(ring, false)
 	local connection = hit.Activated:Connect(function()
@@ -77,26 +123,42 @@ function CastButton.Create(parent: Instance, onTap: () -> ())
 			onTap()
 		end
 	end)
+	UiKit.wire(hit, function(mode)
+		local ready = hit:GetAttribute("CanTap") == true
+		scale.Scale = if not ready then 1 elseif mode == "Pressed" then 0.9 elseif mode == "Hover" then 1.07 else 1
+	end)
 
 	local button = { Hit = hit }
 	local last: string? = nil
 	function button.Update(info)
 		hit.Visible = info.State ~= "none"
 		if not hit.Visible then
+			last = nil
 			return
 		end
-		local fill = info.Fill
-		rightGrad.Rotation = math.clamp(fill * 360, 0, 180)
-		leftGrad.Rotation = math.clamp(fill * 360, 180, 360)
+		rightGrad.Rotation = math.clamp(info.Fill * 360, 0, 180)
+		leftGrad.Rotation = math.clamp(info.Fill * 360, 180, 360)
 		hit:SetAttribute("CanTap", info.CanTap)
+		local calm = SettingsLogic.get("reducedMotion") == true
 		if info.State ~= last then -- colours change only when the state does
 			last = info.State
-			local color = COLOR[info.State]
-			rightStroke.Color, leftStroke.Color = color, color
-			star.TextColor3 = if info.State == "ready" then COLOR.ready else color
-			star.TextTransparency = if info.State == "locked" then 0.5 else 0
-			ring.Visible = info.State ~= "locked"
-			hit.BackgroundTransparency = if info.State == "ready" then 0 else 0.2
+			local look = LOOK[info.State]
+			fill.Color, rightStroke.Color, leftStroke.Color, star.ImageColor3 = look[1], look[2], look[2], look[3]
+			star.Visible = info.State ~= "cooling"
+			seconds.Visible = info.State == "cooling"
+			if info.CanTap and not calm then
+				scale.Scale = 0.6
+				TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+			end
+		end
+		if info.State == "cooling" then
+			seconds.Text = tostring(math.ceil(info.Left))
+		end
+		pulse.Visible = info.CanTap and not calm
+		if pulse.Visible then
+			local k = os.clock() % PULSE_SECONDS / PULSE_SECONDS
+			pulse.Size = UDim2.fromScale(1 + 0.35 * k, 1 + 0.35 * k)
+			pulseStroke.Transparency = 0.2 + 0.8 * k
 		end
 	end
 	function button.Destroy()

@@ -1,15 +1,32 @@
 -- The character spawns the moment the player joins, so the body is already there when the loading screen goes and the camera
--- has nowhere far to fly. LoadingDone from the client is kept as a harmless second trigger.
+-- has nowhere far to fly. LoadingDone from the client says its loading screen is gone: a run that starts on arrival at a reserved
+-- server (Duel, Solo, Co-op) waits for it (IsReady / Ready), so nobody is put into a match they cannot see yet.
 -- CharacterAutoLoads is off, so this service also respawns a player after a death.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Matchmaking = require(script.Parent.Parent.Config.Matchmaking)
 local Net = require(script.Parent.Parent.Infrastructure.Net)
+local Signal = require(ReplicatedStorage.Shared.Core.Signal)
 local R6Spawn = require(script.Parent.R6Spawn)
 
-local LoadingService = {}
+local LoadingService = { Ready = Signal.new() } -- Ready(player): fired once, when their loading screen is gone
 
 local spawned: { [Player]: boolean } = {}
+local ready: { [Player]: boolean } = {}
+
+function LoadingService.IsReady(player: Player): boolean
+	return ready[player] == true
+end
+
+local function markReady(player: Player)
+	if ready[player] or player.Parent == nil then
+		return
+	end
+	ready[player] = true
+	LoadingService.Ready:Fire(player)
+end
 
 local function spawn(player: Player)
 	if spawned[player] or player.Parent == nil then
@@ -37,6 +54,7 @@ local function watch(player: Player)
 			end)
 		end
 	end)
+	task.delay(Matchmaking.ClientLoadSeconds, markReady, player)
 	spawn(player)
 end
 
@@ -44,11 +62,12 @@ function LoadingService.Init()
 	Players.CharacterAutoLoads = false
 	Net.Handle("LoadingDone", function(player: Player)
 		spawn(player)
+		markReady(player)
 		return true
 	end)
 	Players.PlayerAdded:Connect(watch)
 	Players.PlayerRemoving:Connect(function(player)
-		spawned[player] = nil
+		spawned[player], ready[player] = nil, nil
 	end)
 	for _, player in Players:GetPlayers() do
 		spawned[player] = player.Character ~= nil -- already in (Studio): leave them be

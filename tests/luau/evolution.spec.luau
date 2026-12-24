@@ -64,7 +64,7 @@ test("recipe ids exist in Inventory.Items; pools and relic are used correctly", 
 						legendary += 1
 					elseif item.Rarity == "Mythic" and table.find(EvoMats.Pools.Mythic, l.Id) then
 						mythic += 1
-					elseif l.Id == "Relic" .. id then
+					elseif l.Id == "Relic" .. id or (id == "S02" and stage == 2 and l.Id == "EmperorHeart") then -- the raid stage
 						relic += 1
 					end
 				end
@@ -111,10 +111,10 @@ test("who can evolve: Legendary, Mythic and Secret only; the second stage only f
 	)
 end)
 
-test("Evolve: needs the top level and every line; one short line spends nothing", function()
+test("Evolve: any level, needs every line; one short line spends nothing", function()
 	local cost = Evolution.Cost("L02", 1)
 	local p = profileWith("L02", 1, itemsFor("L02", 1))
-	expectEq(select(2, Evolution.Evolve(p, "L02")), "LevelTooLow", "not at the top level")
+	expect(Evolution.Evolve(p, "L02") and p.Dice.L02.Evo == 1 and p.Dice.L02.Level == 1, "a level 1 die evolves")
 	for i = 1, #cost do
 		p = profileWith("L02", nil, itemsFor("L02", 1, i))
 		expectEq(select(2, Evolution.Evolve(p, "L02")), "NoMaterials", "line " .. i .. " one short")

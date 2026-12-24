@@ -1,75 +1,112 @@
 --!strict
--- Paper Tag: parchment strips, dark ink and vermilion seal rings.
-local B = require(script.Parent.Parent.W1CommonsBuild)
-local M = require(script.Parent.Parent.CommonsMotifBuild)
-local em = B.em
-local HOT, MID, COOL = "#E0C88C", "#AB382D", "#1A4A38"
-local PAPER = { "#FFF0CB", HOT, "#A38757" }
-local INK = { "#FFA890", MID, "#6F2925" }
+-- C13 Paper Tag: three paper tags circling the die, paper dart, stuck tags and a vermilion floor seal
+-- (props: tools/dice_props/C13.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/C13_PaperTag/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local function paper(id: string, size: number, n: number)
-	return M.pop(id, "SealTag", PAPER, size, "SealTag", PAPER, n)
+local function tags(side: number)
+	return keys({
+		{ 0, { x = side * 4, y = 2.4, z = -1.6, yaw = side * 2, s = 0.8 } },
+		{ 0.45, { x = side * 1, yaw = 0, s = 1 }, "in" },
+		{ 0.6, { x = side * 1.2 } },
+		{ 1, { x = side * 1.8, y = 3.2 } },
+	})
+end
+-- A tag that flutters down and stays on the target.
+local function stuck(s: number)
+	return keys({
+		{ 0, { y = 6, yaw = 2.6, lean = 0.2, s = s } },
+		{ 0.2, { y = 1.6, yaw = 0, lean = 0.6 }, "in" },
+		{ 0.28, { y = 1.9 } },
+		{ 1, { y = 1.7, yaw = 0.2 } },
+	}, 0.05, 0.75)
 end
 
-local function seal(id: string, size: number, duration: number)
-	local beat = {
-		name = id,
-		dur_ms = duration,
-		layers = {
-			em(id .. "_paper", "CORE", "SealTag", "low", 0, duration, size * 0.5, PAPER, "snap", "linearOut", {
-				count = 1,
-				lifetime = duration / 1000,
-				locked_to_part = true,
-				neon = false,
-				alpha_keys = { { 0, 0 }, { 0.8, 0.1 }, { 1, 1 } },
-			}),
-			em(id .. "_stamp", "RING", "GlyphRing", "full", 0, duration, size, INK, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = duration / 1000,
-				size_start = size * 0.5,
-				neon = true,
-			}),
-		},
-	}
-	local stamp = beat.layers[2]
-	stamp.anchor = "ground"
-	stamp.emit_dir, stamp.orient, stamp.speed = "Top", "VelocityPerpendicular", 0.01
-	stamp.rot_speed = { -48, -48 }
-	if id == "rain_tag" then
-		-- A separate falling slip lands on each marked enemy before its seal.
-		table.insert(beat.layers, em("rain_slip", "CORE", "SealTag", "low", 0, 280, 1.45, PAPER, "snap", "linearOut", {
-			count = 1, lifetime = 0.28, att_offset = { 0, 3.4, 0 }, emit_dir = "Bottom", speed = 12,
-			rot = { -18, 18 }, rot_speed = { -70, 70 }, neon = false,
-			alpha_keys = { { 0, 0.2 }, { 0.85, 0 }, { 1, 1 } },
-		}))
-		for i = 1, 2 do
-			local layer = beat.layers[i]
-			layer.start_ms, layer.dur_ms, layer.lifetime = 230, duration - 230, (duration - 230) / 1000
-		end
-	end
-	return beat
-end
-
-return {
-	schema = 2,
+return PropBuild.die({
 	id = "C13",
 	name = "Paper Tag",
-	palette = { hot = HOT, mid = MID, cool = COOL },
-	moveBeats = { tag = { 1 }, scribe = { 2 }, scatter = { 3 }, seal = { 4 }, rain = { 5, 6 } },
+	palette = { cool = "#1A4A38", hot = "#E0C88C", mid = "#AB382D" },
+	moveBeats = { rain = { 5, 6 }, scatter = { 3 }, scribe = { 2 }, seal = { 4 }, tag = { 1 } },
+	fx = { chip = "L04_Chip4", star = "Star4" },
+	ability = { "tag", "scribe", "scatter", "seal", "rain_cast", "rain_tag" },
 	beats = {
-		idle = M.idle("SealTag", PAPER, 1.3, nil, true),
-		fire = M.fire("SealTag", PAPER, 1.1),
-		flight = M.flight("SealTag", "ThinStreak", PAPER, INK, 1.45, 1.8, 0.22),
-		hit = { normal = paper("normal", 1.4, 2), heavy = paper("heavy", 1.8, 3), boss = paper("boss", 2.1, 4) },
-		ability = {
-			seal("tag", 1.8, 1000),
-			M.signal("scribe", "TickRing", INK, 2.6, "SealTag", PAPER, 3),
-			paper("scatter", 2.1, 3),
-			seal("seal", 3.4, 1400),
-			M.signal("rain_cast", "GlyphRing", INK, 4, "SealTag", PAPER, 5),
-			seal("rain_tag", 2.5, 1000),
+		idle = { { "tags", "TagRing", hover({ y = 0.7, s = 1.02 }, { laps = 1, bob = 0.25, beats = 2 }) }, seconds = 6 },
+		summon = {
+			{
+				"seal",
+				"TagSeal",
+				keys({
+					{ 0, { y = FLOOR, s = 0.2, yaw = -2 } },
+					{ 0.4, { s = 0.85, yaw = 0 }, "back" },
+					{ 1, { yaw = 0.5 } },
+				}, 0.06, 0.75),
+			},
+			seconds = 0.9,
 		},
-		merge = B.merge("c13", INK, HOT, "SealTag", "GlyphRing"),
-		summon = B.summon("c13", PAPER, "SealTag", "SealTag"),
+		merge = (function()
+			local l, r = P.pair("TagOne", "TagOne", tags)
+			return { l, r, seconds = 0.9 }
+		end)(),
+		flight = { { "dart", "TagDart", P.shot(0.8, 2) }, seconds = 0.4, kind = "aim" },
+		hit = { { "tag", "TagOne", P.slam(0.4, 0.62, 2.5, { lean = 0.6 }) }, seconds = 0.4 },
+		tag = { { "tag", "TagOne", stuck(1), GROUND }, seconds = 1, at = 0.2 },
+		scribe = {
+			{
+				"tag",
+				"TagOne",
+				keys({
+					{ 0, { y = 3, s = 0.4, yaw = 0 } },
+					{ 0.5, { y = 4.2, s = 1.2, yaw = math.pi * 2 }, "back" },
+					{ 1, { y = 4.6 } },
+				}, 0.08, 0.7),
+			},
+			seconds = 0.55,
+			fx = "rise",
+		},
+		scatter = {
+			{
+				"dart",
+				"TagDart",
+				keys({
+					{ 0, { y = 5, z = 3.5, lean = -0.9, s = 0.9 } },
+					{ 0.45, { y = 0.5, z = 0, s = 1.15 }, "in" },
+					{ 1, { y = -0.3, z = -1.4 } },
+				}, 0.08, 0.55),
+			},
+			seconds = 0.4,
+			at = 0.4,
+		},
+		seal = {
+			{
+				"seal",
+				"TagSeal",
+				keys({
+					{ 0, { y = 0.04, s = 0.2, yaw = -2 } },
+					{ 0.25, { s = 0.8, yaw = 0 }, "back" },
+					{ 1, { yaw = 0.7 }, "line" },
+				}, 0.05, 0.8),
+				GROUND,
+			},
+			seconds = 1.4,
+			at = 0.2,
+		},
+		-- Ultimate: tags rain on everyone and each one stamps its seal.
+		rain_cast = {
+			{
+				"tags",
+				"TagRing",
+				keys({ { 0, { y = 0.6, s = 0.7, yaw = 0 } }, { 1, { y = 5, s = 1.3, yaw = 7 }, "back" } }, 0.08, 0.7),
+			},
+			seconds = 0.55,
+			fx = "rise",
+		},
+		rain_tag = {
+			{ "tag", "TagOne", stuck(1.25), GROUND },
+			{ "seal", "TagSeal", P.spread(0.04, 0.2, 0.55, { at = 0.18, turn = 0.6 }), GROUND },
+			seconds = 1,
+			at = 0.2,
+		},
 	},
-}
+})

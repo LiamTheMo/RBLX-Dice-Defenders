@@ -22,6 +22,7 @@ test("run start: 4 dots and the first boss", function()
 	local items = WaveTrackLogic.window(1)
 	expectEq(shape(items), "d1 d2 d3 d4 B5", "wave 1")
 	expectEq(items[1].Current, true, "wave 1 current")
+	expect(items[4].Brute and not items[3].Brute and not items[5].Brute, "wave 4 is the elite wave")
 	expectEq(shape(WaveTrackLogic.window(4)), "d1 d2 d3 d4 B5", "wave 4")
 end)
 

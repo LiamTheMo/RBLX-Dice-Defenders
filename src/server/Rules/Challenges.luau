@@ -2,7 +2,7 @@
 -- of the clock, so every player and every server sees the same one and the client never names a modifier, a map or a drop: it only sends
 -- (kind, index) and the server derives the rest. Keys: "M<half hour>" (time // 1800), "D<day>_<1..3>" (day = time // 86400, UTC),
 -- "K<week>" (Monday-start UTC week, Rules/Raids.Week). profile.Challenges = { [key] = true } holds a paid key: one pay per key. The weekly
--- raid keeps its "A<day>_<n>" (attempt used) and "R<week>" (first clear paid) keys in the same table (Rules/Raids.KeyEnd), pruned alike.
+-- raid keeps its "R<week>" (first clear paid) key in the same table (Rules/Raids.KeyEnd), pruned alike.
 local Config = require(script.Parent.Parent.Config.Challenges)
 local EvoMats = require(script.Parent.Parent.Config.EvoMats)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
@@ -71,13 +71,15 @@ local function entry(
 )
 	local tier = Config.Tiers[kind]
 	local worlds = Config.Worlds()
+	local twist = modifier or Config.Order[rand(#Config.Order)] -- drawn before the map: the order is part of the clock's pick
+	local world = worlds[rand(#worlds)]
 	return {
 		Key = key,
 		Kind = kind,
 		Index = index,
-		Modifier = modifier or Config.Order[rand(#Config.Order)],
-		World = worlds[rand(#worlds)],
-		HpMul = Config.HpMul(kind),
+		Modifier = twist,
+		World = world,
+		HpMul = Config.HpMul(kind, world),
 		RewardMul = tier.RewardMul,
 		Drops = dropsOf(tier, rand),
 		Gems = tier.Gems,
@@ -129,7 +131,7 @@ function Challenges.Resolve(key: any)
 	if type(key) ~= "string" or #key > 20 then
 		return nil
 	end
-	local raidEnd = Raids.KeyEnd(key) -- "A<day>_<n>" / "R<week>": the raid's attempt and weekly keys share this table and its prune rule
+	local raidEnd = Raids.KeyEnd(key) -- "R<week>": the raid's weekly key shares this table and its prune rule
 	if raidEnd then
 		return { Key = key, Kind = "Raid", EndsAt = raidEnd }
 	end
@@ -185,9 +187,37 @@ function Challenges.Clean(stored: any, now: number?): { [string]: boolean }
 	return map
 end
 
--- Does the player need to finish World 1 first? (clearing all six stages also opens World 2; wave 30 at these multipliers is end-game)
-function Challenges.Locked(profile: any): boolean
-	return not Stages.InfiniteOpen(profile.StagesCleared, 1)
+-- Does the player still need to clear the Story of the challenge's map? (all six stages; its HP builds on the last one)
+function Challenges.Locked(profile: any, world: number): boolean
+	return not Stages.InfiniteOpen(profile.StagesCleared, world)
+end
+
+-- The entry this player may start now, or (nil, "BadArgs" | "StageLocked" | "AlreadyDone"). Admins skip the Story lock.
+function Challenges.Pick(profile: any, kind: any, index: any, now: number, admin: boolean?): (any, string?)
+	local entry = Challenges.Find(kind, index, now)
+	if entry == nil then
+		return nil, "BadArgs"
+	elseif Challenges.Locked(profile, entry.World) and not admin then
+		return nil, "StageLocked" -- clear every Story stage of its map first
+	elseif profile.Challenges[entry.Key] == true then
+		return nil, "AlreadyDone"
+	end
+	return entry, nil
+end
+
+-- Both are Ready: may the leader's pick start? entry, code = Pick(leader) now; key = the key picked earlier (the window may have
+-- rolled over since). The partner needs the Story lock open; one who already finished it may help (Claim pays each key once).
+function Challenges.CoopReady(entry: any, code: string?, key: string, partner: any, admin: boolean?): (boolean, string?)
+	if code == "AlreadyDone" or code == "StageLocked" or (entry and entry.Key ~= key) then
+		return false, "ChallengeOver" -- it was open when picked: StageLocked means the new window's map is not
+	elseif entry == nil then
+		return false, code
+	elseif partner == nil then
+		return false, "NotLoaded"
+	elseif Challenges.Locked(partner, entry.World) and not admin then
+		return false, "PartnerLocked"
+	end
+	return true, nil
 end
 
 -- Rolls an entry's drops once: { [item id] = copies } of the ones that hit. `rng` is a Random (tests pass a seeded one).
@@ -253,12 +283,13 @@ function Challenges.View(profile: any, now: number, admin: boolean?)
 			Name = mod.Name,
 			Desc = mod.Desc,
 			World = e.World,
-			HpMul = e.HpMul,
+			HpMul = Config.Tiers[e.Kind].HpMul, -- shown as "x6 STORY HP": over the map's Story stage 6
 			RewardMul = e.RewardMul,
 			Gems = e.Gems,
 			TraitCrystals = e.TraitCrystals,
 			Drops = drops,
 			Done = done[e.Key] == true,
+			Locked = Challenges.Locked(profile, e.World) and admin ~= true, -- admins start any challenge (Pick skips the lock for them too)
 			StartsAt = e.StartsAt,
 			EndsAt = e.EndsAt,
 		}
@@ -268,7 +299,6 @@ function Challenges.View(profile: any, now: number, admin: boolean?)
 		table.insert(days, row(daily(now // DAY, index)))
 	end
 	return {
-		Locked = Challenges.Locked(profile) and admin ~= true, -- admins start any challenge (MatchService skips the lock for them too)
 		Half = row(half(now // HALF)),
 		Daily = days,
 		Weekly = row(weekly(Raids.Week(now))),

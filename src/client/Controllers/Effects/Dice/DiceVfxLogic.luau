@@ -92,6 +92,12 @@ DiceVfxLogic.ROLE_CAP_DICE = table.freeze({
 	L08 = true,
 	L03 = true,
 	L04 = true,
+	L09 = true,
+	L10 = true,
+	L11 = true,
+	M07 = true,
+	M08 = true,
+	S05 = true,
 })
 -- Persistent idle live caps per die (O-031); steady decal layers count 1 each (estimate(..., persistent)).
 DiceVfxLogic.IDLE_LIVE_CAPS = table.freeze({ C = 6, R = 8, E = 12, L = 20, M = 28, S = 36 })

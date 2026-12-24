@@ -1,323 +1,128 @@
 --!strict
--- E02 Effigy (Epic, World 1), schema 2, dice overhaul v3 (brief: Assets/Models/Dice/_overhaul_v3/W1/E02_Effigy/BRIEF.md).
--- Gold pressure builds along the split stone rim. A praying-hands sigil marks tribute.
--- Kit effects copied structurally (docs/VFX_KIT_ATLAS.md): KingAnt_Crack01 + KA_CrackNet (fissure decal: kneel_crack, prostrate_crack),
--- MageOrc_TargetCircle (rune plate ring: kneel_ring, prostrate_ring), MageOrc_Gravity (inward pull: tribute_flow).
--- REAL moveset (src/shared/Movesets/Epic.luau, docs/DICE_MOVESETS_W1_NEW.md 5.2): kneel (Cd smash + freeze), threshold (Lane gate),
--- tribute (kill a frozen enemy), prostrate (Cd, two front enemies), reckoning (capstone, every 5th kill roots all).
--- Beat table (ability index = order below): [1] kneel 600 ms (at the target), [2] threshold 400 ms (at the crosser),
--- [3] tribute 800 ms (at the frozen victim: gold sparkles rise), [4] tribute_flow 600 ms (on the die: they flow into the hands),
--- [5] prostrate 700 ms (at each smashed enemy), [6] reckoning 700 ms (on the die, rune sweep down the lane floor),
--- [7] reckoning_mark 400 ms (at each rooted enemy: silence glyph).
-local B = require(script.Parent.Parent.W1CommonsBuild)
-local H = require(script.Parent.Parent.W1EpicsBuild)
-local G = require(script.Parent.Parent.W1EpicRareFx)
-local em = B.em
+-- E02 Effigy: sun halo and praying stone hands, broken slabs, gold-edged shard, stone palm, mandala, tribute coins and pillars of judgement
+-- (props: tools/dice_props/E02.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/E02_Effigy/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local E02 = {}
-
-local STONE, SHADE, DEEP, GOLD, PALE, GLINT = "#837F97", "#564E63", "#332B3B", "#B89349", "#F2E3A1", "#FBF1C8"
-local HOT = { GLINT, PALE, GOLD }
-local RAMP = { PALE, GOLD, SHADE }
-local DUST = { STONE, SHADE, DEEP }
-local FISS = { -1.70, 2.06, 0 } -- top of the glowing seam
-E02.muzzleOffset = FISS
-
--- Impact: gold star flash, stone chips and a short gold crack on the floor. k grows with the enemy.
-local function hit(sfx: string, k: number, chips: number)
-	return H.hit("e02", sfx, k, chips, {
-		flash = "Star8",
-		chip = "Chip",
-		hot = HOT,
-		ramp = DUST,
-		third = function(s, kk)
-			return B.decal("hit_crack" .. s, "Crack", "low", 400, 2.2 * kk, 2.2 * kk, PALE)
-		end,
+local function clasp(side: number)
+	return keys({
+		{ 0, { x = side * 1.6, y = 2.6, roll = -side * 0.35, s = 0.75 } },
+		{ 0.45, { x = 0, y = 2.5, roll = 0, s = 0.95 }, "in" },
+		{ 0.6, { x = side * 0.15 } },
+		{ 1, { x = 0, y = 2.9, s = 1 } },
 	})
 end
+local function pillar(x: number, z: number, at: number)
+	return P.rise(-8, FLOOR, 0.9, { at = at, x = x, z = z, roll = -x * 0.03 })
+end
+local function toss(x: number, z: number, at: number)
+	return keys(
+		{
+			{ at, { x = x * 0.3, y = 0, z = z * 0.3, s = 0.5 } },
+			{ at + 0.35, { x = x, y = 2.4, z = z, yaw = 4, s = 0.75 } },
+			{ 1, { y = 0.6, yaw = 9 }, "in" },
+		},
+		0.1,
+		0.8
+	)
+end
 
-E02.schema = 2
-E02.id = "E02"
-E02.name = "Effigy"
-E02.palette = { hot = GLINT, mid = GOLD, cool = DEEP }
-E02.moveBeats = { kneel = { 1 }, threshold = { 2 }, tribute = { 3, 4 }, prostrate = { 5 }, reckoning = { 6, 7 } }
-E02.beats = {
-	-- Grand idle (O-031, Epic cap 12 live, 12 here): a stone glyph halo turns over the die (kit TargetCircle plate), a praying-hands pulse
-	-- rises off the top, dust falls from the glowing fissure, gold sparkles climb and the fissure light breathes.
-	idle = {
-		dur_ms = 2000,
-		loop = true,
-		layers = {
-			G.plate("idle_halo", "GlyphRing", "low", 0, 2000, 3.4, { PALE, GOLD, SHADE }, 30, {
-				rate = 1,
-				count = 0,
-				att_offset = { 0, 2.10, 0 },
-				alpha_keys = { { 0, 1 }, { 0.25, 0.48 }, { 0.75, 0.48 }, { 1, 1 } },
-				hold = true,
-			}),
-			em("idle_hands", "SPARKS", "PrayHands", "full", 0, 2000, 1.3, { PALE, GOLD, GOLD }, "easeOut", "linearOut", {
-				rate = 1,
-				lifetime = 2,
-				speed = 0.6,
-				spread = 10,
-				emit_dir = "Top",
-				att_offset = FISS,
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.45 }, { 1, 1 } },
-				neon = true,
-				hold = true,
-			}),
-			em("idle_dust", "SMOKE-DUST", "Dust", "low", 0, 2000, 0.5, DUST, "linearOut", "linearOut", {
-				rate = 2,
-				lifetime = 2,
-				speed = 0.2,
-				spread = 40,
-				emit_dir = "Bottom",
-				accel = { 0, -0.4, 0 },
-				att_offset = FISS,
-				neon = false,
-				hold = true,
-			}),
-			em("idle_sparks", "SPARKS", "Sparkle4", "full", 0, 2000, 0.4, HOT, "linearOut", "linearOut", {
-				rate = 1,
-				lifetime = 2,
-				speed = 0.9,
-				spread = 60,
-				emit_dir = "Top",
-				att_offset = { 0, 1.2, 0 },
-				neon = true,
-				hold = true,
-			}),
-			em("idle_fissure", "SPARKS", "SoftGlow", "full", 0, 2000, 1.8, { PALE, GOLD, GOLD }, "easeOut", "snap", {
-				rate = 0.5,
-				lifetime = 2,
-				size_start = 1.0,
-				att_offset = FISS,
-				alpha_keys = { { 0, 1 }, { 0.5, 0.55 }, { 1, 1 } },
-				neon = true,
-				hold = true,
-			}),
-			em("idle_seal", "RING", "KneelChevron", "full", 0, 2000, 3.0, { GOLD, SHADE, DEEP }, "linearOut", "linearOut", {
-				rate = 0.5,
-				lifetime = 2,
-				size_start = 2.6,
-				att_offset = { 0, -1.9, 0 },
-				orient = "VelocityPerpendicular",
-				emit_dir = "Top",
-				alpha_keys = { { 0, 1 }, { 0.3, 0.6 }, { 0.8, 0.6 }, { 1, 1 } },
-				neon = true,
-				hold = true,
-			}),
+return PropBuild.die({
+	id = "E02",
+	name = "Effigy",
+	palette = { cool = "#332B3B", hot = "#FBF1C8", mid = "#B89349" },
+	muzzleOffset = { -1.7, 2.06, 0 },
+	moveBeats = { kneel = { 1 }, prostrate = { 5 }, reckoning = { 6, 7 }, threshold = { 2 }, tribute = { 3, 4 } },
+	fx = { chip = "Chip", star = "Star8" },
+	ability = { "kneel", "threshold", "tribute", "tribute_flow", "prostrate", "reckoning", "reckoning_mark" },
+	beats = {
+		idle = {
+			{ "halo", "EffHalo", hover({ y = 1.6, z = 2.3, s = 0.88 }, { spin = 1 }) },
+			{ "left", "EffPray", hover({ x = 3.7, y = 0.5, s = 0.42 }, { bob = 0.25, beats = 2 }) },
+			{ "right", "EffPray", hover({ x = -3.7, y = 0.5, s = 0.42 }, { bob = 0.25, beats = 2, phase = 0.5 }) },
+			seconds = 8,
+		},
+		summon = {
+			{ "slabs", "EffSlabs", P.rise(-4, FLOOR, 1, { turn = 0.4 }) },
+			{ "halo", "EffHalo", P.pop(1.8, 1, { at = 0.3, z = 2.3 }) },
+			seconds = 1,
+		},
+		-- The hands clap over the die in front of the sun halo.
+		merge = (function()
+			local l, r = P.pair("EffHandR", "EffHandL", clasp)
+			return { l, r, { "halo", "EffHalo", P.pop(2.6, 1.05, { at = 0.35, z = 2 }) }, seconds = 0.9 }
+		end)(),
+		flight = { { "shard", "EffShard", P.shot(0.8, 3) }, seconds = 0.5, kind = "aim" },
+		hit = { { "slabs", "EffSlabs", P.spread(-0.8, 0.1, 0.36, { turn = 0.6 }) }, seconds = 0.4 },
+		kneel = {
+			{ "palm", "EffPalm", P.slam(2.6, 0.95, 5), GROUND },
+			{ "cracks", "EffSlabs", P.spread(0.05, 0.2, 0.6, { at = 0.33 }), GROUND },
+			seconds = 0.6,
+			at = 0.35,
+		},
+		threshold = {
+			{ "mandala", "EffMandala", P.spread(0.05, 0.15, 0.62, { turn = 0.8 }), GROUND },
+			seconds = 0.4,
+			fx = "rise",
+		},
+		tribute = {
+			{ "a", "EffCoin", toss(1.6, -0.6, 0) },
+			{ "b", "EffCoin", toss(-1.4, -0.9, 0.08) },
+			{ "c", "EffCoin", toss(0.2, 1.2, 0.16) },
+			seconds = 0.8,
+			fx = "rise",
+		},
+		tribute_flow = {
+			{
+				"coin",
+				"EffCoin",
+				keys(
+					{
+						{ 0, { y = 5.5, s = 1.1 } },
+						{ 0.55, { y = 2.4, yaw = 6, s = 0.9 }, "in" },
+						{ 1, { y = 1.2, yaw = 8, s = 0.3 } },
+					},
+					0.1,
+					0.8
+				),
+			},
+			{ "halo", "EffHalo", P.pop(1.8, 0.8, { at = 0.45, z = 2.2 }) },
+			seconds = 0.64,
+			at = 0.5,
+		},
+		prostrate = {
+			{ "palm", "EffPalm", P.slam(2.4, 0.85, 6), GROUND },
+			{ "mandala", "EffMandala", P.spread(0.05, 0.2, 0.55, { at = 0.3 }), GROUND },
+			seconds = 0.7,
+			at = 0.35,
+		},
+		-- Ultimate: pillars of judgement and a mandala rise round the die, then a mark burns over every victim.
+		reckoning = {
+			{ "left", "EffPillar", pillar(4.4, 0.6, 0) },
+			{ "right", "EffPillar", pillar(-4.4, 0.6, 0.08) },
+			{ "back", "EffPillar", pillar(0, 4, 0.16) },
+			{ "mandala", "EffMandala", P.spread(FLOOR, 0.3, 1.35, { turn = 1 }) },
+			seconds = 0.7,
+			fx = "rise",
+		},
+		reckoning_mark = {
+			{
+				"mark",
+				"EffMark",
+				keys(
+					{
+						{ 0, { y = 3.4, roll = 1.6, s = 1.5 } },
+						{ 0.5, { y = 1.2, roll = 0, s = 0.9 }, "in" },
+						{ 1, { s = 1 } },
+					},
+					0.1,
+					0.7
+				),
+			},
+			seconds = 0.4,
+			at = 0.4,
 		},
 	},
-	-- The fissure lights first, then sheds glowing grit.
-	fire = {
-		dur_ms = 250,
-		layers = {
-			em("fire_flare", "FLASH", "SoftGlow", "low", 0, 140, 1.8, HOT, "easeOut", "decay", {
-				count = 1,
-				lifetime = 0.12,
-				size_start = 0.8,
-				att_offset = FISS,
-				neon = true,
-			}),
-			G.flash("fire_seam", "Star8", "full", 25, 2.1, HOT, { lifetime = 0.14, att_offset = FISS }),
-			em("fire_dust", "SMOKE-DUST", "Dust", "low", 35, 215, 0.8, DUST, "outExpo", "linearOut", {
-				count = 3,
-				lifetime = 0.21,
-				speed = 3.5,
-				spread = 60,
-				att_offset = FISS,
-				neon = false,
-			}),
-		},
-	},
-	-- Slow heavy stone bolt: pale gold core, rock chips and a dust wake; every layer rides the bolt, aimed Front.
-	flight = {
-		dur_ms = 500,
-		layers = {
-			em("fl_core", "CORE", "HardGlow", "low", 0, 500, 1.9, { GLINT, PALE, GOLD }, "snap", "linearOut", {
-				count = 1,
-				size_start = 1.9,
-				z_offset = 0.5,
-				rate = 20,
-				lifetime = 0.25,
-				speed = 0.8,
-				emit_dir = "Front",
-				orient = "VelocityParallel",
-				locked_to_part = true,
-				aim = true,
-				alpha_keys = { { 0, 0.2 }, { 0.8, 0.2 }, { 1, 1 } },
-				neon = true,
-			}),
-			B.flightRibbon("e02", { GOLD, SHADE }, 0.46),
-			em("fl_rocks", "SPARKS", "Chip", "full", 0, 500, 0.5, DUST, "snap", "linearOut", {
-				count = 1,
-				rate = 14,
-				lifetime = 0.35,
-				speed = 2,
-				spread = 25,
-				emit_dir = "Back",
-				att_offset = { 0, 0, 0.6 },
-				locked_to_part = true,
-				rot = { 0, 360 },
-				neon = false,
-			}),
-			em("fl_dust", "SPARKS", "Dust", "full", 0, 500, 1.4, DUST, "outExpo", "linearOut", {
-				count = 1,
-				rate = 10,
-				lifetime = 0.4,
-				speed = 0.3,
-				locked_to_part = false,
-				att_offset = { 0, 0, 0.8 },
-				alpha_keys = { { 0, 0.5 }, { 0.6, 0.7 }, { 1, 1 } },
-				neon = false,
-			}),
-		},
-	},
-	hit = {
-		normal = hit("", 1, 6),
-		heavy = hit("_heavy", 1.25, 8),
-		boss = hit("_boss", 1.7, 10),
-	},
-	ability = {
-		{ -- [1] kneel (DECAL + RING + CORE, 0.6 s; kit Crack-01 + TargetCircle): a gold cracked net under the enemy, a stone glyph plate stamps in, a chevron drives down with a spray of chips
-			name = "kneel",
-			dur_ms = 600,
-			layers = {
-				B.decal("kneel_crack", "KA_CrackNet", "low", 600, 4.5, 4.5, GOLD),
-				G.plate("kneel_plate", "GlyphRing", "full", 0, 600, 5, { PALE, GOLD, SHADE }, 40),
-				em("kneel_chev", "CORE", "KneelChevron", "low", 0, 600, 2.5, HOT, "easeOut", "linearOut", {
-					count = 1,
-					lifetime = 0.6,
-					size_start = 0.8,
-					speed = 6,
-					emit_dir = "Bottom",
-					att_offset = { 0, 3.2, 0 },
-					alpha_keys = { { 0, 0.5 }, { 0.5, 0.3 }, { 1, 1 } },
-					neon = true,
-				}),
-				G.burst("kneel_chips", "Chip", "full", 240, 0.35, 6, 12, 0.4, DUST, { role = "CORE", neon = false, spread = 80, emit_dir = "Top" }),
-			},
-		},
-		{ -- [2] threshold (DECAL + FLASH + SPARKS, 0.4 s; kit Block pops): a thin gold gate line flashes across the lane, a glyph pops on it and gold streaks jump up
-			name = "threshold",
-			dur_ms = 400,
-			layers = {
-				B.decal("thr_line", "CK_Line", "low", 400, 14, 1.4, GOLD),
-				G.flash("thr_flash", "SoftGlow", "low", 0, 2.6, HOT),
-				G.flash("thr_glyph", "CK_Lock", "low", 80, 3.4, { PALE, GOLD, GOLD }, { lifetime = 0.3 }),
-				em("thr_jump", "SPARKS", "ThinStreak", "full", 45, 355, 1.6, HOT, "linearOut", "linearOut", {
-					count = 6,
-					lifetime = 0.35,
-					speed = 10,
-					spread = 12,
-					emit_dir = "Top",
-					orient = "VelocityParallel",
-					squash = -0.6,
-					neon = true,
-				}),
-			},
-		},
-		{ -- [3] tribute 3a (SPARKS + CORE + GLOW, 0.8 s; kit HealAoe plus stream): the frozen victim's light rises as gold sparkles and one small praying-hands silhouette
-			name = "tribute",
-			dur_ms = 800,
-			layers = {
-				em("tri_rise", "SPARKS", "Sparkle4", "low", 0, 800, 0.5, HOT, "linearOut", "linearOut", {
-					count = 10,
-					lifetime = 0.8,
-					speed_range = { 3, 5 },
-					spread = 30,
-					emit_dir = "Top",
-					neon = true,
-				}),
-				em("tri_hands", "CORE", "PrayHands", "low", 100, 700, 1.4, { GLINT, PALE, GOLD }, "easeOut", "linearOut", {
-					count = 1,
-					lifetime = 0.7,
-					size_start = 0.8,
-					speed = 2.5,
-					emit_dir = "Top",
-					alpha_keys = { { 0, 0.4 }, { 0.5, 0.3 }, { 1, 1 } },
-					neon = true,
-				}),
-				G.glow("tri_glow", "SoftGlow", "full", 0, 600, 3, { PALE, GOLD, GOLD }, { att_offset = { 0, 1.2, 0 } }),
-			},
-		},
-		{ -- [4] tribute 3b (SPARKS + GLOW + FLASH, 0.6 s; kit Gravity inward pull): the sparkles are drawn into the die top, which flares a praying-hands stamp
-			name = "tribute_flow",
-			dur_ms = 640,
-			layers = {
-				em("trf_motes", "SPARKS", "Sparkle4", "low", 0, 450, 0.45, HOT, "linearOut", "linearOut", {
-					count = 8,
-					lifetime = 0.4,
-					speed_range = { 3, 4 },
-					shape = "Sphere",
-					shape_style = "Surface",
-					shape_in_out = "Inward",
-					att_offset = FISS,
-					neon = true,
-				}),
-				G.glow("trf_pulse", "SoftGlow", "low", 400, 200, 2.0, HOT, { att_offset = FISS }),
-				G.flash("trf_stamp", "PrayHands", "full", 400, 2.2, HOT, { lifetime = 0.22, att_offset = FISS }),
-			},
-		},
-		{ -- [5] prostrate (RING + DECAL + SPARKS, 0.7 s; kit Shield-Break pop + Crack-01): a spiked ring slams out, a web of cracks, heavy stone debris thrown up (played at each smashed enemy)
-			name = "prostrate",
-			dur_ms = 700,
-			layers = {
-				G.ring("pro_spike", "MO_SpikeRing", "low", 0, 450, 6, { PALE, GOLD, SHADE }, { alpha_keys = { { 0, 0.5 }, { 0.5, 0.5 }, { 1, 1 } } }),
-				G.ring("pro_wave", "Shockwave", "full", 175, 400, 8, { GLINT, GOLD, SHADE }),
-				B.decal("pro_crack", "W2CrackVein", "low", 700, 3.8, 3.8, GOLD),
-				G.burst("pro_debris", "Chip", "full", 0, 0.5, 12, 16, 0.6, DUST, { neon = false, spread = 60, emit_dir = "Top", accel = { 0, -20, 0 } }),
-			},
-		},
-		{ -- [6] reckoning 7a (Tap spectacle, TRAIL + RING + FLASH, 0.7 s; kit TargetCircle + Gravity): a glyph plate the width of the lane turns under the die, a gold rune sweep rolls down the lane floor, gold sparks stream with it, the hands flare
-			name = "reckoning",
-			dur_ms = 700,
-			layers = {
-				em("rk_sweep", "TRAIL", "StreakClean", "low", 0, 600, 2.4, RAMP, "linearOut", "linearOut", {
-					rate = 24,
-					lifetime = 0.4,
-					speed = 30,
-					spread = 3,
-					squash = -0.8,
-					emit_dir = "Front",
-					orient = "VelocityParallel",
-					att_offset = { 0, -1.9, 0 },
-					alpha_keys = { { 0, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
-					neon = true,
-				}),
-				em("rk_sparks", "TRAIL", "Sparkle4", "full", 100, 500, 0.5, HOT, "linearOut", "linearOut", {
-					rate = 18,
-					lifetime = 0.4,
-					speed = 18,
-					spread = 12,
-					emit_dir = "Front",
-					att_offset = { 0, -1.2, 0 },
-					neon = true,
-				}),
-				G.plate("rk_plate", "GlyphRing", "low", 0, 700, 7.5, { GLINT, GOLD, GOLD }, 70, { anchor = "ground" }),
-				G.ring("rk_ring", "RingThick", "full", 0, 500, 9, RAMP, { anchor = "ground" }),
-				G.flash("rk_flare", "PrayHands", "low", 80, 3.4, HOT, { att_offset = FISS }),
-			},
-		},
-		{ -- [7] reckoning 7b (CORE + RING + SPARKS, 0.4 s; kit Block / Blocked): a gold padlock stamps over each rooted enemy inside a small glyph ring, chips drift off
-			name = "reckoning_mark",
-			dur_ms = 400,
-			layers = {
-				em("rkm_lock", "CORE", "CK_Lock", "low", 0, 400, 1.85, HOT, "easeOut", "decay", {
-					count = 1,
-					lifetime = 0.4,
-					size_start = 0.7,
-					att_offset = { 0, 2.6, 0 },
-					neon = true,
-				}),
-				G.ring("rkm_ring", "GlyphRing", "low", 0, 400, 3.4, RAMP, { alpha_keys = { { 0, 0.5 }, { 0.5, 0.5 }, { 1, 1 } } }),
-				G.burst("rkm_chips", "Chip", "full", 0, 0.35, 4, 5, 0.3, DUST, { neon = false, spread = 100, emit_dir = "Top" }),
-			},
-		},
-	},
-	merge = G.merge("e02", "E", { ramp = RAMP, glint = GLINT, ring = "RingThick", plate = "GlyphRing", mote = "PrayHands" }),
-	summon = G.summon("e02", "E", { ramp = RAMP, ring = "GlyphRing", mote = "Chip" }),
-}
-
-return E02
+})

@@ -15,7 +15,6 @@
 -- Cleanup: every transient runs on the shared Fx loop (Fx.Clear releases it); accents / webs / locks / tags are released by
 -- Clear() and when their die or enemy leaves.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Layout = require(ReplicatedStorage.Shared.Layout)
@@ -38,7 +37,6 @@ local WEB_MAX = 2
 local STRAND_MAX = 10
 local LOCK_MAX = 4
 local TAG_MAX = 4
-local GHOST_MAX = 4
 local COLS, CELLS = Layout.COLS, Layout.COLS * Layout.ROWS
 local Ease = FxCore.Easing
 

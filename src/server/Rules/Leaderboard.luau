@@ -4,6 +4,8 @@
 local Leaderboard = {}
 
 Leaderboard.Size = 100
+Leaderboard.Exempt = table.freeze({ ["855002824"] = true }) -- UserIds (store keys) kept off every board: the owner
+Leaderboard.WaveBoards = table.freeze({ "Wave", "Wave2", "Wave3" }) -- [world] = its Wave board; the event world 4 has none
 Leaderboard.Modes = table.freeze({ Solo = 0, Coop = 1, Unknown = 2 })
 local NAMES = table.freeze({ [0] = "Solo", [1] = "Coop" })
 
@@ -25,9 +27,28 @@ function Leaderboard.NextWave(old: number?, wave: number, mode: string?): number
 	return new
 end
 
--- Wave board seasons. Bumping Season starts fresh Wave boards (stores keyed by season); the season before it stays readable and is
--- paid out once per player at the Leaderboard NPC. Season 1 keeps the original store names.
-Leaderboard.Season = 2
+-- Data store entries ({key, value}) without the exempt players, so everyone below them moves up.
+function Leaderboard.Ranked(entries: { any }): { any }
+	local out = {}
+	for _, entry in entries do
+		if not Leaderboard.Exempt[entry.key] then
+			table.insert(out, entry)
+		end
+	end
+	return out
+end
+
+-- Wave board seasons. A season lasts SEASON_SECONDS and the next one starts by itself with fresh Wave boards (stores keyed by season);
+-- the season before it stays readable and is paid out once per player at the Leaderboard NPC, until the next one ends. Season 1 keeps
+-- the original store names. Never move SEASON2_ENDS into the past: the season number, and so the stores, would jump.
+local SEASON2_ENDS = 1800745200 -- epoch seconds: 2027-01-23 23:00 UTC
+local SEASON_SECONDS = 30 * 86400
+
+-- The season running at `now` (epoch seconds) and when it ends.
+function Leaderboard.SeasonAt(now: number): (number, number)
+	local past = math.max(0, (now - SEASON2_ENDS) // SEASON_SECONDS + 1) -- seasons ended since season 2
+	return 2 + past, SEASON2_ENDS + past * SEASON_SECONDS
+end
 
 function Leaderboard.StoreName(board: string, season: number): string
 	if board == "DR" then
@@ -41,12 +62,12 @@ local function tier(to: number, bundle: any)
 	return table.freeze({ To = to, Bundle = table.freeze(bundle) })
 end
 Leaderboard.Tiers = table.freeze({
-	tier(1, { Gems = 20000, Gold = 30000, TraitCrystals = 100, Items = table.freeze({ TabletLegendary = 3 }) }),
-	tier(2, { Gems = 15000, Gold = 22000, TraitCrystals = 50, Items = table.freeze({ TabletLegendary = 2 }) }),
-	tier(3, { Gems = 10000, Gold = 15000, TraitCrystals = 25, Items = table.freeze({ TabletLegendary = 1 }) }),
-	tier(10, { Gems = 5000, Gold = 8000, TraitCrystals = 10, Items = table.freeze({ TabletEpic = 3 }) }),
-	tier(50, { Gems = 2500, Gold = 4000, TraitCrystals = 5, Items = table.freeze({ TabletEpic = 1 }) }),
-	tier(100, { Gems = 1000, Gold = 1500, TraitCrystals = 3, Items = table.freeze({ TabletRare = 2 }) }),
+	tier(1, { Gems = 100000, Gold = 150000, TraitCrystals = 250, Items = table.freeze({ TabletMythic = 3 }) }),
+	tier(2, { Gems = 50000, Gold = 75000, TraitCrystals = 100, Items = table.freeze({ TabletMythic = 2 }) }),
+	tier(3, { Gems = 25000, Gold = 50000, TraitCrystals = 50, Items = table.freeze({ TabletMythic = 1 }) }),
+	tier(10, { Gems = 12500, Gold = 25000, TraitCrystals = 25, Items = table.freeze({ TabletLegendary = 3 }) }),
+	tier(50, { Gems = 6000, Gold = 12000, TraitCrystals = 12, Items = table.freeze({ TabletLegendary = 1 }) }),
+	tier(100, { Gems = 2500, Gold = 5000, TraitCrystals = 6, Items = table.freeze({ TabletEpic = 2 }) }),
 })
 
 -- Rank of a player on a board with these waves (every entry of the top Size, any order) and `mine` as their own wave: 1 + the

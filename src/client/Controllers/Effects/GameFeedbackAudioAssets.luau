@@ -5,7 +5,33 @@ local uiBank = 133408410336348 -- UiFeedbackV5.json
 local flashBank = 86356284008267 -- FlashStepV2.json
 local showBank = 105434122343675 -- Assets/SFX/shows/manifest.json
 
+-- Assets/SFX/rewards/manifest.json. Three impact layers may overlap the
+-- number tick and rarity stamp. Keep one spare for the next frame.
+local function reveal(start: number, finish: number, gain: number)
+	return { id = 140331578259705, start = start, finish = finish, gain = gain, priority = 3, warm = 6 }
+end
+
 return table.freeze({
+	RevealSlam1 = reveal(0.2, 0.5, 0.23),
+	RevealSlam2 = reveal(0.7, 1, 0.23),
+	RevealSlam3 = reveal(1.2, 1.5, 0.23),
+	RevealWhoosh = reveal(1.7, 1.84, 0.14),
+	RevealTick = reveal(2.04, 2.08, 0.093),
+	RevealTotal = reveal(2.28, 2.53, 0.164),
+	RevealCoin = reveal(2.73, 3.18, 0.148),
+	RevealGem = reveal(3.38, 3.83, 0.133),
+	RevealCrystal = reveal(4.03, 4.53, 0.127),
+	RevealXp = reveal(4.73, 5.13, 0.128),
+	RevealItem = reveal(5.33, 5.78, 0.14),
+	RevealPotion = reveal(5.98, 6.43, 0.158),
+	RevealDie = reveal(6.63, 7.13, 0.151),
+	RevealChargeLegendary = reveal(7.33, 7.77, 0.178),
+	RevealChargeMythic = reveal(7.97, 8.51, 0.197),
+	RevealChargeSecret = reveal(8.71, 9.4, 0.237),
+	RevealSlamLegendary = reveal(9.6, 10.8, 0.292),
+	RevealSlamMythic = reveal(11, 12.5, 0.322),
+	RevealSlamSecret = reveal(12.7, 14.5, 0.36),
+	RevealStamp = reveal(14.7, 15.05, 0.211),
 	-- The scores include blackout and riser. Only variable layers play alongside them.
 	MythicTrait = { id = 78459054017643, gain = 0.34, priority = 3 },
 	SecretTrait = { id = 133071016681424, gain = 0.34, priority = 3 },
@@ -21,10 +47,10 @@ return table.freeze({
 	EvolveAbsorb5 = { id = showBank, start = 5.2, finish = 5.45, gain = 0.21, priority = 3 },
 	HologramTeleport = { id = showBank, start = 5.65, finish = 6.15, gain = 0.195, priority = 2 },
 	Defeat = { id = bank, start = 25.475079, finish = 28.425079, gain = 0.34, priority = 3, fallback = 104867204342762 },
-	DiceHit1 = { id = bank, start = 13.195034, finish = 13.430045, gain = 0.05, priority = 1, fallback = 137084730581181 },
-	DiceHit2 = { id = bank, start = 13.650045, finish = 13.885057, gain = 0.05, priority = 1, fallback = 79178142430899 },
-	DiceHit3 = { id = bank, start = 14.105057, finish = 14.340068, gain = 0.05, priority = 1, fallback = 123542209920769 },
-	DiceHit4 = { id = bank, start = 14.560068, finish = 14.795079, gain = 0.05, priority = 1, fallback = 114424909471898 },
+	DiceHit1 = { id = bank, start = 13.195034, finish = 13.430045, gain = 0.075, priority = 1, fallback = 137084730581181 },
+	DiceHit2 = { id = bank, start = 13.650045, finish = 13.885057, gain = 0.075, priority = 1, fallback = 79178142430899 },
+	DiceHit3 = { id = bank, start = 14.105057, finish = 14.340068, gain = 0.075, priority = 1, fallback = 123542209920769 },
+	DiceHit4 = { id = bank, start = 14.560068, finish = 14.795079, gain = 0.075, priority = 1, fallback = 114424909471898 },
 	EnemyLeak = { id = bank, start = 15.015079, finish = 15.695079, gain = 0.27, priority = 3, fallback = 101039008689312 },
 	FlashArrival = { id = flashBank, start = 0.66, finish = 0.92, gain = 0.19, priority = 2 },
 	FlashVanish = { id = flashBank, start = 0.22, finish = 0.44, gain = 0.22, priority = 2 },

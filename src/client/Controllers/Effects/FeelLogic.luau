@@ -36,9 +36,9 @@ export type Gate = {
 	FlashMaxAlpha: number,
 }
 
--- What the two settings allow: screenShake off -> no Shake / Punch; reducedMotion -> no Slowmo / HitStop / Debris pop,
--- shake halved, flashes capped at 0.2 alpha.
-function FeelLogic.Gate(screenShake: boolean, reduced: boolean): Gate
+-- What the settings allow: screenShake off -> no Shake / Punch; reducedMotion -> no Slowmo / HitStop / Debris pop,
+-- shake halved; reducedMotion or reduceFlashes -> flashes capped at 0.2 alpha.
+function FeelLogic.Gate(screenShake: boolean, reduced: boolean, reduceFlashes: boolean?): Gate
 	return {
 		Shake = screenShake,
 		Punch = screenShake and not reduced,
@@ -46,7 +46,7 @@ function FeelLogic.Gate(screenShake: boolean, reduced: boolean): Gate
 		HitStop = not reduced,
 		Debris = not reduced,
 		ShakeScale = if reduced then FeelLogic.REDUCED_SHAKE else 1,
-		FlashMaxAlpha = if reduced then FeelLogic.REDUCED_FLASH_ALPHA else 1,
+		FlashMaxAlpha = if reduced or reduceFlashes then FeelLogic.REDUCED_FLASH_ALPHA else 1,
 	}
 end
 

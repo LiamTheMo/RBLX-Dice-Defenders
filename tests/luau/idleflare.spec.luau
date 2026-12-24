@@ -51,7 +51,7 @@ local function secretWithFlare(flare)
 	return S03
 end
 local function inlineLayer(id, dur, count)
-	local l = deep(require(Effects.Dice.Profiles.S03).beats.idle.layers[2]) -- the seal ring, re-shaped as a one-shot burst
+	local l = deep(require(Effects.Dice.Profiles.S03).beats.idle.flare.beat[1]) -- the star flash, re-shaped as a longer burst
 	l.id, l.dur_ms, l.start_ms, l.count, l.rate, l.hold, l.lifetime, l.tier = id, dur, 0, count, nil, nil, 0.6, "full"
 	l.alpha_keys = nil
 	return l

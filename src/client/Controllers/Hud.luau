@@ -10,6 +10,8 @@ local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
+local MarketplaceService = game:GetService("MarketplaceService")
+
 local NetClient = require(script.Parent.NetClient)
 local MatchClock = require(script.Parent.MatchClock)
 local UiSounds = require(script.Parent.UiSounds)
@@ -37,7 +39,6 @@ local Worlds = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared
 local make, label = UiKit.make, UiKit.label
 local WHITE, NAVY = UiKit.WHITE, UiKit.NAVY
 local FONT = Enum.Font.FredokaOne
-local PILL = SharedSprites.PillPurple
 
 local TOASTS = {
 	NoMP = "Not enough MP",
@@ -87,10 +88,6 @@ local toastToken = 0
 
 local function request(name: string)
 	task.spawn(NetClient.Request, name)
-end
-
-local function shade(c: Color3, f: number): Color3
-	return Color3.new(c.R * f, c.G * f, c.B * f)
 end
 
 -- Outlined label centred on its position; text is shrunk to fit maxW (design px) and never clips.
@@ -271,8 +268,8 @@ local function buildSlot(i: number, id: string)
 	return slot
 end
 
--- Tap buttons (ring + ready glow) and the pip tier dots, from the last snapshot's Moves row of each slot; runs every frame so a
--- cooldown ring fills smoothly on the match clock.
+-- Tap buttons (ring + ready glow) from the last snapshot's Moves row of each slot; runs every frame so a cooldown ring fills
+-- smoothly on the match clock. The pip tier dots only change with a snapshot (renderPowerUps).
 local TIER_ON, TIER_OFF = Color3.fromRGB(255, 226, 150), Color3.fromRGB(52, 56, 78)
 local function paintMoves()
 	if not (ui and ui.SlotList) then
@@ -280,11 +277,6 @@ local function paintMoves()
 	end
 	local now = MatchClock.Now()
 	for _, slot in ui.SlotList do
-		local dots = HudLogic.tierDots(slot.Move)
-		for d, dot in slot.Dots do
-			dot.BackgroundColor3 = if dots.On[d] then TIER_ON else TIER_OFF
-		end
-		slot.EvoStar.Visible = dots.Evo > 0
 		slot.Cast.Update(HudLogic.castInfo(slot.Move, now))
 	end
 end
@@ -321,6 +313,11 @@ local function renderPowerUps(snap, show: boolean)
 		TraitVisual.Set(slot.TraitIcon, row.Trait)
 		slot.Level.Text = `Pips <font color="#FFC72E">{pips}</font>`
 		paintSlot(slot)
+		local dots = HudLogic.tierDots(slot.Move)
+		for d, dot in slot.Dots do
+			dot.BackgroundColor3 = if dots.On[d] then TIER_ON else TIER_OFF
+		end
+		slot.EvoStar.Visible = dots.Evo > 0
 	end
 	paintMoves()
 end
@@ -399,12 +396,14 @@ local function setOppHearts(full: number, empty: number)
 	end
 end
 
-local function showToast(str: string)
+local burnTold = false -- the raid's first fire was explained
+
+local function showToast(str: string, seconds: number?)
 	toastToken += 1
 	local token = toastToken
 	ui.Toast.Text = str
 	ui.ToastFrame.Visible = true
-	task.delay(2, function()
+	task.delay(seconds or 2, function()
 		if token == toastToken then
 			ui.ToastFrame.Visible = false
 		end
@@ -485,6 +484,7 @@ local function build()
 		Size = UDim2.fromOffset(717, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 	}, ui.Root)
+	ui.Top = top
 	make("UIScale", { Scale = GROUP_K }, top)
 	make("UIListLayout", {
 		SortOrder = Enum.SortOrder.LayoutOrder,
@@ -641,21 +641,25 @@ local function build()
 	-- Top right: the lobby's inlet bar (player list, update notes) with the flag in the gear's place: it opens the surrender
 	-- confirm (Solo, Co-op and Duel). Same dark capsules and the same sizing rule as LobbyHud (Roblox's own top bar scale).
 	local BAR_H, BAR_INK = 54, Color3.fromRGB(12, 12, 14)
-	local topBar = make("Frame", {
-		Name = "TopBar",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(1, 0.5),
-		Size = UDim2.fromOffset(0, BAR_H),
-		AutomaticSize = Enum.AutomaticSize.X,
-	}, ui.Root)
-	make("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		VerticalAlignment = Enum.VerticalAlignment.Center,
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 10),
-	}, topBar)
-	ui.Inlet = { Frame = topBar, Scale = make("UIScale", {}, topBar), H = BAR_H }
-	local function capsule(name: string, order: number, width: number)
+	-- The speed buttons sit in their own row under it, so the status bar keeps the middle on narrow phones.
+	local function buttonRow(name: string)
+		local row = make("Frame", {
+			Name = name,
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Size = UDim2.fromOffset(0, BAR_H),
+			AutomaticSize = Enum.AutomaticSize.X,
+		}, ui.Root)
+		make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 10),
+		}, row)
+		return { Frame = row, Scale = make("UIScale", {}, row), H = BAR_H }
+	end
+	ui.Inlet, ui.SpeedRow = buttonRow("TopBar"), buttonRow("SpeedRow")
+	local function capsule(name: string, order: number, width: number, row: any?)
 		local c = make("TextButton", {
 			Name = name,
 			BackgroundColor3 = BAR_INK,
@@ -664,7 +668,7 @@ local function build()
 			Text = "",
 			LayoutOrder = order,
 			Size = UDim2.fromOffset(width, BAR_H),
-		}, topBar)
+		}, (row or ui.Inlet).Frame)
 		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, c)
 		UiKit.wire(c, function(mode)
 			c.BackgroundColor3 =
@@ -698,39 +702,44 @@ local function build()
 	}, gearHit)
 	ui.Gear = { Hit = gearHit, Image = gearImage }
 
-	-- Speed vote: "1x" / "2x" in the bar; with a partner the votes so far ("1/2") hang under it. 2x runs only once all agree.
-	local speedHit = capsule("Speed", 1, 88)
-	speedHit.Size = UDim2.fromOffset(88, BAR_H - 10) -- smaller than the other capsules
-	speedHit.Visible = false
-	ui.Speed = {
-		Hit = speedHit,
-		Icon = make("ImageLabel", {
-			BackgroundTransparency = 1,
-			Image = SharedSprites.GamePlay.Image,
-			ScaleType = Enum.ScaleType.Fit,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -25, 0.5, 0),
-			Size = UDim2.fromOffset(26, 26),
-		}, speedHit),
-		Label = make("TextLabel", {
-			Name = "Rate",
-			BackgroundTransparency = 1,
-			Text = "1x",
-			Font = Enum.Font.GothamBlack,
-			TextSize = 20,
-			TextColor3 = WHITE,
-			TextXAlignment = Enum.TextXAlignment.Right,
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 8, 0.5, 0),
-			Size = UDim2.fromOffset(32, 26),
-		}, speedHit),
-		Votes = text(
-			speedHit,
-			{ Position = UDim2.new(0.5, 0, 1, 14), Text = "", Visible = false, TextColor3 = GOLD_TEXT },
-			22,
-			80
-		),
-	}
+	-- Speed votes: "1x" / "2x" and "3x" (the 3x Speed pass) beside it; with a partner the votes so far ("1/2") hang
+	-- under them. A speed runs only once all agree (Co-op: a 2x vote also backs 3x). `px` draws each icon's line as thick as the flag's (~1.8 px).
+	local function speedCapsule(name: string, order: number, label: string, image: string, width: number, px: number)
+		local hit = capsule(name, order, width, ui.SpeedRow)
+		hit.Size = UDim2.fromOffset(width, BAR_H - 10) -- smaller than the other capsules
+		hit.Visible = false
+		return {
+			Hit = hit,
+			Icon = make("ImageLabel", {
+				BackgroundTransparency = 1,
+				Image = image,
+				ScaleType = Enum.ScaleType.Fit,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(1, -math.floor(px * 0.74), 0.5, 0),
+				Size = UDim2.fromOffset(px, px),
+			}, hit),
+			Label = make("TextLabel", {
+				Name = "Rate",
+				BackgroundTransparency = 1,
+				Text = label,
+				Font = Enum.Font.GothamBlack,
+				TextSize = 20,
+				TextColor3 = WHITE,
+				TextXAlignment = Enum.TextXAlignment.Right,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 8, 0.5, 0),
+				Size = UDim2.fromOffset(32, 26),
+			}, hit),
+			Votes = text(
+				hit,
+				{ Position = UDim2.new(0.5, 0, 1, 14), Text = "", Visible = false, TextColor3 = GOLD_TEXT },
+				22,
+				80
+			),
+		}
+	end
+	ui.Speed = speedCapsule("Speed", 0, "1x", SharedSprites.GamePlay.Image, 88, 34)
+	ui.Triple = speedCapsule("TripleSpeed", 1, "3x", SharedSprites.GameFastForward3.Image, 106, 46)
 
 	-- Gem bonus badge under the flag: a gem with "+N%" at its top right; hover / tap lists where the bonus comes from.
 	local bonus = make("TextButton", {
@@ -965,8 +974,10 @@ local function rescale()
 	ui.Bottom.Position = UDim2.new(0.5, bx, 1, -bgap)
 	local inset = GuiService.TopbarInset.Height -- the bar copies Roblox's own top bar: buttons 44 px tall, 12 px in from the edge
 	local k = (if inset > 0 then inset else 58) / 58
-	ui.Inlet.Scale.Scale = math.clamp(44 * k / (ui.Inlet.H * s), 0.3, 2)
-	ui.Inlet.Frame.Position = UDim2.new(1, -12 * k / s, 0, 34 * k / s)
+	for row, y in { [ui.Inlet] = 34, [ui.SpeedRow] = 82 } do
+		row.Scale.Scale = math.clamp(44 * k / (row.H * s), 0.3, 2)
+		row.Frame.Position = UDim2.new(1, -12 * k / s, 0, y * k / s)
+	end
 	local choiceH = math.max(CONFIRM_BTN_H, math.ceil(46 / s))
 	for _, choiceHit in { ui.ConfirmCancel, ui.ConfirmOk } do
 		choiceHit.Size = UDim2.fromOffset(CONFIRM_BTN_W, choiceH)
@@ -1223,6 +1234,10 @@ local function render(snap)
 		flashVignette()
 	end
 	lastLives = lives
+	if snap.Burn and not burnTold then
+		showToast("Fire! Merge on the burning cell to put it out", 5)
+	end
+	burnTold = snap.Phase == "Playing" and (burnTold or snap.Burn ~= nil) -- once a run
 	local phase = snap.Phase
 	local message = MESSAGES[phase] -- start-up (profile + art) is the LoadingScreen, not a message
 	ui.Message.Visible = message ~= nil
@@ -1231,26 +1246,32 @@ local function render(snap)
 	local vis = HudLogic.visibility(phase, snap.Wave, #(snap.Tiers or {}))
 	ui.ToastFrame.Visible = ui.ToastFrame.Visible and vis.Bar -- match-only toasts: never over the Lobby's results card
 	ui.Bar.Visible = vis.Bar
-	ui.Inlet.Frame.Visible = vis.Bar -- the lobby has its own bar
+	ui.Inlet.Frame.Visible, ui.SpeedRow.Frame.Visible = vis.Bar, vis.Bar -- the lobby has its own bar
 	rollWave(HudLogic.waveText(snap.Wave, snap.StageWaves))
 	setText(ui.MP, HudLogic.mpText(snap.MP))
 	setHearts(HudLogic.hearts(snap.Lives, snap.MaxLives))
 	local duel = RatingLogic.hud(snap)
 	ui.OpponentBox.Visible = vis.Bar and duel.Show
-	local sur = RatingLogic.surrender(snap)
 	local canSurrender = vis.Bar and snap.CanSurrender == true
 	ui.Gear.Hit.Visible = canSurrender
-	ui.WaitBox.Visible = vis.Bar and sur.Waiting
+	ui.WaitBox.Visible = snap.DuelWaiting == true -- 1v1 server, before the match: the opponent is still travelling or loading
 	local speed = snap.Speed
 	local showSpeed = vis.Bar and snap.Phase == "Playing" and type(speed) == "table"
 	ui.Speed.Hit.Visible = showSpeed
+	ui.Triple.Hit.Visible = showSpeed
 	if showSpeed then
-		ui.Speed.Icon.Image = if speed.Mine then SharedSprites.GameFastForward.Image else SharedSprites.GamePlay.Image
-		ui.Speed.Label.Text = if speed.Mine then "2x" else "1x"
-		ui.Speed.Label.TextColor3 = if speed.On then GOLD_TEXT else WHITE
-		ui.Speed.Icon.ImageColor3 = if speed.On then GOLD_TEXT else WHITE -- gold = running fast, white = not (yet)
-		ui.Speed.Votes.Visible = speed.Need > 1 and speed.Votes > 0
-		setText(ui.Speed.Votes, `{speed.Votes}/{speed.Need}`)
+		ui.Speed.Icon.Image = if speed.Mine >= 2
+			then SharedSprites.GameFastForward.Image
+			else SharedSprites.GamePlay.Image
+		ui.Speed.Label.Text = if speed.Mine >= 2 then "2x" else "1x"
+		local function paint(button, rate: number, votes: number)
+			local tint = if speed.Rate == rate then GOLD_TEXT else WHITE -- gold = running at this speed, white = not (yet)
+			button.Label.TextColor3, button.Icon.ImageColor3 = tint, tint
+			button.Votes.Visible = speed.Need > 1 and votes > 0
+			setText(button.Votes, `{votes}/{speed.Need}`)
+		end
+		paint(ui.Speed, 2, speed.Votes)
+		paint(ui.Triple, 3, speed.TripleVotes)
 	end
 	ui.BotTag.Visible = duel.Show and duel.IsBot
 	if not canSurrender then
@@ -1273,6 +1294,7 @@ local function render(snap)
 		ui.GemBonus.Tip.Visible = false
 	end
 	if duel.Show then
+		ui.Opponent.AutoLocalize = false -- a name is never translated
 		ui.Opponent.Text = duel.Name
 		setOppHearts(HudLogic.hearts(duel.Lives, snap.MaxLives))
 		local name, tier = PlayLogic.rankAt(tonumber(snap.Opponent and snap.Opponent.DR) or 0)
@@ -1327,7 +1349,26 @@ function Hud.Start()
 		ui.Speed.Hit.Activated:Connect(function()
 			local speed = NetClient.Last and NetClient.Last.Speed
 			if speed then
-				task.spawn(NetClient.Request, "SetSpeed", not speed.Mine)
+				task.spawn(NetClient.Request, "SetSpeed", if speed.Mine == 2 then 1 else 2)
+			end
+		end)
+	)
+	table.insert(
+		connections,
+		ui.Triple.Hit.Activated:Connect(function()
+			local speed, meta = NetClient.Last and NetClient.Last.Speed, NetClient.LastMeta
+			if not speed or not meta then
+				return
+			end
+			if meta.TripleSpeedOwned then
+				task.spawn(NetClient.Request, "SetSpeed", if speed.Mine == 3 then 1 else 3)
+			elseif meta.TripleSpeedOffer then -- the server learns of the purchase from PromptGamePassPurchaseFinished
+				pcall(
+					MarketplaceService.PromptGamePassPurchase,
+					MarketplaceService,
+					Players.LocalPlayer,
+					meta.TripleSpeedOffer.PassId
+				)
 			end
 		end)
 	)

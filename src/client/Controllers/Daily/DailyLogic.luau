@@ -6,7 +6,8 @@ local QuestLogic = require(script.Parent.Parent.QuestLog.QuestLogic)
 
 local DailyLogic = {}
 
-DailyLogic.DAYS = 7
+DailyLogic.DAYS = 28
+DailyLogic.WEEK = 7 -- every 7th day is a milestone
 
 -- Catalog reward Kind -> the view's reward kind (its icon). Unlisted kinds (Cosmetic) are not drawn.
 DailyLogic.KIND = {
@@ -36,8 +37,21 @@ function DailyLogic.cardState(day: number, login: { Streak: number, NextDay: num
 	return "Upcoming"
 end
 
-function DailyLogic.progressText(streak: number): string
-	return clampStreak(streak) .. " / " .. DailyLogic.DAYS .. " DAYS"
+-- The day the menu centres on: the open one, or the one claimed today.
+function DailyLogic.focusDay(login: { Streak: number, NextDay: number? }?): number
+	return if login == nil then 1 else login.NextDay or math.max(1, clampStreak(login.Streak))
+end
+
+-- The rarest random die of a day (its headline on the milestone row), or its first reward.
+local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Secret = 6 }
+function DailyLogic.headline(day: { Rewards: { any } }): any
+	local best = nil
+	for _, r in day.Rewards do
+		if r.Kind == "RandomDie" and (best == nil or (RANK[r.Id] or 0) > (RANK[best.Id] or 0)) then
+			best = r
+		end
+	end
+	return best or day.Rewards[1]
 end
 
 -- "+1,000"; dice are counted with a multiplication sign: "×1".
@@ -78,8 +92,8 @@ local NAME = {
 	RandomDie = "Dice",
 }
 
--- The line under the cards: "Streak day 3 of 7  |  Tomorrow: 1k Gold, 20 Gems" once today is claimed, "Day 4 of 7 today" while a day is
--- open, nil before Meta. Tomorrow wraps to Day 1 after Day 7 (the server's streak % 7). Display only.
+-- The line under the cards: "Day 3 of 28 claimed  |  Tomorrow: 1k Gold, 20 Gems" once today is claimed, "Day 4 of 28 today" while a day is
+-- open, nil before Meta. Tomorrow wraps to Day 1 after the last day. Display only.
 function DailyLogic.noteText(days: { any }, login: { Streak: number, NextDay: number? }?): string?
 	if login == nil then
 		return nil
@@ -97,7 +111,7 @@ function DailyLogic.noteText(days: { any }, login: { Streak: number, NextDay: nu
 			end
 		end
 	end
-	local head = `Streak day {streak} of {DailyLogic.DAYS}`
+	local head = `Day {streak} of {DailyLogic.DAYS} claimed`
 	return if #parts > 0 then `{head}  |  Tomorrow: {table.concat(parts, ", ")}` else head
 end
 
@@ -109,14 +123,6 @@ function DailyLogic.claimState(login: { NextDay: number? }?): string
 		return "Ready"
 	end
 	return "Claimed"
-end
-
--- Unix time the "Next claim in:" timer counts to, or nil (no timer while a day is claimable or before Meta).
-function DailyLogic.timerTarget(login: { NextDay: number?, NextClaimAt: number? }?): number?
-	if login == nil or login.NextDay ~= nil or type(login.NextClaimAt) ~= "number" then
-		return nil
-	end
-	return login.NextClaimAt
 end
 
 -- Seconds until each unclaimed day opens (now = server time): the next day opens at NextClaimAt, each later one a day after.
@@ -139,16 +145,6 @@ function DailyLogic.times(
 		end
 	end
 	return out
-end
-
--- Bigger amounts draw a bigger coin.
-function DailyLogic.coinTier(amount: number): number
-	if amount < 1000 then
-		return 1
-	elseif amount < 1500 then
-		return 2
-	end
-	return 3
 end
 
 function DailyLogic.timerText(secondsLeft: number): string

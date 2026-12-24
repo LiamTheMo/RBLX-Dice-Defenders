@@ -58,11 +58,6 @@ function Logic.growthFraction(gw: number): number
 	return math.clamp((gw - 1) / Logic.GROWTH_MAX, 0, 1)
 end
 
--- Same fraction before any shot told us Gw: from the wave number (waves cleared = wave - 1).
-function Logic.growthFromWave(wave: number): number
-	return math.clamp(math.max(0, wave - 1) * Logic.GROWTH_PER_WAVE / Logic.GROWTH_MAX, 0, 1)
-end
-
 -- Ease-out vine density (rulings XL08): waves 50 / 100 are unreachable in practice, so the early waves already show.
 function Logic.vineDensity(g: number): number
 	local u = 1 - math.clamp(g, 0, 1)
@@ -72,16 +67,6 @@ end
 function Logic.vineLeaves(density: number, low: boolean): number
 	local total = if low then Logic.VINE_LEAVES_LOW else Logic.VINE_LEAVES
 	return math.clamp(math.floor(density * total + 0.5), 0, total)
-end
-
--- Presentation stage 1..3 (the sheet's wave 0 / 50 / 100 looks) for a density.
-function Logic.vineStage(density: number): number
-	if density >= 0.75 then
-		return 3
-	elseif density >= 0.25 then
-		return 2
-	end
-	return 1
 end
 
 function Logic.growthTag(gw: number?): string
@@ -145,20 +130,6 @@ Logic.PRISM = table.freeze({ charge = 0.40, fan = 0.15, flash = 0.30, lock = 10 
 -- The Pq marker carries the re-fire time; the charge started 0.55 s before it.
 function Logic.prismStart(refireAt: number): number
 	return refireAt - Logic.PRISM.charge - Logic.PRISM.fan
-end
-
--- "charge" / "fan" with progress 0..1, or nil outside the sequence.
-function Logic.prismPhase(now: number, refireAt: number): (string?, number)
-	local t0 = Logic.prismStart(refireAt)
-	local t1 = t0 + Logic.PRISM.charge
-	if now < t0 then
-		return nil, 0
-	elseif now < t1 then
-		return "charge", (now - t0) / Logic.PRISM.charge
-	elseif now < refireAt then
-		return "fan", (now - t1) / Logic.PRISM.fan
-	end
-	return nil, 0
 end
 
 -- Orthogonal neighbours of a cell on the 5x3 board, same order as the server's Board.Neighbours.

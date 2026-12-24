@@ -15,7 +15,7 @@ Real entries today (21 of 64): C01-C07, C14, C15, R01, R02, R04, R05, R06, E01, 
 | 1 Rift Dungeon | 17 | 9 | 8 | R03 Swarmer, E02 Effigy, E03 Rimelord, L01 Carapax, L02 Warchant, M01 Dreadwing, S03 Revenant, **S04 Sanguine** (not in this task) |
 | 2 Infinite Rooms | 15 | 6 | 9 | C08, C09, C10, R07, R08, E05, E06, L03, M02 |
 | 3 Spiral Town | 16 | 3 | 13 | C11, C12, C13, R09, R10, R11, R12, E08, E09, L05, L06, M03, S01 |
-| 4 Cursed City | 16 | 3 | 13 | C16-C20, R13-R16, E10, E12, L08, S02 |
+| 4 Cursed School | 16 | 3 | 13 | C16-C20, R13-R16, E10, E12, L08, S02 |
 | Total | 64 | 21 | 43 | 7 done here, 36 remain |
 
 Defect found (not fixed, no src edits): **R04 Gate Hound runs the old "Gale Cut" wind moveset** (shove, cyclone, tornado, tailwind; `Rare.luau` lines 47-92), but the die is the three-headed gate guard (base 185 x 3 shots, `spread`). The moves fire, the theme is wrong, and the brief's beats will not match. A rewrite (three heads: "each head marks / bites a different enemy", co-op bark) is a candidate for the next batch.
@@ -427,7 +427,7 @@ Evo 1 (data above, `evo = 1`): crush roots the front enemy 2s; pyre also burns e
 
 Beats: attack `L02.windup` (orb flares, staff dips), `L02.bolt` (orange bolt + smoke tail), `L02.burst` (8-stud fire burst + embers + ground ring), `L02.rock` (die rocks back, tusks bob); ability `L02.crush` (ember spiral and a dark disc at the target 0.5 s, then burst), `L02.chant` (three gold-orange rings across the board 1.2 s), `L02.pyre` (column, ring, rising embers 5 s), `L02.collapse` (gravity vortex of black shard spokes, then orange blast ring + fire pillar, orb flares white).
 
-### 5.6 M01 Dreadwing (Mythic, base 21000, rate 1.0)
+### 5.6 M01 Dreadwing (Mythic, base 28000 (was 21000, raised 2026-12-23), rate 1.0)
 
 - Read: ember-orange die, cream pips, charcoal bone-rib wing fins, floating dragon eye. Theme: fear as a mark. **Dread is damage-taken only, never a stun** (roster rule); it spreads when a marked enemy dies.
 - Role: team amplifier; the highest-value die in a mixed deck (every other die benefits), less impressive alone.
@@ -495,7 +495,7 @@ Evo notes: Evo 1 raises Dread to 20% / 5s, Evo 2 to 25% / 6s (data above). I del
 
 Beats: attack `M01.windup` (eye flares, wings flare 0.15 s), `M01.breath` (cone stream orange to cream, 0.35 s, front 3), `M01.impact` (flame puff + embers + dread sigil), `M01.recoil` (pull back 0.2, fins flare); ability `M01.dread` (dark-orange mark sprite over each marked enemy, smaller glyph on bosses), `M01.contagion` (flame comet from the corpse to 2 enemies, small burst each), `M01.terror` (ember chain lines at marked feet, eye narrows), `M01.roar` (ring 14 studs from the die, flame crown 0.6 s, marks on every enemy).
 
-### 5.7 S03 Revenant (Secret, base 30000, rate 1.0)
+### 5.7 S03 Revenant (Secret, base 45000 (was 30000, raised 2026-12-23), rate 1.0)
 
 - Read: black-violet crown die, violet gems, halo ring with orbiting shard blades. Theme: the fallen join you. The only W1 die with a board-wide passive and the only one that raises allies.
 - Role: end-game carry for a whole deck; the more kills, the stronger every die.

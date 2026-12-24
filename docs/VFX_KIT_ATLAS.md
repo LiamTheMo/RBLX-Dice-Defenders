@@ -1,6 +1,6 @@
 # VFX kit atlas: how the "A Ton Of VFX" effects actually look
 
-Source: owner's kit place `A Ton Of VFX.rbxl` (Studio id `0d33d789-...`). This replaces the "[inferred] looks" in `docs/VFX_KIT_CATALOG_W1.md` and the unverified parts of `docs/BOSS_VFX_REF_*.md` for the effects below. Parameters (rates, ids, ramps) stay in the catalogue; this file adds **rendered looks, true sizes in studs, composition, and our-texture mapping**.
+Source: owner's kit place `A Ton Of VFX.rbxl` (Studio id `0d33d789-...`). This replaces the "[inferred] looks" in `docs/_archive/VFX_KIT_CATALOG_W1.md` and the unverified parts of `docs/BOSS_VFX_REF_*.md` for the effects below. Parameters (rates, ids, ramps) stay in the catalogue; this file adds **rendered looks, true sizes in studs, composition, and our-texture mapping**.
 
 Everything here is third-party art used as **reference only**. No kit texture id, mesh or sound is to be reused in the game; replicate each look with our own `FxTextures` sprites / `FxMeshes`.
 

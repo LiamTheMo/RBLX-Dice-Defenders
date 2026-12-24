@@ -75,7 +75,7 @@ Stride = server speed x cycle seconds (Cycle in `EnemyAssets`): Scarab 1.0 s, Wr
 - `EnemyRig.resolve/New`: uses the variant's own walk clip and its Bones. `BossWalk.Data` has the 8 new tables.
 - Sizes: `Worlds.TargetHeight` per role (Grunt 4.0, Runner 3.2, Brute 6.0, Boss 52 studs (was 10.4 until 2026-12-16: the owner wanted much bigger bosses), board cell = 6): a look with its own model is scaled to `TargetHeight[role] / measured Height` times its optional fine-tune `Scale` (default 1, spec keeps own-model fine-tunes within 0.9-1.1), so every world's fast < normal < elite < boss. Models that fall back to the old role model keep height x `Scale`. Lineup: `snapshots/revamp/w1_enemies_size_lineup.png`; spec in `tests/luau/enemy_w1.spec.luau`.
 - Extras: `Effects/EnemyFx.luau` + data table `Effects/EnemyFxData.luau` (per variant id: ambient motes, ground shadow). EnemyView calls Attach (after the
-  pop-in), Hit (landed shot: 0.09 s Neon flash, at most every 0.3 s), Step, Remove (0.35 s fade instead of a cut). Reduced motion keeps only the shadow.
+  pop-in) and Remove (0.35 s fade instead of a cut). The Neon hit flash was removed 2026-12-23: it made the white 52-stud bosses flash. Reduced motion keeps only the shadow.
 - Spec: `tests/luau/enemy_w1.spec.luau`.
 
 ## Brightness: root cause (2026-12-15)

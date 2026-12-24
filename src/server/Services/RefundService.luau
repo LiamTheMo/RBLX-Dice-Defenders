@@ -19,7 +19,7 @@ local function onLoaded(player: Player)
 	end
 	if Refund.OnJoin(profile, ProfileSchema.VERSION) then -- no yield from here to MarkChanged
 		ProfileService.MarkChanged(player) -- Changed pushes Meta with the pending record
-		task.spawn(ProfileService.SaveNow, player)
+		ProfileService.SaveSoon(player)
 	end
 end
 
@@ -36,7 +36,7 @@ local function handleClaim(player: Player): (boolean, string?)
 	end
 	Analytics.Settle(player, profile, before, Analytics.Reason.RevampRefund)
 	ProfileService.MarkChanged(player)
-	task.spawn(ProfileService.SaveNow, player) -- saved at once: a crash or rejoin cannot pay it twice
+	ProfileService.SaveSoon(player) -- the pay and the "taken" flag share one save, so a crash cannot pay it twice
 	return true, nil
 end
 

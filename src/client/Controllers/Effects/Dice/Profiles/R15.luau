@@ -1,102 +1,106 @@
 --!strict
--- Clapswap: paired gold impacts, swap rings and a row-shift rhythm.
-local G = require(script.Parent.Parent.W1EpicRareFx)
-local F = require(script.Parent.Parent.EpicMoveFx)
-local gold = { "#FFE69A", "#E0C14A", "#A44625" }
-local config = { ramp = gold, glint = "#FFE69A", ring = "RingThin", mote = "Sparkle4" }
+-- R15 Clapswap: golden gloves that clap, a clap ring, two swap arrows, clap star and spreading waves
+-- (props: tools/dice_props/R15.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R15_Clapswap/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local function clap(name: string, size: number)
-	return F.beat(name, 450, {
-		G.flash(name .. "_clap", "CK_Crescent", "low", 0, size, gold, { att_offset = { -0.65, 0, 0 }, rot = { 0, 0 } }),
-		G.flash(
-			name .. "_clap_back",
-			"CK_Crescent",
-			"full",
-			40,
-			size,
-			gold,
-			{ att_offset = { 0.65, 0, 0 }, rot = { 180, 180 } }
-		),
-		G.ring(name .. "_pulse", "RingThin", "low", 40, 350, size * 1.5, gold),
-		G.burst(name .. "_chips", "Chip", "full", 30, 0.4, 5, 6, 0.4, gold),
-	})
+local QUARTER = math.pi / 2
+
+local function clap(y: number, s: number, open: number)
+	return function(side: number)
+		return keys(
+			{
+				{ 0, { x = side * open, y = y, roll = -side * 0.5, s = s * 0.9 } },
+				{ 0.35, { x = side * 0.5 * s, roll = -side * 0.12, s = s }, "in" },
+				{ 0.5, { x = side * 0.8 * s } },
+				{ 1, { x = side * open * 0.6, roll = -side * 0.5 } },
+			},
+			0.08,
+			0.75
+		)
+	end
 end
-local function swap(name: string, size: number)
-	local crossing = name == "encore_pair" or name == "again_pair"
-	local angle = if crossing then 35 else 0
-	return F.beat(name, 600, {
-		G.plate(name .. "_ring", "RingDash", "low", 0, 550, size, gold, 140, { anchor = "ground" }),
-		G.flash(
-			name .. "_echo",
-			if crossing then "E11_Arc" else "CK_Crescent",
-			"low",
-			100,
-			size * 0.7,
-			gold,
-			{ att_offset = { -0.7, 1.55, 0 }, rot = { angle, angle }, rot_speed = { 120, 120 } }
-		),
-		G.flash(
-			name .. "_echo_back",
-			if crossing then "E11_Arc" else "CK_Crescent",
-			"low",
-			140,
-			size * 0.7,
-			gold,
-			{ att_offset = { 0.7, 1.55, 0 }, rot = { 180 - angle, 180 - angle }, rot_speed = { -120, -120 } }
-		),
-		G.burst(name .. "_flecks", "Sparkle4", "full", 80, 0.4, 4, 4, 0.4, gold),
-	})
+local function clapping(y: number, s: number, open: number, seconds: number, third: any?, fourth: any?)
+	local l, r = P.pair("ClpHandL", "ClpHandR", clap(y, s, open))
+	return { l, r, third, fourth, seconds = seconds, at = 0.35 }
 end
-local R15 = {
-	schema = 2,
+local function star(y: number, s: number)
+	return { "star", "ClpStar", P.pop(y, s, { at = 0.32, z = -0.6 }) }
+end
+local function swap(s: number, turn: number)
+	return {
+		"swap",
+		"ClpSwap",
+		keys(
+			{
+				{ 0, { y = 0.05, s = s * 0.4 } },
+				{ 0.35, { yaw = turn * 0.6, s = s }, "back" },
+				{ 1, { yaw = turn }, "line" },
+			},
+			0.08,
+			0.72
+		),
+		GROUND,
+	}
+end
+
+return PropBuild.die({
 	id = "R15",
 	name = "Clapswap",
-	palette = { hot = gold[1], mid = gold[2], cool = gold[3] },
-	moveBeats = { clap = { 1 }, swap = { 2 }, again = { 3 }, slide = { 4 }, slam = { 5 }, encore = { 6 } },
+	palette = { cool = "#A44625", hot = "#FFE69A", mid = "#E0C14A" },
+	moveBeats = { again = { 3 }, clap = { 1 }, encore = { 6 }, slam = { 5 }, slide = { 4 }, swap = { 2 } },
+	fx = { chip = "Chip", star = "StarBurst" },
+	ability = { "clap_chain", "swap_pair", "again_pair", "row_slide", "slam_chain", "encore_pair" },
 	beats = {
-		idle = {
-			dur_ms = 2000,
-			loop = true,
-			layers = {
-				G.stream(
-					"idle_ticks",
-					"SPARKS",
-					"Sparkle4",
-					"low",
-					0,
-					2000,
-					1.5,
-					0.35,
-					0.35,
-					gold,
-					{ lifetime = 1, emit_dir = "Top", att_offset = { 0, 1.6, 0 } }
-				),
-				G.plate(
-					"idle_rhythm",
-					"RingDash",
-					"low",
-					0,
-					1600,
-					5,
-					gold,
-					50,
-					{ rate = 0.6, count = 0, att_offset = { 0, -1.8, 0 } }
-				),
+		idle = (function()
+			local l, r = P.pair("ClpHandL", "ClpHandR", function(side: number)
+				return hover(
+					{ x = side * 3.6, y = 0.2, roll = -side * 0.4, s = 0.62 },
+					{ bob = 0.3, rock = 0.18, beats = 3 }
+				)
+			end)
+			return { l, r, seconds = 4 }
+		end)(),
+		summon = clapping(
+			1.8,
+			0.95,
+			4.5,
+			0.95,
+			star(4, 0.9),
+			{ "waves", "ClpWaves", P.spread(FLOOR, 0.2, 1.1, { at = 0.32, turn = 0.6 }) }
+		),
+		merge = clapping(1.4, 0.9, 4.5, 0.9, star(3.6, 0.9)),
+		flight = { { "ring", "ClpRing", P.shot(0.8, 5) }, seconds = 0.4, kind = "aim" },
+		hit = { { "star", "ClpStar", P.pop(0.4, 0.5, { z = -0.8, turn = 0.4 }) }, seconds = 0.4 },
+		clap_chain = clapping(-0.8, 0.7, 3.4, 0.45, star(1, 0.6)),
+		swap_pair = { swap(1, 4), seconds = 0.6 },
+		again_pair = { swap(1.1, -4), { "star", "ClpStar", P.pop(3, 0.7, { at = 0.3 }), GROUND }, seconds = 0.6 },
+		row_slide = {
+			{ "waves", "ClpWaves", P.spread(0.05, 0.3, 1, { turn = 1 }), GROUND },
+			{
+				"ring",
+				"ClpRing",
+				keys({ { 0, { x = 5, y = 1.8, yaw = QUARTER, s = 1 } }, { 1, { x = -5 }, "line" } }, 0.1, 0.75),
+				GROUND,
 			},
+			seconds = 0.6,
 		},
-		fire = clap("fire", 1.8),
-		flight = F.flight("Star4", "ThinStreak", "Chip", gold, 30, 0.34),
-		hit = F.hits("Star4", "RingThin", "Chip", gold),
-		ability = {
-			clap("clap_chain", 2.5),
-			swap("swap_pair", 4.5),
-			swap("again_pair", 5),
-			swap("row_slide", 6),
-			clap("slam_chain", 3.8),
-			swap("encore_pair", 6),
+		slam_chain = clapping(
+			-0.6,
+			0.95,
+			4.2,
+			0.45,
+			star(1.4, 0.8),
+			{ "waves", "ClpWaves", P.spread(-1.85, 0.1, 0.6, { at = 0.32 }) }
+		),
+		-- Ultimate: one giant clap, the whole board changes places.
+		encore_pair = {
+			swap(1.4, 6),
+			{ "waves", "ClpWaves", P.spread(0.05, 0.3, 1.5, { at = 0.25, turn = 1 }), GROUND },
+			{ "star", "ClpStar", P.pop(4, 1.2, { at = 0.25 }), GROUND },
+			seconds = 0.6,
 		},
-		merge = G.merge("r15", "R", config),
-		summon = G.summon("r15", "R", config),
 	},
-}
-return R15
+})

@@ -185,17 +185,6 @@ end
 
 -- Merge ---------------------------------------------------------------------------------------
 
-local function pick(rng, list: { number }, n: number): { number }
-	local pool, picked = table.clone(list), {}
-	for _ = 1, math.min(n, #pool) do
-		local at = rng:NextInteger(1, #pool)
-		table.insert(picked, pool[at])
-		pool[at] = pool[#pool]
-		pool[#pool] = nil
-	end
-	return picked
-end
-
 -- `typeId` is the type of the two dice that were merged (the die the merge made is random): merging two Gavels is what fires Gavel.
 function Ascended.Merge(state, index: number, cell: number, now: number, typeId: string)
 	local seat = if index == 2 then state.partner else state
@@ -221,7 +210,7 @@ function Ascended.Merge(state, index: number, cell: number, now: number, typeId:
 					table.insert(free, at)
 				end
 			end
-			local cells = pick(state.rng, free, g.locks)
+			local cells = Board.Pick(state.rng, free, g.locks)
 			for _, at in cells do
 				opp.board[at].lockedUntil = now + g.lockFor
 			end
@@ -263,7 +252,7 @@ function Ascended.Merge(state, index: number, cell: number, now: number, typeId:
 				return a < b
 			end)
 		else
-			list = pick(state.rng, list, h.dice) -- random dice, each lifted by 1 or 2 pips
+			list = Board.Pick(state.rng, list, h.dice) -- random dice, each lifted by 1 or 2 pips
 		end
 		for i = 1, math.min(h.dice, #list) do
 			local d = board[list[i]]

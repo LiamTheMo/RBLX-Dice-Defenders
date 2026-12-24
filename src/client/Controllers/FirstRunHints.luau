@@ -1,12 +1,13 @@
--- First-match onboarding (everything but the pointed-at button, arrow and card is darkened): the ordered steps of OnboardingSteps (summon,
+-- First-match onboarding (everything but the pointed-at button, arrow and card is darkened; the merge step darkens nothing, it lights the
+-- two dice and drags a finger from one to the other): the ordered steps of OnboardingSteps (summon,
 -- merge, hearts, speed, cast). Shown only while the profile's Onboarded flag is false; a skip X ends it, and finishing or skipping
--- tells the server (FinishOnboarding) so it never shows again, in Solo, Co-op or Duel.
+-- the first merge tells the server (FinishOnboarding) so it never shows again, in Solo, Co-op or Duel.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
-local TweenService = game:GetService("TweenService")
 
 local BoardView = require(script.Parent.BoardView)
+local EnemyView = require(script.Parent.EnemyView)
 local Chrome = require(script.Parent.Bag.Chrome)
 local NetClient = require(script.Parent.NetClient)
 local Parts = require(script.Parent.Bag.Parts)
@@ -15,16 +16,18 @@ local Spotlight = require(script.Parent.Spotlight)
 local OnboardingSteps = require(script.Parent.OnboardingSteps)
 local SharedSprites = require(script.Parent.SharedSprites)
 
+local ENEMY_GAP = 6 -- seconds the cast hint stays up with an empty lane: it blinked between spawns and in the 4 s between waves
+
 local FirstRunHints = {}
 
 local function onScreen(obj: GuiObject?): boolean
 	return obj ~= nil and obj:IsDescendantOf(game) and obj.AbsoluteSize.X > 0 and obj.Visible
 end
 
--- The first visible Hud object called `name` (a deck has one Cast star per die: point at one that is showing).
+-- The first visible Hud object called `name` (a deck has one Cast star per die: point at one that can be pressed).
 local function findVisible(root: Instance, name: string): Instance?
 	for _, o in root:GetDescendants() do
-		if o.Name == name and o:IsA("GuiObject") and onScreen(o) then
+		if o.Name == name and o:IsA("GuiObject") and onScreen(o) and o:GetAttribute("CanTap") ~= false then
 			return o
 		end
 	end
@@ -70,17 +73,26 @@ function FirstRunHints.Start()
 		TextSize = 24,
 		TextWrapped = true, -- long hints take two lines instead of being cut off
 		TextTruncate = Enum.TextTruncate.None,
+		TextScaled = true, -- the card is sized for the English line: a longer translation shrinks or wraps inside it
 	})
+	local textMax = UiKit.make("UITextSizeConstraint", { MinTextSize = 9 }, text)
 	local arrow = sp.Arrow
+	local hand = UiKit.make("ImageLabel", {
+		Name = "Finger",
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 5,
+	}, gui)
 
 	local state = {}
 	local step: any = nil
+	local enemyAt = -math.huge -- os.clock() an enemy was last on the lane
 	local skip = UiKit.make("ImageButton", {
 		Name = "Skip",
 		BackgroundTransparency = 1,
 		Image = SharedSprites.CloseX.Image,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 66), -- under the 58 px top bar
+		Position = UDim2.new(1, -12, 0, 112), -- under the speed buttons
 		Size = UDim2.fromOffset(52, 52),
 		ZIndex = 6,
 	}, gui)
@@ -92,10 +104,11 @@ function FirstRunHints.Start()
 	local resolvedName: string?, resolvedAt, hotAt = nil, 0, 0
 	local hotArt: { GuiObject } = {}
 	local function place()
+		hand.Visible = false
 		local phone = gui.AbsoluteSize.Y < 500 -- small screens: a smaller card and arrow
 		local function fit(size: number, height: number): number -- the card is as wide as its one line of text
 			local width = TextService:GetTextSize(text.Text, size, text.Font, Vector2.new(10000, 10000)).X + 40
-			text.TextSize = size
+			textMax.MaxTextSize = size
 			card.Size = UDim2.fromOffset(width, height)
 			return width
 		end
@@ -117,7 +130,7 @@ function FirstRunHints.Start()
 			local geo = cGeo or target -- the drawn face, not the taller hit box
 			local p, s = geo.AbsolutePosition + off, geo.AbsoluteSize
 			local top = p.Y < gui.AbsoluteSize.Y * 0.35 -- a target at the top (the hearts): the arrow hangs below it, pointing up
-			dimGui.Enabled = true
+			dimGui.Enabled = step == nil or step.Id ~= "Cast" -- mid-fight: the cast star is only pointed at, nothing is dark or blocked
 			-- the short timed hearts hint only darkens; the others also swallow stray taps
 			sp:Show(geo, {
 				Arrow = if top then "up" else "down",
@@ -175,7 +188,7 @@ function FirstRunHints.Start()
 				bottom = top - 6
 			end
 			card.Position = UDim2.fromOffset(gui.AbsoluteSize.X / 2, bottom)
-			-- merge: the arrow slides from one die onto its match, over and over
+			-- merge: the finger presses on one die, drags to its match, lifts, over and over
 			local camera = workspace.CurrentCamera
 			local from, to
 			if step and step.Id == "Merge" and camera then
@@ -183,19 +196,23 @@ function FirstRunHints.Start()
 			end
 			if from and to then
 				local a, b = camera:WorldToScreenPoint(from), camera:WorldToScreenPoint(to)
-				local way = Vector2.new(b.X - a.X, b.Y - a.Y)
-				local t =
-					TweenService:GetValue(math.min(now % 1.5, 1), Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
-				arrow.AnchorPoint = Vector2.new(0.5, 0.5)
-				arrow.Rotation = math.deg(math.atan2(way.Y, way.X)) -- the art points right
-				arrow.Position = UDim2.fromOffset(a.X + way.X * t + off.X, a.Y + way.Y * t + off.Y)
-				arrow.Visible = true
+				local t = now % 2.1
+				local k = math.clamp(t - 0.6, 0, 1)
+				local at = Vector2.new(a.X, a.Y):Lerp(Vector2.new(b.X, b.Y), k * k * (3 - 2 * k)) + off
+				local fade = if t < 0.4 then t / 0.4 else math.clamp((1.9 - t) / 0.3, 0, 1)
+				local art = if t >= 0.4 and t < 1.6 then SharedSprites.FingerPress else SharedSprites.Finger
+				local width = if phone then 60 else 96
+				hand.Image, hand.AnchorPoint = art.Image, art.Tip -- the fingertip sits on the die
+				hand.Size = UDim2.fromOffset(width, width * art.Size.Y / art.Size.X)
+				hand.Position = UDim2.fromOffset(at.X, at.Y)
+				hand.ImageTransparency = 1 - fade
+				hand.Visible = fade > 0
 			end
 		end
 	end
 	local function refresh()
-		local picked, finished = OnboardingSteps.Pick(NetClient.Last, state, os.clock())
-		if finished and not state.sending then -- done, or skipped: the server remembers it, then Pick stays quiet
+		local picked, save = OnboardingSteps.Pick(NetClient.Last, state, os.clock())
+		if save and not state.sending then
 			state.sending = true
 			task.spawn(function()
 				local ok = NetClient.Request("FinishOnboarding")
@@ -207,6 +224,12 @@ function FirstRunHints.Start()
 				state.sending = false
 			end)
 		end
+		if EnemyView.Any() then
+			enemyAt = os.clock()
+		end
+		if picked and picked.Id == "Cast" and os.clock() - enemyAt > ENEMY_GAP then
+			picked = nil -- a cast needs a target: the star would refuse the press
+		end
 		step = picked
 		local msg, name = if picked then picked.Text else nil, if picked then picked.Target else nil
 		if msg ~= current then
@@ -216,6 +239,7 @@ function FirstRunHints.Start()
 			end
 		end
 		targetName = name
+		BoardView.SetGuide(picked ~= nil and picked.Id == "Merge")
 		gui.Enabled = msg ~= nil
 		if not gui.Enabled then
 			dimGui.Enabled = false

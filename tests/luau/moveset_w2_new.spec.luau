@@ -236,7 +236,7 @@ test("Config patches: the new cores (shots, cascade, slow) are as designed and t
 	expect(T.E05.base == 2800 and #T.E05.cascade == 2 and T.E05.cascade[2] == 0.3, "Penance: front plus 30% behind")
 	expect(T.E06.base == 1000 and T.E06.shots == 3 and T.E06.spread == true, "Scargale: three spread blades of 1000")
 	expect(T.R08.slow == 0.10 and T.R08.slowDuration == 1.5, "Bamboo: 10% slow for 1.5s")
-	expect(T.C09.base == 150 and T.R07.base == 710 and T.L03.base == 16000 and T.M02.base == 20000, "other cores kept")
+	expect(T.C09.base == 150 and T.R07.base == 710 and T.L03.base == 16000 and T.M02.base == 30000, "other cores kept")
 	expect(T.C08.base * T.C08.shots * T.C08.rate == 150, "Feral keeps the Common anchor")
 	expect(T.E06.base * T.E06.shots * T.E06.rate == 3000, "Scargale about the Epic anchor")
 end)

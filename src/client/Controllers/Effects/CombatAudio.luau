@@ -9,6 +9,9 @@ local CombatAudio = {}
 
 local LIMITS = { 4, 6, 8, 10 }
 local MAX_PER_STEM = 3
+local RETRY_SECONDS = 15
+local born = setmetatable({}, { __mode = "k" }) -- when each voice started loading
+local DICE_GAIN = 1.5 -- +3.5 dB over the cue table; bosses play at their own gains
 local pools = {}
 local active = {}
 local last = {}
@@ -42,7 +45,22 @@ local function makeVoice(id, pool)
 	wire.TargetInstance = output
 	wire.Parent = player
 	table.insert(pool, player)
+	born[player] = os.clock()
 	return player
+end
+
+-- A failed download never becomes ready and is not retried by the engine: swap such a voice for a fresh one, or its whole
+-- bank stays silent for the session.
+local function retryStuck(id, pool)
+	for i, player in pool do
+		if not player.IsReady and os.clock() - (born[player] or 0) > RETRY_SECONDS then
+			born[player] = nil
+			player:Destroy()
+			table.remove(pool, i)
+			makeVoice(id, pool)
+			return
+		end
+	end
 end
 
 local function poolFor(id)
@@ -59,7 +77,10 @@ function CombatAudio.Preload()
 	end
 	for _, asset in Assets do
 		if type(asset) == "table" then
-			poolFor(asset.id)
+			local pool = poolFor(asset.id)
+			while #pool < (asset.warm or 1) do
+				makeVoice(asset.id, pool)
+			end
 			if asset.fallback then
 				poolFor(asset.fallback)
 			end
@@ -89,6 +110,7 @@ end)
 local function reserve(name, priority)
 	local count, copies = 0, 0
 	local victim, sameStem
+	local oldest, oldestStem -- the longest-playing voices of the same priority
 	for player, voice in active do
 		if not player.Parent or not player.IsPlaying then
 			active[player] = nil
@@ -107,7 +129,20 @@ local function reserve(name, priority)
 			then
 				sameStem = player
 			end
+			if voice.priority == priority then
+				if not oldest or voice.startedAt < active[oldest].startedAt then
+					oldest = player
+				end
+				if voice.name == name and (not oldestStem or voice.startedAt < active[oldestStem].startedAt) then
+					oldestStem = player
+				end
+			end
 		end
+	end
+	-- Full: an ability or boss cue takes over the oldest of its own rank instead of staying silent. Basic shots (priority 1)
+	-- are still dropped, or a full board would keep cutting them short.
+	if priority > 1 then
+		victim, sameStem = victim or oldest, sameStem or oldestStem
 	end
 	if copies >= MAX_PER_STEM then
 		return sameStem ~= nil, sameStem
@@ -142,6 +177,7 @@ local function available(asset, victim)
 			return player
 		end
 	end
+	retryStuck(id, pool)
 	return nil
 end
 
@@ -191,7 +227,13 @@ local function play(name, volume, pitch, priority, preferred, preferredPitch, wi
 	local level = math.clamp(volume, 0, 0.32)
 	player.Volume = level * scale
 	player.PlaybackSpeed = math.clamp(pitch, 0.5, 3)
+	-- At 3x or after a late packet a warning may need more than 3x pitch.
+	-- Skip only its quiet lead so the loud end still lands exactly on the cast.
+	if custom and windup and preferredPitch and pitch > 3 and type(asset) == "table" then
+		start = asset.finish - (asset.finish - start) * 3 / pitch
+	end
 	player.TimePosition = start
+	player:SetAttribute("CueName", name)
 	player:Play()
 	active[player] = {
 		id = if type(asset) == "table" then asset.id else asset,
@@ -199,6 +241,7 @@ local function play(name, volume, pitch, priority, preferred, preferredPitch, wi
 		priority = priority,
 		volume = level,
 		windup = windup,
+		startedAt = os.clock(),
 	}
 	return true, custom
 end
@@ -242,14 +285,15 @@ local function layer(cue, accent, age, parent)
 	local function fire()
 		if accent then
 			if not cue.custom then
-				play(cue.accent, cue.gain * 0.45, cue.pitch, cue.priority)
+				play(cue.accent, cue.gain * DICE_GAIN * 0.45, cue.pitch, cue.priority)
 			end
 			return
 		end
-		local played, custom = play(cue.voice, cue.gain, cue.pitch, cue.priority, cue.preferred, cue.preferredPitch)
+		local played, custom =
+			play(cue.voice, cue.gain * DICE_GAIN, cue.pitch, cue.priority, cue.preferred, cue.preferredPitch)
 		cue.custom = custom
 		if cue.accent and cue.accentAt == cue.onset and not custom then
-			play(cue.accent, cue.gain * 0.45, cue.pitch, cue.priority)
+			play(cue.accent, cue.gain * DICE_GAIN * 0.45, cue.pitch, cue.priority)
 		end
 		return played
 	end
@@ -314,14 +358,26 @@ function CombatAudio.Boss(variant, hook, info, modelName)
 		stopWarning(source)
 		return
 	end
-	if hook == "Object" and op == "expire" then
-		return
-	end
 	if op == "break" and info.Info.Mode == "Cancel" then
 		stopWarning(source)
 	end
 	local key = source .. ":" .. tostring(info.Ability or hook) .. ":" .. hook .. ":" .. tostring(op)
+	if hook == "State" or (hook == "Object" and op == "expire") then
+		local penalty = Cues.BossPenalty(info)
+		-- Empty targets and cleanup records can precede a real loss on the same tick.
+		if penalty and allowed(key, 0.16) then
+			play("Strike", 0.19, 1, 4, penalty)
+		end
+		return
+	end
 	if not allowed(key, 0.16) then
+		return
+	end
+	if hook == "Phase2" or hook == "Phase3" then
+		local model = Cues.BossRegion("", modelName, info)
+		if model and Assets[model .. hook] then
+			play("Impact", 0.21, 1, 4, model .. hook)
+		end
 		return
 	end
 	local timbre = Cues.BossTheme(modelName, variant, info.Ability)
@@ -352,10 +408,12 @@ function CombatAudio.Boss(variant, hook, info, modelName)
 		play("Charge", 0.18, 0.72, 4, bossRegion("BossSpawn", modelName, info, "BossSpawn"), nil, source)
 	elseif hook == "Killed" then
 		play("Stone", 0.22, 0.75, 4, bossRegion("BossDeath", modelName, info, "BossDeath"))
-	elseif hook == "Object" and allowed("object:" .. tostring(op), 0.12) then
-		local broken = op == "break"
-		local prefix = if broken then "BossBreak" else "BossBlock"
-		play(if broken then "Crystal" else "Pop", 0.12, 0.9, 2, bossRegion(prefix, modelName, info, prefix))
+	elseif hook == "Object" then
+		local prefix = Cues.BossObject(info)
+		if prefix and allowed("object:" .. source .. ":" .. op, 0.12) then
+			local broken = prefix == "BossBreak"
+			play(if broken then "Crystal" else "Pop", 0.12, 0.9, 2, bossRegion(prefix, modelName, info, prefix))
+		end
 	end
 end
 

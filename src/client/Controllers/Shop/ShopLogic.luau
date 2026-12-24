@@ -7,16 +7,19 @@ local ShopLogic = {}
 ShopLogic.VIP_ID = "VipPass" -- View item id of the VIP game pass card (not a Catalog.Shop offer)
 ShopLogic.AUTO_ID = "AutoRollPass" -- same for the Auto Roll pass
 ShopLogic.DISPLAY_ID = "DisplayAllPass" -- same for the Display All pass
-local PASS_IDS = { ShopLogic.VIP_ID, ShopLogic.AUTO_ID, ShopLogic.DISPLAY_ID } -- in card order
+ShopLogic.SPEED_ID = "TripleSpeedPass" -- same for the 3x Speed pass
+local PASS_IDS = { ShopLogic.VIP_ID, ShopLogic.AUTO_ID, ShopLogic.DISPLAY_ID, ShopLogic.SPEED_ID } -- in card order
 local PASS_KEYS = { -- pass card id -> data key
 	[ShopLogic.VIP_ID] = "Vip",
 	[ShopLogic.AUTO_ID] = "AutoRoll",
 	[ShopLogic.DISPLAY_ID] = "DisplayAll",
+	[ShopLogic.SPEED_ID] = "TripleSpeed",
 }
 local PASS_NAMES = {
 	[ShopLogic.VIP_ID] = "VIP",
 	[ShopLogic.AUTO_ID] = "Auto Roll",
 	[ShopLogic.DISPLAY_ID] = "Display All",
+	[ShopLogic.SPEED_ID] = "3x Speed",
 }
 
 export type Section = { Kind: string, Heading: string, Items: { any }? }
@@ -127,6 +130,10 @@ function ShopLogic.data(catalog: any, meta: any, snap: any): any?
 		DisplayAll = {
 			Owned = type(meta) == "table" and meta.DisplayAllOwned == true,
 			Offer = if type(meta) == "table" then meta.DisplayAllOffer else nil,
+		},
+		TripleSpeed = {
+			Owned = type(meta) == "table" and meta.TripleSpeedOwned == true,
+			Offer = if type(meta) == "table" then meta.TripleSpeedOffer else nil,
 		},
 		Catalog = catalog,
 		Offers = catalog.Shop.Offers,
@@ -361,7 +368,7 @@ local function tabletRobux(data: any, rarity: string): number
 end
 
 -- A bundle (several reward lines): everything in it priced at the shop's own rates (currencies at the best pack rate,
--- shards and the random die at the shard price) against the bundle's price.
+-- shards and the random die at the shard price, Roll Potion time at the best potion pack) against the bundle's price.
 local function bundleTag(offer: any, data: any): string?
 	local worth = 0
 	for _, line in offer.Rewards do
@@ -373,6 +380,15 @@ local function bundleTag(offer: any, data: any): string?
 	end
 	if offer.RandomDie then
 		worth += tabletRobux(data, offer.RandomDie)
+	end
+	if offer.RollPotion then
+		local perSecond = math.huge -- the best Roll Potion pack rate
+		for _, o in data.Offers do
+			if o.Tab == "Boosts" and o.RollPotion and o.Currency == "Robux" then
+				perSecond = math.min(perSecond, o.Price / o.RollPotion)
+			end
+		end
+		worth += if perSecond < math.huge then offer.RollPotion * perSecond else 0
 	end
 	local pct = math.floor(worth / offer.Price * 100 - 100 + 0.5)
 	return if pct >= 5 then `+{pct}% VALUE` else nil
@@ -457,6 +473,7 @@ local function item(offer: any, data: any, withBullets: boolean?): any
 		Label = LABEL[status],
 		Enabled = status == "Ready",
 		Bullets = if withBullets then bullets(data.Catalog, offer) else nil,
+		Left = if offer.Limit then `{offer.Limit - (data.Bought[offer.Id] or 0)}/{offer.Limit} LEFT` else nil, -- purchases left on this account
 	}
 end
 
@@ -473,15 +490,25 @@ function ShopLogic.passItem(data: any, id: string): any
 		Desc = if id == ShopLogic.VIP_ID
 			then `{if offer then offer.Pct else 10}% off rolls\nGain +10% more gems`
 			elseif id == ShopLogic.AUTO_ID then "Rolls for you,\nhands-free"
+			elseif id == ShopLogic.SPEED_ID then "Play your matches\nat 3x speed"
 			else "Show all 5 equipped\ndice in the lobby",
 		Label = if pass.Owned then "Owned" else nil,
 		Enabled = not pass.Owned,
 	}
 end
 
--- The data key of a pass card id ("Vip" / "AutoRoll" / "DisplayAll"), or nil for an offer id.
+-- The data key of a pass card id (a PASS_KEYS value), or nil for an offer id.
 function ShopLogic.passKey(id: any): string?
 	return PASS_KEYS[id]
+end
+
+-- Every game pass in card order: { Id = card id (also its ShopSprites key), Key = Config/Passes key, Name }.
+function ShopLogic.passes(): { { Id: string, Key: string, Name: string } }
+	local out = {}
+	for i, id in PASS_IDS do
+		out[i] = { Id = id, Key = PASS_KEYS[id], Name = PASS_NAMES[id] }
+	end
+	return out
 end
 
 function ShopLogic.sections(data: any): { Section }
@@ -491,7 +518,7 @@ function ShopLogic.sections(data: any): { Section }
 	local sections: { Section } = {}
 	for _, offer in data.Offers do
 		local heading = HEROES[offer.Id]
-		if heading then -- the first hero card carries the "BUNDLES" section title
+		if heading and ShopLogic.status(offer, data) ~= "Owned" then -- a used-up bundle is gone; the first card left carries the "BUNDLES" section title
 			table.insert(sections, {
 				Kind = "Hero",
 				Heading = heading,
@@ -527,7 +554,12 @@ function ShopLogic.sections(data: any): { Section }
 end
 
 local function data_vip(data: any): string
-	return `{data.Vip.Owned}:{data.Vip.Offer ~= nil}:{data.AutoRoll.Owned}:{data.AutoRoll.Offer ~= nil}:{data.DisplayAll.Owned}:{data.DisplayAll.Offer ~= nil}`
+	local parts = {}
+	for _, id in PASS_IDS do
+		local pass = data[PASS_KEYS[id]]
+		table.insert(parts, `{pass.Owned}:{pass.Offer ~= nil}`)
+	end
+	return table.concat(parts, ":")
 end
 
 -- Changes whenever a render would look different (offers' states and their prices): the controller redraws only then.
@@ -537,7 +569,7 @@ function ShopLogic.key(data: any?): string
 	end
 	local parts = {}
 	for _, offer in data.Offers do
-		table.insert(parts, `{offer.Id}:{ShopLogic.status(offer, data)}`)
+		table.insert(parts, `{offer.Id}:{ShopLogic.status(offer, data)}:{data.Bought[offer.Id] or 0}`)
 	end
 	table.insert(parts, `vip:{data_vip(data)}`)
 	table.insert(parts, `potions:{data.RollPotionUntil}:{data.TabletPotionUntil}`)

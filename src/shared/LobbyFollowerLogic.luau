@@ -16,7 +16,7 @@ LobbyFollowerLogic.SMOOTH_RATE = 6 -- 1/s; later slots lag a little more
 LobbyFollowerLogic.SNAP_DISTANCE = 30 -- studs: a teleport snaps instead of gliding
 LobbyFollowerLogic.FULL_RANGE = 60 -- beyond this a player's dice are hidden and not updated
 LobbyFollowerLogic.FULL_PLAYERS = 6 -- nearest other players whose dice keep their effects
-LobbyFollowerLogic.ICON_RISE = 0.8 -- studs the icon floats above the die
+LobbyFollowerLogic.ICON_RISE = 1.3 -- studs the name floats above the die: clear of the crowns and hats of the idle props
 
 export type Offset = { x: number, y: number, z: number } -- root-relative: +z is behind the character
 

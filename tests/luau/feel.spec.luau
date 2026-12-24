@@ -168,3 +168,10 @@ test("presets follow the playbook ranges", function()
 		"signature beats"
 	)
 end)
+
+test("Reduce Flashes caps flashes without touching the shake", function()
+	local gate, full = FeelLogic.Gate(true, false, true), FeelLogic.Gate(true, false)
+	expectEq(gate.FlashMaxAlpha, FeelLogic.REDUCED_FLASH_ALPHA, "flash capped")
+	gate.FlashMaxAlpha = full.FlashMaxAlpha
+	expectEq(snap(gate), snap(full), "everything else as before")
+end)

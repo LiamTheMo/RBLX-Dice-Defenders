@@ -42,10 +42,11 @@ function Play.new(parent, deps)
 	local selectedWorldOf = function(): number
 		return 1
 	end -- set to the world card's reader below
+	local coopWorld: number? = nil -- the challenge's map while the pair plays one (nil = the Story pick)
 	local coop = CoopPopup.new(shell, {
 		toast = deps.toast,
 		world = function()
-			return selectedWorldOf()
+			return coopWorld or selectedWorldOf()
 		end,
 	})
 	local settling = 0
@@ -250,7 +251,7 @@ function Play.new(parent, deps)
 		rangerWorld = world
 		render()
 	end)
-	view:OnRaid(function(index) -- the server checks the party, the attempts and the stage
+	view:OnRaid(function(index) -- the server checks the party and the stage
 		if busy then
 			return
 		end
@@ -285,8 +286,23 @@ function Play.new(parent, deps)
 		if previewOnly() then
 			return
 		end
+		coopWorld = nil
 		task.spawn(chooseWorld) -- the pair's run uses this pick
 		coop:Open()
+	end)
+	view:OnChallengeCoop(function(kind, index, world)
+		if busy then
+			return
+		end
+		busy = true
+		task.spawn(function()
+			local ok = NetClient.Request("SetChallenge", kind, index) -- the pair's run uses this pick; a rejection toast comes from Lobby
+			busy = false
+			if ok and shell:IsOpen() then
+				coopWorld = world
+				coop:Open()
+			end
+		end)
 	end)
 	view:OnDuel(function(on)
 		if busy then
@@ -318,7 +334,7 @@ function Play.new(parent, deps)
 			elseif alive and shell:IsOpen() and view:GetPage() == 4 then
 				local data = PlayLogic.raid(NetClient.LastMeta, os.time(), snap, LocalPlayer.UserId)
 				if data then
-					view:SetRaidClock(`RESET {data.DayClock}`)
+					view:SetRaidClock(`WEEKLY RESET {data.WeekClock}`)
 				end
 			end
 		end
@@ -379,6 +395,7 @@ function Play.new(parent, deps)
 		if shell:IsOpen() then
 			return
 		end
+		coopWorld = nil
 		view:SetPage(page or 0)
 		render()
 		shell:Open()

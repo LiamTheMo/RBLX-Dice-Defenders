@@ -9,4 +9,5 @@ return table.freeze({
 	MatchTtlSeconds = 90, -- match ticket lifetime
 	PollSeconds = 2, -- how often a server polls the queue / its match ticket
 	SecondPlayerTimeoutSeconds = 45, -- the reserved server waits this long for the second player
+	ClientLoadSeconds = 45, -- a client that never reports its loading screen gone counts as in after this (its screen closes at 30 s at the latest)
 })

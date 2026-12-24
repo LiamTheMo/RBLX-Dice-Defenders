@@ -66,9 +66,49 @@ return table.freeze({
 		Motes = { Color = EMBER, Rate = 4, Life = 1.2, Rise = 2, Size = 0.4 },
 		Shadow = { Diameter = 4.3, Transparency = 0.65 },
 	},
-	W4B1 = {
-		Motes = { Color = Color3.fromRGB(135, 210, 95), Color2 = VIOLET, Rate = 8, Life = 1.4, Rise = 2, Size = 0.5 },
-		Shadow = { Diameter = 6.2, Transparency = 0.6 },
+	W4B1 = { -- Abyssal Tide: spray
+		Motes = {
+			Color = Color3.fromHex("#7FE3F2"),
+			Color2 = Color3.fromHex("#F28CA0"),
+			Rate = 6,
+			Life = 1.4,
+			Rise = 2,
+			Size = 0.45,
+		},
+		Shadow = { Diameter = 7.4, Transparency = 0.6 },
+	},
+	W4B2 = { -- Briar Sentinel: petals
+		Motes = {
+			Color = Color3.fromHex("#FF8FB8"),
+			Color2 = Color3.fromHex("#FFD66B"),
+			Rate = 6,
+			Life = 1.4,
+			Rise = 2,
+			Size = 0.45,
+		},
+		Shadow = { Diameter = 7, Transparency = 0.6 },
+	},
+	W4B3 = { -- Seam Shifter: soul fire
+		Motes = {
+			Color = Color3.fromHex("#6FD8FF"),
+			Color2 = Color3.fromHex("#B79CF2"),
+			Rate = 6,
+			Life = 1.4,
+			Rise = 2,
+			Size = 0.45,
+		},
+		Shadow = { Diameter = 6.4, Transparency = 0.6 },
+	},
+	RB1 = { -- Hex Emperor: embers
+		Motes = {
+			Color = Color3.fromHex("#FF3A4A"),
+			Color2 = Color3.fromHex("#FF9A3A"),
+			Rate = 6,
+			Life = 1.4,
+			Rise = 2,
+			Size = 0.45,
+		},
+		Shadow = { Diameter = 7, Transparency = 0.6 },
 	},
 	W1B1 = { -- King Ant: acid-green and lilac hive motes (Boss/KingAntFx adds the idle aura, ring and eye glow on top)
 		Motes = {
@@ -80,7 +120,7 @@ return table.freeze({
 			Size = 0.5,
 			Spread = 0.9,
 		},
-		Shadow = { Diameter = 18, Transparency = 0.5 }, -- a 52-stud boss: the old 6.4 was a dot under its feet
+		Shadow = { Diameter = 8, Transparency = 0.65 },
 	},
 	W1B2 = { -- Mage Orc: cyan rune sparks and violet motes (the runes and eyes are painted into the texture)
 		Motes = { Color = CYAN, Color2 = VIOLET, Rate = 9, Life = 1.5, Rise = 2.3, Size = 0.5, Spread = 0.9 },

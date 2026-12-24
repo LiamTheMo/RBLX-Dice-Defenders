@@ -7,6 +7,7 @@
 
 local BossClips = require(script.Parent.BossClips)
 local BossClipLogic = require(script.Parent.BossClipLogic)
+local BossFxRegistry = require(script.Parent.Effects.Boss.BossFxRegistry)
 local MatchClock = require(script.Parent.MatchClock)
 
 local Director = {}
@@ -67,7 +68,10 @@ function Director.Hp(e: any)
 	local phase = BossClipLogic.PhaseOf(e.hp, e.maxHp)
 	if phase > st.phase then
 		st.phase = phase
-		play(e, `Phase{phase}`)
+		local hook = `Phase{phase}`
+		if e.hp > 0 and play(e, hook) then
+			BossFxRegistry.Sound(e.variant, hook, e, modelOf(e))
+		end
 	end
 end
 

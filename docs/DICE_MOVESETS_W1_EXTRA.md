@@ -26,7 +26,7 @@ Both stay in the World 1 pip-row structure: pip 1-2 core, pip 3 rows, pip 5 rows
 | R04 Gate Hound | A giant guard hound that serves a gate-dungeon lord: it shielded its master and was fought in an instant dungeon as a gatekeeper. (Sources do not state "three-headed"; that comes from this game's own brief and its icon, so the multi-head design is ours.) The related ant-island fights were won by exploiting a weakness before a heavy hit (venom on scales), i.e. "a guard you must open up". | three bites on three different targets (front, strongest, weakest), bleed on the heavy bite, a lock-jaw root, a glare that marks the boss, a kill-fed pack frenzy | [Cerbie (guard hound) wiki](https://solo-leveling-arise.fandom.com/wiki/Cerbie), [anime vs manhwa differences](https://gamerant.com/solo-leveling-things-anime-changes-from-manhwa/) |
 | S04 Sanguine | The blood-red commander knight: a master swordsman, strong, fast, durable, faster and stronger than the hero in pure sword skill; charges its blades with violet lightning (less established, one profile site only); later, as an allied shadow, it can move and control objects without touching them (floating blades) and regenerate from damage while its master has mana. | floating blades as an "oath" meter, blades chain between targets, answering a leaked enemy with a counter (retaliation), a boss duel mark, a final execute | [Blood-Red Commander Igris (fan wiki)](https://solo-leveling.fandom.com/wiki/Blood-Red_Commander_Igris), [Igris (fan wiki)](https://solo-leveling.fandom.com/wiki/Igris), [Igris profile](https://thesololevelingmanga.info/characters/igris/), [powers explainer](https://novelnodes.com/solo-leveling-igris/) |
 | In-game tie-in | The Crimson Knight boss is "a duellist: blade rush, armoured ranks, parry, vow" and answers your damage (`docs/BOSS_ABILITIES_V2.md` 3.4). The die is the same knight sworn to you: it keeps the boss's "vow" and "parry" words, turned around. | oath (the vow), retort (the parry, as a counter on a leak), challenge (the boss duel) | internal |
-| Earlier design | `docs/DICE_V3_W1_SoloLeveling.md` W1-R4 and W1-E2 (the first concept rows) | pip 3/5/7 skeletons kept where they fit | internal |
+| Earlier design | `docs/_archive/DICE_V3_W1_SoloLeveling.md` W1-R4 and W1-E2 (the first concept rows) | pip 3/5/7 skeletons kept where they fit | internal |
 
 Caveats: the wiki facts disagree on Igris's rank and fan sites carry wrong lore (one page lists a wrong age and setting; only the Fandom pages were used for facts). The lightning detail is a single profile and is used only as a colour hint. Nothing was copied word for word.
 
@@ -154,7 +154,7 @@ Beats (attack beats from `BRIEF.md`; ability beats are the contract for the VFX 
 
 ---
 
-## 5. S04 Sanguine (Secret, base 30000, rate 1.0) - NEW
+## 5. S04 Sanguine (Secret, base 45000 (was 30000, raised 2026-12-23), rate 1.0) - NEW
 
 - Read: blood-red helm die with sword pips (`#8A1C2B` crimson, `#1B1B2A` near-black, `#F2D2D6` pale blush; icon-measured `#850720 #CB193A #504A61`). A ring of floating blades behind the die, one per oath held.
 - Theme: **a sworn duellist.** Kills are oaths; every oath is one more floating blade; the blades chain, answer a leak with a counter, challenge the boss to a duel, and are loosed in one finishing strike. It is the die form of the boss it is dropped from.
@@ -244,7 +244,7 @@ Beats:
 
 1. Neither die adds a new engine primitive: Gate Hound uses `Atk`, `Crit`, `Spawn`, `Kill`, `Passive` and capstone `Cd`/`Atk`/`Tap`; Sanguine uses a seat meter, `perKey`, `spend`, `Exec`, `Leak` and `Tap`.
 2. R04 keeps its core (base 185, rate 1.15, 3 shots, spread). The root stays on a crit (as the earlier brief). The head names "front / strongest / weakest" are written as Dmg shapes inside triplebite and hellbite; the base shots rely on `spread` only (the three bolts hit "a different enemy when possible"), so I did not add head-specific targeting to Config.
-3. The old R04 wind moves and their markers (`R04.shove`, `R04.cyclone`, `R04.tornado`, `R04.breeze`, `R04.tailwind`, `R04.squall`) are removed from `Rare.luau` and from any VFX profile that references them; `docs/MOVESETS_FINAL_Rare.md` and `docs/MOVESET_FRAMEWORK.md` still describe the old Gale Cut text (they are history, not a spec).
+3. The old R04 wind moves and their markers (`R04.shove`, `R04.cyclone`, `R04.tornado`, `R04.breeze`, `R04.tailwind`, `R04.squall`) are removed from `Rare.luau` and from any VFX profile that references them; `docs/_archive/MOVESETS_FINAL_Rare.md` and `docs/MOVESET_FRAMEWORK.md` still describe the old Gale Cut text (they are history, not a spec).
 4. S04 is expressed relative to base 30000 like the other secrets (companion doc ruling 3): the "130% front" of the first concept is the base hit, the pierce is the extra.
 5. S04's retort is a one-time counter on a leak (cooldown 30 s), not a heal, so it cannot reduce the lives lost; it only punishes.
 6. Oath persists across waves and merges (seat meter) and is NEVER decayed; the Tap is the only sink. This is the same rule as Carapax's devour (companion doc).

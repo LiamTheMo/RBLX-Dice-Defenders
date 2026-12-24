@@ -58,7 +58,7 @@ function Roll.new(parent, deps)
 		local roll = type(catalog) == "table" and catalog.Roll
 		return if type(roll) == "table" and type(roll.MaxCount) == "number" then roll.MaxCount else 50
 	end
-	-- Auto Roll (always without the cutscene) starts by holding a roll button for a second and needs the pass.
+	-- Auto Roll starts by holding a roll button for a second and needs the pass. Skip Roll Animation decides whether it plays the cutscene.
 	local function owns(): boolean
 		local meta = NetClient.LastMeta
 		return meta ~= nil and meta.AutoRollOwned == true
@@ -180,12 +180,12 @@ function Roll.new(parent, deps)
 				render()
 				local results = a.result.Results
 				local auto = autoActive()
-				local keep = auto -- Auto Roll: the popup stays, its cells are wiped and refilled
+				local keep = auto and SettingsLogic.get("skipRollAnimation") -- skipping: the popup stays, its cells are wiped and refilled; else it closes for the cutscene
 				RollRevealView.Show(shell.Bag, results, {
 					reduced = SettingsLogic.get("reducedMotion") == true,
 					auto = auto,
 					keep = keep,
-					onStop = function() -- a tap on the kept popup pauses the loop (the next roll button press resumes it)
+					onStop = function() -- a tap on the popup ends the loop
 						autoOn = false
 					end,
 					onClose = function(kept) -- every rolled die scatters over the screen and floats into the Bag
@@ -195,7 +195,7 @@ function Roll.new(parent, deps)
 									if kept then
 										RollRevealView.Close()
 									end
-								elseif not flow:IsIdle() or cooling then
+								elseif not flow:IsIdle() or cooling or RollCutscene.IsActive() then -- a cutscene still fading back in ends first
 									if tries > 0 then
 										task.delay(0.1, again, tries - 1)
 									elseif kept then
@@ -265,8 +265,9 @@ function Roll.new(parent, deps)
 			cooling = false
 		end)
 		pressed, pressedMax = count, isMax == true
-		local cut = not autoActive() and RollCutscene.Available(NetClient.Last and NetClient.Last.Phase or nil)
-		local a = flow:Press(os.clock(), SettingsLogic.get("reducedMotion") == true or autoActive(), cut)
+		local instant = SettingsLogic.get("skipRollAnimation")
+		local cut = not instant and RollCutscene.Available(NetClient.Last and NetClient.Last.Phase or nil)
+		local a = flow:Press(os.clock(), instant or SettingsLogic.get("reducedMotion") == true, cut)
 		apply(a)
 		task.spawn(function()
 			local ok, code

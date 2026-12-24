@@ -67,11 +67,14 @@ test("pick: every tier is a pure function of the clock", function()
 	end
 end)
 
-test("difficulty: half-hourly 3x, daily 4x, weekly 5x over the base HP unit; wave 30", function()
+test("difficulty: half-hourly 6x, daily 8x, weekly 10x on top of the map's Story stage 6; wave 30", function()
 	local h, d, w = Challenges.Find("Half", 1, T), Challenges.Find("Daily", 1, T), Challenges.Find("Weekly", 1, T)
-	expectEq(h.HpMul, 3 * Config.BaseHp, "half-hourly")
-	expectEq(d.HpMul, 4 * Config.BaseHp, "daily")
-	expectEq(w.HpMul, 5 * Config.BaseHp, "weekly")
+	expectEq(h.HpMul, 6 * Stages.StoryHpMul(h.World, 6), "half-hourly")
+	expectEq(d.HpMul, 8 * Stages.StoryHpMul(d.World, 6), "daily")
+	expectEq(w.HpMul, 10 * Stages.StoryHpMul(w.World, 6), "weekly")
+	expectEq(Config.HpMul("Half", 1), 15, "World 1: 6 x 2.5")
+	expectEq(Config.HpMul("Half", 2), 60, "World 2: 6 x 10")
+	expectEq(Config.HpMul("Half", 3), 150, "World 3: 6 x 25, ready for when it opens")
 	expectEq(Config.ClearWave, 30, "wave 30")
 	expectEq(Stages.ClearWave(1, Config.Stage), 30, "stage 6 of World 1 is wave 30")
 	expectEq(Stages.ClearWave(2, Config.Stage), 30, "and of every later world")
@@ -211,7 +214,7 @@ test(
 )
 
 test(
-	"recipes: every evolvable die has one, with a unique Legendary set, Prismatic only on Mythic and Secret",
+	"recipes: every evolvable die has one, at most two dice share a Legendary set, Prismatic only on Mythic and Secret",
 	function()
 		local seen = {}
 		for _, die in EvoMats.RelicDice do
@@ -219,11 +222,12 @@ test(
 			expect(r ~= nil and EvoMats.Relic[die] ~= nil, die .. " has a recipe and a relic")
 			expect(Inventory.Items["Relic" .. die] ~= nil, die .. " relic is an inventory item")
 			local key = table.concat(r.Legendary, ",")
-			expect(not seen[key], die .. " has a unique Legendary set")
-			seen[key] = true
+			expect((seen[key] or 0) < 2, die .. " shares its Legendary set with one die at most")
+			seen[key] = (seen[key] or 0) + 1
 			local rarity = Dice.Types[die].rarity
 			expectEq(r.Mythic ~= nil, rarity ~= "Legendary", die .. " Prismatic only for Mythic and Secret")
-			expect(EvoMats.Relic[die].Chance > 0 and EvoMats.Relic[die].Chance <= 1, "a relic chance")
+			local c = EvoMats.Relic[die].Chance
+			expect(c[1] > 0 and c[1] < c[2] and c[2] < c[3] and c[3] <= 1, die .. " drops more often each level")
 		end
 		local n = 0
 		for _ in EvoMats.Recipe do
@@ -233,22 +237,23 @@ test(
 	end
 )
 
-test("relics: every die item drops in Ranger, and every level of an open world has one", function()
+test("relics: every die item drops at all three Ranger levels of its own world and nowhere else", function()
 	local Ranger = require(game:GetService("ServerScriptService").Server.Rules.Ranger)
-	local seen, n = {}, 0
+	local home, n = {}, 0
 	for world = 1, 4 do
 		for level = 1, 3 do
 			local drops = Ranger.Drops(world, level)
-			expect(not table.find(Config.Worlds(), world) or #drops > 0, `World {world} level {level} drops something`)
+			expect(#drops > 0, `World {world} level {level} drops something`)
 			for _, d in drops do
-				expect(not seen[d.Id], d.Id .. " drops in one place")
-				seen[d.Id], n = true, n + 1
+				home[d.Id] = home[d.Id] or world
+				expectEq(home[d.Id], world, d.Id .. " drops in one world")
+				n += 1
 			end
 		end
 	end
-	expectEq(n, #EvoMats.RelicDice, "all of them")
-	for _, w in Config.Worlds() do
-		expect(w <= 3, "a newly opened world: check its Ranger levels above")
+	expectEq(n, 3 * #EvoMats.RelicDice, "all of them, at every level")
+	for _, die in EvoMats.RelicDice do
+		expectEq(home["Relic" .. die], Dice.Types[die].world, die .. " relic drops in the world of its die")
 	end
 end)
 
@@ -309,12 +314,36 @@ test("roll: chances behave (seeded)", function()
 	expect(always.EssenceViolet >= 3 and always.EssenceViolet <= 4, "sure drops pay inside the range")
 end)
 
-test("view: shape, locked until World 1 is cleared", function()
+test("view: shape, each locked until its own map's Story is cleared", function()
 	local view = Challenges.View(fresh(), T)
 	expectEq(#view.Daily, 3, "three dailies")
-	expect(not view.Locked and view.Half.Kind == "Half" and view.Weekly.Kind == "Weekly", "shape")
+	expect(view.Half.Kind == "Half" and view.Weekly.Kind == "Weekly", "shape")
 	expect(view.Half.Drops[1].Name ~= nil and view.Daily[1].HpMul == 8, "rows carry names and HP")
-	expect(Challenges.View(ProfileSchema.Default(), T).Locked, "locked until every World 1 stage is cleared")
+	local function rows(v)
+		return { v.Half, v.Daily[1], v.Daily[2], v.Daily[3], v.Weekly }
+	end
+	for _, row in rows(Challenges.View(ProfileSchema.Default(), T)) do
+		expect(row.Locked, "a new player: all locked")
+	end
+	for _, row in rows(Challenges.View(ProfileSchema.Default(), T, true)) do
+		expect(not row.Locked, "an admin: none locked")
+	end
+	-- World 1 cleared only: exactly the World 1 ones open, in the view and on the server
+	local p = ProfileSchema.Default()
+	for stage = 1, Stages.Count do
+		p.StagesCleared[Stages.Flag(1, stage)] = true
+	end
+	local seen = {}
+	for i = 0, 39 do
+		local at = T + i * 1800
+		local row = Challenges.View(p, at).Half
+		seen[row.World] = true
+		expectEq(row.Locked, row.World ~= 1, "locked exactly off World 1")
+		local entry, code = Challenges.Pick(p, "Half", 1, at)
+		expect((entry ~= nil) == (row.World == 1), "the server agrees")
+		expect(row.World == 1 or code == "StageLocked", "and says why")
+	end
+	expect(seen[1] and seen[2], "both maps came up")
 end)
 
 test("remote shape: (kind, index) only", function()
@@ -413,11 +442,11 @@ test("modifier: Swift makes enemies faster; a run's own HP multiplier scales eve
 	runUntil(swift, 1)
 	expectNear(swift.enemies[1].speed, base.enemies[1].speed * Config.Modifiers.Swift.SpeedMul, 1e-9, "speed x1.4")
 	local hard = plain()
-	hard.runHpMul = Config.HpMul("Daily")
+	hard.runHpMul = Config.HpMul("Daily", 1)
 	runUntil(hard, 1)
 	expectNear(
 		hard.enemies[1].hp / base.enemies[1].hp,
-		Config.HpMul("Daily") / (Stages.HpMul[1] * 0.5),
+		Config.HpMul("Daily", 1) / Stages.StoryHpMul(1, 1),
 		0.5,
 		"runHpMul replaces the stage multiplier (and its World 1 ease)"
 	)
@@ -487,4 +516,32 @@ test("modifier: LowMerge refuses a merge above pip 4, allows pip 3", function()
 		free.board[cell].pip = 4
 	end
 	expect(Match.TryMerge(free, 1, 2), "no modifier: the same merge works")
+end)
+
+test("co-op: the leader's pick starts, a stale or finished one does not", function()
+	local function cleared()
+		local p = ProfileSchema.Default()
+		for _, world in Config.Worlds() do
+			for stage = 1, Stages.Count do
+				p.StagesCleared[Stages.Flag(world, stage)] = true
+			end
+		end
+		return p
+	end
+	local leader, partner, fresh = cleared(), cleared(), ProfileSchema.Default()
+	local key = Challenges.Find("Half", 1, T).Key
+	local function start(now, who)
+		local entry, code = Challenges.Pick(leader, "Half", 1, now)
+		return Challenges.CoopReady(entry, code, key, who)
+	end
+	expect(start(T, partner), "both unlocked")
+	expectEq(select(2, start(T, fresh)), "PartnerLocked", "the partner has not cleared the Story")
+	expectEq(select(2, start(T, nil)), "NotLoaded", "the partner's profile is not in")
+	expectEq(select(2, start(T + 1800, partner)), "ChallengeOver", "the half-hour rolled over while they waited")
+	partner.Challenges[key] = true
+	expect(start(T, partner), "a partner who finished it may help")
+	expect(not Challenges.Claim(partner, key, T, Random.new(1)), "but is not paid twice")
+	leader.Challenges[key] = true
+	expectEq(select(2, start(T, partner)), "ChallengeOver", "the leader finished it")
+	expectEq(select(2, Challenges.Pick(fresh, "Half", 1, T)), "StageLocked", "a locked leader cannot pick")
 end)

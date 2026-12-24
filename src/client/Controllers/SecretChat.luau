@@ -1,5 +1,5 @@
--- Shows the server's Secret-roll announcement in the default chat. The server sends only a die id; the line is built here
--- from the catalogue name (an unknown id shows nothing). Handles TextChatService and the legacy chat; never throws.
+-- Shows the server's Secret-roll announcement in the default chat. The server sends a die id and the roller's display name;
+-- the line is built here with the catalogue name (an unknown id shows nothing). Handles TextChatService and the legacy chat; never throws.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -7,6 +7,7 @@ local TextChatService = game:GetService("TextChatService")
 
 local NetClient = require(script.Parent.NetClient)
 local SecretAnnounce = require(ReplicatedStorage.Shared.SecretAnnounce)
+local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 
 local SecretChat = {}
 
@@ -23,9 +24,9 @@ local function nameOf(id: string): string?
 	return nil
 end
 
-local function show(id: string)
+local function show(id: string, player: string?)
 	local name = nameOf(id)
-	if name == nil then
+	if name == nil or not SettingsLogic.get("secretMessages") then
 		return
 	end
 	pcall(function()
@@ -33,20 +34,20 @@ local function show(id: string)
 			local channels = TextChatService:WaitForChild("TextChannels", 5)
 			local channel = channels and channels:WaitForChild("RBXSystem", 5)
 			if channel then
-				(channel :: TextChannel):DisplaySystemMessage(SecretAnnounce.Rich(name))
+				(channel :: TextChannel):DisplaySystemMessage(SecretAnnounce.Rich(name, player))
 			end
 		else
 			StarterGui:SetCore(
 				"ChatMakeSystemMessage",
-				{ Text = SecretAnnounce.Text(name), Color = SecretAnnounce.Color }
+				{ Text = SecretAnnounce.Text(name, player), Color = SecretAnnounce.Color }
 			)
 		end
 	end)
 end
 
 function SecretChat.Start()
-	NetClient.SecretRoll:Connect(function(id)
-		task.spawn(show, id) -- WaitForChild may yield
+	NetClient.SecretRoll:Connect(function(id, player)
+		task.spawn(show, id, player) -- WaitForChild may yield
 	end)
 end
 

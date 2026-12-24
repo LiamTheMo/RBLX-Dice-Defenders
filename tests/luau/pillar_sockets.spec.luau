@@ -1,7 +1,7 @@
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
 local sockets = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Effects.PillarSockets)
 
-for _, world in { 1, 2, 3 } do
+for _, world in { 1, 2, 3, 4 } do
 	test(`World {world} pillars stand on open paving clear of dice, routes and other sockets`, function()
 		local oldWorld = Layout.World()
 		Layout.SetWorld(world)
@@ -44,7 +44,7 @@ end
 
 test("pillar sockets of every world lie inside the walkable bounds (a player can reach every one)", function()
 	local oldWorld = Layout.World()
-	for _, world in { 1, 2, 3 } do
+	for _, world in { 1, 2, 3, 4 } do
 		Layout.SetWorld(world)
 		for _, arena in { "Solo", "Coop", "Duel" } do
 			local b = Layout.BoundsFor(arena, world)

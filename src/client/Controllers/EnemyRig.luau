@@ -69,7 +69,7 @@ function CLIPS.Brute(p, k)
 end
 
 -- Boss variants (template name = variant) play the baked walk: root stays on the ground, the bob is in the Hips pose.
-for variant in BossWalk.Data do
+for variant in BossWalk.Modules do
 	CLIPS[variant] = function(p, k)
 		return 0, 0, if k == 0 then {} else BossWalk.Pose(variant, p)
 	end
@@ -118,6 +118,25 @@ function EnemyRig.Pending(kind: string, look: string?): boolean
 	end
 	local m = template(info.Model, info.Model)
 	return not (m and m:GetAttribute("Height"))
+end
+
+local preloaded: number? = nil
+
+-- Download a world's enemy meshes and textures when its run starts, so the first enemy of a kind never walks out untextured.
+function EnemyRig.Preload(world: number)
+	local info, models = Worlds.Info[world], ReplicatedStorage:FindFirstChild("EnemyModels")
+	if info == nil or models == nil or preloaded == world then
+		return
+	end
+	preloaded = world
+	local list = {}
+	for _, look in info.ById do
+		table.insert(list, models:FindFirstChild(look.Model)) -- a missing one adds nothing
+	end
+	task.spawn(function()
+		local content = game:GetService("ContentProvider")
+		pcall(content.PreloadAsync, content, list)
+	end)
 end
 
 -- Loaded variants use the configured role height, including models with their own baked walk.
@@ -187,8 +206,7 @@ function EnemyRig.Step(
 	ground: Vector3,
 	ahead: Vector3?,
 	still: boolean,
-	override: { poses: { [string]: CFrame }, weight: number }?,
-	rootPitch: number?
+	override: { poses: { [string]: CFrame }, weight: number }?
 )
 	if ahead then
 		local d = Vector3.new(ahead.X - ground.X, 0, ahead.Z - ground.Z)
@@ -199,7 +217,7 @@ function EnemyRig.Step(
 	local p = if still then 0.25 else (distance / rig.stride) % 1
 	local y, pitch, poses = rig.clip(p, if still then 0 else 1)
 	-- front of the model is -Z, so look along the heading
-	rig.model:PivotTo(CFrame.lookAt(ground, ground + rig.dir) * CF(0, y, 0) * ANG(pitch + (rootPitch or 0), 0, 0))
+	rig.model:PivotTo(CFrame.lookAt(ground, ground + rig.dir) * CF(0, y, 0) * ANG(pitch, 0, 0))
 	drive(rig.motors, poses, override)
 	drive(rig.bones, poses, override)
 	for _, bone in rig.twins do

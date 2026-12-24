@@ -3,6 +3,7 @@ local Config = require(script.Parent.Parent.Config.Ranger)
 local EvoMats = require(script.Parent.Parent.Config.EvoMats)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Stages = require(script.Parent.Parent.Config.Stages)
+local Rewards = require(script.Parent.Rewards)
 local Validate = require(script.Parent.Validate)
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 
@@ -13,17 +14,9 @@ function Ranger.Shape(world: any, level: any): boolean
 	return Worlds.Valid(world) and Validate.IsInt(level, 1, Config.Levels)
 end
 
--- Level 1 needs every Story stage of the world cleared and, past World 1, the previous world's last Ranger level (as Story chains its
--- worlds; the event world 4 has none before it). Level n needs level n - 1.
+-- Every level needs all Story stages of its own world cleared; level n also needs level n - 1.
 function Ranger.Open(cleared: any, world: number, level: number): boolean
-	if type(cleared) ~= "table" then
-		return false
-	end
-	if level > 1 then
-		return cleared[Config.Flag(world, level - 1)] == true
-	end
-	local chained = world == 1 or world == 4 or cleared[Config.Flag(world - 1, Config.Levels)] == true
-	return chained and Stages.InfiniteOpen(cleared, world)
+	return Stages.InfiniteOpen(cleared, world) and (level == 1 or cleared[Config.Flag(world, level - 1)] == true)
 end
 
 -- { { Id, Chance } } the die relics this level can drop, in die order.
@@ -31,8 +24,8 @@ function Ranger.Drops(world: number, level: number): { { Id: string, Chance: num
 	local out = {}
 	for _, die in EvoMats.RelicDice do
 		local r = EvoMats.Relic[die]
-		if r.World == world and r.Level == level then
-			table.insert(out, { Id = r.Id, Chance = r.Chance })
+		if r.World == world then
+			table.insert(out, { Id = r.Id, Chance = r.Chance[level] })
 		end
 	end
 	return out
@@ -47,7 +40,7 @@ function Ranger.Find(world: any, level: any)
 		World = world,
 		Level = level,
 		Stage = Config.Stage,
-		HpMul = Config.HpMul[level],
+		HpMul = Config.HpMul[level] * Stages.StoryHpMul(world, Config.Stage),
 		RewardMul = Config.RewardMul[level],
 		Flag = Config.Flag(world, level),
 	}
@@ -64,8 +57,9 @@ function Ranger.Roll(world: number, level: number, rng: any): { [string]: number
 	return items
 end
 
--- Meta payload: { [world] = { { Level, Locked, Cleared, HpMul, RewardMul, FirstTraitCrystals, Drops = { { Id, Name, Chance } } } } }.
-function Ranger.View(profile: any, admin: boolean?)
+-- Meta payload: { [world] = { { Level, Locked, Cleared, HpMul, RewardMul, Pay = { { Kind, Amount } }, Drops = { { Id, Name, Chance } } } } }.
+-- Pay = what a clear pays now (MatchService.stageSpec): the first clear pays the Story's first-clear bonus plus FirstTraitCrystals.
+function Ranger.View(profile: any)
 	local cleared = profile.StagesCleared
 	local worlds = {}
 	for world = 1, Worlds.Count do
@@ -75,13 +69,16 @@ function Ranger.View(profile: any, admin: boolean?)
 			for _, d in Ranger.Drops(world, level) do
 				table.insert(drops, { Id = d.Id, Name = Inventory.Items[d.Id].Name, Chance = d.Chance })
 			end
+			local done = type(cleared) == "table" and cleared[Config.Flag(world, level)] == true
+			local pay = Stages.Reward(world, Config.Stage, not done, Config.RewardMul[level])
+			pay.TraitCrystals = if done then nil else Config.FirstTraitCrystals[level]
 			table.insert(list, {
 				Level = level,
-				Locked = not (admin == true or Ranger.Open(cleared, world, level)),
-				Cleared = type(cleared) == "table" and cleared[Config.Flag(world, level)] == true,
+				Locked = not Ranger.Open(cleared, world, level),
+				Cleared = done,
 				HpMul = Config.HpMul[level],
 				RewardMul = Config.RewardMul[level],
-				FirstTraitCrystals = Config.FirstTraitCrystals[level],
+				Pay = Rewards.Lines(pay),
 				Drops = drops,
 			})
 		end

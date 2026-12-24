@@ -1,8 +1,9 @@
 --!strict
--- Layer builders of the Mythic identity profiles M01-M04 (docs/DICE_IDENTITY_VFX_BUILD_MYTHIC.md). Pure data on top of W1CommonsBuild.em /
+-- Layer builders of the Mythic identity profiles M01-M04 (docs/_archive/DICE_IDENTITY_VFX_BUILD_MYTHIC.md). Pure data on top of W1CommonsBuild.em /
 -- W1GrandBuild: the idle pieces (one steady decal-type layer, one gentle stream, the ground light pool), the windup and the aimed flight
 -- every Mythic shares in shape (each die passes its own sprites and colours).
 local B = require(script.Parent.W1CommonsBuild)
+local FxMeshes = require(script.Parent.Parent.FxMeshes)
 local em = B.em
 
 local X = {}
@@ -76,6 +77,56 @@ function X.stream(id, role, tex, tier, size, colors, rate, life, speed, o)
 			hold = true,
 		}, o)
 	)
+end
+
+-- One modelled prop of a clip (ClipData/<ID>, motion from PropMotion): `p` prefixes the layer id.
+function X.prop(p: string, track: string, role: string, mesh: string, tier: string, dur: number, o: { [string]: any }?)
+	local size = FxMeshes[mesh].Size
+	return merge({
+		id = p .. "_" .. track,
+		role = role,
+		kind = "mesh",
+		tier = tier,
+		start_ms = 0,
+		dur_ms = dur,
+		curves = { size = "snap", alpha = "snap" },
+		colors = { "#FFFFFF" },
+		size_studs = { size.X, size.Y, size.Z },
+		count = 0,
+		mesh = mesh,
+		clip_track = track,
+		neon = false,
+	}, o)
+end
+
+-- Ribbon behind a prop of the same clip.
+function X.ribbon(p: string, track: string, from: string, to: string, width: number, life: number, dur: number)
+	return {
+		id = p .. "_" .. track .. "_ribbon",
+		role = "TRAIL",
+		kind = "trail",
+		tier = "full",
+		start_ms = 0,
+		dur_ms = dur,
+		lifetime = life,
+		curves = { size = "linearOut", alpha = "linearOut" },
+		colors = { from, to },
+		size_studs = { width, 1, 1 },
+		count = 0,
+		clip_track = track,
+	}
+end
+
+-- Column of light standing on `floor` (camera-facing LightShaft, `size` studs tall).
+function X.shaft(id: string, tier: string, at: number, life: number, size: number, colors: { string }, floor: number)
+	return em(id, "GLOW", "LightShaft", tier, at, life, size, colors, "outCubic", "decay", {
+		count = 1,
+		lifetime = life / 1000,
+		size_start = size * 0.75,
+		att_offset = { 0, math.min(6, floor + size * 0.46), 0 }, -- layer offsets stop at 6 studs
+		alpha_keys = { { 0, 0.55 }, { 0.2, 0.15 }, { 0.6, 0.4 }, { 1, 1 } },
+		neon = true,
+	})
 end
 
 -- Windup (0.15-0.25 s): a flare on the die and a few chips.

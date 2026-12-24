@@ -58,7 +58,7 @@ The four original scores use the anime-inspired map atmosphere to guide instrume
 | Rift Dungeon | Dark heroic orchestral and electronic pulse, martial percussion, rapid strings and rising horn melody | 96.0 s | −16.3 LUFS / −3.5 dBTP |
 | Infinite Rooms | B minor Japanese-inspired 6/8, plucked strings, flute, taiko and bowed counterlines | 85.33 s | −16.0 LUFS / −4.4 dBTP |
 | Spiral Town | Syncopated E Dorian bass, offbeat guitar, power chords and alien synth motion | 87.27 s | −16.0 LUFS / −5.5 dBTP |
-| Cursed City | C♯ Phrygian half-time action, low choir, ritual bell, angular strings and overdriven guitar | 88.42 s | −16.0 LUFS / −5.6 dBTP |
+| Cursed School | C♯ Phrygian half-time action, low choir, ritual bell, angular strings and overdriven guitar | 88.42 s | −16.0 LUFS / −5.6 dBTP |
 
 The tracks are in [worlds_rework](../Assets/SFX/bgm/worlds_rework/), rendered by `tools/audio/render_dungeon_rooms.py` and `tools/audio/render_urban_worlds.py`. Their playback level is 0.22 before player master and music settings. The logical story world sent by the server selects the score, while lobby, result muting, loading fallback and cutscene ducking follow the current music state.
 

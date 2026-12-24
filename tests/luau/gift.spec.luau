@@ -196,6 +196,18 @@ test("Admin pass grants: shape, give/take, survive Reset and a save round trip",
 	expect(p.GrantedPasses.Vip == nil, "removed")
 end)
 
+test("the admin panel can gift every game pass", function()
+	local Controllers = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers
+	local listed = {}
+	for _, e in require(Controllers.Shop.ShopLogic).passes() do
+		expect(Admin.Shape("Give", 123, "Passes", e.Key, 1), e.Key .. " is accepted by the server")
+		listed[e.Key] = true
+	end
+	for key in require(Server.Config.Passes) do
+		expect(listed[key], key .. " can be gifted")
+	end
+end)
+
 test("schema v17: Gifts cleaned, v16 profile starts empty, stray values dropped", function()
 	expect(ProfileSchema.VERSION >= 17, "version")
 	expectEq(#ProfileSchema.Migrate(ProfileSchema.Default()).Gifts, 0, "default empty")
@@ -226,17 +238,22 @@ end)
 
 test("Admin Stages, Level, Evo and Trait edit the profile and survive a save", function()
 	local p = ProfileSchema.Default()
-	for _, a in {
-		{ "Stages", "All", "STAGES", 0 },
-		{ "Level", "Dice", "C01", 5 },
-		{ "Trait", "Echo", "C01", 0 },
-		{ "Give", "Dice", "S01", 1 },
-		{ "Evo", "Dice", "S01", 2 },
-	} do
+	p.Onboarded, p.RunsPlayed = true, 5
+	for _, a in
+		{
+			{ "Stages", "All", "STAGES", 0 },
+			{ "FirstRun", "All", "FIRSTRUN", 0 },
+			{ "Level", "Dice", "C01", 5 },
+			{ "Trait", "Echo", "C01", 0 },
+			{ "Give", "Dice", "S01", 1 },
+			{ "Evo", "Dice", "S01", 2 },
+		}
+	do
 		expect(Admin.Shape(a[1], 123, a[2], a[3], a[4]), a[1] .. " shape")
 		expect(Admin.Apply(p, table.unpack(a)), a[1] .. " applied")
 	end
 	local back = ProfileSchema.Migrate(p)
+	expectEq(back.Onboarded, false, "first-run steps are due again")
 	expect(back.StagesCleared.W1S6 and back.StagesCleared.W1R1, "stages and Ranger levels cleared")
 	expectEq(back.Dice.C01.Level, 5, "level")
 	expectEq(back.Dice.C01.Trait, "Echo", "trait")

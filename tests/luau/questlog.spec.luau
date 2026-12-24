@@ -59,15 +59,6 @@ test("resetText boundaries", function()
 	expectEq(QuestLogic.resetText(6 * 86400 + 12 * 3600), "6d 12h", "6d12h")
 end)
 
-test("weeklyResetAt: next Monday 00:00 UTC (Roll's sample rotation)", function()
-	local monday = 1767571200 -- 2026-01-05 00:00 UTC, a Monday
-	local nextMonday = monday + 7 * 86400
-	expectEq(QuestLogic.weeklyResetAt(monday), nextMonday, "monday 00:00 rolls a full week")
-	expectEq(QuestLogic.weeklyResetAt(monday - 1), monday, "sunday 23:59:59")
-	expectEq(QuestLogic.weeklyResetAt(monday + 3 * 86400 + 5000), nextMonday, "mid-week")
-	expectEq(QuestLogic.weeklyResetAt(monday + 6 * 86400 + 23 * 3600 + 59 * 60), nextMonday, "sunday 23:59")
-end)
-
 test("claimState", function()
 	expectEq(QuestLogic.claimState({ Goal = 5, Progress = 5, Claimed = true }), "Claimed", "claimed")
 	expectEq(QuestLogic.claimState({ Goal = 5, Progress = 5 }), "Claim", "claim")
@@ -150,6 +141,41 @@ test("questRows: sections from Meta, order, icons, gems", function()
 	for _, row in rows do
 		expect(isSprite(row.Icon), "icon sprite exists " .. row.Id)
 	end
+end)
+
+test("Endless rows sit after Weekly; art follows the counter; every reward becomes a chip", function()
+	local rows = QuestLogic.questRows({
+		{ Id = "EN1", Name = "Hunt", Goal = 5, Progress = 5, Section = "Endless", Counter = "BossKills" },
+		{
+			Id = "WCH",
+			Name = "Chest",
+			Goal = 4,
+			Progress = 1,
+			Section = "Weekly",
+			Chest = true,
+			Gold = 0,
+			Gems = 2000,
+			TraitCrystals = 10,
+			RandomDie = "Epic",
+			Items = {
+				{ Id = "EssenceViolet", Amount = 4, Name = "Violet", Rarity = "Epic" },
+				{ Id = "TabletLegendary", Amount = 1, Name = "Legendary Shard", Rarity = "Legendary" },
+			},
+		},
+	})
+	expectEq(ids(rows), "WCH,EN1", "Weekly, then Endless")
+	expectEq(rows[2].Icon, Sprites.Wave.Boss, "boss art")
+	expectEq(#QuestLogic.rewardChips(rows[2]), 0, "no rewards, no chips")
+	local text = {}
+	for _, c in QuestLogic.rewardChips(rows[1]) do
+		table.insert(text, `{c.Kind}:{c.Id or ""}:{c.Label or ""}:{c.Text}`)
+	end
+	expectEq(
+		table.concat(text, " "),
+		"Gem:::2k TraitCrystal:::10 RandomDie:Epic::1 Item:EssenceViolet:Violet:4 Item:TabletLegendary::1",
+		"chips in order, a shard keeps its own name"
+	)
+	expectEq(ids(QuestLogic.readyFirst(rows)), "EN1,WCH", "the finished quest leads")
 end)
 
 test("claimableCount: only finished, unclaimed quests count", function()
@@ -406,7 +432,7 @@ test("diceRows: one card per die, owned first, pips, claim ids, unowned locked",
 		{ Id = "Z99", Kills = 5 },
 		"junk",
 	})
-	expectEq(#rows, 66, "every die has a card")
+	expectEq(#rows, 72, "every die has a card")
 	expectEq(rows[1].Id, "DIE_C01", "owned dice first, in roster order")
 	expect(rows[2].Id == "DIE_M04" and not rows[2].Unowned, "second owned die")
 	expect(rows[3].Unowned and rows[#rows].Unowned, "the rest are locked at the bottom")
@@ -419,6 +445,7 @@ test("diceRows: one card per die, owned first, pips, claim ids, unowned locked",
 		"next open quest with its count"
 	)
 	expectEq(QuestLogic.claimState(c), "Progress", "nothing to claim")
+	expect(c.Gems ~= nil and #QuestLogic.rewardChips(c) > 0, "an open die shows its next quest's reward")
 	local open = QuestLogic.diceRows({ { Id = "C01", Kills = 250, Pip = 5, Level = 1, Evo = 0, Claimed = 0 } })[1]
 	expectEq(table.concat(open.ClaimIds, ","), "DQ_C01_1,DQ_C01_2", "finished quests are claimable in order")
 	expectEq(QuestLogic.claimState(open), "Claim", "claim state")
@@ -428,10 +455,11 @@ test("diceRows: one card per die, owned first, pips, claim ids, unowned locked",
 		1,
 		"badge counts dice"
 	)
-	expectEq(#QuestLogic.diceRows(nil), 66, "no meta: all locked")
+	expectEq(#QuestLogic.diceRows(nil), 72, "no meta: all locked")
 	expectEq(QuestLogic.diceRows(nil)[1].ClaimIds[1], nil, "nothing to claim")
 	local done = QuestLogic.diceRows({ { Id = "C01", Kills = 250, Pip = 5, Level = 9, Evo = 0, Claimed = 7 } })[1]
 	expect(done.Claimed and done.Progress == 3 and done.Desc == "All quests complete", "fully claimed die")
+	expectEq(#QuestLogic.rewardChips(done), 0, "nothing left to earn")
 end)
 
 test("Guidebook chapters: final per chapter, chapter in progress", function()

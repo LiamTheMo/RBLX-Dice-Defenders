@@ -4,7 +4,7 @@
 
 local FlashStepLogic = {}
 
-FlashStepLogic.DISTANCE = 12 -- studs, the fixed step length
+FlashStepLogic.DISTANCE = 23 -- studs, the fixed step length
 FlashStepLogic.DURATION = 0.18 -- seconds of travel
 FlashStepLogic.COOLDOWN = 0 -- seconds between steps (none: only one step runs at a time)
 FlashStepLogic.VANISH = 0.06 -- seconds to fade out at the start

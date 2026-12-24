@@ -51,7 +51,7 @@ local function markers(state, id, suffixes)
 end
 
 test("Meridian Fist is isolated to World 2 and phases open in order", function()
-	expectEq(Kits.KitOf(4, "BlizzardShaman"), "EmberColossus", "world 4 unchanged")
+	expectEq(Kits.KitOf(4, "BlizzardShaman"), "BriarSentinel", "world 4 unchanged")
 	for i, id in { "MeridianCompass", "PulseStep", "FaultlineKick" } do
 		expectEq(select(2, Kits.Pick("MeridianFist", (i - 1) * 0.35, 0)), id, "phase opener")
 	end

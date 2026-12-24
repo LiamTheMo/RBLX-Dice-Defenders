@@ -3,10 +3,11 @@
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Lobby = require(script.Parent.Lobby)
 local LobbyBeacons = require(script.Parent.LobbyBeacons)
-local EvolverDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("EvolverDefs"))
+local EvolverDefs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EvolverDefs"))
 local UiKit = require(script.Parent.UiKit)
 
 local make = UiKit.make
@@ -47,6 +48,7 @@ local SIGNS = {
 		Line = "Top Waves placement",
 		Title = "SEASON REWARDS!",
 		Up = 9,
+		Season = true, -- a third line counts down to the season's end
 		Ring = Color3.fromRGB(120, 200, 255),
 		Colours = GOLD,
 	},
@@ -61,6 +63,20 @@ local SIGNS = {
 }
 -- Studs. Wide enough for the longest line, so the row heights alone set the text sizes and every sign gets the same.
 local SIGN_W, LINE_H, TITLE_H = 30, 1.5, 2.4
+
+-- "Season ends in 29d 23h 59m 59s"; the server (LeaderboardService) sets when and starts the next season by itself.
+local function seasonText(): string
+	local folder = ReplicatedStorage:FindFirstChild("Leaderboards")
+	local ends = folder and folder:GetAttribute("SeasonEnds")
+	if type(ends) ~= "number" then
+		return ""
+	end
+	local left = math.floor(ends - workspace:GetServerTimeNow())
+	if left <= 0 then
+		return "New season starting..."
+	end
+	return `Season ends in {left // 86400}d {left % 86400 // 3600}h {left % 3600 // 60}m {left % 60}s`
+end
 
 -- The ring on the floor that marks where the menu opens.
 local function addRing(rig: Instance, root: BasePart, colour: Color3)
@@ -90,21 +106,23 @@ local function addSign(sign)
 		track:Play()
 	end
 	addRing(rig, root, sign.Ring)
+	local extra = if sign.Season then LINE_H else 0
+	local signH = LINE_H + TITLE_H + extra
 	local board = make("BillboardGui", {
 		Name = sign.Name .. "Hologram",
 		Adornee = root,
 		AlwaysOnTop = true,
 		LightInfluence = 0,
 		MaxDistance = 120,
-		Size = UDim2.fromScale(SIGN_W, LINE_H + TITLE_H),
+		Size = UDim2.fromScale(SIGN_W, signH),
 		ResetOnSpawn = false,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	local function row(text: string, y: number, height: number, outline: Color3, thickness: number): TextLabel
 		local label = make("TextLabel", {
 			Text = text,
 			TextColor3 = Color3.new(1, 1, 1),
-			Position = UDim2.fromScale(0, y / (LINE_H + TITLE_H)),
-			Size = UDim2.fromScale(1, height / (LINE_H + TITLE_H)),
+			Position = UDim2.fromScale(0, y / signH),
+			Size = UDim2.fromScale(1, height / signH),
 			BackgroundTransparency = 1,
 			Font = Enum.Font.FredokaOne,
 			TextScaled = true,
@@ -116,13 +134,18 @@ local function addSign(sign)
 	row(sign.Line, 0, LINE_H, Color3.new(0, 0, 0), 1.5)
 	local title = row(sign.Title, LINE_H, TITLE_H, sign.Colours[3], 2)
 	make("UIGradient", { Color = ColorSequence.new(sign.Colours[1], sign.Colours[2]), Rotation = 90 }, title)
+	local timer = if sign.Season then row(seasonText(), LINE_H + TITLE_H, LINE_H, Color3.new(0, 0, 0), 1.5) else nil
 	local phase = math.random() * 6
 	-- Shared lobby ~30 Hz loop; skipped past the billboard's MaxDistance (120) where it cannot be seen.
 	LobbyBeacons.OnTick(function(player, now)
 		if player and (player.Position - root.Position).Magnitude > 130 then
 			return
 		end
-		board.StudsOffsetWorldSpace = Vector3.new(0, sign.Up + math.sin(now * 2 + phase) * BOB, 0)
+		if timer then
+			timer.Text = seasonText()
+		end
+		-- the extra line pushes the sign up, so its bottom edge stays where it was
+		board.StudsOffsetWorldSpace = Vector3.new(0, sign.Up + extra / 2 + math.sin(now * 2 + phase) * BOB, 0)
 	end, function() end)
 end
 

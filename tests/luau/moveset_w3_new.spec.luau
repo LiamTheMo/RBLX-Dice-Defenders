@@ -238,7 +238,7 @@ test("Config patches: descriptions without the old inflated numbers, E09 keeps t
 	expect(T.E08.description:find("50%%") ~= nil, "Dissonance: ghosts strike for 50%")
 	expect(T.C11.base == 150 and T.C12.base == 150 and T.C13.base == 130, "Commons keep their bases")
 	expect(
-		T.R09.base == 500 and T.L05.base == 16000 and T.M03.base == 21000 and T.S01.base == 37500,
+		T.R09.base == 500 and T.L05.base == 16000 and T.M03.base == 26000 and T.S01.base == 48000,
 		"other cores kept"
 	)
 end)

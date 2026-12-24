@@ -4,11 +4,12 @@ local StoryMusic = {}
 
 StoryMusic.Lobby = { name = "LobbyMusic", id = 128818109574804, gain = 0.24 }
 StoryMusic.Battle = { name = "BattleMusic", id = 70430417021847, gain = 0.22 }
+StoryMusic.Raid = { name = "RaidTheme", id = 134639079879382, gain = 0.18 }
 StoryMusic.ByWorld = {
 	[1] = { name = "RiftDungeon", id = 140737038670459, gain = 0.22 },
 	[2] = { name = "InfiniteRooms", id = 121169104992133, gain = 0.22 },
 	[3] = { name = "SpiralTown", id = 71517966749873, gain = 0.22 },
-	[4] = { name = "CursedCity", id = 121201860742680, gain = 0.22 },
+	[4] = { name = "CursedSchool", id = 121201860742680, gain = 0.22 },
 }
 
 function StoryMusic.Select(snapshot, resultsOpen: boolean)
@@ -19,6 +20,9 @@ function StoryMusic.Select(snapshot, resultsOpen: boolean)
 		return StoryMusic.Lobby
 	end
 	if snapshot.Phase == "Playing" then
+		if snapshot.RunKind == "Raid" then
+			return StoryMusic.Raid
+		end
 		return StoryMusic.ByWorld[snapshot.World] or StoryMusic.Battle
 	end
 	return nil

@@ -1,4 +1,4 @@
--- All tunable numbers (docs/_archive/MVP.md). Server-only; clients never see this module.
+-- All tunable numbers (docs/GDD.md). Server-only; clients never see this module.
 local Balance = {}
 
 Balance.BoardCells = 15 -- 5 x 3, row-major
@@ -24,6 +24,11 @@ Balance.AuraCap = 0.30
 Balance.Crit = table.freeze({ Chance = 3, Damage = 2 })
 -- Seconds a new enemy cannot be hit, so a strong board never kills it before the player sees it spawn and walk in (*tune*).
 Balance.SpawnGrace = 0.5
+-- No enemy can be held for good: one that needs more than HoldLimit seconds to get HoldStep further along the route than it has ever
+-- been cannot be frozen, stunned or pulled back until it got there (slows still work). Each time, its next stretch is twice as long (*tune*).
+Balance.HoldStep = 12.4 -- balance studs, a tenth of the route
+Balance.HoldLimit = 20
+Balance.BossHoldLimit = 30 -- bosses walk at half speed and stand still while they cast
 
 Balance.DuelMinLevel = 1 -- account level that unlocks 1v1 (FIND MATCH); 1 = open from the start (was 3: a drop-off at the Guidebook's 1v1 step)
 
@@ -45,13 +50,31 @@ end
 -- MaxPct (a secret rate: at most 1%). Only released dice drop (Quests.BossDieDrop). Never in a roll pool or banner (Config/Roll, Rules/Shop).
 Balance.BossDieDrop = table.freeze({ From = 1, StartPct = 0.01, PerWavePct = 0.01, MaxPct = 1 })
 Balance.BossDice = table.freeze({ CourtJester = "S04" }) -- { [bossVariant] = dieId }; every consumer also accepts an empty table
--- World 2 (Frost Peaks): harder and richer. Enemy HP x HpMul, every run reward (Gold, Gems, Xp, shard drop chances) x RewardMul;
--- no boss dice; each cleared wave rolls CrystalPct percent for CrystalMin..CrystalMax Trait Crystals and IcicleDropPct percent for the Icicle weapon. Closed to players for now:
+-- Dice no roll, banner, bundle or random reward ever gives: the boss drops above and the raid drops (Config/Raids names their chances).
+Balance.RaidDice = table.freeze({ "L09", "L10", "M07", "S05" })
+Balance.DropOnly = {} -- [dieId] = true
+for _, list in { Balance.BossDice, Balance.RaidDice } :: { any } do
+	for _, id in list do
+		Balance.DropOnly[id] = true
+	end
+end
+table.freeze(Balance.DropOnly)
+-- What a plain wave pays in each world (owner numbers): Gold and Gems; brute and boss waves, stages, Challenges and Ranger scale by the
+-- same ratio to World 1 (Formulas.WorldMul). CrystalPct = percent chance of Trait Crystals per cleared Infinite wave.
+Balance.WorldPay = table.freeze({
+	table.freeze({ Gold = 15, Gems = 10, CrystalPct = 0 }), -- the base: equals WaveGems[1].wave and x GoldPerGem (spec-checked)
+	table.freeze({ Gold = 20, Gems = 15, CrystalPct = 0.5 }),
+	table.freeze({ Gold = 25, Gems = 20, CrystalPct = 0.75 }),
+	table.freeze({ Gold = 30, Gems = 20, CrystalPct = 0.5 }), -- the event world
+})
+-- Enemy HP of each world (*tune*): Config/Stages multiplies it by the stage's own 1 to 5. The step between worlds shrinks (x4, x2.5, x2.4) and
+-- a world's stage 1 is easier than the last stage of the world before it. Infinite is twice the world's stage 6.
+Balance.WorldHpMul = table.freeze({ 0.5, 2, 5, 12 })
+-- Worlds 2-4: harder and richer. Enemy HP: WorldHpMul, Xp and shard drop chances x RewardMul (Gold and Gems: WorldPay);
+-- no boss dice; a crystal drop is CrystalMin..CrystalMax Trait Crystals, and each cleared wave rolls IcicleDropPct percent for the Icicle weapon. Closed to players for now:
 -- only admins can pick it while the World2 feature lock is enabled. World 2 waves never raise BestWave. *tune*
 Balance.World2 = table.freeze({
-	HpMul = 10, -- Frost Peaks stage 1 starts at x10 (each stage's own multiplier stacks on it); Frost Infinite = x5 x this
 	RewardMul = 2.0,
-	CrystalPct = 0.5,
 	CrystalMin = 1,
 	CrystalMax = 2,
 	IcicleDropPct = 1, -- each cleared wave: this percent chance to drop the Icicle weapon (once owned, it stops dropping)
@@ -162,10 +185,12 @@ Balance.Remotes = table.freeze({
 	EquipDeck = table.freeze({ rate = 10, burst = 12 }),
 	TeamAction = table.freeze({ rate = 10, burst = 12 }),
 	ClaimQuest = table.freeze({ rate = 10, burst = 12 }),
+	ClaimQuests = table.freeze({ rate = 1, burst = 3 }),
 	RedeemCode = table.freeze({ rate = 1, burst = 3 }),
 	ClaimBoardRewards = table.freeze({ rate = 1, burst = 3 }),
 	ClaimCommunity = table.freeze({ rate = 1, burst = 3 }),
 	SetWorld = table.freeze({ rate = 2, burst = 4 }),
+	SetChallenge = table.freeze({ rate = 2, burst = 4 }),
 	StartChallenge = table.freeze({ rate = 1, burst = 3 }),
 	StartRaid = table.freeze({ rate = 1, burst = 3 }),
 	StartRanger = table.freeze({ rate = 1, burst = 3 }),
@@ -201,7 +226,7 @@ Balance.Redeem = table.freeze({ freeFailures = 5, lockSeconds = 15, maxLockSecon
 
 -- Dice evolution (Rules/Evolution, docs/MOVESET_FRAMEWORK.md "Evolution implementation"). Enabled = false: the EvolveDie remote
 -- answers "ComingSoon" and spends nothing (an already evolved die keeps its rows). It spends World materials, so it changes the
--- progression economy: on for every player since 2026-12-22. A die must be at its rarity's top level. What each stage costs (essence, gold, the
+-- progression economy: on for every player since 2026-12-22. Any die level may evolve. What each stage costs (essence, gold, the
 -- die's relic) lives in Config/EvoMats. *tune*
 Balance.Evolution = table.freeze({
 	Enabled = true,

@@ -10,13 +10,11 @@
 -- emitters come from the FxLib emitter pool through EmitterLayers. One shared Fx.Run loop drives every mark and stops
 -- when none is left; every mark ends when its enemy part is gone.
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local EmitterLayers = require(script.Parent.Parent.EmitterLayers)
 local MatchClock = require(script.Parent.Parent.Parent.MatchClock)
 local FxCore = require(script.Parent.Parent.FxCore)
 local NewDiceStyles = require(script.Parent.Parent.NewDiceStyles)
-local Layout = require(ReplicatedStorage.Shared.Layout)
 local Logic = require(script.Parent.CommonsLogic)
 
 local Ease = FxCore.Easing

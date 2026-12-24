@@ -64,7 +64,7 @@ end
 test("Lotus Oracle phases only replace the World 2 IceDragon kit", function()
 	local name = Kits.KitOf(2, "IceDragon")
 	expectEq(name, "LotusOracle", "World 2")
-	expectEq(Kits.KitOf(4, "IceDragon"), "GroveTitan", "World 4")
+	expectEq(Kits.KitOf(4, "IceDragon"), "SeamShifter", "World 4")
 	for phase, id in { "FrostFans", "RimeNeedles", "PaleGarden" } do
 		local index, opener = Kits.Pick(name, (phase - 1) * 0.4, 0)
 		expectEq(index, phase, "phase")

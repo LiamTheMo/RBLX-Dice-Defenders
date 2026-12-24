@@ -61,6 +61,16 @@ def conjugate(vals):
     return out
 
 
+def motor(vals):
+    """The same for a rig of parts: Motor6D.Transform in model axes, Blender (x, y, z) -> Roblox (-x, z, y)."""
+    out = []
+    for i in range(0, len(vals), 7):
+        tx, ty, tz, qx, qy, qz, qw = vals[i:i + 7]
+        n = math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw) or 1.0
+        out += [-tx, tz, ty] + [c / n for c in (-qx, qz, qy, qw)]
+    return out
+
+
 def moves(vals):
     return any(abs(vals[i + k]) > EPS for i in range(0, len(vals), 7) for k in range(3)) or any(
         abs(abs(vals[i + 6]) - 1) > 1e-5 for i in range(0, len(vals), 7))
@@ -109,8 +119,8 @@ def emit_luau(boss, clips, source="the rigged .blend"):
 
 
 def walk_bones(boss):
-    f = WALK / f"{boss}.luau"
-    if not f.exists():
+    f = next((p for p in (WALK / f"{boss}New.luau", WALK / f"{boss}.luau") if p.exists()), None)  # the World 1 bosses use the New rig
+    if f is None:
         return []
     return re.findall(r"^\t\t([A-Za-z_][A-Za-z0-9_]*) = \{", f.read_text(encoding="utf-8"), re.M)
 
@@ -158,9 +168,9 @@ def main(argv):
     args = ap.parse_args(argv)
     sc = bpy.context.scene
     fps = args.fps or sc.render.fps
-    rig = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
+    rig = next((o for o in sc.objects if o.type == "ARMATURE"), None)
     if rig is None:
-        raise SystemExit("no armature in the open file")
+        raise SystemExit("no armature in the current scene")
     names = args.actions or [a.name for a in bpy.data.actions
                              if a.name.startswith(args.boss + "_") and not re.search(r"walk|idle", a.name, re.I)]
     if not names:
@@ -175,6 +185,8 @@ def main(argv):
         hold = bool(act.get("hold", 1)) and n not in args.overlay
         loop = bool(act.get("loop", 0))
         joints = {b: v for b, v in bones.items() if moves(v)}
+        if not joints:  # wrong rig or unbound action: the boss would freeze in its rest pose
+            raise SystemExit(f"{n}: no bone moves")
         if hold:
             ident = [0, 0, 0, 0, 0, 0, 1] * frames
             for b in walk:

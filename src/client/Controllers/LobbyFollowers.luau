@@ -43,7 +43,7 @@ type Die = {
 	pos: Vector3,
 	phase: number,
 	key: string,
-	fxBase: BasePart, -- the idle effects' anchor: follows pos, never spins (flat decals stay flat while the die turns)
+	fxBase: BasePart, -- the idle effects' anchor: follows pos and the player's yaw, never spins with the die
 }
 type State = { value: string, hrp: BasePart?, dice: { Die }, lod: string }
 
@@ -228,7 +228,7 @@ local function startFx(d: Die, reduced: boolean, qkey: string)
 end
 
 local function lobbyOn(): boolean
-	return SettingsLogic.get("lobbyDice") ~= false and localPlayer:GetAttribute("InMatch") ~= true
+	return SettingsLogic.get("lobbyDice") ~= "Off" and localPlayer:GetAttribute("InMatch") ~= true
 end
 
 local function step(dt: number)
@@ -253,16 +253,17 @@ local function step(dt: number)
 		local char = player.Character
 		local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
-		local ids = Logic.parse(player:GetAttribute(Logic.ATTRIBUTE))
-		local value = if #ids > 0 then player:GetAttribute(Logic.ATTRIBUTE) else "" -- traits included: a reroll rebuilds too
+		local value = player:GetAttribute(Logic.ATTRIBUTE) -- traits included: a reroll rebuilds too
 		local st = states[player]
+		local equipped = (st ~= nil and st.value == value) or #Logic.parse(value) > 0 -- a state exists only for a valid list
 		if
 			hrp
 			and hrp:IsA("BasePart")
 			and hum
 			and hum.Health > 0
-			and #ids > 0
+			and equipped
 			and player:GetAttribute("InMatch") ~= true
+			and (player == localPlayer or SettingsLogic.get("lobbyDice") == "All")
 		then
 			if st and (st.value ~= value or st.hrp ~= hrp) then
 				drop(player) -- new equip list, respawn or character reset: rebuild
@@ -316,7 +317,8 @@ local function step(dt: number)
 				end
 				local spin = if reduced then yaw else now * 0.9 + d.phase
 				d.model:PivotTo(CFrame.new(d.pos) * CFrame.Angles(0, spin, 0))
-				d.fxBase.CFrame = CFrame.new(d.pos) -- the effects' anchor travels with the die but does not spin
+				-- the props' front (+Z) looks backwards, to whoever walks or films behind the player
+				d.fxBase.CFrame = CFrame.new(d.pos) * CFrame.Angles(0, yaw, 0)
 				if st.lod == "full" then
 					startFx(d, reduced, qkey) -- idempotent: builds once, swaps only when the quality changes
 				else

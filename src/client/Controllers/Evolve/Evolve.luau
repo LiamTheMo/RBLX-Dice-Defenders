@@ -1,18 +1,16 @@
 -- Evolve menu (the Evolver NPC's prompt / ring opens it): ONE screen. Left the selected die (art, name, rarity, star track, a
 -- "Change Die" button that opens the owned-die picker), the Trait Reroll arrow, right what it becomes (the next star, or "???" with no die,
 -- "Fully Evolved" at the top). Bottom bar: Requirements (one square cell per material, have/need, red when short), What's New (the
--- EVO row's lines) and the one EVOLVE button. The picker is the old grid of owned Legendary / Mythic / Secret dice (state chips, ready
--- first); a pick returns to the main screen. The window X closes the menu; no cancel button.
+-- EVO row's lines) and the one EVOLVE button. The picker is its own Select Dice window (Shell:Sub), sized as the Trait Reroll's: the owned
+-- Legendary / Mythic / Secret dice, ready first, each with its level; a pick or its X returns here.
 -- Evolve.new(parent, { hud = LobbyHud, toast = (string) -> (), fly = ((groups) -> ())? }) -> :Open() :Close() :Toggle() :IsOpen() :Destroy()
 -- Reads NetClient.LastMeta / LastCatalog; the server decides everything (EvolveDie), the new stage and materials come back through Meta.
 -- While Balance.Evolution.Enabled is false the whole menu works and the button says "COMING SOON".
 
 local ContextActionService = game:GetService("ContextActionService")
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
-local TweenService = game:GetService("TweenService")
 
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
@@ -28,27 +26,19 @@ local Display = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("D
 
 local make = UiKit.make
 local ACTION = "EvolveClose"
-local W, H = 1060, 580 -- the window (same as Guide); the content slot is the window minus the 44 / 84 px frame
-local CW, CH = W - 44, H - 84
-local CELL, GAP, COLS, TRACK = 132, 16, 6, 28 -- the picker: square die cells, the star track under each
-local HERO = 150 -- the big die cell on each card
+local CW, CH = 1068, 582 -- the standard window's content slot (as Trait, Roll, Bag)
+local CELL, GAP, COLS, TRACK = 92, 14, 8, 24 -- the picker: the Trait Reroll's die cells, plus the star track under each
+local HERO = 182 -- the big die cell on each card (the Trait Reroll's, as drawn)
 local REQ = 100 -- every requirement cell is this one square size
-local CARD_W, CARD_H, BAR_Y = 400, 326, 334
+local CARD_W, CARD_H, BAR_Y = 480, 412, 420
 local GOLD = Color3.fromRGB(255, 200, 40)
 local RED = Color3.fromRGB(255, 96, 96)
 local GREEN = Color3.fromRGB(120, 230, 110)
 local SOFT = Color3.fromRGB(190, 190, 196)
 local ROW = Color3.fromRGB(36, 35, 38)
-local CHIPS = { -- the picker's state chips, in sort order
-	{ Key = "Ready", Color = Color3.fromRGB(60, 190, 80) },
-	{ Key = "NeedMaterials", Color = Color3.fromRGB(70, 110, 220) },
-	{ Key = "NeedLevel", Color = Color3.fromRGB(200, 140, 30) },
-	{ Key = "Maxed", Color = Color3.fromRGB(150, 70, 255) },
-}
 local BUTTON = { -- the Evolve button's label per state (the server decides; this only says why it is off)
 	Ready = "\u{2605} EVOLVE",
 	NeedMaterials = "NEED MATERIALS",
-	NeedLevel = "NEED LEVEL",
 	ComingSoon = "COMING SOON",
 	Maxed = "MAXED",
 }
@@ -60,35 +50,6 @@ local function starText(flags: { boolean }): string
 		parts[i] = ('<font color="%s">\u{2605}</font>'):format(if on then "#FFC828" else "#5F5F69")
 	end
 	return table.concat(parts, " ")
-end
-
--- The chip's icon on a coloured disc: tick, the missing material, padlock, gold star.
-local function chipIcon(parent: GuiObject, key: string, matId: string?, z: number, size: number)
-	if key == "Maxed" then
-		Parts.text(parent, {
-			Name = "Icon",
-			Text = "\u{2605}",
-			TextSize = math.floor(size * 0.8),
-			TextColor3 = GOLD,
-			Size = UDim2.fromScale(1, 1),
-			ZIndex = z,
-		}, 2)
-		return
-	end
-	local art = if key == "Ready"
-		then Shared.Tick
-		elseif key == "NeedLevel" then Shared.Padlock
-		else RewardCell.Art({ Kind = "Item", Id = matId })
-	local img = make("ImageLabel", {
-		Name = "Icon",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.68, 0.68),
-		ScaleType = Enum.ScaleType.Fit,
-		ZIndex = z,
-	}, parent)
-	Parts.image(img, art)
 end
 
 local Evolve = {}
@@ -103,7 +64,6 @@ function Evolve.new(parent, deps)
 		end,
 		name = "Evolve",
 		free = true,
-		window = { W = W, H = H },
 		banner = { text = "EVOLVE" },
 	})
 	local slot = shell.Slots.Content
@@ -119,13 +79,11 @@ function Evolve.new(parent, deps)
 	make("UIScale", {}, root)
 	local soon = false -- the server answered ComingSoon: the button says so even if the catalogue said otherwise
 	local selected: string? = nil
-	local pickerOpen = false
 	local rowsNow = {} -- the picker's rows (EvolveLogic.list) of the last refresh
 
 	-- data -> EvolveLogic inputs
 	local function inputs()
 		local meta, catalog = NetClient.LastMeta, NetClient.LastCatalog
-		local DL = catalog and catalog.DieLevel
 		local items = {}
 		for _, it in meta and meta.Items or {} do
 			items[it.Id] = it.Quantity
@@ -135,15 +93,11 @@ function Evolve.new(parent, deps)
 		for _, die in meta and meta.Dice or {} do
 			local info = Display.Dice[die.Id]
 			if info then
-				local cap = if type(DL) == "table"
-					then (if type(DL.MaxBy) == "table" and DL.MaxBy[info.Rarity] then DL.MaxBy[info.Rarity] else DL.Max)
-					else nil
 				table.insert(entries, {
 					Id = die.Id,
 					Name = info.Name,
 					Rarity = info.Rarity,
 					Level = die.Level,
-					LevelMax = cap,
 					Evo = die.Evo,
 				})
 			end
@@ -167,8 +121,6 @@ function Evolve.new(parent, deps)
 				return EvolveLogic.state({
 					Id = e.Id,
 					Rarity = e.Rarity,
-					Level = e.Level,
-					LevelMax = e.LevelMax or common.LevelMax,
 					Evo = e.Evo,
 					Items = common.Items,
 					Evolution = common.Evolution,
@@ -198,14 +150,14 @@ function Evolve.new(parent, deps)
 		c.Name = Parts.text(f, {
 			Name = "DieName",
 			TextSize = 32,
-			Position = UDim2.fromOffset(12, 8),
+			Position = UDim2.fromOffset(12, 14),
 			Size = UDim2.fromOffset(CARD_W - 24, 38),
 			ZIndex = 26,
 		}, 2)
 		c.Tag = make("Frame", {
 			Name = "Tag",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(0, 48),
+			Position = UDim2.fromOffset(0, 56),
 			Size = UDim2.fromOffset(CARD_W, 26),
 			ZIndex = 26,
 		}, f)
@@ -213,7 +165,7 @@ function Evolve.new(parent, deps)
 			Name = "Sub",
 			TextSize = 20,
 			TextColor3 = SOFT,
-			Position = UDim2.fromOffset(12, 48),
+			Position = UDim2.fromOffset(12, 56),
 			Size = UDim2.fromOffset(CARD_W - 24, 26),
 			Visible = false,
 			ZIndex = 26,
@@ -221,7 +173,7 @@ function Evolve.new(parent, deps)
 		c.Art = make("Frame", {
 			Name = "Art",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset((CARD_W - HERO) / 2, 80),
+			Position = UDim2.fromOffset((CARD_W - HERO) / 2, 94),
 			Size = UDim2.fromOffset(HERO, HERO),
 			ZIndex = 26,
 		}, f)
@@ -229,15 +181,15 @@ function Evolve.new(parent, deps)
 			Name = "Stars",
 			RichText = true,
 			TextSize = 28,
-			Position = UDim2.fromOffset(0, 236),
+			Position = UDim2.fromOffset(0, 288),
 			Size = UDim2.fromOffset(CARD_W, 30),
 			ZIndex = 26,
 		}, 2)
 		c.Stars.TextTruncate = Enum.TextTruncate.None
 		return c
 	end
-	local left = card(48, "Current")
-	local right = card(CW - 48 - CARD_W, "Evolved")
+	local left = card(0, "Current")
+	local right = card(CW - CARD_W, "Evolved")
 	-- The Trait Reroll menu's arrow: same art, pink-to-orange stripes and sway (grey and plain with nothing to evolve).
 	local arrow = make("ImageLabel", {
 		Name = "Arrow",
@@ -265,7 +217,7 @@ function Evolve.new(parent, deps)
 		Name = "Pick",
 		Text = "",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(CARD_W, 264), -- above the Change Die button, which takes its own taps
+		Size = UDim2.fromOffset(CARD_W, 330), -- above the Change Die button, which takes its own taps
 		ZIndex = 40,
 	}, left.Frame)
 	local changeBtn = Parts.button(left.Frame, {
@@ -276,12 +228,12 @@ function Evolve.new(parent, deps)
 		Size = UDim2.fromOffset(190, 48),
 	})
 	changeBtn.AnchorPoint = Vector2.new(0.5, 0)
-	changeBtn.Position = UDim2.fromOffset(CARD_W / 2, 270)
+	changeBtn.Position = UDim2.fromOffset(CARD_W / 2, 336)
 	right.Stage = Parts.text(right.Frame, {
 		Name = "StageLabel",
 		TextSize = 24,
 		TextColor3 = GOLD,
-		Position = UDim2.fromOffset(12, 270),
+		Position = UDim2.fromOffset(12, 336),
 		Size = UDim2.fromOffset(CARD_W - 24, 48),
 		ZIndex = 26,
 	}, 2)
@@ -374,7 +326,7 @@ function Evolve.new(parent, deps)
 	}, bar)
 	Chrome.scrollBar(news, 5)
 	Chrome.divider(bar, { Position = UDim2.fromOffset(768, 14), Size = UDim2.fromOffset(2, BAR_H - 28), ZIndex = 25 })
-	local BTN_W, BTN_H = 220, 104
+	local BTN_W, BTN_H = 260, 104
 	local evolveBtn = Parts.button(bar, {
 		Name = "Evolve",
 		Style = "Green",
@@ -516,8 +468,13 @@ function Evolve.new(parent, deps)
 		updateFade()
 		missingLabel.Visible = missing > 0
 		missingLabel.Text = ("%d missing"):format(missing)
-		reqNote.Text = if #reqs > 0
-			then "Essence drops from Challenges; the die's own item from Ranger levels"
+		local fromRaid = false
+		for _, r in reqs do
+			fromRaid = fromRaid or r.Id == "EmperorHeart"
+		end
+		reqNote.Text = if fromRaid
+			then "Essence drops from Challenges; the Emperor's Heart from the Raid"
+			elseif #reqs > 0 then "Essence drops from Challenges; the die's own item from Ranger levels"
 			elseif maxed then "Fully evolved"
 			elseif row then "Nothing to pay yet"
 			else "Select a die"
@@ -586,34 +543,27 @@ function Evolve.new(parent, deps)
 	end
 
 	----------------------------------------------------------------------------------------------- picker
-	local picker = make(
-		"Frame",
-		{ Name = "Picker", BackgroundTransparency = 1, Size = UDim2.fromOffset(CW, CH), Visible = false, ZIndex = 23 },
-		root
-	)
-	local backBtn = Parts.button(picker, { -- as the Trait reroll's Select Dice: a red BACK centred under the list
-		Name = "Back",
-		Style = "Red",
-		Label = "BACK",
-		TextSize = 24,
-		Size = UDim2.fromOffset(150, 48),
-	})
-	Parts.text(picker, {
+	local picker = shell:Sub("EvolvePicker", "Select Dice")
+	local pbox = picker.Slots.Content
+	Parts.text(pbox, {
 		Name = "Hint",
 		Text = "Select the die you want to evolve",
-		TextSize = 20,
+		TextSize = 22,
 		TextColor3 = Color3.fromRGB(175, 175, 185),
-		Position = UDim2.fromOffset(20, 4),
-		Size = UDim2.fromOffset(CW - 40, 26),
+		Size = UDim2.fromOffset(CW, 30),
 		ZIndex = 23,
 	}, 2)
-	local frame = Chrome.panel(picker, { Name = "GridFrame", ZIndex = 23 })
-	local gridW = CELL * COLS + GAP * (COLS - 1)
+	local frame = Chrome.panel(
+		pbox,
+		{ Name = "GridFrame", Position = UDim2.fromOffset(0, 36), Size = UDim2.fromOffset(CW, CH - 36), ZIndex = 23 }
+	)
+	local gridW = CELL * COLS + GAP * (COLS - 1) + 30
 	local grid = make("ScrollingFrame", {
 		Name = "Dice",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(math.floor((CW - 40 - gridW - 16) / 2), 6),
+		Position = UDim2.fromOffset((CW - gridW) / 2, 6),
+		Size = UDim2.fromOffset(gridW, CH - 48),
 		CanvasSize = UDim2.fromOffset(0, 0),
 		ScrollBarThickness = 5,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -631,7 +581,7 @@ function Evolve.new(parent, deps)
 		TextSize = 110,
 		TextColor3 = GOLD,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromOffset((CW - 40) / 2, 40),
+		Position = UDim2.fromOffset(CW / 2, 40),
 		Size = UDim2.fromOffset(160, 130),
 		ZIndex = 25,
 	}, 3)
@@ -641,33 +591,18 @@ function Evolve.new(parent, deps)
 		TextSize = 28,
 		TextWrapped = true,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromOffset((CW - 40) / 2, 190),
+		Position = UDim2.fromOffset(CW / 2, 190),
 		Size = UDim2.fromOffset(CW - 80, 80),
 		ZIndex = 25,
 	}, 2)
 
 	local refresh
 
-	-- Touch-size rows: the Change Die / Back buttons keep 44 real px under the menu's actual scale, the picker's grid takes the rest.
+	-- The Change Die button keeps 44 real px under the menu's actual scale.
 	local function fit()
 		local bh = touchH(44, 52)
 		changeBtn.Size = UDim2.fromOffset(190, bh)
 		Parts.setButton(changeBtn, {})
-		local ph = touchH(48, 76)
-		backBtn.Size = UDim2.fromOffset(150, ph)
-		backBtn.Position = UDim2.fromOffset((CW - 150) / 2, CH - ph - 2)
-		Parts.setButton(backBtn, {})
-		local top = 34
-		frame.Position, frame.Size = UDim2.fromOffset(20, top), UDim2.fromOffset(CW - 40, CH - top - ph - 12)
-		grid.Size = UDim2.fromOffset(gridW + 16, CH - top - ph - 24)
-	end
-
-	local function showPicker(on: boolean)
-		pickerOpen = on
-		picker.Visible, main.Visible = on, not on
-		if on then
-			fit()
-		end
 	end
 
 	local function renderPicker(list)
@@ -678,55 +613,45 @@ function Evolve.new(parent, deps)
 		end
 		empty.Visible, grid.Visible = list.Empty, not list.Empty
 		local rowH = CELL + TRACK + GAP
-		grid.CanvasSize = UDim2.fromOffset(0, math.ceil(#list.Rows / COLS) * rowH + 8)
+		grid.CanvasSize = UDim2.fromOffset(0, math.ceil(#list.Rows / COLS) * rowH + 32)
 		for i, row in list.Rows do
 			local holder = make("Frame", {
 				Name = "Die_" .. row.Id,
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(8 + ((i - 1) % COLS) * (CELL + GAP), 4 + math.floor((i - 1) / COLS) * rowH),
+				Position = UDim2.fromOffset(
+					16 + ((i - 1) % COLS) * (CELL + GAP),
+					16 + math.floor((i - 1) / COLS) * rowH
+				),
 				Size = UDim2.fromOffset(CELL, CELL + TRACK),
 				ZIndex = 25,
 			}, grid)
-			RewardCell.Build(holder, { Kind = "Die", Id = row.Id, Text = "", Label = row.Name }, 0, 0, CELL, 25, i)
-			if row.Id == selected then -- the die on the main screen: a gold outline
+			local item = { Kind = "Die", Id = row.Id, Text = `Lv. {row.Level}`, Label = row.Name }
+			local cell = RewardCell.Build(holder, item, 0, 0, CELL, 25, i)
+			local name = cell:FindFirstChild("RewardName")
+			if name then
+				name:SetAttribute("FloorKeep", true) -- a long die name stays on phones
+			end
+			if row.Id == selected then -- the Dice menu's selection: a thick white rounded box just outside the cell
 				local sel = make("Frame", {
 					Name = "Selected",
 					BackgroundTransparency = 1,
-					Position = UDim2.fromOffset(-5, -5),
-					Size = UDim2.fromOffset(CELL + 10, CELL + 10),
+					Position = UDim2.fromOffset(-9, -9),
+					Size = UDim2.fromOffset(CELL + 16, CELL + 16),
 					ZIndex = 34,
 				}, holder)
-				make("UICorner", { CornerRadius = UDim.new(0, 16) }, sel)
-				make("UIStroke", { Color = GOLD, Thickness = 3 }, sel)
+				make("UICorner", { CornerRadius = UDim.new(0, 10) }, sel)
+				make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 5 }, sel)
 			end
 			Parts.text(holder, {
 				Name = "Stars",
 				Text = starText(EvolveLogic.stars(row.Stage, row.Max)),
 				RichText = true,
-				TextSize = 24,
-				Position = UDim2.fromOffset(0, CELL + 2),
+				TextSize = 20,
+				Position = UDim2.fromOffset(0, CELL + 4),
 				Size = UDim2.fromOffset(CELL, TRACK - 4),
 				ZIndex = 30,
 			}, 2).TextTruncate =
 				Enum.TextTruncate.None
-			local color = CHIPS[1].Color
-			for _, c in CHIPS do
-				if c.Key == row.Chip then
-					color = c.Color
-				end
-			end
-			local disc = make("Frame", {
-				Visible = row.Chip ~= "NeedMaterials", -- the material icon is a placeholder gem until real art exists
-				Name = "Chip",
-				BackgroundColor3 = color,
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.fromOffset(CELL + 4, -4),
-				Size = UDim2.fromOffset(34, 34),
-				ZIndex = 36,
-			}, holder)
-			make("UICorner", { CornerRadius = UDim.new(1, 0) }, disc)
-			make("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 2, Transparency = 0.3 }, disc)
-			chipIcon(disc, row.Chip, row.MatId, 37, 34)
 			local hit = make("TextButton", {
 				Name = "Hit",
 				Text = "",
@@ -736,7 +661,7 @@ function Evolve.new(parent, deps)
 			}, holder)
 			hit.Activated:Connect(function()
 				selected = row.Id
-				showPicker(false)
+				picker:Close()
 				refresh()
 			end)
 		end
@@ -760,13 +685,10 @@ function Evolve.new(parent, deps)
 	end
 
 	local function openPicker()
-		showPicker(true)
+		picker:Open()
 	end
 	pickHit.Activated:Connect(openPicker)
 	changeBtn.Activated:Connect(openPicker)
-	backBtn.Activated:Connect(function()
-		showPicker(false)
-	end)
 
 	local busy = false -- from the press to the end of the show
 	evolveBtn.Activated:Connect(function()
@@ -813,22 +735,8 @@ function Evolve.new(parent, deps)
 			end
 		end)
 	)
-	table.insert(
-		conns,
-		NetClient.State:Connect(function(snap)
-			if shell:IsOpen() and snap.Phase ~= "Lobby" and snap.Phase ~= "Ended" then
-				shell:Close() -- a match started
-			end
-		end)
-	)
-	table.insert(
-		conns,
-		GuiService.MenuOpened:Connect(function()
-			shell:Close()
-		end)
-	)
+	shell:AutoClose(conns)
 	shell:OnClose(function()
-		showPicker(false)
 		ContextActionService:UnbindAction(ACTION)
 		hud:SetBagMode(false)
 	end)
@@ -838,18 +746,13 @@ function Evolve.new(parent, deps)
 			return
 		end
 		selected = nil
-		showPicker(false)
 		shell:Open()
 		fit()
 		refresh()
 		hud:SetBagMode(true, "Evolve")
 		ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)
 			if inputState == Enum.UserInputState.Begin then
-				if pickerOpen then
-					showPicker(false)
-				else
-					shell:Close()
-				end
+				shell:Close() -- the picker binds its own B while it is open
 			end
 			return Enum.ContextActionResult.Sink
 		end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)

@@ -1,85 +1,100 @@
 --!strict
--- Mender: mint sparks, plus signs and a clock ring for timer restoration.
-local B = require(script.Parent.Parent.W1CommonsBuild)
-local M = require(script.Parent.Parent.CommonsMotifBuild)
-local em = B.em
-local HOT, MID, COOL = "#F4FFF8", "#6FD6A0", "#2E5A46"
-local RAMP = { HOT, MID, COOL }
+-- C19 Mender: healing plus and clock ring, half clocks, plus shot, a clock that runs backwards and healing circles
+-- (props: tools/dice_props/C19.py, mockup: Assets/Models/Dice/_overhaul_v3/W4/C19_Mender/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local function spark(id: string, size: number, n: number)
-	return M.pop(id, "Sparkle4", RAMP, size, "ManaMote", RAMP, n)
+local function half(side: number)
+	return keys({
+		{ 0, { x = side * 3.2, y = 0.4, roll = side * 0.4, s = 0.96 } },
+		{ 0.45, { x = side * 0.05, roll = 0, s = 1.2 }, "in" },
+		{ 0.6, { x = side * 0.45 } },
+		{ 1, { x = side * 0.95, s = 1.26 } },
+	})
 end
 
-local function restore(id: string, size: number, symbol: string)
-	local beat = {
-		name = id,
-		dur_ms = 650,
-		layers = {
-			em(id .. "_ring", "RING", "TickRing", "low", 0, 430, size, RAMP, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.43,
-				size_start = size * 0.35,
-				emit_dir = "Top", speed = 0.01, att_offset = { 0, -1.85, 0 },
-				orient = "VelocityPerpendicular",
-				neon = true,
-			}),
-			{
-				id = id .. "_plus",
-				role = "BADGE",
-				kind = "text",
-				tier = "low",
-				start_ms = 0,
-				dur_ms = 650,
-				curves = { size = "backOut", alpha = "linearOut" },
-				colors = { HOT, MID },
-				size_studs = { 2, 1.2, 2 },
-				count = 0,
-				text = symbol,
-				anchor = "die",
-			},
-		},
-	}
-	if id == "patch" then
-		table.insert(beat.layers, em("patch_haste", "SPARKS", "PipChevrons", "full", 50, 500, 1.6, RAMP, "outCubic", "linearOut", {
-			count = 1, lifetime = 0.5, att_offset = { 0, 2.05, 0 }, speed = 2.5, emit_dir = "Top", neon = true,
-		}))
-	elseif id == "reversal" then
-		table.insert(beat.layers, em("reversal_hands", "RING", "SwirlArrow", "full", 0, 600, 3.6, RAMP, "snap", "linearOut", {
-			count = 1, lifetime = 0.6, size_start = 3.6, rot_speed = { -360, -360 },
-			att_offset = { 0, 2.2, 0 }, neon = true,
-		}))
-	end
-	return beat
-end
-
-local function merge()
-	local beat = B.merge("c19", RAMP, HOT, "KA_Plus", "RingDash")
-	table.insert(beat.layers, em("c19_merge_cross", "FLASH", "KA_Plus", "low", 30, 320, 5.1, RAMP, "outCubic", "linearOut", {
-		count = 1, lifetime = 0.32, size_start = 2, att_offset = { 0, -1.8, 0 },
-		orient = "VelocityPerpendicular", emit_dir = "Top", speed = 0.01, neon = true,
-	}))
-	return beat
-end
-
-return {
-	schema = 2,
+return PropBuild.die({
 	id = "C19",
 	name = "Mender",
-	palette = { hot = HOT, mid = MID, cool = COOL },
-	moveBeats = { patch = { 1 }, reverse = { 2 }, mend = { 3 }, reversal = { 4 }, stitch = { 5 } },
+	palette = { cool = "#2E5A46", hot = "#F4FFF8", mid = "#6FD6A0" },
+	moveBeats = { mend = { 3 }, patch = { 1 }, reversal = { 4 }, reverse = { 2 }, stitch = { 5 } },
+	fx = { chip = "Sparkle4", star = "Star4" },
+	ability = { "patch", "reverse", "mend", "reversal", "stitch" },
 	beats = {
-		idle = M.idle("KA_Plus", RAMP, 1.15, nil, true),
-		fire = M.fire("KA_Plus", RAMP, 1.4),
-		flight = M.flight("Sparkle4", "ThinStreak", RAMP, RAMP, 1.4, 1.8, 0.28),
-		hit = { normal = spark("normal", 1.3, 2), heavy = spark("heavy", 1.7, 3), boss = spark("boss", 2.3, 4) },
-		ability = {
-			restore("patch", 3.1, "+"),
-			M.signal("reverse", "Ripple", RAMP, 4.5, "KA_Plus", RAMP, 4),
-			restore("mend", 3.9, "+1"),
-			restore("reversal", 4.5, "↶"),
-			M.signal("stitch", "TickRing", RAMP, 4.7, "KA_Plus", RAMP, 5),
+		idle = {
+			{ "plus", "MndPlus", hover({ y = 3.8, s = 0.62 }, { turn = 0.6, bob = 0.2, beats = 2 }) },
+			{ "clock", "MndClock", hover({ y = FLOOR + 0.2, lean = math.pi / 2, s = 1.55 }, { spin = -1 }) },
+			seconds = 6,
 		},
-		merge = merge(),
-		summon = B.summon("c19", RAMP, "ManaMote", "KA_Plus"),
+		summon = {
+			{ "field", "MndField", P.spread(FLOOR, 0.2, 0.95, { turn = -1 }) },
+			{
+				"plus",
+				"MndPlus",
+				keys({
+					{ 0, { y = 8, s = 1.3 } },
+					{ 0.35, { y = 3.4 }, "in" },
+					{ 1, { y = 3.9, s = 0.8, yaw = math.pi * 2 } },
+				}, 0.06, 0.75),
+			},
+			seconds = 0.9,
+		},
+		merge = (function()
+			local l, r = P.pair("MndHalfL", "MndHalfR", half)
+			return { l, r, seconds = 0.9 }
+		end)(),
+		flight = { { "plus", "MndShot", P.shot(0.62, 3) }, seconds = 0.4, kind = "aim" },
+		hit = { { "clock", "MndClock", P.pop(0.4, 0.55, { lean = 0.75 }) }, seconds = 0.4 },
+		patch = { { "plus", "MndPlus", P.rise(0, 4.2, 1.15, { turn = math.pi * 2 }) }, seconds = 0.65, fx = "rise" },
+		reverse = {
+			{
+				"clock",
+				"MndClock",
+				keys({
+					{ 0, { y = 3.6, lean = 0.75, s = 0.5, roll = 0 } },
+					{ 0.4, { s = 1.1, roll = 2 }, "back" },
+					{ 1, { roll = 7 }, "line" },
+				}, 0.08, 0.7),
+			},
+			seconds = 0.55,
+			fx = "pull",
+		},
+		mend = {
+			{ "one", "MndPlus", P.rise(0, 4.4, 1, { turn = 3 }) },
+			{ "two", "MndPlus", P.rise(-0.6, 2.8, 0.6, { x = 2.8, at = 0.15, turn = -3 }) },
+			seconds = 0.65,
+			fx = "rise",
+		},
+		-- Ultimate: the clock circle turns back under the die while hearts of light rise.
+		reversal = {
+			{
+				"field",
+				"MndField",
+				keys({
+					{ 0, { y = FLOOR, s = 0.3, yaw = 0 } },
+					{ 0.4, { s = 1.1, yaw = -1.5 }, "back" },
+					{ 1, { yaw = -4 }, "line" },
+				}, 0.08, 0.75),
+			},
+			{
+				"clock",
+				"MndClock",
+				keys({
+					{ 0, { y = 3.6, lean = 0.75, s = 0.6, roll = 0 } },
+					{ 0.4, { s = 1.35, roll = 2 }, "back" },
+					{ 1, { roll = 8 }, "line" },
+				}, 0.08, 0.75),
+			},
+			seconds = 0.65,
+			fx = "rise",
+		},
+		stitch = {
+			{ "field", "MndField", P.spread(FLOOR, 0.3, 0.7, { turn = -1 }) },
+			{ "plus", "MndPlus", P.rise(-1, 3, 0.9, { turn = 3 }) },
+			seconds = 0.55,
+			fx = "rise",
+		},
 	},
-}
+})

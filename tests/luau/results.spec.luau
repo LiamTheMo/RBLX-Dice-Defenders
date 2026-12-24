@@ -46,8 +46,23 @@ test("summary: solo full data", function()
 	expectEq(v.Tiles[2].Text, "75", "gems")
 	expectEq(v.Tiles[3].Kind, "Xp", "xp last")
 	expectEq(v.Level.Text, "5,070 / 6,000 XP", "xp text")
-	expectEq(v.OutcomeLine, nil, "lost has no line")
+	expectEq(v.Headline, "RUN OVER", "Infinite always ends this way")
+	expect(not v.Failed, "so it is not a failure")
+	expectEq(v.Place, "Solo", "unknown map and mode are left out")
+	expectEq(v.BonusLine, nil, "no friend, no bonus line")
 	expectEq(v.Duel, nil, "no duel block")
+end)
+
+test("a friend's gem bonus is named under the summary, other bonuses and an empty run are not", function()
+	local function line(source, gems)
+		local snap =
+			{ Phase = "Ended", Mode = "Coop", RewardGems = gems, GemBonus = { Total = 15, Sources = { source } } }
+		return ResultsLogic.view(snap).BonusLine
+	end
+	local friend = { Name = "Playing with a friend", Pct = 15, Friend = true }
+	expect(string.find(line(friend, 40), "+15%", 1, true) ~= nil, "friend")
+	expectEq(line(friend, 0), nil, "no gems, no line")
+	expectEq(line({ Name = "VIP", Pct = 10 }, 40), nil, "VIP")
 end)
 
 test("summary: hidden when missing; coop pill; aborted line", function()
@@ -57,7 +72,7 @@ test("summary: hidden when missing; coop pill; aborted line", function()
 	expectEq(v.Kills, nil, "no kills")
 	expectEq(#v.Tiles, 0, "no tiles")
 	expectEq(v.Level, nil, "no level")
-	expectEq(v.OutcomeLine, "Run aborted", "line")
+	expectEq(v.Headline, "RUN ABORTED", "line")
 	local zero = ResultsLogic.view({ Phase = "Ended" }, { Level = 1, XpInto = 0, XpNeed = 0 })
 	expectEq(zero.Level, nil, "zero need hides bar")
 end)
@@ -230,7 +245,7 @@ test("summary: aborted run keeps its stats and line", function()
 		RewardGems = 0,
 		RewardXp = 0,
 	})
-	expectEq(v.OutcomeLine, "Run aborted", "line")
+	expectEq(v.Headline, "RUN ABORTED", "line")
 	expectEq(v.Kills, "0", "kills")
 	expectEq(v.RunTime, "1:01", "time")
 	expectEq(#v.Tiles, 3, "zero tiles shown")
@@ -272,11 +287,11 @@ test("double: Double Rewards button decision (Solo / Co-op only, needs Meta.Doub
 	local cat = { Shop = { Offers = { { Id = "DoubleRewards", Price = 49, ProductId = 123, Available = true } } } }
 	local solo = { Phase = "Ended", Mode = "Solo", Result = "Lost" }
 	local d = ResultsLogic.double(solo, { DoubleRun = true }, cat)
-	expect(d ~= nil and d.Text == "DOUBLE REWARDS" and d.Price == 49 and d.ProductId == 123, "solo")
+	expect(d ~= nil and d.Text == "2x REWARDS" and d.Price == 49 and d.ProductId == 123, "solo")
 	expect(ResultsLogic.double({ Phase = "Ended", Mode = "Coop" }, { DoubleRun = true }, cat) ~= nil, "coop")
 	expectEq(
 		ResultsLogic.view(solo, { DoubleRun = true }, nil, cat).Restore.Text,
-		"DOUBLE REWARDS",
+		"2x REWARDS",
 		"the view carries it"
 	)
 	expectEq(ResultsLogic.double(solo, { DoubleRun = false }, cat), nil, "nothing to double")
@@ -296,4 +311,44 @@ test("double: Double Rewards button decision (Solo / Co-op only, needs Meta.Doub
 		nil,
 		"no ProductId"
 	)
+end)
+
+test("rewards: tiles become the reward show's groups; a die drawn at the clear rolls first", function()
+	local v = ResultsLogic.view({
+		Phase = "Ended",
+		Result = "Cleared",
+		RewardGold = 1450,
+		RewardGems = 0,
+		RewardXp = 90,
+		Drops = {
+			{ Id = "E01", Count = 1, Roll = true },
+			{ Id = "TabletRare", Name = "Rare Shard", Rarity = "Rare", Count = 2, Item = true },
+			{ Id = "TraitCrystals", Count = 3, Cell = "TraitCrystal" },
+		},
+	})
+	local groups, roll = ResultsLogic.rewards(v.Tiles)
+	local by = {}
+	for _, g in groups do
+		by[g.Kind] = g
+	end
+	expectEq(by.Coin.Amount, 1450, "gold as a number")
+	expectEq(by.Gem, nil, "zero gems have no card")
+	expectEq(by.Item.Id .. by.Item.Amount, "TabletRare2", "shards")
+	expectEq(by.Crystal.Amount, 3, "crystals")
+	expectEq(by.Die.Id, "E01", "the die flies too")
+	expectEq(roll.Results[1].Rarity, "Epic", "roll cutscene")
+	expectEq(#ResultsLogic.rewards(nil), 0, "no tiles")
+end)
+
+test("summary: a stage names its outcome, waves, mode and map", function()
+	local snap = { Phase = "Ended", Mode = "Coop", Result = "Lost", Wave = 12, StageWaves = 30, World = 1 }
+	snap.RunKind, snap.Stage = "Ranger", 3
+	local v = ResultsLogic.view(snap)
+	expectEq(v.Headline, "STAGE FAILED", "lost stage")
+	expect(v.Failed, "a failure")
+	expectEq(v.Wave, "12/30", "waves")
+	expectEq(v.Place, "Ranger  \u{2022}  Rift Dungeon  \u{2022}  Stage 3  \u{2022}  Co-op", "place")
+	snap.Result = "Cleared"
+	expectEq(ResultsLogic.view(snap).Headline, "STAGE CLEARED!", "cleared")
+	expectEq(ResultsLogic.view({ Phase = "Ended", DuelResult = { Outcome = "Draw" } }).Title, "DRAW", "draw")
 end)

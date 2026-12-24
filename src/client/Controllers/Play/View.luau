@@ -26,6 +26,7 @@ local PlayLogic = require(script.Parent.PlayLogic)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local RankSprites = require(script.Parent.Parent.RankSprites)
 local RewardCell = require(script.Parent.Parent.RewardCell)
+local TextFloor = require(script.Parent.Parent.Bag.TextFloor)
 local BossPortraits = require(script.Parent.Parent.BossPortraitSprites)
 
 local Q = Draw.Q
@@ -204,6 +205,33 @@ end
 local PILL_ASP = 3.2 -- about 112 x 35
 local function pillHeight(sc: (number) -> number): number
 	return math.max(sc(35), math.min(math.ceil(26 / K), 28))
+end
+
+-- "+15% WITH A FRIEND" and the gem to the right of a live CO-OP button: playing with a friend pays more gems (Balance.CoopFriendGemBonus).
+local function coopTag(btn: GuiObject, h: number)
+	local th = math.max(round(h * 0.75), math.ceil(18 / K))
+	local size = math.floor(th * 0.62)
+	local str = "+15% WITH A FRIEND"
+	local tw = round(Parts.measure(str, size) + th + 18)
+	local tag = Chrome.panel(btn, {
+		Name = "FriendBonus",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(1, 10, 0.5, 0),
+		Size = UDim2.fromOffset(tw, th),
+		ZIndex = btn.ZIndex + 2,
+		Radius = math.floor(th / 2),
+		Rim = 2,
+	})
+	icon(tag, GEM, 4 + th / 2, th / 2, th * 0.8, th * 0.8, btn.ZIndex + 3)
+	Parts.text(tag, {
+		Name = "Label",
+		Text = str,
+		TextColor3 = Chrome.Gold,
+		TextSize = size,
+		Position = UDim2.fromOffset(th + 4, 0),
+		Size = UDim2.fromOffset(tw - th - 10, th),
+		ZIndex = btn.ZIndex + 3,
+	}, 2)
 end
 
 local View = {}
@@ -430,7 +458,8 @@ local function pill(
 	edge: Color3,
 	tint: Color3?
 )
-	local size = math.max(floorSize(), math.round(h * 0.5))
+	-- at the phone text floor from the start: smaller words outgrow their pill or, under 8 px, are hidden with it (Bag/TextFloor)
+	local size = math.max(floorSize(), math.round(h * 0.5), math.min(math.floor(h * 0.86), math.ceil(TextFloor.PHONE_PX / K)))
 	local pw = round(measure(text, size) + 24)
 	local f = make("Frame", {
 		Name = name,
@@ -483,6 +512,19 @@ local function wrapLabel(parent, o)
 	}, 2)
 	l.TextTruncate = Enum.TextTruncate.None
 	return l
+end
+
+-- A portrait is cut flat at the chest: fade that edge out so it melts into the art behind it.
+local function fadeFeet(image)
+	make("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.6, 0),
+			NumberSequenceKeypoint.new(0.95, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, image)
 end
 
 -- The page frame: `image` (a banner) fills the box under a dark left and bottom fade; the body on top holds the text and cards.
@@ -577,7 +619,7 @@ local function titleBlock(M, sc: (number) -> number, o)
 		Z = z,
 	})
 	y += sc(22) + 6
-	local ph, px, refs = sc(24), pad, {}
+	local ph, px, refs = math.max(sc(24), math.min(math.ceil(14 / K), 28)), pad, {}
 	for _, p in o.Pills do
 		local w, f = pill(body, p.Name, p.Text, px, y, ph, z, p.Edge, p.Tint)
 		refs[p.Name] = f
@@ -1027,6 +1069,9 @@ function View:_buildWorlds()
 	local mode = self._coopState
 	local coop, setCoop = bigButton(body, if soon then "LOCKED" else "CO-OP", btnW, sh, cx2, cy2, z + 5)
 	setCoop(mode == "Ready")
+	if mode == "Ready" and not soon then
+		coopTag(coop, sh)
+	end
 	coop.Activated:Connect(function()
 		if self._onCoop and mode == "Ready" then
 			self._onCoop() -- opens the Co-op popup
@@ -2251,18 +2296,22 @@ function View:_buildChallenges()
 	local row = cur
 	local done = row.State == "Done"
 	local function status(it, clocks): string -- the card's line: state and the countdown
-		return `{if it.State == "Done" then "DONE" else "READY"}  {clocks[it.Id] or ""}`
+		return `{string.upper(it.State)}  {clocks[it.Id] or ""}`
 	end
 
 	local M = self:_stage(PlaySprites[BANNER[PlayLogic.worldId(row.World or 1)] or "BannerDice"].Image)
 	local body, z, pad = M.body, M.z, M.pad
-	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 6 + 22 + 41 + 106 + 6
+	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 72 + 6 + 22 + 41 + 106 + 6
 	local s = math.clamp((L.h - colsMin) / fixedH, 0.6, 1)
 	local function sc(v: number): number
 		return round(v * s)
 	end
 
-	local state = if done then "DONE" elseif data.Soon then "COMING SOON" elseif data.Locked then "LOCKED" else "READY"
+	local state = if done
+		then "DONE"
+		elseif data.Soon then "COMING SOON"
+		elseif data.Locked or row.State == "Locked" then "LOCKED"
+		else "READY"
 	local y, refs = titleBlock(M, sc, {
 		Title = row.Name,
 		Rich = `<font color="#5AA8FF">{row.Title}</font>  {row.Map}`,
@@ -2274,8 +2323,26 @@ function View:_buildChallenges()
 			{ Name = "Pay", Text = row.PayText, Edge = GREY },
 		},
 	})
+	-- Story's stage track: one node per challenge, in the order of the cards below it
+	local function pick(it)
+		if self._chSel ~= it.Id then
+			self._chSel = it.Id
+			self:_queue()
+		end
+	end
+	local nodeRows = {}
+	for i, it in items do
+		nodeRows[i] = {
+			Id = it.Id,
+			Stage = i,
+			Done = it.State == "Done",
+			Open = not (data.Locked or it.State == "Locked"),
+			State = if it == cur then "Claimed" else "Claimable",
+		}
+	end
+	y = nodeStrip(M, sc, y, nodeRows, nil, pick)
 	local btnH = pillHeight(sc)
-	local S = stack(L, M, y, sc, btnH, 36)
+	local S = stack(L, M, y, sc, btnH, 16)
 	S.btnH = btnH
 	local dw, ex, ew = cardWidths(M, S, #row.Chips, L.W)
 	dropsCard(body, {
@@ -2306,13 +2373,12 @@ function View:_buildChallenges()
 		Text = row.Desc,
 		Wrap = true,
 	})
-	local lockNote = if data.NeedsClear then "CLEAR ALL STORY STAGES" else nil
 	local text = if done
 		then "DONE"
 		elseif data.Soon then "COMING SOON"
-		elseif lockNote then lockNote
+		elseif row.State == "Locked" then row.Note
 		elseif data.Locked then "LOCKED"
-		else "START"
+		else "SOLO"
 	local ready = row.State == "Ready" and not data.Locked
 	local hit = startButton(M, S, text, ready, "ChallengeStart")
 	hit.Activated:Connect(function()
@@ -2320,6 +2386,21 @@ function View:_buildChallenges()
 			self._onChallenge(row.Kind, row.Index)
 		end
 	end)
+	if ready then
+		local btnW = math.ceil(btnH * PILL_ASP)
+		local coop, setCoop = bigButton(body, "CO-OP", btnW, btnH, pad + btnW * 1.5 + 10, S.btnY, z + 5)
+		coop.Name = "ChallengeCoop"
+		local open = data.CanCoop == true
+		setCoop(open)
+		if open then
+			coopTag(coop, btnH)
+		end
+		coop.Activated:Connect(function()
+			if open and self._onChallengeCoop then
+				self._onChallengeCoop(row.Kind, row.Index, row.World or 1) -- opens the Co-op popup
+			end
+		end)
+	end
 
 	local cards = {} -- carousel items (the rows keep their own Name: the modifier)
 	for _, it in items do
@@ -2329,6 +2410,7 @@ function View:_buildChallenges()
 			Image = PlaySprites[BANNER[PlayLogic.worldId(it.World or 1)] or "BannerDice"].Image,
 			Sub = status(it, data.Clocks),
 			Tag = if it.State == "Done" then "DONE" else nil,
+			Locked = it.State == "Locked",
 			TagEdge = BLUE,
 		}
 	end
@@ -2341,12 +2423,7 @@ function View:_buildChallenges()
 		Selected = cur.Id,
 		Y = S.carY,
 		H = S.carH,
-		OnPick = function(it)
-			if self._chSel ~= it.Id then
-				self._chSel = it.Id
-				self:_queue()
-			end
-		end,
+		OnPick = pick,
 	})
 	-- the 1 Hz countdown rewrites these in place (no rebuild)
 	local resets = refs.Resets:FindFirstChild("Text")
@@ -2409,12 +2486,6 @@ function View:_buildRanger()
 		{ Name = "Hp", Text = cur.HpText, Edge = Color3.fromRGB(235, 60, 60) },
 		{ Name = "Pay", Text = cur.PayText, Edge = GREY },
 	}
-	if cur.State ~= "Cleared" then
-		table.insert(
-			pills,
-			{ Name = "First", Text = `FIRST CLEAR +{cur.Crystals} TRAIT`, Edge = Color3.fromRGB(255, 64, 160) }
-		)
-	end
 	local y = titleBlock(M, sc, {
 		Title = data.WorldName,
 		Rich = `<font color="#5AA8FF">RANGER</font>  LEVEL {cur.Level} OF {#data.Levels}`,
@@ -2440,7 +2511,7 @@ function View:_buildRanger()
 	local btnH = pillHeight(sc)
 	local S = stack(L, M, y, sc, btnH, 36)
 	S.btnH = btnH
-	local dw, ex, ew = cardWidths(M, S, #cur.Chips, L.W, 260) -- 260: "RELIC DROPS" and its tag fit with no cells
+	local dw, ex, ew = cardWidths(M, S, #cur.Chips, L.W, 260) -- 260: the heading and its tag fit with no cells
 	dropsCard(body, {
 		X = pad,
 		Y = S.colsY,
@@ -2449,9 +2520,9 @@ function View:_buildRanger()
 		Z = z,
 		sc = sc,
 		hb = S.hb,
-		Heading = "RELIC DROPS",
-		Tag = "PER CLEAR",
-		TagEdge = GOLD,
+		Heading = "REWARDS",
+		Tag = if cur.State == "Cleared" then "REPEAT" else "FIRST CLEAR",
+		TagEdge = if cur.State == "Cleared" then BLUE else GOLD,
 		Chips = cur.Chips,
 		Cell = S.cell,
 	})
@@ -2466,7 +2537,7 @@ function View:_buildRanger()
 		Cell = S.cell,
 		Heading = "RELICS",
 		Icon = Sprites.Wave.Elite,
-		Text = if #cur.Chips > 0 then "Relics evolve one specific die." else "No relics drop on this map yet.",
+		Text = if cur.HasRelics then "Relics evolve one specific die." else "No relics drop on this map yet.",
 		Wrap = true,
 	})
 	local text = if data.Soon then "COMING SOON" elseif locked then cur.Note else "SOLO"
@@ -2520,26 +2591,24 @@ function View:_buildRaid()
 		})
 		return
 	end
-	local M = self:_stage(PlaySprites.BannerShadow.Image)
+	local M = self:_stage(PlaySprites.BannerShibuya.Image)
 	local body, z, pad = M.body, M.z, M.pad
 	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 6 + 22 + 41 + 106 + 6
 	local s = math.clamp((L.h - colsMin) / fixedH, 0.6, 1)
 	local function sc(v: number): number
 		return round(v * s)
 	end
-	local spent = data.Attempts <= 0
 	local y, refs = titleBlock(M, sc, {
 		Title = data.Name,
 		Rich = `<font color="#5AA8FF">RAID {data.Index}</font>  {data.Desc}`,
 		Plain = `RAID {data.Index}  {data.Desc}`,
 		Pills = {
-			{ Name = "Attempts", Text = `ATTEMPTS {data.Attempts}/{data.Max}`, Edge = if spent then GREY else ORANGE },
 			{
 				Name = "Party",
 				Text = PARTY_TEXT[data.Party] or "",
 				Edge = if data.Party == "Ready" then YELLOW else BLUE,
 			},
-			{ Name = "Reset", Text = `RESET {data.DayClock}`, Edge = GREY },
+			{ Name = "Reset", Text = `WEEKLY RESET {data.WeekClock}`, Edge = GREY },
 		},
 	})
 	self._clockRaid = refs.Reset:FindFirstChild("Text")
@@ -2547,17 +2616,18 @@ function View:_buildRaid()
 	local S = stack(L, M, y, sc, btnH, 36)
 	S.btnH = btnH
 	local portrait = BossPortraits[data.Portrait]
-	if portrait and M.wide then -- right of the text column, above the carousel
-		local ps = math.floor(math.min(S.carY - 12, L.W - M.colW - pad))
-		make("ImageLabel", {
+	if portrait and M.wide then -- top right corner: beside the title, clear of the ENEMIES & EFFECTS heading
+		local top = -(self._host.Position.Y.Offset + L.y) + 6 -- the panel's top edge, up beside the BACK pill
+		local ps = math.floor(math.min(S.colsY - top - 4, L.W - M.colW - pad))
+		fadeFeet(make("ImageLabel", {
 			Name = "RaidBoss",
 			BackgroundTransparency = 1,
 			Image = portrait.Image,
 			ScaleType = Enum.ScaleType.Fit,
-			Position = UDim2.fromOffset(L.W - pad - ps, round((S.carY - ps) / 2)),
+			Position = UDim2.fromOffset(L.W - pad - ps, round(top)),
 			Size = UDim2.fromOffset(ps, ps),
 			ZIndex = z,
-		}, body)
+		}, body))
 	end
 	local dw, ex, ew = cardWidths(M, S, #data.Chips, L.W)
 	dropsCard(body, {
@@ -2591,7 +2661,6 @@ function View:_buildRaid()
 	local text = if data.Soon
 		then "COMING SOON"
 		elseif data.State == "Locked" then "LOCKED"
-		elseif spent then "NO TRIES"
 		else "START"
 	local ready = data.State == "Ready"
 	local hit = startButton(M, S, text, ready, "RaidStart")
@@ -2606,8 +2675,8 @@ function View:_buildRaid()
 			{
 				Id = data.Index,
 				Name = data.Name,
-				Image = PlaySprites.BannerShadow.Image,
-				Sub = `{data.Attempts}/{data.Max} TRIES TODAY`,
+				Image = PlaySprites.BannerShibuya.Image,
+				Sub = if data.FirstDone then "CLEARED THIS WEEK" else "",
 			},
 		},
 		Selected = data.Index,
@@ -2624,7 +2693,7 @@ local MODE_LOOK = {
 	Story = { Color = Color3.fromRGB(90, 160, 255), Art = "BannerDice" },
 	Duel = { Color = Color3.fromRGB(255, 110, 90) },
 	Challenges = { Color = Color3.fromRGB(90, 220, 110), Art = "BannerFrost" },
-	Raids = { Color = Color3.fromRGB(190, 110, 255), Art = "BannerShadow" },
+	Raids = { Color = Color3.fromRGB(255, 90, 60), Art = "BannerShibuya" },
 	Ranger = { Color = Color3.fromRGB(255, 150, 60), Art = "BannerMagma" },
 }
 
@@ -2766,7 +2835,7 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 	end
 	if row.Id == "Raids" and BossPortraits[row.Portrait or ""] then -- the boss stands in the art, under the fade
 		local ps = math.floor(ch * 0.62)
-		make("ImageLabel", {
+		fadeFeet(make("ImageLabel", {
 			Name = "Boss",
 			BackgroundTransparency = 1,
 			Image = BossPortraits[row.Portrait].Image,
@@ -2776,7 +2845,7 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 			Position = UDim2.fromOffset(cw - 6, 16),
 			Size = UDim2.fromOffset(ps, ps),
 			ZIndex = cz,
-		}, c)
+		}, c))
 	end
 	local shade = make("Frame", {
 		Name = "Shade",
@@ -3153,6 +3222,10 @@ end
 
 function View:OnChallenge(cb) -- cb(kind "Half"|"Daily"|"Weekly", index)
 	self._onChallenge = cb
+end
+
+function View:OnChallengeCoop(cb) -- cb(kind, index, world)
+	self._onChallengeCoop = cb
 end
 
 -- data = PlayLogic.ranger (nil until the first Meta). Rebuilds only when something changed.

@@ -15,14 +15,9 @@ test("every original model family has a distinct engraving and overhauled models
 		seen[image] = true
 		count += 1
 	end
-	expectEq(count, 47, "original families")
-	local temporary = { M05 = true, M06 = true } -- borrow M02's model with their own colours until the art pass
+	expectEq(count, 55, "original families")
 	for id in Overhaul.MoveRouted do
-		if temporary[id] then
-			expectEq(Engravings[id], nil, id .. " must not wear an engraving")
-		else
-			expect(Engravings[id] ~= nil, id .. " engraving")
-		end
+		expect(Engravings[id] ~= nil, id .. " engraving")
 	end
 	for id in Overhaul.Dice do
 		expectEq(Engravings[id], nil, id .. " baked art")

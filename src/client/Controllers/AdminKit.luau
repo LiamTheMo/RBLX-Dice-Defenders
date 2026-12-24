@@ -5,6 +5,7 @@
 local Chrome = require(script.Parent.Bag.Chrome)
 local NetClient = require(script.Parent.NetClient)
 local RewardCell = require(script.Parent.RewardCell)
+local ShopLogic = require(script.Parent.Shop.ShopLogic)
 local UiKit = require(script.Parent.UiKit)
 
 local FONT = Enum.Font.FredokaOne
@@ -287,6 +288,18 @@ Kit.Currency = {
 	},
 	{ Key = "Xp", Kind = "Xp", Id = "", Name = "XP", Chip = { Kind = "Xp" } },
 }
+
+-- Game passes: a free, permanent grant of the pass's perks, one per player.
+Kit.Passes = {}
+for i, pass in ShopLogic.passes() do
+	Kit.Passes[i] = {
+		Key = pass.Key,
+		Kind = "Passes",
+		Id = pass.Key,
+		Name = pass.Name,
+		Chip = { Kind = "Pass", Id = pass.Id, Rarity = "Legendary" },
+	}
+end
 
 -- An amount box with one-tap presets. Returns read(): a whole number from 1 to a billion, or nil.
 function Kit.amount(parent, order, start: string)

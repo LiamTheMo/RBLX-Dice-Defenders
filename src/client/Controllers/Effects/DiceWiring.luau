@@ -87,7 +87,7 @@ local FORK_HIT_S = 0.279 -- C04 fork blade hit frame (ability start_ms)
 local mintRank = {} -- XE13 key -> the Mint's server rank on its board (Mk), picks its badge slot
 local s01Pre = {} -- XS01 key -> the next trigger whose telegraph the previous marker already scheduled (Wf0)
 local sweepAt = {} -- M04 lane (seat) -> clock of the last crit sweep (one per lane at a time)
-local singAt = {} -- M04 side -> cell of the lone Astral whose singularity loop runs (nil: none)
+local singAt = {} -- M04 side -> cell of the lone Twin Void (nil: none)
 local gemShots = {} -- XL06 die key -> shots fired (cosmetic gem colour 1..5; the record carries no gem index)
 local ownSeat -- the local player's seat (from the own Board sync); XM05 receiver juice only plays there
 local riftCues -- L07 per-enemy slow marks and rewinds of one rift event (assigned with the event cues below)
@@ -2721,8 +2721,8 @@ local function ascended(side: number, board, arena, firstSync: boolean)
 	end
 end
 
--- M04 Astral singularity: no server field; the client counts the Astrals on a board. Exactly one: start [3] then the loop
--- [4] on it; a second one (or the die leaving a live board) stops the loop and plays the end [5]. Not on the first sync.
+-- M04 Twin Void singularity: no server field; the client counts them on a board. The die that becomes the only one gathers its
+-- orbs once (ability[1]); its idle and larger shots carry the rest. Not on the first sync.
 local function singularity(side: number, board, arena, firstSync: boolean)
 	local profile = H().Get("M04")
 	if profile == nil or not Router.isV2(profile) then
@@ -2736,29 +2736,11 @@ local function singularity(side: number, board, arena, firstSync: boolean)
 			at = cell
 		end
 	end
-	local was = singAt[side]
-	local function ctxAt(cell: number, extra)
-		return merged({ cf = topCf(side, cell, arena, "M04"), dieSize = sizeOf("M04") }, extra)
+	local lone = if n == 1 then at else nil
+	if lone and singAt[side] ~= lone and not firstSync then
+		play("M04", "proc", { cf = dieCf("M04", side, lone, arena), dieSize = sizeOf("M04"), abilityIndex = 1 })
 	end
-	if was and (n ~= 1 or at ~= was) then
-		holdStop(keyOf(side, was), "m01sing")
-		if board then
-			play("M04", "proc", ctxAt(was, { abilityIndex = 5 }))
-		end
-		singAt[side] = nil
-	end
-	if n == 1 and singAt[side] == nil and at then
-		singAt[side] = at
-		if not firstSync then
-			play("M04", "proc", ctxAt(at, { abilityIndex = 3 }))
-		end
-		local k = keyOf(side, at)
-		if mayHold(k) then
-			holdStart(k, "m01sing", function()
-				return play("M04", "proc", ctxAt(at, { abilityIndex = 4, holdS = 35 }))
-			end)
-		end
-	end
+	singAt[side] = lone
 end
 
 -- XE13 Mint badge: each Mint holds ability[2 + n], n = that seat's Mints on the board (max 3 coin slots); replaced on a count change.

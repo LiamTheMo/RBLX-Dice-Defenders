@@ -62,7 +62,6 @@ local FMT = {
 	mult = PipText.mult,
 	ord = PipText.ord,
 }
-PipText.Formats = FMT
 
 -- Numbers: tag groups and which field uses which ---------------------------------------------------------------------------
 

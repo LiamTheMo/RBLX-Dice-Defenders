@@ -48,7 +48,11 @@ local lastReal = os.clock() -- real time the loop last unbound
 local realNow = 0 -- accumulated real (unscaled) dt, for the flash limiter
 
 local function gate(): FeelLogic.Gate
-	return FeelLogic.Gate(SettingsLogic.get("screenShake") == true, SettingsLogic.get("reducedMotion") == true)
+	return FeelLogic.Gate(
+		SettingsLogic.get("screenShake") == true,
+		SettingsLogic.get("reducedMotion") == true,
+		SettingsLogic.get("reduceFlashes") == true
+	)
 end
 
 local function isPhone(): boolean
@@ -84,8 +88,7 @@ local function overlay(): ScreenGui?
 	g = Instance.new("ScreenGui")
 	g.Name, g.ResetOnSpawn, g.IgnoreGuiInset, g.DisplayOrder = "FeelFx", false, true, FLASH_GUI_ORDER
 	local f = Instance.new("Frame")
-	f.Name, f.Size, f.BackgroundTransparency, f.BorderSizePixel, f.Visible =
-		"Flash", UDim2.fromScale(1, 1), 1, 1, 0, false
+	f.Name, f.Size, f.BackgroundTransparency, f.BorderSizePixel, f.Visible = "Flash", UDim2.fromScale(1, 1), 1, 0, false
 	f.Parent = g
 	flashFrame = f
 	-- vignette = four edge strips fading inward (no image asset needed)

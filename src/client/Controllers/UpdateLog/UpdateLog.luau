@@ -12,6 +12,7 @@ local PlaySprites = require(script.Parent.Parent.Play.PlaySprites)
 local TraitVisual = require(script.Parent.Parent.TraitVisual)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Data = require(script.Parent.UpdateLogData)
+local FeatureLocks = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FeatureLocks"))
 local TraitDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TraitDefs"))
 
 
@@ -98,7 +99,20 @@ local function enemyCell(parent, item, x, y, z, n)
 	end
 end
 
+-- The releases this player may see: a locked one is for admins only (the server sets AdminPanelAllowed).
+local function releases()
+	local admin = game:GetService("Players").LocalPlayer:GetAttribute("AdminPanelAllowed") == true
+	local out = {}
+	for _, rel in Data do
+		if rel.Lock == nil or FeatureLocks.CanAccess(rel.Lock, admin) then
+			table.insert(out, rel)
+		end
+	end
+	return out
+end
+
 local function build(root, Z)
+	local shownReleases
 	local left = panel(root, 0, 0, LEFT_W, H, Z + 1)
 	local list = scroller(left, Z + 2, 10, 10, LEFT_W - 20, H - 20)
 	local right = panel(root, LEFT_W + GAP, 0, W - LEFT_W - GAP, H, Z + 1)
@@ -117,7 +131,7 @@ local function build(root, Z)
 			end
 		end
 		body.CanvasPosition = Vector2.zero
-		local rel, bw = Data[i], RW - 28 - 14 -- the scrollbar takes the right 14 px
+		local rel, bw = shownReleases[i], RW - 28 - 14 -- the scrollbar takes the right 14 px
 		local y = 0
 		local function picture(name: string?) -- a PlaySprites banner across the page at y
 			local banner = name and PlaySprites[name]
@@ -210,40 +224,61 @@ local function build(root, Z)
 		body.CanvasSize = UDim2.fromOffset(0, y + 10)
 	end
 
-	for i, rel in Data do
-		local row = panel(list, 6, 6 + (i - 1) * 78, LEFT_W - 46, 70, Z + 3)
-		rows[i] = { stroke = row:FindFirstChildOfClass("UIStroke") }
-		local art = PlaySprites[rel.Banner]
-		if art then
-			local pic = make("ImageLabel", {
-				BackgroundTransparency = 1, Image = art.Image, ScaleType = Enum.ScaleType.Crop,
-				Size = UDim2.fromScale(1, 1), ZIndex = Z + 4,
-			}, row)
-			make("UICorner", { CornerRadius = UDim.new(0, 12) }, pic)
-			local shade = make("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = Z + 5 }, row)
-			make("UICorner", { CornerRadius = UDim.new(0, 12) }, shade)
-			make("UIGradient", { Transparency = NumberSequence.new(0.1, 0.65) }, shade) -- darker under the text on the left
+	local function fill()
+		shownReleases = releases()
+		table.clear(rows)
+		for _, c in list:GetChildren() do
+			if not c:IsA("UIBase") and c.Name ~= "UIScrollBar" then
+				c:Destroy()
+			end
 		end
-		Parts.text(row, {
-			Text = rel.Name, TextSize = 24, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left,
-			Position = UDim2.fromOffset(12, 6), Size = UDim2.fromOffset(LEFT_W - 60, 32), ZIndex = Z + 6,
-		}, 2)
-		Parts.text(row, {
-			Text = rel.Date, TextSize = 18, TextColor3 = SOFT, TextXAlignment = Enum.TextXAlignment.Left,
-			Position = UDim2.fromOffset(12, 38), Size = UDim2.fromOffset(LEFT_W - 60, 24), ZIndex = Z + 6,
-		}, 2)
-		local hit = make("TextButton", { BackgroundTransparency = 1, Text = "", Size = UDim2.fromScale(1, 1), ZIndex = Z + 8 }, row)
-		hit.Activated:Connect(function()
-			show(i)
-		end)
+		for i, rel in shownReleases do
+			local row = panel(list, 6, 6 + (i - 1) * 78, LEFT_W - 46, 70, Z + 3)
+			rows[i] = { stroke = row:FindFirstChildOfClass("UIStroke") }
+			local art = PlaySprites[rel.Banner]
+			if art then
+				local pic = make("ImageLabel", {
+					BackgroundTransparency = 1, Image = art.Image, ScaleType = Enum.ScaleType.Crop,
+					Size = UDim2.fromScale(1, 1), ZIndex = Z + 4,
+				}, row)
+				make("UICorner", { CornerRadius = UDim.new(0, 12) }, pic)
+				local shade = make("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = Z + 5 }, row)
+				make("UICorner", { CornerRadius = UDim.new(0, 12) }, shade)
+				make("UIGradient", { Transparency = NumberSequence.new(0.1, 0.65) }, shade) -- darker under the text on the left
+			end
+			Parts.text(row, {
+				Text = rel.Name, TextSize = 24, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left,
+				Position = UDim2.fromOffset(12, 6), Size = UDim2.fromOffset(LEFT_W - 60, 32), ZIndex = Z + 6,
+			}, 2)
+			Parts.text(row, {
+				Text = rel.Date, TextSize = 18, TextColor3 = SOFT, TextXAlignment = Enum.TextXAlignment.Left,
+				Position = UDim2.fromOffset(12, 38), Size = UDim2.fromOffset(LEFT_W - 60, 24), ZIndex = Z + 6,
+			}, 2)
+			local hit = make("TextButton", { BackgroundTransparency = 1, Text = "", Size = UDim2.fromScale(1, 1), ZIndex = Z + 8 }, row)
+			hit.Activated:Connect(function()
+				show(i)
+			end)
+		end
+		list.CanvasSize = UDim2.fromOffset(0, #shownReleases * 78 + 10)
+		show(1)
 	end
-	list.CanvasSize = UDim2.fromOffset(0, #Data * 78 + 10)
-	show(1)
+	fill()
+	-- the server marks an admin a moment after the lobby is built: list the locked releases then
+	game:GetService("Players").LocalPlayer:GetAttributeChangedSignal("AdminPanelAllowed"):Connect(function()
+		if root.Parent then
+			fill()
+		end
+	end)
 	return function() end -- static content: nothing to repaint
 end
 
 local UpdateLog = {}
-UpdateLog.VERSION = 7 -- bump with every new release: players who saw an older one get the log opened once on join
+local VERSION = 8 -- bump with every new release: players who saw an older one get the log opened once on join
+
+-- The newest release this player may see (a hidden one does not count, so it still opens once on the day it is unlocked).
+function UpdateLog.Version(): number
+	return VERSION - (#Data - #releases())
+end
 
 function UpdateLog.new(parent, deps)
 	return SimpleMenu.new(parent, { hud = deps.hud, name = "UpdateLog", title = "UPDATE LOG", W = W, H = H, build = build })

@@ -97,7 +97,6 @@ local function settle(id: number, e, now: number, afterProjectiles: boolean?)
 			table.remove(flying, i)
 			landed = true
 			DamageText.Add(id, e.part.Position, shot.amount, shot.critical)
-			EnemyFx.Hit(e, os.clock())
 		end
 	end
 	local airborne = 0
@@ -120,6 +119,15 @@ local function settle(id: number, e, now: number, afterProjectiles: boolean?)
 		else
 			remove(id)
 		end
+	end
+end
+
+-- Settings "Enemy Health Bars": the name, bar and numbers hide; the status icons stay (they say what your dice do).
+local function showBar(e)
+	local mode = SettingsLogic.get("healthBars")
+	local on = mode == "All" or (mode == "Bosses" and e.kind == "Boss")
+	for _, name in { "EnemyName", "Back", "HpText" } do
+		e.gui[name].Visible = on
 	end
 end
 
@@ -264,6 +272,7 @@ function spawn(record, finishedWaiting: boolean?)
 		ZIndex = 10,
 	}, 1.5) -- the name's outline thickness
 	hpText.TextXAlignment = Enum.TextXAlignment.Center
+	showBar({ gui = gui, kind = record.Kind })
 
 	p.Parent = folder
 	enemies[record.Id] = {
@@ -359,6 +368,12 @@ local function playHitSound()
 end
 
 -- Status stamps ride the F record, weapon statuses the H record; e.st exists only once one was seen.
+-- Settings: the attack effects of a die on `seat` (nil = a marker without one) are shown.
+local function showsEffects(seat: number?): boolean
+	local own = NetClient.Last and NetClient.Last.Seat or 1
+	return SettingsLogic.get("projectileEffects") and (SettingsLogic.get("partnerEffects") or (seat or own) == own)
+end
+
 local function noteStatus(e, record, authoritative: boolean?)
 	local st = e.st or {}
 	if EnemyStatus.Apply(st, record, authoritative) then
@@ -372,7 +387,7 @@ local function fire(record)
 		return
 	end
 	noteStatus(e, record)
-	local effectsEnabled = SettingsLogic.get("projectileEffects")
+	local effectsEnabled = showsEffects(record.Seat)
 	if record.Damage then
 		if effectsEnabled and record.Flight then
 			-- The old mesh player advances in simulation seconds. Profile
@@ -405,7 +420,6 @@ local function fire(record)
 		playHitSound()
 	end
 	if record.ImpactOnly then
-		EnemyFx.Hit(e, os.clock())
 		return
 	end
 	if effectsEnabled then
@@ -435,7 +449,7 @@ end
 -- XE14 Su markers are drawn by EpicCues' own Enemies listener, which also ignores every other type.
 local function onMarker(record)
 	LegendaryFx.OnRecord(record, nil)
-	if SettingsLogic.get("projectileEffects") then
+	if showsEffects(record.Seat) then
 		MythicSecretFx.Marker(record, SettingsLogic.get("reducedMotion"), enemies)
 		if not DiceWiring.Record(record) then -- E01 / E07 / XL02 and the Id = 0 cues of the new profiles
 			Projectiles.Marker(tracerFolder, record, SettingsLogic.get("reducedMotion"), enemies)
@@ -474,13 +488,6 @@ local function onBatch(batch)
 	for _, record in batch.A or {} do
 		local e = enemies[record.Id]
 		if record.Phase == "state" and record.Info then
-			if record.Ability == "WhiteoutPillars" then
-				BossAbilityPlayer.Update("BlizzardShaman",record.Info.PillarId,record.Info)
-			elseif record.Ability == "PortalSummon" then
-				BossAbilityPlayer.Update("GoblinKing", record.Info.PortalId, record.Info) -- a portal hit: the counter, then the close when it is broken
-			elseif record.Ability == "GlacialArmor" then
-				BossAbilityPlayer.Update("AvalancheKing",record.Id,record.Info)
-			end
 			BossFxRegistry.State(record, enemies) -- boss kit modules read their own state records (strike / clear / reflect / ward_end ...)
 			BossClipDirector.State(record, enemies)
 		elseif record.Phase == "object" then
@@ -550,9 +557,6 @@ local function onFrame(dt: number)
 		if e.st then
 			EnemyStatusStrip.Update(e, now)
 		end
-		if e.fx then
-			EnemyFx.Step(e, os.clock())
-		end
 		local dist = e.speed * ((e.diedAt or now) - e.spawnAt) -- a dying boss stands where it fell
 		local p = Layout.PositionAt(dist, e.seat, e.playerCount)
 		if e.born then
@@ -571,11 +575,8 @@ local function onFrame(dt: number)
 			e.part.Position = target
 		end
 		if e.rig then
-			local visualDist, height = BossAbilityPlayer.Root(e, now, dist)
+			local visualDist = BossAbilityPlayer.Root(e, now, dist)
 			local ground = if visualDist == dist then p else Layout.PositionAt(visualDist, e.seat, e.playerCount)
-			if height ~= 0 then
-				ground += Vector3.yAxis * (if still then height * 0.35 else height)
-			end
 			if e.hover then
 				ground += Vector3.yAxis * e.hover
 			end
@@ -584,16 +585,10 @@ local function onFrame(dt: number)
 			if e.kind == "Boss" then
 				BossClipDirector.Step(e)
 			end
-			local override = BossClips.Pose(e.rig.model) or (if e.ability then BossAbilityPlayer.Pose(e, now) else nil) -- a BossClips clip (Blender cast animation) wins
-			if still and override then
-				if e.bossId then
-					override.weight *= 0.55
-				else
-					override = nil
-				end
-			end
+			local pose = BossClips.Pose(e.rig.model)
+			local override = if still then nil else pose
 			if crowd <= CROWD or e.kind == "Boss" or (frameNo + id) % 2 == 0 then -- the motor writes are the cost of a crowd
-				EnemyRig.Step(e.rig, dist, ground, ahead, still or BossClips.Holding(e.rig.model), override, BossAbilityPlayer.Pitch(e, now))
+				EnemyRig.Step(e.rig, dist, ground, ahead, still or BossClips.Holding(e.rig.model), override)
 			end
 		end
 	end
@@ -625,6 +620,16 @@ local function clearEffects()
 		t.part.Parent = nil
 		t.untilTime = 0
 	end
+end
+
+-- Whether an enemy is walking right now.
+function EnemyView.Any(): boolean
+	for _, e in enemies do
+		if not e.dead then
+			return true
+		end
+	end
+	return false
 end
 
 function EnemyView.Start()
@@ -750,8 +755,12 @@ function EnemyView.Start()
 			if not value then
 				clearEffects()
 			end
-		elseif id == "reducedMotion" and value then
+		elseif (id == "reduceMotion" or id == "effectsQuality") and SettingsLogic.get("reducedMotion") then
 			Projectiles.Clear(true)
+		elseif id == "healthBars" then
+			for _, e in enemies do
+				showBar(e)
+			end
 		end
 	end)
 	RunService.RenderStepped:Connect(onFrame)

@@ -3,7 +3,9 @@
 -- button's name on screen (default Open), OpenText = what to say while it is shut (default "Press <Label>.", the word on that button),
 -- Walk = "Roll" | "Trait": arrows on the ground lead to that lobby spot while the player has not arrived (shown when the step has no target, or its menu is shut).
 -- Target = GuideTarget attribute or Name of the thing to press, Until = menu name (the step ends by itself when that menu opens),
--- Gone = true (the step ends by itself when its target, once shown, goes away) }.
+-- Gone = true (the step ends by itself when its target, once shown, goes away),
+-- Pick = true (something inside the target must be chosen: no NEXT while it shows),
+-- Stay = true (pressing the target does not end the step: the quest's goal does) }.
 -- Open: while that menu is shut the card says how to open it and points at Hud (if it has one).
 -- Target: it is outlined with the rest of the screen dimmed, and pressing it advances; with no target (or none on screen)
 -- the card has a NEXT button instead.
@@ -22,7 +24,7 @@ local function PLAY(solo: string) -- Play menu (it opens on the mode select) -> 
 end
 
 local STEPS = {
-	Tour = { -- first join: a look around the Guidebook, ending with a tap on the first step (which plays that step's own guide)
+	Tour = { -- after the first run: a look around the Guidebook, ending with the first CLAIM
 		{
 			Open = "Guide",
 			Hud = "Guide",
@@ -38,11 +40,15 @@ local STEPS = {
 		{
 			Open = "Guide",
 			Hud = "Guide",
-			Text = "Press your first step.",
+			Text = "Claim your reward.",
 			Target = "GuideNow",
 		},
 	},
+	Reward = { -- back from a run with a finished step: its CLAIM
+		{ Open = "Guide", Hud = "Guide", Text = "Claim your reward.", Target = "GuideNow" },
+	},
 	G3 = PLAY("Press SOLO."), -- Start a Game
+	G18 = PLAY("Press SOLO, then drag matching dice together."), -- Merge Two Dice
 	G2 = { -- Daily Reward
 		{ Open = "Daily", Hud = "Daily", Text = "Press CLAIM.", Target = "Claim", None = "Already claimed today. Come back tomorrow." },
 	},
@@ -65,13 +71,14 @@ local STEPS = {
 			Label = "Dice",
 			Text = "Select a die to replace.",
 			Target = "GuideSwapGrid",
+			Pick = true,
 		},
 	},
 	G5 = { -- Use a Shard (the lobby's Items button opens the Bag on its Items tab)
 		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Select a shard.", Target = "GuideTablet", None = "No shards yet. Play runs to earn some." },
 		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Press USE.", Target = "Use" },
 		-- the shard popup: the dice area is outlined, then (once a die is picked) CONFIRM (Walkthrough switches the target)
-		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Pick a die to copy.", Target = "GuideTabletPick" },
+		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Pick a die to copy.", Target = "GuideTabletPick", Pick = true },
 	},
 	G6 = { -- Upgrade a Die (the lobby's Dice button opens the Bag on its Dice tab)
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select a die to upgrade.", Target = "GuideDie", None = NO_UPGRADE },
@@ -100,7 +107,7 @@ local STEPS = {
 	G15 = PLAY("Press SOLO and clear the stage."), -- the Play menu picks the first uncleared stage by itself
 	G16 = { -- Level a die to 3
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select a die to upgrade.", Target = "GuideDie", None = NO_UPGRADE },
-		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press UPGRADE until level 3.", Target = "Upgrade", None = NO_UPGRADE },
+		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press UPGRADE until level 3.", Target = "Upgrade", Stay = true, None = "Out of copies or gold. Roll and play runs for more." },
 	},
 	G17 = { -- Claim a Dice quest
 		{ Open = "Quests", Hud = "Quests", Text = "Press the Dice tab.", Target = "Tab_Dice" },
@@ -143,7 +150,7 @@ end
 function WalkthroughLogic.Ids()
 	local out = {}
 	for id in STEPS do
-		if id ~= "Tour" then -- the quest steps only
+		if id ~= "Tour" and id ~= "Reward" then -- the quest steps only
 			table.insert(out, id)
 		end
 	end

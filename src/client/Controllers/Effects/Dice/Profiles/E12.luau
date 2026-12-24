@@ -1,154 +1,129 @@
 --!strict
-local G = require(script.Parent.Parent.W1EpicRareFx)
-local F = require(script.Parent.Parent.EpicMoveFx)
-local TIP = { 0, 2.12, 0 }
-local FOOT = { 0, -1.9, 0 }
+-- E12 Black Spark: ring of black lightning, bolt strike on a jagged floor star, spear, black flash star, floor cracks and a calm halo
+-- (props: tools/dice_props/E12.py, mockup: Assets/Models/Dice/_overhaul_v3/W4/E12_Black_Spark/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local RAMP = { "#FFF5A8", "#FF3D9A", "#5A146D" }
-local GOLD = { "#FFF3BF", "#FFDC30", "#D07722" }
-local BLACK = { "#41255F", "#190C31", "#080719" }
-local function slash(n: number)
-	local angle = n * 37
-	return G.flash(
-		"calm_cut" .. n,
-		"L07_Slash3",
-		if n == 1 or n == 5 then "low" else "full",
-		(n - 1) * 95,
-		4 + n * 0.44,
-		if n % 2 == 1 then RAMP else GOLD,
-		{ rot = { angle, angle } }
-	)
+local QUARTER = math.pi / 2
+
+local function half(side: number)
+	return keys({
+		{ 0, { x = side * 3.4, y = 0.3, lean = 0.6, s = 0.9 } },
+		{ 0.45, { x = side * 0.1, y = 0.3, s = 1.02 }, "in" },
+		{ 0.6, { x = side * 0.5 } },
+		{ 1, { x = side * 1.3, s = 1.05 } },
+	})
 end
-local sting = { ramp = RAMP, glint = RAMP[1], ring = "CK_DashRing", mote = "Bolt" }
-return {
-	schema = 2,
+
+return PropBuild.die({
 	id = "E12",
 	name = "Black Spark",
-	palette = { hot = RAMP[1], mid = RAMP[2], cool = RAMP[3] },
-	muzzleOffset = TIP,
-	moveBeats = { deep = { 1 }, flash = { 2 }, rush = { 3 }, quake = { 4 }, calm = { 5, 6 } },
+	palette = { cool = "#5A146D", hot = "#FFF5A8", mid = "#FF3D9A" },
+	muzzleOffset = { 0, 2.12, 0 },
+	moveBeats = { calm = { 5, 6 }, deep = { 1 }, flash = { 2 }, quake = { 4 }, rush = { 3 } },
+	fx = { chip = "W2Facet", star = "StarBurst" },
+	ability = { "deep", "flash", "rush", "quake", "calm", "calm_haste" },
 	beats = {
-		flight = F.flight("E14_Bolt2", "StreakClean", "Star4", RAMP, 180),
-		hit = F.hits("Star8", "RingDash", "Bolt", RAMP),
-		merge = G.merge("e12", "E", sting),
-		summon = G.summon("e12", "E", sting),
-		idle = {
-			dur_ms = 2000,
-			loop = true,
-			layers = {
-				G.stream(
-					"idle_black",
-					"SMOKE-DUST",
-					"Wisp2",
-					"low",
-					0,
-					2000,
-					2,
-					1.6,
-					1.4,
-					BLACK,
-					{ att_offset = { 1.65, 1.6, 0 }, emit_dir = "Top", lifetime = 1.6, hold = true }
-				),
-				G.stream(
-					"idle_arc",
-					"CORE",
-					"E14_Bolt3",
-					"low",
-					0,
-					2000,
-					3,
-					0.1,
-					1.6,
-					GOLD,
-					{ att_offset = TIP, lifetime = 0.48, rot = { 0, 360 }, hold = true }
-				),
-				G.stream(
-					"idle_fuchsia",
-					"SPARKS",
-					"Star4",
-					"full",
-					0,
-					2000,
-					3,
-					1.6,
-					0.52,
-					RAMP,
-					{ att_offset = { -1.65, 1.5, 0 }, lifetime = 1.4, spread = 42, emit_dir = "Top", hold = true }
+		idle = { { "bolts", "BspBolts", hover({ y = 0.3, s = 1 }, { laps = 1, bob = 0.2, beats = 2 }) }, seconds = 4 },
+		summon = {
+			{
+				"strike",
+				"BspStrike",
+				keys(
+					{ { 0, { y = 9, s = 1 } }, { 0.22, { y = 1.9, s = 1.1 }, "in" }, { 1, { y = 1.9, s = 1 } } },
+					0.04,
+					0.45
 				),
 			},
+			{ "star", "BspStar", P.spread(FLOOR, 0.15, 1.1, { at = 0.2, turn = 0.2 }) },
+			seconds = 0.9,
+			at = 0.22,
 		},
-		fire = {
-			dur_ms = 320,
-			layers = {
-				G.flash("fire_bolt", "Bolt", "low", 0, 2.7, GOLD, { att_offset = TIP }),
-				G.flash("fire_star", "Star4", "low", 65, 2.2, RAMP, { att_offset = TIP }),
-				G.burst(
-					"fire_black",
-					"ThinStreak",
-					"full",
-					5,
-					0.3,
-					6,
-					11,
-					1.4,
-					BLACK,
-					{ att_offset = TIP, neon = false, orient = "VelocityParallel" }
+		merge = (function()
+			local l, r = P.pair("BspHalfL", "BspHalfR", half)
+			return { l, r, { "flash", "BspFlash", P.pop(2.4, 0.8, { at = 0.42, z = 0.6 }) }, seconds = 0.9 }
+		end)(),
+		flight = { { "spear", "BspSpear", P.shot(0.8, 3) }, seconds = 0.4, kind = "aim" },
+		hit = { { "flash", "BspFlash", P.pop(0.6, 0.42, { z = -0.8, turn = 0.4 }) }, seconds = 0.4 },
+		deep = {
+			{
+				"spear",
+				"BspSpear",
+				keys(
+					{ { 0, { y = 0.6, z = 7, s = 1 } }, { 0.4, { z = 0, s = 1.2 }, "in" }, { 1, { z = -2.5 } } },
+					0.08,
+					0.6
 				),
 			},
+			{ "star", "BspStar", P.spread(-1.8, 0.1, 0.5, { at = 0.35 }) },
+			seconds = 0.69,
 		},
-		ability = {
-			F.beat("deep", 690, {
-				G.ring("deep_void", "RingThick", "low", 0, 590, 7.7, BLACK, { neon = false, anchor = "ground" }),
-				G.ring("deep_rim", "RingThin", "low", 105, 570, 8.8, GOLD, { anchor = "ground" }),
-				G.ring("deep_echo", "RingThin", "full", 205, 475, 6.1, GOLD, { anchor = "ground" }),
-				G.burst("deep_bolts", "E14_Bolt3", "full", 55, 0.46, 8, 14, 1.4, RAMP),
-			}),
-			F.beat("flash", 430, {
-				G.flash("flash_black", "StarBurst", "low", 0, 4.7, BLACK, { neon = false }),
-				G.flash("flash_hot", "Star8", "low", 50, 3.8, RAMP),
-				G.burst("flash_arcs", "Bolt", "low", 80, 0.35, 5, 12, 0.9, GOLD),
-			}),
-			F.beat("rush", 600, {
-				G.ring("rush_arc", "CK_DashRing", "low", 0, 560, 4.9, GOLD, { att_offset = FOOT }),
-				G.burst(
-					"rush_rise",
-					"ThinStreak",
-					"low",
-					50,
-					0.51,
-					7,
-					12,
-					1.6,
-					RAMP,
-					{ emit_dir = "Top", orient = "VelocityParallel", rot = { 0, 0 }, rot_speed = { 0, 0 }, spread = 24, att_offset = TIP }
+		-- Black flash: the eight-point star snaps open on the target.
+		flash = {
+			{
+				"flash",
+				"BspFlash",
+				keys(
+					{
+						{ 0, { y = 0.8, z = -1, roll = 0.6, s = 0.2 } },
+						{ 0.3, { roll = 0, s = 1.25 }, "back" },
+						{ 1, { roll = -0.1, s = 1.1 } },
+					},
+					0.05,
+					0.55
 				),
-			}),
-			F.beat("quake", 790, {
-				G.decal("quake_fork", "KA_CrackNet", "low", 780, 16, 16, GOLD[2]),
-				G.ring("quake_wave", "Shockwave", "low", 60, 650, 15.7, RAMP, { anchor = "ground" }),
-				G.burst("quake_column", "ThinStreak", "full", 70, 0.48, 7, 21, 2.55, RAMP, {
-					emit_dir = "Top", spread = 11, anchor = "ground", orient = "VelocityParallel",
-					rot = { 0, 0 }, rot_speed = { 0, 0 }, squash = -0.72, drag = 3,
-				}),
-				G.burst("quake_bolts", "E14_Bolt2", "full", 0, 0.52, 10, 14, 1.6, GOLD),
-			}),
-			F.beat("calm", 680, { slash(1), slash(2), slash(3), slash(4), slash(5) }),
-			F.beat("calm_haste", 1150, {
-				G.plate("calm_seal", "ArcCircle", "low", 0, 1100, 5.4, GOLD, 160, { att_offset = FOOT }),
-				G.stream(
-					"calm_lift",
-					"SPARKS",
-					"Bolt",
-					"low",
-					0,
-					940,
-					9,
-					3,
-					1.2,
-					RAMP,
-					{ att_offset = TIP, emit_dir = "Top", spread = 35 }
+			},
+			seconds = 0.43,
+			at = 0.1,
+		},
+		rush = {
+			{
+				"bolts",
+				"BspBolts",
+				keys(
+					{ { 0, { y = 0.6, s = 0.7 } }, { 0.5, { yaw = 4, s = 1.2 } }, { 1, { yaw = 9, s = 1.4 }, "line" } },
+					0.08,
+					0.65
 				),
-			}),
+			},
+			seconds = 0.6,
+		},
+		-- Ultimate: one great bolt splits the floor.
+		quake = {
+			{
+				"strike",
+				"BspStrike",
+				keys(
+					{ { 0, { y = 12, s = 1.4 } }, { 0.22, { y = 0, s = 1.6 }, "in" }, { 1, { s = 1.45 } } },
+					0.03,
+					0.42
+				),
+				GROUND,
+			},
+			{ "cracks", "BspCracks", P.spread(0.03, 0.2, 1.7, { at = 0.2, turn = 0.1 }), GROUND },
+			seconds = 0.79,
+			at = 0.22,
+		},
+		calm = { { "halo", "BspHalo", P.pull(3.4, 1.1, 0.5, { turn = 1.5 }) }, seconds = 0.68, fx = "none" },
+		calm_haste = {
+			{
+				"halo",
+				"BspHalo",
+				keys(
+					{
+						{ 0, { y = 6, s = 0.4 } },
+						{ 0.3, { y = 3.4, yaw = 1, s = 0.95 }, "back" },
+						{ 1, { y = 3, yaw = 3 }, "line" },
+					},
+					0.08,
+					0.8
+				),
+			},
+			{ "cracks", "BspStar", P.spread(FLOOR, 0.2, 0.9, { turn = 0.4 }) },
+			seconds = 1.15,
+			fx = "rise",
 		},
 	},
-}
+})

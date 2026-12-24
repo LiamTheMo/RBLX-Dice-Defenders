@@ -1,7 +1,7 @@
--- Dice evolution (docs/MOVESET_FRAMEWORK.md "Evolution implementation"): a Legendary, Mythic or Secret die at its top level spends
+-- Dice evolution (docs/MOVESET_FRAMEWORK.md "Evolution implementation"): a Legendary, Mythic or Secret die of any level spends
 -- its Config/EvoMats recipe (essence stones, its relic) for stage 1, and for stage 2 where PipTiers.SecondEvo lists it. The stage lives in profile.Dice[id].Evo (0 / nil =
 -- none). Each stage also costs Gold (EvoMats.Gold; code NoGold). Pure, no yields; the EvolveDie remote and the Balance.Evolution.Enabled switch live in Services/MatchService.
--- Codes: UnknownDie, NotOwned, BadAmount (a corrupt entry), NotEvolvable (wrong rarity), MaxEvolution, LevelTooLow, NoMaterials.
+-- Codes: UnknownDie, NotOwned, BadAmount (a corrupt entry), NotEvolvable (wrong rarity), MaxEvolution, NoMaterials.
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local EvoMats = require(script.Parent.Parent.Config.EvoMats)
@@ -64,9 +64,6 @@ function Evolution.Evolve(profile: any, id: any): (boolean, string?)
 	local stage = (entry.Evo or 0) + 1
 	if stage > max then
 		return false, "MaxEvolution"
-	end
-	if entry.Level < Progression.MaxLevel(Dice.Types[id].rarity) then
-		return false, "LevelTooLow"
 	end
 	local cost = Evolution.Cost(id, stage)
 	for _, line in cost do

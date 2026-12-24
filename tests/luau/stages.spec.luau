@@ -1,6 +1,7 @@
 -- Stage mode: the config (clear waves, unlock chain, rewards) and the run rules in Match.
 
 local Server = game:GetService("ServerScriptService").Server
+local Balance = require(Server.Config.Balance)
 local Stages = require(Server.Config.Stages)
 local Match = require(Server.Rules.Match)
 local Dice = require(Server.Config.Dice)
@@ -35,11 +36,16 @@ test("stage rewards: first clear = 3x the repeat plus Trait Crystals; later stag
 		"the multiplier scales the counters"
 	)
 	expectEq(Stages.Reward(2, 1, true, 2).Gold, Stages.Reward(2, 1, true).Gold, "a first clear ignores the multiplier")
-	expectEq(
-		Stages.Reward(2, 1, false).Gold,
-		Stages.Reward(1, 6, false).Gold,
-		"no HP term: the pay follows the waves only (both are wave 30)"
-	)
+	for world = 1, 4 do -- both stages are wave 30: no HP term, the pay follows the waves and the world's wave pay
+		local base, pay, own = Stages.Reward(1, 6, false), Balance.WorldPay[world], Stages.Reward(world, 6, false)
+		expectEq(own.Gold, math.floor(base.Gold * pay.Gold / 15), "gold, world " .. world)
+		expectEq(own.Gems, math.floor(base.Gems * pay.Gems / 10), "gems, world " .. world)
+		expectEq(
+			Stages.Reward(world, 6, true).Gold,
+			Stages.Reward(1, 6, true).Gold,
+			"first clear pays the same in every world"
+		)
+	end
 end)
 
 test("a stage run clears at its wave; Infinite uses the last stage's HP multiplier", function()
@@ -56,4 +62,31 @@ test("a stage run clears at its wave; Infinite uses the last stage's HP multipli
 		"World 1 ramps up"
 	)
 	expectEq(Stages.InfiniteHpMul, Stages.HpMul[Stages.Count], "Infinite = stage 6 difficulty")
+end)
+
+test("story HP: each world's stages carry the world's own difficulty, and a run's HP follows it", function()
+	expectEq(Stages.StoryHpMul(1, 6), 2.5, "World 1 is eased")
+	expectEq(Stages.StoryHpMul(2, 6), 10, "World 2, last stage")
+	expectEq(Stages.StoryHpMul(3, 6), 25, "World 3, last stage")
+	expectEq(Stages.StoryHpMul(4, 6), 60, "World 4, last stage")
+	local step = math.huge
+	for world = 2, 4 do
+		local first, last = Stages.StoryHpMul(world, 1), Stages.StoryHpMul(world - 1, 6)
+		expect(first < last, "world " .. world .. " opens easier than the last stage before it")
+		expect(Stages.StoryHpMul(world, 6) > last, "world " .. world .. " ends harder than the world before it")
+		local jump = first / Stages.StoryHpMul(world - 1, 1)
+		expect(jump < step, "the jump between worlds keeps shrinking")
+		step = jump
+	end
+	local function firstHp(world, stage)
+		local s = Match.New(7, Random.new(3), 0, Dice.Deck, nil, 0, nil, nil, nil, nil, nil, world)
+		s.stage = stage
+		local t = 0
+		while s.wave < 1 or #s.queue == 0 do
+			t += 0.1
+			Match.Step(s, t)
+		end
+		return s.queue[20].hp
+	end
+	expectNear(firstHp(2, 6) / firstHp(1, 6), 4, 0.05, "the match uses the same numbers")
 end)

@@ -4,7 +4,6 @@
 -- shows the result (a rejection is toasted by Lobby's NetClient.Rejected handler). The client never opens a day itself.
 
 local ContextActionService = game:GetService("ContextActionService")
-local GuiService = game:GetService("GuiService")
 
 local DailyLogic = require(script.Parent.DailyLogic)
 local NetClient = require(script.Parent.Parent.NetClient)
@@ -89,26 +88,13 @@ function Daily.new(parent, deps)
 		end)
 	)
 
-	table.insert(
-		conns,
-		NetClient.State:Connect(function(snap)
-			if shell:IsOpen() and snap.Phase ~= "Lobby" and snap.Phase ~= "Ended" then
-				shell:Close() -- a match started
-			end
-		end)
-	)
+	shell:AutoClose(conns)
 	local timerToken = 0
 	shell:OnClose(function()
 		timerToken += 1
 		ContextActionService:UnbindAction(ACTION)
 		hud:SetBagMode(false)
 	end)
-	table.insert(
-		conns,
-		GuiService.MenuOpened:Connect(function()
-			shell:Close()
-		end)
-	)
 
 	self.Shell, self.View, self._conns = shell, view, conns
 	self._open = function()
@@ -116,6 +102,7 @@ function Daily.new(parent, deps)
 			return
 		end
 		render()
+		view:Focus()
 		shell:Open()
 		hud:SetBagMode(true, "Daily")
 		timerToken += 1

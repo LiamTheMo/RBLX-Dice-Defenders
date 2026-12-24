@@ -1,4 +1,4 @@
--- Persisted player profile, v10 (docs/_archive/MVP.md "Profile"). Pure: no Instances.
+-- Persisted player profile (docs/GDD.md). Pure: no Instances.
 -- Default() builds a new profile; Migrate() validates stored data. The store
 -- metadata (profileRevision, sessionLease) rides along but is not gameplay data.
 
@@ -152,7 +152,7 @@ function ProfileSchema.Default()
 		Onboarded = false, -- the first-match Spotlight steps (client OnboardingSteps) finished or skipped once
 		PlaySeconds = 0, -- time spent in the game, added by ProfileService
 		TrialCleared = false,
-		FastSpeed = false, -- the saved 2x vote: this player votes for 2x speed in every match
+		SpeedVote = 1, -- the saved speed vote (1, 2 or 3) of every match (Rules/Speed)
 		AllUnlocked = false, -- legacy profile field, retained for compatibility; it does not grant feature access
 		LastRewardRunId = 0,
 		StageWaveReward = { RunId = 0, Waves = 0, Gold = 0, Gems = 0, Xp = 0 },
@@ -173,6 +173,7 @@ function ProfileSchema.Default()
 		Teams = {},
 		Claimed = {},
 		Daily = { Day = 0, C = {}, Claimed = {} }, -- C = Config/Quests counters of that UTC day
+		Endless = { C = {}, Claims = 0 }, -- Endless quests: counters not yet spent by a claim, claims made; a save without it loads empty
 		DiceQuests = {}, -- [dieId] = { Kills, Boss, Pip, Claimed = {["1"] = true} } (Shared/DiceQuestDefs)
 		Redeemed = {},
 		Gems = NEW_PLAYER_GEMS,
@@ -601,7 +602,7 @@ end
 
 -- v22 -> v23 (docs/QUESTS_V2.md 6.2): Quests V2. The Story quests retire: one that was completed but not yet claimed is paid HERE,
 -- once (Gold and Gems straight into the copy, its flag set in the same step; version gated and flagged, so a second load pays
--- nothing). The fixed Daily / Weekly quests retire (their per-period flags expire); their Kills / Runs / wave counts fold into the new
+-- nothing). The fixed Daily / Weekly quests retire (their per-period flags expire); their Kills / Runs counts fold into the new
 -- counter tables. DiceQuests, the new Stats and Titles.Granted start empty (the cleaners fill the defaults).
 MIGRATIONS[22] = function(data)
 	local claimed = if type(data.Claimed) == "table" then data.Claimed else {}
@@ -635,7 +636,7 @@ MIGRATIONS[22] = function(data)
 	end
 	local daily, weekly =
 		if type(data.Daily) == "table" then data.Daily else {}, if type(data.Weekly) == "table" then data.Weekly else {}
-	data.Daily = { Day = count(daily.Day), C = fold(daily, { "Kills", "Runs", "Wave30" }), Claimed = {} }
+	data.Daily = { Day = count(daily.Day), C = fold(daily, { "Kills", "Runs" }), Claimed = {} }
 	data.Weekly = { Week = count(weekly.Week), C = fold(weekly, { "Kills", "Runs" }), Claimed = {} }
 	data.DiceQuests = nil
 	return data
@@ -781,23 +782,33 @@ local function cleanWeapons(stored: any)
 	return { Owned = owned, Equipped = equipped }
 end
 
--- Daily / Weekly state: the period number, the whitelisted counters (Config/Quests.Counters) and the claim flags of that period's
--- pool quests and chest (`period` = "Daily" | "Weekly").
-local function cleanPeriod(stored: any, period: string)
-	local state = if type(stored) == "table" then stored else {}
-	local key = if period == "Daily" then "Day" else "Week"
+-- The whitelisted quest counters (Config/Quests.Counters) of a stored C table.
+local function cleanCounters(stored: any)
 	local counters = {}
-	if type(state.C) == "table" then
+	if type(stored) == "table" then
 		for name in Quests.Counters do
-			local n = count(state.C[name])
+			local n = count(stored[name])
 			if n > 0 then
 				counters[name] = n
 			end
 		end
 	end
+	return counters
+end
+
+local function cleanEndless(stored: any)
+	local state = if type(stored) == "table" then stored else {}
+	return { C = cleanCounters(state.C), Claims = count(state.Claims) }
+end
+
+-- Daily / Weekly state: the period number, the whitelisted counters and the claim flags of that period's
+-- pool quests and chest (`period` = "Daily" | "Weekly").
+local function cleanPeriod(stored: any, period: string)
+	local state = if type(stored) == "table" then stored else {}
+	local key = if period == "Daily" then "Day" else "Week"
 	return {
 		[key] = count(state[key]),
-		C = counters,
+		C = cleanCounters(state.C),
 		Claimed = cleanFlags(state.Claimed, Quests.List, function(quest)
 			return quest.Period == period
 		end),
@@ -985,7 +996,7 @@ function ProfileSchema.Migrate(stored: any)
 		Onboarded = data.Onboarded == true,
 		PlaySeconds = count(data.PlaySeconds),
 		TrialCleared = data.TrialCleared == true,
-		FastSpeed = data.FastSpeed == true,
+		SpeedVote = if Validate.IsInt(data.SpeedVote, 1, 3) then data.SpeedVote elseif data.FastSpeed == true then 2 else 1, -- FastSpeed: the older 2x-only vote
 		AllUnlocked = data.AllUnlocked == true,
 		LastRewardRunId = if Validate.IsInt(data.LastRewardRunId, 0, 2 ^ 31 - 1) then data.LastRewardRunId else 0, -- run ids are 31-bit
 		StageWaveReward = {
@@ -1006,6 +1017,7 @@ function ProfileSchema.Migrate(stored: any)
 			return quest.Period == nil
 		end),
 		Daily = cleanDaily(data.Daily),
+		Endless = cleanEndless(data.Endless),
 		DiceQuests = cleanDiceQuests(data.DiceQuests),
 		Redeemed = cleanRedeemed(data.Redeemed),
 		Gems = count(data.Gems),
@@ -1029,7 +1041,7 @@ function ProfileSchema.Migrate(stored: any)
 		},
 		Weekly = cleanWeekly(data.Weekly),
 		Login = {
-			Streak = if Validate.IsInt(login.Streak, 0, 7) then login.Streak else 0,
+			Streak = if Validate.IsInt(login.Streak, 0, 28) then login.Streak else 0,
 			LastDay = count(login.LastDay),
 		},
 		Milestones = cleanMilestones(data.Milestones),

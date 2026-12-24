@@ -10,10 +10,7 @@ local Economy = require(Server.Rules.Economy)
 local ProfileSchema = require(Server.Rules.ProfileSchema)
 
 local STANDARD = RollConfig.ById.Standard
-local bossOnly = {}
-for _, id in Balance.BossDice do
-	bossOnly[id] = true
-end
+local bossOnly = Balance.DropOnly -- boss and raid dice
 
 -- An rng whose rarity roll (1..10000) is always `bp` and whose die pick is always the first die of the rarity.
 local function fixed(bp)
@@ -365,14 +362,14 @@ test("active roster has the requested counts; every drawable die can roll; remov
 			Common = 20,
 			Rare = 16,
 			Epic = 12,
-			Legendary = 8,
-			Mythic = 6,
-			Secret = 4, -- docs/DICE_ROSTER_V3.md
+			Legendary = 11,
+			Mythic = 8,
+			Secret = 5, -- docs/DICE_ROSTER_V3.md
 		}
 	do
 		expectEq(counts[rarity], count, rarity .. " roster")
 	end
-	for _, id in { "C21", "R17", "E13", "L09", "M07", "S05" } do -- ids past the roster are unknown
+	for _, id in { "C21", "R17", "E13", "L12", "M09", "S06" } do -- ids past the roster are unknown
 		expect(Dice.Types[id] == nil, id .. " not in Config")
 		for _, die in STANDARD.Dice do
 			expect(die.Id ~= id, id .. " excluded from rolls")

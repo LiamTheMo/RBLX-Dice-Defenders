@@ -24,7 +24,7 @@ local function resync()
 	end
 end
 
--- Keep the lobby and generic battle loops ready, then load each map on demand.
+-- Keep the lobby, battle fallback and raid ready. Load world music on demand.
 local function loop(track): AudioPlayer
 	if music[track.id] then
 		return music[track.id]
@@ -85,6 +85,50 @@ local lastPop = 0
 function UiSounds.Pop()
 	lastPop = if lastPop == 0 then math.random(3) else (lastPop - 1 + math.random(2)) % 3 + 1
 	Feedback.Play("UiPop" .. lastPop, "interfaceVolume")
+end
+
+-- RewardReveal owns voices by card, so skipping a charge or a whole queue
+-- can't leave a tail playing over another card or affect quick collections.
+local lastSlam = 0
+local materials = { Coin = true, Gem = true, Crystal = true, Xp = true, Die = true, Potion = true }
+local function materialOf(card)
+	if materials[card.Kind] then
+		return card.Kind
+	elseif card.Kind == "Item" then
+		if card.Id == "PotionRoll" or card.Id == "PotionShard" then
+			return "Potion"
+		elseif card.Id == "GoldPouch" then
+			return "Coin"
+		elseif card.Material or string.match(card.Id or "", "^Tablet%a+$") then
+			return "Item"
+		end
+	end
+	return nil
+end
+
+function UiSounds.StopReveal(stage)
+	Feedback.StopShow(stage)
+end
+
+function UiSounds.Reveal(stage, beat: string, card, tickNumber: number?)
+	if beat == "Slam" then
+		Feedback.StopShow(stage) -- cuts the charge and air at the actual impact
+		lastSlam = if lastSlam == 0 then math.random(3) else (lastSlam - 1 + math.random(2)) % 3 + 1
+		Feedback.PlayShow(stage, "RevealSlam" .. lastSlam)
+		local material = materialOf(card)
+		if material then
+			Feedback.PlayShow(stage, "Reveal" .. material)
+		end
+		if card.Rarity == "Legendary" or card.Rarity == "Mythic" or card.Rarity == "Secret" then
+			Feedback.PlayShow(stage, "RevealSlam" .. card.Rarity)
+		end
+	elseif beat == "Charge" then
+		Feedback.PlayShow(stage, "RevealCharge" .. card.Rarity)
+	elseif beat == "Tick" then
+		Feedback.PlayShow(stage, "RevealTick", nil, 0.9 + (tickNumber or 1) * 0.06)
+	else
+		Feedback.PlayShow(stage, "Reveal" .. beat)
+	end
 end
 
 local currencies = { Coin = true, Gem = true, Crystal = true, Xp = true }
@@ -171,6 +215,7 @@ function UiSounds.Start()
 	end)
 	loop(StoryMusic.Lobby)
 	loop(StoryMusic.Battle)
+	loop(StoryMusic.Raid)
 	NetClient.State:Connect(syncBgm)
 	SettingsLogic.onChanged(function(id)
 		if id == "masterVolume" or id == "musicVolume" then

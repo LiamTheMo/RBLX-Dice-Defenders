@@ -1,83 +1,126 @@
 --!strict
--- Ribbonlash: rose-colored looping whip and narrow ribbon cuts.
-local B = require(script.Parent.Parent.W1CommonsBuild)
-local M = require(script.Parent.Parent.CommonsMotifBuild)
-local em = B.em
-local HOT, MID, COOL = "#FFE2EE", "#FF5E98", "#8B285D"
-local RAMP = { HOT, MID, COOL }
+-- C10 Ribbonlash: swallow-tailed rose ribbon round the die, ribbon curls, ribbon bolt and a tall ribbon spiral
+-- (props: tools/dice_props/C10.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/C10_Ribbonlash/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local function lash(id: string, size: number, n: number)
-	return M.pop(id, "CK_Crescent", RAMP, size, "ThinStreak", RAMP, n)
+local function curl(side: number)
+	return keys({
+		{ 0, { x = side * 3.0, y = 0.6, roll = side * 0.4, s = 0.88 } },
+		{ 0.45, { x = side * 0.3, roll = 0, s = 1.1 }, "in" },
+		{ 0.6, { x = side * 0.70 } },
+		{ 1, { x = side * 1.20, s = 1.16 } },
+	})
 end
 
--- RippleRibbon draws the curved connection between victims.
-local function bounce()
-	local beat = M.pop("bounce", "RibbonHeart", RAMP, 2.4, "ThinStreak", RAMP, 3)
-	beat.layers[1].rot = { 22, 22 }
-	beat.layers[1].rot_speed = { -165, -165 }
-	return beat
+local function lash(s: number, dir: number)
+	return keys(
+		{
+			{ 0, { x = dir * 3, y = 2, yaw = dir * 1.2, s = s * 0.8 } },
+			{ 0.45, { x = 0, y = 0.4, yaw = dir * -0.6, s = s }, "in" },
+			{ 1, { x = dir * -2, y = -0.4, yaw = dir * -1.6 } },
+		},
+		0.08,
+		0.55
+	)
 end
 
-local function carry()
-	local beat = M.pop("carry", "S01_PaintWhip", RAMP, 2.7, "RibbonHeart", RAMP, 3)
-	beat.layers[1].rot_speed = { 380, 380 }
-	beat.layers[2].emit_dir = "Top"
-	beat.layers[2].spread = 40
-	return beat
-end
-
-local function heartstring()
-	local beat = M.signal("heartstring_cast", "Spiral", RAMP, 4.5, "Sparkle4", RAMP, 5)
-	table.insert(beat.layers, em("heartstring_heart", "FLASH", "RibbonHeart", "low", 0, 550, 4.2, RAMP, "outCubic", "linearOut", {
-		count = 1, lifetime = 0.55, size_start = 1.8,
-		att_offset = { 0, 1.9, 0 }, orient = "FacingCameraWorldUp",
-		alpha_keys = { { 0, 0.1 }, { 0.55, 0.2 }, { 1, 1 } }, neon = true,
-	}))
-	return beat
-end
-
-local function flight()
-	local beat = M.flight("RibbonHeart", "S01_PaintWhip", RAMP, RAMP, 1.2, 2.5, 0.36)
-	beat.layers[1].orient = "FacingCameraWorldUp"
-	return beat
-end
-
-return {
-	schema = 2,
+return PropBuild.die({
 	id = "C10",
 	name = "Ribbonlash",
-	palette = { hot = HOT, mid = MID, cool = COOL },
-	moveBeats = { sweep = { 1 }, bounce = { 2 }, carry = { 3 }, heartstring = { 4, 5 } },
+	palette = { cool = "#8B285D", hot = "#FFE2EE", mid = "#FF5E98" },
+	moveBeats = { bounce = { 2 }, carry = { 3 }, heartstring = { 4, 5 }, sweep = { 1 } },
+	fx = { chip = "SilkBand", star = "Star4" },
+	ability = { "sweep", "bounce", "carry", "heartstring_cast", "heartstring_sweep" },
 	beats = {
-		idle = M.idle("RibbonHeart", RAMP, 1.15, { texture = "W1WindRing", radius = 4.8, height = -0.95, spin = -65 }, true),
-		fire = M.fire("CK_Crescent", RAMP, 1.7),
-		flight = flight(),
-		hit = { normal = lash("normal", 1.7, 2), heavy = lash("heavy", 2.2, 3), boss = lash("boss", 2.6, 4) },
-		ability = {
+		idle = { { "loop", "RbnLoop", hover({ y = 0.2, s = 1.02 }, { laps = 1, rock = 0.12, nod = 0.1 }) }, seconds = 6 },
+		summon = {
 			{
-				name = "sweep",
-				dur_ms = 350,
-				layers = {
-					em("sweep_outer", "FLASH", "CK_Crescent", "low", 0, 260, 3.1, RAMP, "outCubic", "linearOut", {
-						count = 1,
-						lifetime = 0.26,
-						rot = { 15, 15 }, rot_speed = { 270, 270 },
-						neon = true,
-					}),
-					em("sweep_inner", "FLASH", "E11_Arc", "full", 60, 220, 2.5, RAMP, "outCubic", "linearOut", {
-						count = 1,
-						lifetime = 0.22,
-						rot = { -35, -35 }, rot_speed = { 320, 320 },
-						neon = true,
-					}),
-				},
+				"spiral",
+				"RbnSpiral",
+				keys(
+					{
+						{ 0, { y = FLOOR, s = 0.5, sy = 0.2 } },
+						{ 0.4, { s = 0.95, sy = 1, yaw = 5 }, "back" },
+						{ 1, { yaw = 9 } },
+					},
+					0.06,
+					0.7
+				),
 			},
-			bounce(),
-			carry(),
-			heartstring(),
-			M.pop("heartstring_sweep", "E11_ScytheArc2", RAMP, 3.4, "Sparkle4", RAMP, 5),
+			seconds = 0.9,
 		},
-		merge = B.merge("c10", RAMP, HOT, "Sparkle4", "Spiral"),
-		summon = B.summon("c10", RAMP, "Sparkle4", "RibbonHeart"),
+		merge = (function()
+			local l, r = P.pair("RbnCurlL", "RbnCurlR", curl)
+			return { l, r, seconds = 0.9 }
+		end)(),
+		flight = { { "ribbon", "RbnBolt", P.shot(0.75, 6), { ribbon = { 0.7, 0.2 } } }, seconds = 0.4, kind = "aim" },
+		hit = { { "loop", "RbnLoop", P.pull(0.2, 0.75, 0.36, { turn = 4 }) }, seconds = 0.4 },
+		sweep = {
+			{ "ribbon", "RbnBolt", lash(1.3, 1) },
+			{ "loop", "RbnLoop", P.pull(0.2, 0.9, 0.42, { turn = 3 }) },
+			seconds = 0.4,
+		},
+		bounce = {
+			{
+				"ribbon",
+				"RbnBolt",
+				keys(
+					{
+						{ 0, { y = 5, z = 3, lean = -0.8, s = 1.1 } },
+						{ 0.4, { y = 0.4, z = 0 }, "in" },
+						{ 1, { y = 3, z = -2.5, lean = 0.7 } },
+					},
+					0.08,
+					0.6
+				),
+			},
+			seconds = 0.4,
+		},
+		carry = {
+			{
+				"left",
+				"RbnCurlL",
+				keys(
+					{ { 0, { x = 2.6, y = -0.4, s = 0.6 } }, { 0.45, { x = 0.6, s = 0.8 }, "in" }, { 1, { y = 1.6 } } },
+					0.08,
+					0.6
+				),
+			},
+			{
+				"right",
+				"RbnCurlR",
+				keys(
+					{ { 0, { x = -2.6, y = -0.4, s = 0.6 } }, { 0.45, { x = -0.6, s = 0.8 }, "in" }, { 1, { y = 1.6 } } },
+					0.08,
+					0.6
+				),
+			},
+			seconds = 0.4,
+		},
+		-- Ultimate: the ribbon winds up round the die and lashes through everyone.
+		heartstring_cast = {
+			{
+				"spiral",
+				"RbnSpiral",
+				keys(
+					{
+						{ 0, { y = FLOOR, s = 0.7, sy = 0.2 } },
+						{ 0.5, { s = 1.15, sy = 1.15, yaw = 5 }, "back" },
+						{ 1, { s = 1.05, yaw = 10 } },
+					},
+					0.08,
+					0.7
+				),
+			},
+			seconds = 0.55,
+		},
+		heartstring_sweep = {
+			{ "ribbon", "RbnBolt", lash(1.7, -1) },
+			{ "spiral", "RbnSpiral", P.pull(-1.8, 0.8, 0.45, { turn = 4 }) },
+			seconds = 0.42,
+		},
 	},
-}
+})

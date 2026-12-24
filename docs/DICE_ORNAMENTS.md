@@ -1,6 +1,6 @@
 # Dice ornaments (floating object + baked ornament data)
 
-Code: `src/client/Controllers/Effects/Dice/OrnamentData.luau` (data + validator), `OrnamentPlayer.luau` (runtime), `src/server/Services/DiceModelService.luau` (`IsNeon`), spec `tests/luau/ornament.spec.luau`. Rulings: O-003, O-005 in `docs/DICE_OVERHAUL_STATE.md`.
+Code: `src/client/Controllers/Effects/Dice/OrnamentData.luau` (data + validator), `OrnamentPlayer.luau` (runtime), `src/server/Services/DiceModelService.luau` (`IsNeon`), spec `tests/luau/ornament.spec.luau`. Rulings: O-003, O-005 in `docs/_archive/DICE_OVERHAUL_STATE.md`.
 
 ## Registering a die
 Add ONE entry to `DATA` in `OrnamentData.luau` (key = die id) once its `<Id>_orn` asset is uploaded and loaded into `DiceModels` (the integrator step of the plan):

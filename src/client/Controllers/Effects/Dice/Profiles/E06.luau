@@ -1,135 +1,139 @@
 --!strict
-local G = require(script.Parent.Parent.W1EpicRareFx)
-local F = require(script.Parent.Parent.EpicMoveFx)
-local TIP = { 0, 2.12, 0 }
-local FOOT = { 0, -1.9, 0 }
+-- E06 Scargale: circling wind crescents, whirlwind, wind arch, pinwheel shot, claw cuts and huge crossing wind scars
+-- (props: tools/dice_props/E06.py, mockup: Assets/Models/Dice/_overhaul_v3/W2/E06_Scargale/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
--- Scargale's server already fires three separate shots. Keep each carrier a single wind blade.
-local MINT = { "#E8FFF6", "#4FD0A8", "#1F4D45" }
-local AIR = { "#F2FFF9", "#B6FFE4", "#4FD0A8" }
-local sting = { ramp = MINT, glint = AIR[1], ring = "W1WindRing", mote = "CK_Crescent" }
-
-local function cut(id: string, at: number, size: number, angle: number)
-	return G.flash(id, "CK_Crescent", "low", at, size, AIR, {
-		rot = { angle, angle },
-		rot_speed = { -145, -145 },
-		lifetime = 0.21,
+local function arch(side: number)
+	return keys({
+		{ 0, { x = side * 3, y = 0.4, z = -0.6, roll = side * 0.6, s = 0.8 } },
+		{ 0.45, { x = side * 0.5, y = 0.6, roll = 0, s = 1.05 }, "in" },
+		{ 1, { x = side * 1.1, y = 1, roll = -side * 0.35, s = 1.15 } },
 	})
 end
 
-return {
-	schema = 2,
+return PropBuild.die({
 	id = "E06",
 	name = "Scargale",
-	palette = { hot = AIR[1], mid = MINT[2], cool = MINT[3] },
-	muzzleOffset = TIP,
-	moveBeats = { scent = { 1 }, gash = { 2 }, ripple = { 3 }, ruin = { 4, 5 } },
+	palette = { cool = "#1F4D45", hot = "#F2FFF9", mid = "#4FD0A8" },
+	muzzleOffset = { 0, 2.12, 0 },
+	moveBeats = { gash = { 2 }, ripple = { 3 }, ruin = { 4, 5 }, scent = { 1 } },
+	fx = { chip = "W2Facet", star = "Star4" },
+	ability = { "scent", "gash", "ripple", "ruin", "ruin_recoil" },
 	beats = {
 		idle = {
-			dur_ms = 2000,
-			loop = true,
-			layers = {
-				G.plate("idle_draft", "W1WindRing", "low", 0, 2000, 5.2, MINT, 95, { rate = 1, count = 0, hold = true, att_offset = FOOT }),
-				G.stream(
-					"idle_wisps",
-					"SPARKS",
-					"CK_Crescent",
-					"low",
-					0,
-					2000,
-					2,
-					1.75,
-					0.8,
-					AIR,
+			{ "wind", "ScgCrescents", hover({ y = 0.4, s = 1.02 }, { laps = 2, bob = 0.15 }) },
+			{ "swirl", "ScgRipple", hover({ y = FLOOR, s = 0.85 }, { laps = 1 }) },
+			seconds = 6,
+		},
+		summon = {
+			{
+				"whirl",
+				"ScgWhirl",
+				keys({
+					{ 0, { y = FLOOR, s = 0.7, sy = 0.2 } },
+					{ 0.5, { yaw = 4, s = 1, sy = 1 }, "back" },
+					{ 1, { yaw = 9, s = 1.1 }, "line" },
+				}),
+			},
+			{ "swirl", "ScgRipple", P.spread(FLOOR, 0.3, 1, { turn = 3 }) },
+			seconds = 1,
+		},
+		merge = (function()
+			local l, r = P.pair("ScgArchR", "ScgArchL", arch)
+			return { l, r, { "pin", "ScgPin", P.pop(3.4, 0.7, { at = 0.4 }) }, seconds = 0.9 }
+		end)(),
+		flight = { { "pin", "ScgPin", P.shot(0.6, 12), { ribbon = { 0.6, 0.22 } } }, seconds = 0.4, kind = "aim" },
+		hit = { { "claws", "ScgClaws", P.swing(0.3, 0.55, 1) }, seconds = 0.4 },
+		scent = {
+			{
+				"pin",
+				"ScgPin",
+				keys(
 					{
-						emit_dir = "Top",
-						att_offset = { -1.96, -0.8, 0 },
-						spread = 24,
-						lifetime = 1.35,
-						hold = true,
-						rot_speed = { 150, 220 },
-					}
+						{ 0, { y = 6, roll = 0, s = 0.3 } },
+						{ 0.2, { y = 5.2, roll = 3, s = 0.7 }, "back" },
+						{ 1, { y = 4.9, roll = 14 }, "line" },
+					},
+					0.06,
+					0.85
 				),
-				G.stream(
-					"idle_drift",
-					"SPARKS",
-					"Wisp2",
-					"full",
-					0,
-					2000,
-					2,
-					1.8,
-					1,
-					MINT,
-					{ emit_dir = "Top", att_offset = { 1.96, -0.9, 0 }, lifetime = 1.4, hold = true }
+				{ anchor = "enemy" },
+			},
+			{
+				"swirl",
+				"ScgRipple",
+				keys(
+					{ { 0, { y = -1.7, s = 0.2 } }, { 0.3, { yaw = 2, s = 0.6 } }, { 1, { yaw = 6 }, "line" } },
+					0.06,
+					0.85
+				),
+				{ anchor = "enemy" },
+			},
+			seconds = 1.3,
+			fx = "rise",
+		},
+		gash = {
+			{ "claws", "ScgClaws", P.swing(0.4, 0.95, 1) },
+			{ "back", "ScgClaws", P.swing(0.4, 0.8, -1, { at = 0.3 }) },
+			seconds = 0.54,
+		},
+		ripple = {
+			{
+				"whirl",
+				"ScgWhirl",
+				keys(
+					{
+						{ 0, { y = -1.9, s = 0.5, sy = 0.3 } },
+						{ 0.45, { yaw = 4, s = 0.75, sy = 0.95 }, "back" },
+						{ 1, { y = -1.4, yaw = 9 }, "line" },
+					},
+					0.08,
+					0.7
 				),
 			},
+			seconds = 0.52,
+			fx = "rise",
 		},
-		fire = {
-			dur_ms = 260,
-			layers = {
-				G.flash("release", "BladeFan", "low", 10, 2.45, MINT, { att_offset = TIP }),
-				G.burst(
-					"release_wind",
-					"ThinStreak",
-					"full",
-					30,
-					0.22,
-					3,
-					9,
-					1,
-					AIR,
-					{ att_offset = TIP, emit_dir = "Top", spread = 30, orient = "VelocityParallel" }
+		-- Ultimate: crossing wind scars tear through every victim, a tornado stands over the die.
+		ruin = {
+			{
+				"scars",
+				"ScgScars",
+				keys(
+					{
+						{ 0, { y = 0.6, s = 0.3, sz = 0.3 } },
+						{ 0.3, { s = 1, sz = 1 } },
+						{ 1, { yaw = 0.12, s = 1.1 }, "line" },
+					},
+					0.06,
+					0.6
+				),
+				GROUND,
+			},
+			{ "claws", "ScgClaws", P.swing(2, 1.3, 1, { at = 0.1 }), GROUND },
+			seconds = 0.71,
+			at = 0.2,
+		},
+		ruin_recoil = {
+			{
+				"whirl",
+				"ScgWhirl",
+				keys(
+					{
+						{ 0, { y = FLOOR, s = 0.8, sy = 0.3 } },
+						{ 0.3, { yaw = 6, s = 1.5, sy = 1.15 }, "back" },
+						{ 1, { yaw = 20, s = 1.6 }, "line" },
+					},
+					0.06,
+					0.75
 				),
 			},
+			{ "swirl", "ScgRipple", P.spread(FLOOR, 0.4, 1.5, { turn = 6 }) },
+			seconds = 1.3,
+			fx = "rise",
 		},
-		flight = F.flight("CK_Crescent", "StreakClean", "Wisp2", AIR, 60),
-		hit = F.hits("L07_Slash3", "W1WindRing", "ThinStreak", MINT),
-		ability = {
-			F.beat("scent", 1300, {
-				G.glow("scent_mark", "L07_Slash3", "low", 0, 1300, 2.4, AIR, { anchor = "enemy", att_offset = { 0, 2.7, 0 } }),
-				G.plate("scent_drag", "W1WindRing", "low", 0, 1100, 4.5, MINT, -65, { anchor = "ground" }),
-				G.stream("scent_wisp", "SPARKS", "Wisp2", "full", 0, 850, 5, 2.5, 0.9, MINT, { emit_dir = "Top", spread = 45 }),
-			}),
-			F.beat("gash", 540, {
-				cut("gash_up", 0, 5.7, 45),
-				cut("gash_down", 65, 5.7, -45),
-				G.glow("gash_cross", "L07_SlashX2", "low", 80, 400, 5.1, MINT),
-				G.burst("gash_wind", "ThinStreak", "full", 85, 0.42, 9, 15, 1.4, AIR, { orient = "VelocityParallel" }),
-			}),
-			F.beat("ripple", 520, {
-				cut("first", 0, 3.6, 65),
-				G.flash("repeat_cut", "CK_Crescent", "low", 145, 3, AIR, {
-					att_offset = { 1.05, 0.25, 0 }, rot = { 65, 65 }, rot_speed = { -145, -145 },
-				}),
-				G.ring("repeat_wave", "RingThin", "full", 150, 370, 5, MINT),
-			}),
-			F.beat("ruin", 710, {
-				cut("ruin_cut", 40, 6, 85),
-				G.flash("ruin_crosswind", "CK_Crescent", "full", 175, 5.2, MINT, {
-					att_offset = { -1.25, 0.65, 0 }, rot = { 108, 108 }, rot_speed = { -185, -185 },
-				}),
-				G.plate("ruin_vortex", "W1WindRing", "low", 15, 680, 6, AIR, 370, { anchor = "ground" }),
-				G.burst("ruin_leaves", "CK_Crescent", "full", 135, 0.57, 7, 16, 1.3, MINT, { emit_dir = "Top", spread = 75 }),
-			}),
-			F.beat("ruin_recoil", 1300, {
-				G.plate("recoil", "RingDash", "low", 0, 1200, 3.4, MINT, -48, { size_start = 7, att_offset = FOOT }),
-				G.stream(
-					"recoil_fall",
-					"SPARKS",
-					"Wisp2",
-					"low",
-					0,
-					900,
-					8,
-					3,
-					0.7,
-					MINT,
-					{ emit_dir = "Bottom", att_offset = { 0, 2.6, 1.95 }, spread = 40 }
-				),
-			}),
-		},
-		merge = G.merge("e06", "E", sting),
-		summon = G.summon("e06", "E", sting),
 	},
-}
+})

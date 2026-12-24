@@ -6,6 +6,8 @@ local Assets = require(script.Parent.GameFeedbackAudioAssets)
 
 local GameFeedbackAudio = {}
 local LIMITS = { 4, 6, 8 }
+local RETRY_SECONDS = 15
+local born = setmetatable({}, { __mode = "k" }) -- when each voice started loading
 local pools = {}
 local active = {}
 local last = {}
@@ -38,7 +40,22 @@ local function makeVoice(id, pool)
 	wire.TargetInstance = output
 	wire.Parent = player
 	table.insert(pool, player)
+	born[player] = os.clock()
 	return player
+end
+
+-- A failed download never becomes ready and is not retried by the engine: swap such a voice for a fresh one, or its whole
+-- bank stays silent for the session.
+local function retryStuck(id, pool)
+	for i, player in pool do
+		if not player.IsReady and os.clock() - (born[player] or 0) > RETRY_SECONDS then
+			born[player] = nil
+			player:Destroy()
+			table.remove(pool, i)
+			makeVoice(id, pool)
+			return
+		end
+	end
 end
 
 local function poolFor(id, warm)
@@ -58,7 +75,7 @@ function GameFeedbackAudio.Preload()
 		return
 	end
 	for _, asset in Assets do
-		poolFor(asset.id, if asset.start then 4 else 1)
+		poolFor(asset.id, asset.warm or (if asset.start then 4 else 1))
 		if asset.fallback then
 			poolFor(asset.fallback, 1)
 		end
@@ -79,6 +96,7 @@ end)
 
 local function reserve(priority, key)
 	local count, victim = 0, nil
+	local oldest -- the longest-playing voice of the same priority
 	local navigationVoice
 	for player, voice in active do
 		if not player.Parent or not player.IsPlaying then
@@ -91,6 +109,14 @@ local function reserve(priority, key)
 			if voice.priority < priority and (not victim or voice.priority < active[victim].priority) then
 				victim = player
 			end
+			if
+				voice.priority == priority
+				and not voice.show
+				and not NAVIGATION[voice.key]
+				and (not oldest or voice.startedAt < active[oldest].startedAt)
+			then
+				oldest = player
+			end
 		end
 	end
 	-- Deliberate actions replace the preceding action cue. Hover uses its own
@@ -101,6 +127,8 @@ local function reserve(priority, key)
 	if count < LIMITS[priority] then
 		return true
 	end
+	-- Full: the new cue takes over the voice nearest its end, so a click in a busy fight is still heard.
+	victim = victim or oldest
 	return victim ~= nil, victim
 end
 
@@ -120,6 +148,7 @@ local function available(id, victim, single)
 			return player
 		end
 	end
+	retryStuck(id, pool)
 	return nil
 end
 
@@ -187,7 +216,15 @@ local function play(key, setting, volumeMultiplier, pitch, show, age)
 	player.Volume = volume * gain(setting)
 	player:SetAttribute("CueName", key)
 	player:Play()
-	active[player] = { id = id, key = key, priority = asset.priority, setting = setting, volume = volume, show = show }
+	active[player] = {
+		id = id,
+		key = key,
+		priority = asset.priority,
+		setting = setting,
+		volume = volume,
+		show = show,
+		startedAt = now,
+	}
 	return true
 end
 
@@ -195,8 +232,8 @@ function GameFeedbackAudio.Play(key, setting, volumeMultiplier, pitch)
 	return play(key, setting, volumeMultiplier, pitch)
 end
 
-function GameFeedbackAudio.PlayShow(show, key, age)
-	return play(key, "sfxVolume", nil, nil, show, age)
+function GameFeedbackAudio.PlayShow(show, key, age, pitch)
+	return play(key, "sfxVolume", nil, pitch, show, age)
 end
 
 function GameFeedbackAudio.StopShow(show)

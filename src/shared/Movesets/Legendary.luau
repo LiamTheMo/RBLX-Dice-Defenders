@@ -499,4 +499,171 @@ return {
 			},
 		},
 	},
+	-- L09 Gavel (raid drop, Cursed School): a courtroom. Verdicts stun and open the target, a boss loses its next cast, the Tap is the sentence.
+	L09 = {
+		moves = {
+			{
+				id = "verdict",
+				pip = 1,
+				on = "Nth",
+				every = 5,
+				effects = { { fx = "Stun", secs = 1 }, { fx = "Weak", amount = 0.12, secs = 4 } },
+			},
+			{
+				id = "guilty",
+				pip = 3,
+				on = "Hit",
+				streak = 3,
+				effects = { { fx = "Curse", amount = 0.1, secs = 5, stacks = 3 } },
+			},
+			{
+				id = "strike",
+				pip = 3,
+				on = "Nth",
+				every = 6,
+				effects = { { fx = "Dmg", shape = "Strong", mul = 1.8 } },
+			},
+			{
+				id = "confiscate",
+				txt = "Boss spawns: seal it {fx1.secs:secs}, +{fx2.amount:pct} damage taken for {fx2.secs:secs}",
+				pip = 5,
+				on = "Spawn",
+				kinds = { Boss = true },
+				effects = { { fx = "Seal", secs = 6 }, { fx = "Weak", amount = 0.2, secs = 8 } },
+			},
+			{ id = "law", pip = 5, on = "Passive", dmg = 0.1, vs = { Boss = 0.3 } },
+			{
+				id = "court",
+				pip = 7,
+				evo = 1,
+				on = "Cd",
+				every = 9,
+				effects = { { fx = "Dmg", shape = "All", mul = 2 }, { fx = "Stun", to = "victims", secs = 1.5 } },
+			},
+		},
+		capstone = {
+			scale = { dmg = 1.5, dur = 1.25 },
+			moves = {
+				{
+					id = "sentence",
+					txt = "Tap ({cooldown:secs} cd): toughest takes {fx1.mul:pct}, foes under {fx2.pct:pct} health fall",
+					on = "Tap",
+					cooldown = 45,
+					auto = { enemies = 6, boss = true },
+					effects = { { fx = "Dmg", shape = "Strong", mul = 9 }, { fx = "Exec", pct = 0.1, bossPct = 0.02 } },
+				},
+			},
+		},
+	},
+
+	-- L10 Massfall (raid drop, Cursed School): star mass. Hits gather mass, a star falls with all of it, the Tap folds the lane into a point.
+	L10 = {
+		meters = { mass = { max = 12 } },
+		moves = {
+			{
+				id = "impact",
+				pip = 1,
+				on = "Hit",
+				effects = { { fx = "Dmg", shape = "Zone", radius = 8, mul = 0.35 } },
+			},
+			{ id = "accrete", pip = 3, on = "Nth", every = 3, effects = { { fx = "Charge", key = "mass", add = 1 } } },
+			{
+				id = "starfall",
+				pip = 3,
+				on = "Nth",
+				every = 8,
+				effects = { { fx = "Dmg", shape = "Strong", mul = 1.5, perKey = "mass", perMul = 0.15 } },
+			},
+			{
+				id = "orbit",
+				pip = 5,
+				on = "Nth",
+				every = 4,
+				effects = { { fx = "Dmg", shape = "Chain", count = 4, mul = 0.6 } },
+			},
+			{ id = "weight", pip = 5, on = "Passive", dmg = 0.1, vs = { Brute = 0.4 } },
+			{
+				id = "horizon",
+				pip = 7,
+				evo = 1,
+				on = "Cd",
+				every = 9,
+				effects = { { fx = "Zone", at = "Front", radius = 12, secs = 4, dps = 0.8, slow = 0.35 } },
+			},
+		},
+		capstone = {
+			scale = { dmg = 1.5, radius = 1.25 },
+			moves = {
+				{
+					id = "collapse",
+					txt = "Tap ({cooldown:secs} cd): pull all in, hit {fx2.mul:pct} +{fx2.perMul:pct} per mass, -{fx3.pct:pct} max health",
+					on = "Tap",
+					cooldown = 50,
+					auto = { enemies = 6, boss = true },
+					effects = {
+						{ fx = "Gather", shape = "All", frac = 0.5, maxShift = 12 },
+						{ fx = "Dmg", shape = "All", mul = 2, perKey = "mass", perMul = 0.2, spend = "mass" },
+						{ fx = "PctMax", shape = "All", pct = 0.03, bossMul = 0.3 },
+					},
+				},
+			},
+		},
+	},
+
+	-- L11 Framelock (roll and banner, Cursed School): film frames. Fast strikes that quicken, frozen frames, jump cuts, one still for the lane.
+	L11 = {
+		moves = {
+			{
+				id = "still",
+				pip = 1,
+				on = "Nth",
+				every = 6,
+				effects = { { fx = "Freeze", secs = 0.8, bossSlow = 0.2 } },
+			},
+			{
+				id = "rush",
+				pip = 3,
+				on = "Hit",
+				effects = { { fx = "Haste", who = "Self", add = 0.04, secs = 3, stacks = 5 } },
+			},
+			{
+				id = "reel",
+				pip = 3,
+				on = "Nth",
+				every = 4,
+				effects = { { fx = "Dmg", shape = "Chain", count = 2, mul = 0.7 } },
+			},
+			{
+				id = "sync",
+				pip = 5,
+				on = "Cd",
+				every = 8,
+				effects = { { fx = "Emp", who = "Row", add = 0.2, secs = 4 } },
+			},
+			{ id = "tempo", pip = 5, on = "Passive", spd = 0.15 },
+			{ id = "doubletake", pip = 7, evo = 1, on = "Hit", effects = { { fx = "Repeat", mul = 0.4 } } },
+		},
+		capstone = {
+			scale = { dmg = 1.5, dur = 1.25 },
+			moves = {
+				{
+					id = "jumpcut",
+					on = "Cd",
+					every = 9,
+					effects = { { fx = "Dmg", shape = "Rand", count = 6, mul = 0.9 } },
+				},
+				{
+					id = "freezeframe",
+					txt = "Tap ({cooldown:secs} cd): freeze all {fx1.secs:secs}, hit each for {fx2.mul:pct}",
+					on = "Tap",
+					cooldown = 45,
+					auto = { enemies = 6, boss = true },
+					effects = {
+						{ fx = "Freeze", to = "all", secs = 2.5, bossSlow = 0.4 },
+						{ fx = "Dmg", shape = "All", mul = 2.5 },
+					},
+				},
+			},
+		},
+	},
 }

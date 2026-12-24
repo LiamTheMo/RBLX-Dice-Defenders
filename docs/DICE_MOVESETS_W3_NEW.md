@@ -2,7 +2,7 @@
 
 Status: IMPLEMENTED 2026-12-16 (section 8 lists the deviations). Original status: DESIGN ONLY. No `src` edits were made; every Lua block below is paste-ready for `src/shared/Movesets/<Rarity>.luau` but has NOT been run through `Moveset.Validate()` or any spec. Written under the owner's 2026-12-16 authorisation to invent missing movesets from research of the related anime. Anime names appear only in this design note (internal); every player line and move name is an original homage and says "shards", never "tablets".
 
-Same format and vocabulary as [DICE_MOVESETS_W1_NEW.md](DICE_MOVESETS_W1_NEW.md), [MOVESET_AUTHORING.md](MOVESET_AUTHORING.md) and [MOVESET_FRAMEWORK.md](MOVESET_FRAMEWORK.md) section 13. Dice stats: `src/server/Config/Dice.luau`. World draft (numbers seed): [DICE_V3_W3_Dandadan.md](DICE_V3_W3_Dandadan.md). Final ids and names: [DICE_ROSTER_V3.md](DICE_ROSTER_V3.md).
+Same format and vocabulary as [DICE_MOVESETS_W1_NEW.md](DICE_MOVESETS_W1_NEW.md), [MOVESET_AUTHORING.md](MOVESET_AUTHORING.md) and [MOVESET_FRAMEWORK.md](MOVESET_FRAMEWORK.md) section 13. Dice stats: `src/server/Config/Dice.luau`. World draft (numbers seed): [DICE_V3_W3_Dandadan.md](_archive/DICE_V3_W3_Dandadan.md). Final ids and names: [DICE_ROSTER_V3.md](DICE_ROSTER_V3.md).
 
 ---
 
@@ -744,7 +744,7 @@ Player lines: pip 1 (Dice description). Pip 3 "Every 6s: the spirit slips out, +
 
 Evo 1 (data above): the twin ghost shoots the strongest for 70% on every hit; Pact also gives the teammate +15% damage 8s. Duel ignores evo. Beats: attack `L06.windup` (body pales), `L06.shot`, `L06.echo` (blue ghost trails the shot), `L06.impact` (white ring); ability `L06.slip` (ghost splits from the body, runs the lane tail, +speed chevrons), `L06.strike` (spirit lance from above on a random enemy), `L06.pact` (white ring over the teammate board), `L06.calm` (static), `L06.outofbody` (violet aura 8s, long ghost tail), evo `L06.twin` (second shot from the twin at the strongest).
 
-### 5.12 M03 Hellrush (Mythic, base 21000, rate 1.0)
+### 5.12 M03 Hellrush (Mythic, base 26000 (was 21000, raised 2026-12-23), rate 1.0)
 
 - Read: black ring, six red claw slashes in an X, a yellow burst core, flame tails. Theme "speed as power": own speed stacks to a guaranteed crit, then a lane dash. Self stacks only (Hustle is the neighbour relay), and it does not decay between hits as fast (3s).
 - Role: single-die carry; the most scalable Mythic with its own stacks.
@@ -808,7 +808,7 @@ Player lines: pip 1 (Dice description). Pip 3 "Every 12th hit: dash through the 
 
 Evo 1: claws pierce 2 enemies for 20%. Evo 2: a second cross slash repeats 30%, leash also +10% damage. The W3 draft's "stacks drop to 5 after the dash" is not available in the engine (no stack removal), so the dash only fires every 12th hit instead. Beats: attack `M03.windup` (ring flares, claws pull back), `M03.slash` (red X afterimage), `M03.impact` (yellow burst + flame), `M03.recoil`; ability `M03.rush` (flame tail grows with each stack, up to 12), `M03.peak` (core flares white, next slash is bigger), `M03.lane` (a red streak runs the full lane), `M03.feed` (flame lick), `M03.leash` (red-gold thread to the teammate board), `M03.fury` (static), `M03.overdrive` (black ring spins, flame trail, seven slashes), evo `M03.rake`, `M03.cross`.
 
-### 5.13 S01 Abductor (Secret, base 37500, rate 0.80)
+### 5.13 S01 Abductor (Secret, base 48000 (was 37500, raised 2026-12-23), rate 0.80)
 
 - Read: purple saucer, five lime lights, green tractor beam. Theme "abduction": gather and hold, a beam zone, a boss seal, an MP trickle, and a Tap that lifts the whole lane. True lane removal is not available (fallback `Freeze` + `PctMax`). Evo 1 adds smaller saucers, Evo 2 a hull overhead.
 - Role: control-heavy endgame carry with the only economy trickle in W3.

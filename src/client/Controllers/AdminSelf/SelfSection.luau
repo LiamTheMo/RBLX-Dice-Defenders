@@ -22,7 +22,7 @@ function SelfSection.Build(parent, order, ui)
 	local fill = ui.cells(box, 4)
 
 	local function send(action: string, kind: string, id: string, name: string)
-		local n = if kind == "Cosmetics" then 1 else amount()
+		local n = if kind == "Cosmetics" or kind == "Passes" then 1 else amount()
 		if not n then
 			ui.Say("Enter a whole amount from 1 to 1,000,000,000.", true)
 			return
@@ -30,7 +30,10 @@ function SelfSection.Build(parent, order, ui)
 		ui.Send(action, kind, id, n, `{if action == "Take" then "took" else "gave"} {n} {name}`)
 	end
 	local function draw()
-		local list = if group == "Currency" then table.clone(ui.Currency) else ui.catalog(group, search)
+		local list = if group == "Currency"
+			then table.clone(ui.Currency)
+			elseif group == "Passes" then ui.Passes
+			else ui.catalog(group, search)
 		if list == nil then
 			ui.Say("The catalog is still loading.")
 			return
@@ -51,10 +54,11 @@ function SelfSection.Build(parent, order, ui)
 		{ "Dice", "Dice" },
 		{ "Currency", "Currency" },
 		{ "Cosmetics", "Looks" },
+		{ "Passes", "Gamepasses" },
 	}, function(key)
 		group = key
 		draw()
-	end)
+	end, 3)
 	local function paintMode()
 		mode.Text = if take then "TAKING" else "GIVING"
 		mode.BackgroundColor3 = if take then C.DANGER else C.ACCENT

@@ -52,13 +52,36 @@ end
 local live = {} -- handle -> true; one Heartbeat steps them all
 local gradients = {} -- standalone rarity gradients share the same clock
 local conn
+local STEP_SECONDS = 1 / 20 -- as the hotbar's stripes; two colour sequences per cell are too dear for every frame
+local nextStep = 0
+
+-- On screen as far as the tree can tell: every GuiObject up to an enabled ScreenGui is visible (a closed menu's cells are not).
+local function shown(face: Instance): boolean
+	local at: Instance? = face
+	while at do
+		if at:IsA("GuiObject") then
+			if not at.Visible then
+				return false
+			end
+		elseif at:IsA("LayerCollector") then
+			return at.Enabled
+		end
+		at = at.Parent
+	end
+	return false
+end
 
 local function step()
-	local t = os.clock() / RarityCell.Period
+	local now = os.clock()
+	if now < nextStep then
+		return
+	end
+	nextStep = now + STEP_SECONDS
+	local t = now / RarityCell.Period
 	for h in live do
 		if h.Face.Parent == nil then
 			live[h] = nil
-		elseif h.Face.Visible then
+		elseif shown(h.Face) then
 			h.Fill.Color = RarityCell.stripes(h.P.Fill[1], h.P.Fill[2], t + h.Phase)
 			h.Rim.Color = RarityCell.stripes(h.P.Rim[1], h.P.Rim[2], t + h.Phase)
 		end
@@ -66,7 +89,7 @@ local function step()
 	for gradient, colors in gradients do
 		if gradient.Parent == nil then
 			gradients[gradient] = nil
-		else
+		elseif shown(gradient.Parent) then
 			gradient.Color = RarityCell.stripes(colors[1], colors[2], t)
 		end
 	end

@@ -9,7 +9,6 @@
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
-local CodesSprites = require(script.Parent.CodesSprites)
 local HudSprites = require(script.Parent.Parent.Sprites)
 local BagSprites = require(script.Parent.Parent.Bag.BagSprites)
 local RarityCell = require(script.Parent.Parent.RarityCell)

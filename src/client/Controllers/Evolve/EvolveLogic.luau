@@ -1,10 +1,10 @@
 -- Evolve menu logic (pure, no UI): which state a die is in and what the next stage costs. The server stays the authority
 -- (Rules/Evolution); this only decides what to show. Rules: Legendary / Mythic / Secret only (PipTiers.EvoRarities, one stage,
--- two for PipTiers.SecondEvo), the die at its top level, every line of the die's recipe held (Catalog.Evolution.Recipes[die][stage]).
--- EvolveLogic.state({ Id, Rarity, Level, LevelMax, Evo, Items = { [id] = qty }, Evolution = Catalog.Evolution?, Soon = bool? }) ->
+-- two for PipTiers.SecondEvo), at any die level, every line of the die's recipe held (Catalog.Evolution.Recipes[die][stage]).
+-- EvolveLogic.state({ Id, Rarity, Evo, Items = { [id] = qty }, Evolution = Catalog.Evolution?, Soon = bool? }) ->
 --   { State, Stage (now), Max, Next (stage the button buys, nil when Maxed or not eligible), Cost?, Show }
--- State: NotEligible | Maxed | NeedLevel | ComingSoon | NeedMaterials | Ready. Cost = { Lines = { { Id, Amount, Have } }, Short = lines not yet held, Ready = Short == 0 }.
--- Show = the confirm panel offers the evolve (eligible, at the top level, not maxed).
+-- State: NotEligible | Maxed | ComingSoon | NeedMaterials | Ready. Cost = { Lines = { { Id, Amount, Have } }, Short = lines not yet held, Ready = Short == 0 }.
+-- Show = the confirm panel offers the evolve (eligible, not maxed).
 -- Soon = the server answered ComingSoon this session (Catalog.Evolution.Enabled == false says the same up front).
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -16,7 +16,6 @@ local EvolveLogic = {}
 -- Replies of the EvolveDie remote (NetClient refusals included), as toasts. Anything unlisted reads "Something went wrong".
 EvolveLogic.REPLIES = {
 	ComingSoon = "Coming soon",
-	LevelTooLow = "Reach the top level first",
 	NoMaterials = "Not enough materials",
 	NoGold = "Not enough gold",
 	MaxEvolution = "Already fully evolved",
@@ -83,10 +82,6 @@ function EvolveLogic.state(input)
 		end
 	end
 	out.Cost = { Lines = lines, Short = short, Ready = short == 0 }
-	if type(input.Level) ~= "number" or type(input.LevelMax) ~= "number" or input.Level < input.LevelMax then
-		out.State = "NeedLevel"
-		return out
-	end
 	out.Show = true
 	if input.Soon == true or evo.Enabled == false then
 		out.State = "ComingSoon"
@@ -109,21 +104,19 @@ local function relicId(cost): string?
 end
 
 -- The picker's chip for one die: what stops it (independent of the coming-soon switch, which the panel reports).
-local CHIP_RANK = { Ready = 1, NeedMaterials = 2, NeedLevel = 3, Maxed = 4 }
+local CHIP_RANK = { Ready = 1, NeedMaterials = 2, Maxed = 3 }
 local RARITY_RANK = { Secret = 3, Mythic = 2, Legendary = 1 }
 
--- The Evolver's first screen: the owned dice that can evolve, ready first, then short on materials, short on level, maxed last
--- (rarer, then Id, within a group). entries = { { Id, Name?, Rarity, Level, LevelMax? (per rarity), Evo } }, common = { LevelMax, Items, Evolution, Soon }.
--- -> { Rows = { { Id, Name, Rarity, Chip, State, Stage, Max, MatId? } }, Counts = { Ready, NeedMaterials, NeedLevel, Maxed }, Empty = bool }
+-- The Evolver's first screen: the owned dice that can evolve, ready first, then short on materials, maxed last
+-- (rarer, then Id, within a group). entries = { { Id, Name?, Rarity, Level, Evo } }, common = { Items, Evolution, Soon }.
+-- -> { Rows = { { Id, Name, Rarity, Chip, State, Level, Stage, Max, MatId? } }, Counts = { Ready, NeedMaterials, Maxed }, Empty = bool }
 function EvolveLogic.list(entries, common)
 	local rows = {}
-	local counts = { Ready = 0, NeedMaterials = 0, NeedLevel = 0, Maxed = 0 }
+	local counts = { Ready = 0, NeedMaterials = 0, Maxed = 0 }
 	for _, e in entries do
 		local st = EvolveLogic.state({
 			Id = e.Id,
 			Rarity = e.Rarity,
-			Level = e.Level,
-			LevelMax = e.LevelMax or common.LevelMax,
 			Evo = e.Evo,
 			Items = common.Items,
 			Evolution = common.Evolution,
@@ -132,7 +125,6 @@ function EvolveLogic.list(entries, common)
 		if st.State ~= "NotEligible" then
 			local chip = if st.State == "Maxed"
 				then "Maxed"
-				elseif st.State == "NeedLevel" then "NeedLevel"
 				elseif st.Cost and not st.Cost.Ready then "NeedMaterials"
 				else "Ready"
 			counts[chip] += 1
@@ -142,6 +134,7 @@ function EvolveLogic.list(entries, common)
 				Rarity = e.Rarity,
 				Chip = chip,
 				State = st.State,
+				Level = e.Level,
 				Stage = st.Stage,
 				Max = st.Max,
 				MatId = relicId(st.Cost),
@@ -225,7 +218,6 @@ end
 EvolveLogic.HINT = {
 	NotEligible = "This die cannot evolve",
 	Maxed = "Already fully evolved",
-	NeedLevel = "Reach the top level first",
 	ComingSoon = "Coming soon",
 	NeedMaterials = "Not enough materials",
 }

@@ -32,7 +32,7 @@ local MAX_WAIT = 30
 
 local KEEP = { LoadingScreen = true, PreloadWarmup = true, TeleportingGui = true } -- gui names that stay on
 
--- Tells the server the screen is gone, which spawns the character. Retried: the first tries can land before the remotes exist.
+-- Tells the server the screen is gone: a run waiting on a reserved server (1v1, Solo, Co-op) starts once everyone has said so. Retried: the first tries can land before the remotes exist.
 local function sendDone()
 	task.spawn(function()
 		for _ = 1, 60 do
@@ -189,19 +189,22 @@ function LoadingScreen.Start()
 			LoadingScreen.Active = false
 			local camera = workspace.CurrentCamera
 			if camera and camera.CameraType == Enum.CameraType.Scriptable then
-				camera.CameraType = Enum.CameraType.Custom
-				camera.FieldOfView = DEFAULT_FOV
+				camera.FieldOfView = DEFAULT_FOV -- before the type: CameraController answers that change with the match view during a run
 				local humanoid = Players.LocalPlayer.Character
 					and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
 				if humanoid then
 					camera.CameraSubject = humanoid
 				end
+				camera.CameraType = Enum.CameraType.Custom
 			end
 		end
 	end
 
 	-- The camera stays on the lobby view until the character exists (no zoomed-out flash), then flies in behind it.
 	local function flyIn()
+		local function inMatch(): boolean -- the run began meanwhile: its own camera takes over at once
+			return NetClient.Last ~= nil and NetClient.Last.Phase == "Playing"
+		end
 		local deadline = os.clock() + 20
 		local root
 		repeat
@@ -210,13 +213,13 @@ function LoadingScreen.Start()
 			if not root then
 				task.wait(0.05)
 			end
-		until root or os.clock() > deadline
+		until root or inMatch() or os.clock() > deadline
 		if root then
 			task.wait(0.1) -- the server turns the body to face the island right after it spawns
 			local p, look = root.Position, root.CFrame.LookVector
 			local goal = CFrame.lookAt(p - look * CAM_BACK + Vector3.new(0, CAM_UP, 0), p + Vector3.new(0, 2, 0))
 			local from, from_fov, t = pose, fov, 0
-			while t < FLY_TIME do
+			while t < FLY_TIME and not inMatch() do
 				t += RunService.RenderStepped:Wait()
 				local a =
 					TweenService:GetValue(math.min(t / FLY_TIME, 1), Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)

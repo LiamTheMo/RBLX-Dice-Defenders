@@ -1,6 +1,6 @@
--- Quest Log, QUESTS tab: a row of category tabs (All / Daily / Weekly / Dice / Event) over a ScrollingFrame of quest cards with a
+-- Quest Log, QUESTS tab: a row of category tabs (All / Daily / Weekly / Endless / Dice, and Event while there is one) over a ScrollingFrame of quest cards with a
 -- code-drawn scrollbar. Tab -> data: All = every open quest, the others show their own Section (Dice = one card per die).
--- Quests.new(grid, tabHost) -> :SetRows(rows, all?) :SetResetText(daily, weekly) :SetSelected(id) :OnSelect(cb(id, row))
+-- Quests.new(grid, tabHost) -> :SetRows(rows, all?) :SetSelected(id) :OnSelect(cb(id, row))
 -- :OnSection(cb(tabId)) :OnClaim(cb(id)) :ShowsRow(row) :GetSection() :SetScroll(n) :SetVisible(b) :Destroy().
 -- Visual only; `rows` come from QuestLogic.questRows (already filtered by the search, claimed ones dropped); `all` (unsearched)
 -- feeds the red claimable badge on each tab. Design px; `grid` is the list panel's interior.
@@ -11,7 +11,7 @@ local QuestLogic = require(script.Parent.Parent.QuestLogic)
 local Kit = require(script.Parent.Parent.Kit)
 local Chrome = require(script.Parent.Parent.Parent.Bag.Chrome)
 local Parts = require(script.Parent.Parent.Parent.Bag.Parts)
-local HudSprites = require(script.Parent.Parent.Parent.Sprites)
+local RewardCell = require(script.Parent.Parent.Parent.RewardCell)
 local LazyFill = require(script.Parent.Parent.Parent.LazyFill)
 
 local make = UiKit.make
@@ -19,22 +19,17 @@ local make = UiKit.make
 local PAD_L, PAD_T, PAD_B = 8, 6, 6
 local GAP, TAB_GAP = 8, 8
 local ROW_H = 130 -- quest card height
-local CLAIM_W, CLAIM_H, TIMER_W = 88, 30, 96
+local CLAIM_W, CLAIM_H = 88, 30
 local GREEN_RIM = Color3.fromRGB(62, 200, 70)
 local GREEN_FILL = Color3.fromRGB(25, 38, 28)
-local CAT_COL = {
-	Dice = Color3.fromRGB(190, 135, 255),
-	Event = Color3.fromRGB(255, 120, 160),
-	Daily = Color3.fromRGB(90, 200, 255),
-	Weekly = Color3.fromRGB(255, 170, 60),
-}
 -- Sections = the data sections a tab shows (nil: all of them); Empty = the message of a tab with nothing in it.
 local TABS = {
 	{ Id = "All", Title = "All" },
 	{ Id = "Daily", Title = "Daily", Sections = { Daily = true } },
 	{ Id = "Weekly", Title = "Weekly", Sections = { Weekly = true } },
+	{ Id = "Endless", Title = "Endless", Sections = { Endless = true } },
 	{ Id = "Dice", Title = "Dice", Sections = { Dice = true }, Empty = "No dice quests match" },
-	{ Id = "Event", Title = "Event", Sections = { Event = true }, Empty = "No event right now" },
+	{ Id = "Event", Title = "Event", Sections = { Event = true }, Optional = true }, -- only while it holds a quest
 }
 
 local function tabShows(tab, row): boolean
@@ -55,8 +50,7 @@ function Quests.new(parent, tabHost)
 	local api, conns = {}, {}
 	local rows, allRows, selected, onSelect, onSection, onClaim = {}, {}, nil, nil, nil, nil
 	local tabId = "All"
-	local resetText = { Daily = nil, Weekly = nil }
-	local setOns, timers = {}, {} -- setOns[id](bool); timers = { { Section, Timer } } of the cards shown
+	local setOns = {} -- setOns[id](bool)
 	local sig, fill = nil, nil -- sig: layout signature of the last build; fill: the LazyFill still building cards
 	local live, refs = {}, {} -- live[id] = latest row data; refs[id] = { Count, Bar } of the built cards (patched in place)
 
@@ -88,8 +82,22 @@ function Quests.new(parent, tabHost)
 	local sbar = Kit.scrollbar(root, scroll, scroll.ZIndex + 2)
 	local tabBar = make("Frame", { Name = "Tabs", BackgroundTransparency = 1, ZIndex = tabHost.ZIndex + 1 }, tabHost)
 
-	local function currentTab()
+	local function openTabs()
+		local out = {}
 		for _, t in TABS do
+			local shown = not t.Optional
+			for _, row in allRows do
+				shown = shown or tabShows(t, row)
+			end
+			if shown then
+				table.insert(out, t)
+			end
+		end
+		return out
+	end
+
+	local function currentTab()
+		for _, t in openTabs() do
 			if t.Id == tabId then
 				return t
 			end
@@ -102,10 +110,11 @@ function Quests.new(parent, tabHost)
 		for _, c in tabBar:GetChildren() do
 			c:Destroy()
 		end
+		local tabs, current = openTabs(), currentTab().Id
 		local tabH = tabHost.Size.Y.Offset
-		local tabW = math.floor((cw - (#TABS - 1) * TAB_GAP) / #TABS)
+		local tabW = math.floor((cw - (#tabs - 1) * TAB_GAP) / #tabs)
 		local counts = {}
-		for _, t in TABS do
+		for _, t in tabs do
 			counts[t.Id] = 0
 			for _, row in allRows do
 				if tabShows(t, row) and QuestLogic.claimState(row) == "Claim" then
@@ -114,8 +123,8 @@ function Quests.new(parent, tabHost)
 			end
 		end
 		tabBar.Size = UDim2.fromOffset(cw, tabH)
-		for i, tab in TABS do
-			local on = tab.Id == tabId
+		for i, tab in tabs do
+			local on = tab.Id == current
 			local btn = make("TextButton", {
 				Name = "Tab_" .. tab.Id,
 				AutoButtonColor = false,
@@ -126,7 +135,7 @@ function Quests.new(parent, tabHost)
 				Size = UDim2.fromOffset(tabW, tabH),
 				ZIndex = tabBar.ZIndex + 1,
 			}, tabBar)
-			if counts[tabId] == 0 and counts[tab.Id] > 0 then
+			if counts[current] == 0 and counts[tab.Id] > 0 then
 				btn:SetAttribute("GuideTarget", "GuideQuestDone") -- the Guidebook points at a tab holding a finished quest
 			end
 			local grad = make("UIGradient", { Rotation = 90 }, btn)
@@ -258,34 +267,31 @@ function Quests.new(parent, tabHost)
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromOffset(cw - 56, ROW_H / 2),
 			Size = UDim2.fromOffset(92, 92),
-			ImageTransparency = if row.Unowned then 0.97 elseif row.Section == "Dice" then 0.6 else 0.88,
+			ImageTransparency = if row.Unowned then 0.97 else 0.6,
 			ZIndex = z,
 		})
 
-		-- line 1: category text + reset timer on the left, reward pills on the right (Story has no timer)
+		-- line 1: the category on the left, the reward pills on the right (the reset timer is in the detail panel)
+		local kindText = row.Section
+		local room = colW - Kit.measure(kindText, 13) - 14
+		local chips, used = {}, 0
+		for _, chip in QuestLogic.rewardChips(row) do -- as many as fit; the detail panel shows every reward
+			local w = pillWidth(chip.Text) + 6
+			if used + w > room then
+				break
+			end
+			used += w
+			table.insert(chips, chip)
+		end
 		local right = cw - textR
-		local rewardsW = 0
-		if row.Gems then
-			rewardsW += rewardPill(btn, HudSprites.Gem, QuestLogic.short(row.Gems), right, 20, z + 1) + 6
-			right -= pillWidth(QuestLogic.short(row.Gems)) + 6
+		for i = #chips, 1, -1 do
+			right -= rewardPill(btn, RewardCell.Art(chips[i]), chips[i].Text, right, 20, z + 1) + 6
 		end
-		if row.Gold > 0 then
-			rewardsW += rewardPill(btn, HudSprites.Coin, QuestLogic.short(row.Gold), right, 20, z + 1) + 6
-		end
-		local hasTimer = row.Section == "Daily" or row.Section == "Weekly"
-		local kindText = if row.Chest then row.Section .. " Chest" else row.Section .. " Quest"
-		local avail = colW - rewardsW - 6
-		if hasTimer and Kit.measure(kindText, 13) + 6 + TIMER_W > avail then
-			kindText = row.Section -- phones / long amounts: drop the word "Quest"
-		end
-		if hasTimer and Kit.measure(kindText, 13) + 6 + TIMER_W > avail then
-			hasTimer = false -- still no room: the timer lives in the detail panel
-		end
-		local kind = Kit.text(btn, {
+		Kit.text(btn, {
 			Name = "Kind",
 			Text = kindText,
 			TextSize = 13,
-			TextColor3 = CAT_COL[row.Section] or Kit.Soft,
+			TextColor3 = Kit.SectionColor[row.Section] or Kit.Soft,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.fromOffset(textL, 20),
@@ -293,23 +299,6 @@ function Quests.new(parent, tabHost)
 			TextTruncate = Enum.TextTruncate.None,
 			ZIndex = z + 1,
 		}, 1)
-		if hasTimer then
-			local timer = Kit.timer(btn, {
-				Name = "Reset",
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.fromOffset(textL + kind.Size.X.Offset + 6, 20),
-				Size = UDim2.fromOffset(TIMER_W, 24),
-				ZIndex = z + 1,
-			})
-			timer.Frame.BackgroundTransparency, timer.Frame.BackgroundColor3 = 0, Kit.PanelFill
-			make("UICorner", { CornerRadius = UDim.new(0, 999) }, timer.Frame)
-			table.insert(timers, { Section = row.Section, Timer = timer })
-			local v = resetText[row.Section]
-			timer.Frame.Visible = v ~= nil and v ~= ""
-			if v then
-				timer:Set("", v)
-			end
-		end
 
 		-- line 2: the big title; line 3: one subtitle
 		local name = Kit.text(btn, {
@@ -326,7 +315,9 @@ function Quests.new(parent, tabHost)
 		Kit.fit(name, colW, 22, 12)
 		local sub = Kit.text(btn, {
 			Name = "Desc",
-			Text = if ready then (if row.Section == "Dice" then "Quest rewards ready to claim!" else "Rewards ready to claim!") else Kit.goldNums(row.Desc),
+			Text = if ready
+				then (if row.Section == "Dice" then "Quest rewards ready to claim!" else "Rewards ready to claim!")
+				else Kit.goldNums(row.Desc),
 			RichText = not ready,
 			TextSize = 14,
 			TextColor3 = if ready then Kit.Green else Kit.Soft,
@@ -402,7 +393,6 @@ function Quests.new(parent, tabHost)
 			end
 		end
 		table.clear(setOns)
-		table.clear(timers)
 		table.clear(refs)
 	end
 	local function rebuild()
@@ -426,8 +416,8 @@ function Quests.new(parent, tabHost)
 		pad.PaddingRight = UDim.new(0, gutter)
 		local cw = W - PAD_L - gutter
 		-- Same structure as the last build (only progress moved): patch the bars and counts; same everything: nothing to do.
-		local parts = { W, H, tabId, gutter, tabHost.Size.X.Offset, tabHost.Size.Y.Offset, Kit.minHit }
-		for _, t in TABS do
+		local parts = { W, H, tab.Id, gutter, tabHost.Size.X.Offset, tabHost.Size.Y.Offset, Kit.minHit }
+		for _, t in openTabs() do
 			local n = 0
 			for _, row in allRows do
 				if tabShows(t, row) and QuestLogic.claimState(row) == "Claim" then
@@ -521,16 +511,6 @@ function Quests.new(parent, tabHost)
 		allRows = all or rows
 		dirty = true
 		flush()
-	end
-	function api:SetResetText(daily: string?, weekly: string?)
-		resetText.Daily, resetText.Weekly = daily, weekly
-		for _, t in timers do
-			local v = resetText[t.Section]
-			t.Timer.Frame.Visible = v ~= nil and v ~= ""
-			if v then
-				t.Timer:Set("", v)
-			end
-		end
 	end
 	function api:SetSelected(id: string?)
 		selected = id

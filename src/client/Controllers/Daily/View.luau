@@ -1,16 +1,23 @@
--- Daily menu view: two rows of day cards (1-4, 5-7) in the shell's slot; each card ends in a countdown pill, today's in a CLAIM button.
+-- Daily menu view: the 28-day calendar as one row of day cards that scrolls sideways, three on screen (claimed days to the left,
+-- coming days to the right), under a road of 28 pips that always shows the four milestones (Days 7, 14, 21, 28; a press scrolls there). Each
+-- card ends in a countdown pill, today's in a CLAIM button.
 -- Visual only: no NetClient. Design px under the shell's UIScale; the slot's Size offset and "Compact" attribute pick the numbers
 -- (one code path: Full = the mockup's 1068 x 582 content box, Compact = fixed-height strip and bar, the cards take the rest of the height).
 -- View.new(slot) -> :SetDays(DailyLogic.days(Catalog.Daily.Days)) :SetLogin(Meta.Login) :SetTimes({[day] = seconds until it opens})
 --   :SetClaimState("Ready" | "Claimed" | "Soon") :SetSoon(on) (the loading card) :OnAction(cb()) (a CLAIM press while "Ready") :Destroy()
 -- Setters only store state; one deferred rebuild draws it (also on every slot size / Compact / scale change).
--- GUI paths under the slot: DailyRoot.Main.Cards.Day1..Day7, DailyRoot.Soon. Layers: cards 24, content 25-27.
+--   :Focus() (scroll to the open day)
+-- GUI paths under the slot: DailyRoot.Main.Milestones.Day7.., DailyRoot.Main.Cards.Day1..Day28, DailyRoot.Soon. Layers: cards 24, content 25-27.
+
+local TweenService = game:GetService("TweenService")
 
 local Bag = require(script.Parent.Parent.Bag.BagSprites)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local DailyLogic = require(script.Parent.DailyLogic)
 local DailySprites = require(script.Parent.DailySprites)
+local FxCore = require(script.Parent.Parent.Effects.FxCore)
 local Parts = require(script.Parent.Parent.Bag.Parts)
+local QuestSprites = require(script.Parent.Parent.QuestLog.QuestSprites)
 local Shared = require(script.Parent.Parent.SharedSprites)
 local Sprites = require(script.Parent.Parent.Sprites)
 local RarityCell = require(script.Parent.Parent.RarityCell)
@@ -181,35 +188,21 @@ local function compute(W: number, H: number, compact: boolean)
 		L.top, L.bottom, L.footH = 2 * k, 4 * k, round(44 * k) -- the window frame already pads: use the room
 		L.gap, L.inset = 16, 6
 	end
-	L.noteH = if compact then 16 else 22 -- the streak / tomorrow line under the cards
-	L.bottom += L.noteH
-	L.top = round(L.top)
-	L.cardsY = L.top
-	L.cardH = round((H - L.cardsY - L.bottom - L.gap) / 2) -- two rows: Days 1-4, then Days 5-7 (wider cards)
-	L.tg = if compact then 8 else 14 -- the gap between the cells of a card
-	local pad = if compact then 8 else 20 -- card side padding around the cells
-	-- one cell size (and one line count) per row of cards: the height under the plate, or the tightest card's width, sets it; two lines
-	-- of cells are used when that makes them bigger
-	L.plateTop = math.max(if compact then 4 else 5, round(L.cardH * 0.04))
-	L.plateH = if compact then 22 else math.clamp(round(L.cardH * 0.19), 24, 36)
+	L.noteH = if compact then 16 else 22 -- the progress / tomorrow line under the cards
+	L.barH = if compact then 5 else 8 -- the sideways scroll bar
+	L.bottom += L.noteH + L.barH + 4
+	L.railY = round(L.top) + 3
+	L.railH = math.max(L.touch, round(H * (if compact then 0.22 else 0.21)))
+	L.cardsY = L.railY + L.railH + (if compact then 6 else 14)
+	L.cardH = round(H - L.cardsY - L.bottom)
+	L.cardW = math.floor((W - 2 * L.inset - 2 * L.gap) / 3)
+	L.tg = if compact then 6 else 12 -- the gap between the cells of a card
+	local pad = if compact then 12 else 28 -- card side padding around the cells
+	L.plateTop = math.max(if compact then 4 else 6, round(L.cardH * 0.03))
+	L.plateH = if compact then 22 else math.clamp(round(L.cardH * 0.13), 28, 44)
+	-- every cell of the calendar has one size: a full card (six rewards) is two lines of three
 	local th = L.cardH - L.plateTop - L.plateH - 14 - L.footH
-	L.sideRow, L.linesRow = { th, th }, { 1, 1 }
-	for r = 1, 2 do
-		local s1, s2 = th, (th - L.tg) / 2
-		for i, n in { 4, 4, 4, 4, 6, 6, 6 } do -- rewards a day has room for (two lines of cells): Days 1-4 hold 4, Days 5-7 hold 6
-			if (i <= 4) == (r == 1) then
-				local w = (W - 2 * L.inset - ((if i <= 4 then 3 else 2) * L.gap)) / (if i <= 4 then 4 else 3)
-				local per = math.ceil(n / 2)
-				s1 = math.min(s1, (w - pad - (n - 1) * L.tg) / n)
-				s2 = math.min(s2, (w - pad - (per - 1) * L.tg) / per)
-			end
-		end
-		if s2 > s1 then
-			L.sideRow[r], L.linesRow[r] = math.floor(s2), 2
-		else
-			L.sideRow[r] = math.floor(s1)
-		end
-	end
+	L.side = math.floor(math.min((L.cardW - pad - 2 * L.tg) / 3, (th - L.tg) / 2))
 	L.f = math.min(1, L.cardH / 190) -- text and icon scale of the card contents
 	return L
 end
@@ -260,9 +253,8 @@ function View:_card(L, parent, day, state: string, x: number, y: number, w: numb
 	local th = h - areaTop - 8 - L.footH
 	local n = #day.Rewards
 	local tg = L.tg
-	local rowIx = if day.Day <= 4 then 1 else 2
-	local side = L.sideRow[rowIx] -- one square size per row of cards
-	local lines = if n >= 3 then L.linesRow[rowIx] else 1
+	local side = L.side
+	local lines = if n > 3 then 2 else 1
 	local per = math.ceil(n / lines)
 	local blockH = lines * side + (lines - 1) * tg
 	local y0 = areaTop + (th - blockH) / 2
@@ -423,6 +415,144 @@ function View:_tile(card, r, x: number, y: number, tw: number, th: number, phase
 	}, tile)
 end
 
+-- The milestone road, always in view: one pip per day (claimed ones gold, today's orange) and, at Days 7, 14, 21 and 28, the
+-- die that day pays standing on it, the last one biggest. A press on a die scrolls to its day.
+function View:_milestones(L)
+	local W, H = L.W - 2 * L.inset, L.railH
+	local rail = make("Frame", {
+		Name = "Milestones",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(L.inset, L.railY),
+		Size = UDim2.fromOffset(W, H),
+		ZIndex = 24,
+	}, self._main)
+	local total = #self._days
+	local textH = math.max(minText(), round(H * 0.24))
+	local dieH = H - textH - 2 -- the room above the labels
+	local lineY = round(dieH * 0.56)
+	local pip = math.max(math.ceil(6 / K), round(H * 0.11))
+	local half = W / 9 -- half a label: Day 28's stays inside the row
+	local x0, x1 = pip, W - half
+	local function at(dayNo: number): number
+		return x0 + (dayNo - 1) / math.max(1, total - 1) * (x1 - x0)
+	end
+	local function round999(o, z: number)
+		o.BorderSizePixel, o.AnchorPoint, o.ZIndex = 0, Vector2.new(0.5, 0.5), z
+		local f = make("Frame", o, rail)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, f)
+		return f
+	end
+	local function line(name: string, to: number, colour: Color3, z: number)
+		round999({
+			Name = name,
+			Position = UDim2.fromOffset(round((x0 + to) / 2), lineY),
+			Size = UDim2.fromOffset(round(to - x0) + pip, math.max(2, round(pip * 0.4))),
+			BackgroundColor3 = colour,
+		}, z)
+	end
+	line("Line", x1, STATE.Upcoming.rim, 24)
+	local reached = 0
+	for i, day in self._days do
+		local state = DailyLogic.cardState(day.Day, self._login)
+		if state ~= "Upcoming" then
+			reached = i
+		end
+		if i % DailyLogic.WEEK ~= 0 then
+			local size = if state == "Today" then round(pip * 1.6) else pip
+			local dot = round999({
+				Name = "Pip" .. day.Day,
+				Position = UDim2.fromOffset(round(at(i)), lineY),
+				Size = UDim2.fromOffset(size, size),
+				BackgroundColor3 = if state == "Claimed"
+					then GOLD
+					elseif state == "Today" then ORANGE
+					else STATE.Upcoming.rim,
+			}, 26)
+			if state == "Today" then
+				make("UIStroke", { Color = WHITE, Thickness = 2 }, dot)
+			end
+		end
+	end
+	if reached > 1 then
+		line("Done", at(reached), GOLD, 25)
+	end
+	for i = DailyLogic.WEEK, total, DailyLogic.WEEK do
+		local day = self._days[i]
+		local claimed = DailyLogic.cardState(day.Day, self._login) == "Claimed"
+		local best = DailyLogic.headline(day)
+		local colour = Parts.RarityColor[best.Id] or GOLD
+		local last = i == total
+		local btn = make("TextButton", {
+			Name = "Day" .. day.Day,
+			Text = "",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(round(at(i) - half), 0),
+			Size = UDim2.fromOffset(round(2 * half), H),
+			ZIndex = 26,
+		}, rail)
+		local size = dieH * (if last then 1.12 else 0.9)
+		local cy = dieH - size / 2 -- every die stands on the same floor
+		local function light(name: string, image: string, scale: number, clear: number)
+			make("ImageLabel", {
+				Name = name,
+				BackgroundTransparency = 1,
+				Image = image,
+				ImageColor3 = colour,
+				ImageTransparency = clear,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromOffset(round(half), round(cy)),
+				Size = UDim2.fromOffset(round(size * scale), round(size * scale)),
+				ZIndex = 26,
+			}, btn)
+		end
+		if not claimed then
+			light("Glow", FxCore.EMITTER_TEXTURES.FxTex_SoftGlow, 1.7, 0.45)
+			if last then
+				light("Rays", QuestSprites.RaysBurst.Image, 1.9, 0.5)
+			end
+		end
+		local rec, tint = rewardRec(best)
+		local art = icon(btn, rec, half, cy, size, size, 27, "Icon")
+		art.ImageColor3 = if claimed then Color3.fromRGB(95, 95, 100) else tint or Color3.new(1, 1, 1) -- darkened, not faded: the line runs behind it
+		local name = if best.Kind == "RandomDie" then best.Id else rewardName(best)
+		local sub = if claimed then "\u{2713}" else `{DailyLogic.amountText(best)} {name}`
+		local subColour = if claimed then DONE_GREEN else colour:Lerp(WHITE, 0.3)
+		txt(
+			btn,
+			"Title",
+			`DAY {day.Day} <font color="#{subColour:ToHex()}">{sub}</font>`,
+			textH,
+			half,
+			H - textH / 2,
+			2 * half,
+			28,
+			{ rich = true, plain = `DAY {day.Day} {sub}` }
+		)
+		Parts.interact(btn)
+		table.insert(
+			self._connsBuild,
+			btn.Activated:Connect(function()
+				self:_scrollTo(day.Day, true)
+			end)
+		)
+	end
+end
+
+-- Brings `dayNo` to the middle of the row.
+function View:_scrollTo(dayNo: number, smooth: boolean?)
+	local L, cards = self._L, self._cards
+	if not (L and cards and cards.Parent) then
+		return
+	end
+	local x = math.clamp((dayNo - 2) * (L.cardW + L.gap), 0, math.max(0, cards.CanvasSize.X.Offset - L.W)) * K
+	if smooth then
+		TweenService:Create(cards, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { CanvasPosition = Vector2.new(x, 0) })
+			:Play()
+	else
+		cards.CanvasPosition = Vector2.new(x, 0)
+	end
+end
+
 function View:_drawSoon(L)
 	local W, H = L.W, L.H
 	local w, h = math.min(if L.compact then 340 else 520, W - 20), math.min(if L.compact then 150 else 240, H - 10)
@@ -459,9 +589,8 @@ function View:_build()
 	local note = DailyLogic.noteText(self._days, self._login)
 	local parts = { L.W, L.H, tostring(L.compact), K, tostring(self._soonOn), self._claim, tostring(note) }
 	if not self._soonOn then
-		for i = 1, 7 do
-			local day = self._days[i]
-			if day then
+		for _, day in self._days do
+			do
 				local state = DailyLogic.cardState(day.Day, self._login)
 				table.insert(
 					parts,
@@ -483,6 +612,7 @@ function View:_build()
 	end
 	table.clear(self._connsBuild)
 	table.clear(self._timerLabels)
+	local at = self._scrollX -- design px: the shell's scale may have changed since the last draw
 	for _, parent in { self._main, self._soon } do
 		for _, ch in parent:GetChildren() do
 			ch:Destroy()
@@ -492,22 +622,42 @@ function View:_build()
 	if self._soonOn then
 		self:_drawSoon(L)
 	else
-		local cards = make(
-			"Frame",
-			{ Name = "Cards", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 24 },
-			self._main
-		)
-		for i = 1, 7 do
-			local day = self._days[i]
-			if day then
-				local perRow = if i <= 4 then 4 else 3
-				local col = if i <= 4 then i - 1 else i - 5
-				local w = (L.W - 2 * L.inset - (perRow - 1) * L.gap) / perRow
-				local x = L.inset + col * (w + L.gap)
-				local y = L.cardsY + (if i <= 4 then 0 else L.cardH + L.gap)
-				self:_card(L, cards, day, DailyLogic.cardState(day.Day, self._login), x, y, w)
+		self:_milestones(L)
+		local step = L.cardW + L.gap
+		local cards = make("ScrollingFrame", {
+			Name = "Cards",
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(0, L.cardsY - 4),
+			Size = UDim2.fromOffset(L.W, L.cardH + 8 + L.barH + 2),
+			CanvasSize = UDim2.fromOffset(2 * L.inset + #self._days * step - L.gap, 0),
+			ScrollingDirection = Enum.ScrollingDirection.X,
+			ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
+			ScrollBarThickness = L.barH,
+			ScrollBarImageColor3 = GOLD,
+			ZIndex = 24,
+		}, self._main)
+		self._cards = cards
+		for i, day in self._days do
+			local x = L.inset + (i - 1) * step
+			self:_card(L, cards, day, DailyLogic.cardState(day.Day, self._login), x, 4, L.cardW)
+		end
+		local function cull() -- only the days near the screen draw: a card's cells are animated
+			local left = cards.CanvasPosition.X / K
+			self._scrollX = left
+			for i, day in self._days do
+				local x = (i - 1) * step
+				cards["Day" .. day.Day].Visible = x + 2 * step > left and x - step < left + L.W
 			end
 		end
+		table.insert(self._connsBuild, cards:GetPropertyChangedSignal("CanvasPosition"):Connect(cull))
+		if self._focus or at == nil then
+			self._focus = false
+			self:_scrollTo(DailyLogic.focusDay(self._login))
+		else
+			cards.CanvasPosition = Vector2.new(at * K, 0) -- a redraw (claimed, resized) keeps the place
+		end
+		cull()
 	end
 	if note and not self._soonOn then
 		txt(self._main, "Note", note, round(L.noteH * 0.8), L.W / 2, L.H - L.noteH / 2, L.W - 16, 27, { fill = GOLD })
@@ -575,6 +725,12 @@ function View.new(slot)
 	table.insert(self._conns, slot:GetAttributeChangedSignal("Compact"):Connect(rebuild))
 	rebuild()
 	return self
+end
+
+-- Scrolls to the open day at the next draw (the menu was opened).
+function View:Focus()
+	self._focus, self._sig = true, nil
+	self._rebuild()
 end
 
 function View:SetDays(days)

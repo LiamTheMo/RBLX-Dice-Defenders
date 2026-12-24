@@ -1,6 +1,6 @@
 # Boss cast clips (Blender action -> BossClipData -> in-game)
 
-Status 2026-12-16: implemented and specced headless (`tests/luau/bossclips.spec.luau`, `feel.spec.luau`); **never run in Studio or Blender**. This is the pipeline for the new cast / pose animations of the three World 1 bosses (KingAnt, MageOrc, CrimsonKnight). The older `BossAbilityData` clips (server-timed, `BossAbilityPlayer.Pose`) keep working; a BossClips clip wins over them when both exist.
+Status 2026-12-23: all 12 bosses have newly authored clips, every one seen in Studio.
 
 ## How it plays
 
@@ -35,11 +35,10 @@ return {
 
 ## Animator workflow
 
-1. In Blender open the boss's rigged `.blend` (`Assets/Models/Enemies/_v2/W1B1_KingAnt/...`), make an Action named `<Boss>_<Ability>` (e.g. `KingAnt_WingGale`). Keyframe the whole armature; frame 1 = the first pose. Scene fps 30 recommended.
-2. Mark events with **pose markers** in the Action Editor (Shift+M at the frame) or, as a fallback, timeline markers inside the action's frame range. Marker name: `event[:Preset[:scale]]`, e.g. `impact:SlamHeavy`, `impact:SlamLight:0.7`, `windup_end`. Give the strike frame the name `impact` so the cast sync works. Presets: SlamLight, SlamHeavy, PhaseChange, ParryFreeze, RushImpact, MeteorImpact, BossDeath, Roar.
-3. Optional custom properties on the action: `hold` (0 = overlay, keep walking; default 1), `loop` (1 = loops until `BossClips.Stop`).
-4. Bake: `blender -b <Boss>.blend --python tools/enemies/w1/gen_clip_luau.py -- --boss KingAnt` (options in the script header: `--actions`, `--overlay`, `--no-walk-bones`, `--out`). It writes `src/client/Controllers/BossClipData/KingAnt.luau` containing every `KingAnt_*` action (not walk / idle). Re-run replaces the file.
-5. Rojo-sync and test. No registry edit. Python helpers self-test without Blender: `python tools/enemies/w1/gen_clip_luau.py --selftest`.
+1. Poses are code: `tools/enemies/anim/<Boss>.py` (IK poses with `w3/poser.py`, helpers in `anim/kit.py`).
+2. `sh tools/enemies/anim/make.sh <Boss> <sheet folder>` bakes the clips into `BossClipData` and draws a contact sheet. Look at the sheet.
+3. The `impact` event must sit on the ability's `CastAt`, or the clip plays faster or slower to fit.
+4. Sync with Rojo and test. There is no registry to edit.
 
 ## Public API (client)
 
@@ -60,20 +59,3 @@ Limits: events are delivered from `Pose` (a rig that is not stepped, e.g. a desp
 ## Non-ability clips (BossClipDirector)
 
 `Controllers/BossClipDirector.luau`, called from EnemyView, plays: Entrance (spawn, within 3 s of the server spawn), Phase2 / Phase3 (health thresholds 0.34 / 0.67 lost, same as the kits), Stagger (an object `break` record), ParryBreak (ParrySword break), ParryRecoil (ParryStance `reflect`), Death (kill: `Freeze` holds the last frame; EnemyView keeps the boss model and its position for clip length + 0.5 s, then removes it). Hold loops (ChrysalisHold / ChantHold / ParryHold by object kind, BarrierHold from the HexBarrier cast until the GlacialArmor shield state reaches 0) start on the object `spawn`, stop on break / expire / ward_end, give up after a cap, and are resumed every frame when a cast clip that replaced them has ended. Skinned bosses keep Bones in `rig.bones` (driven by EnemyRig.Step); `rig.motors` is Motor6D only. Joint positions: `RigJoint.Position`.
-
-## CrimsonKnight_BladeRush (great-sword cleave, 2026-12-16)
-
-Authored by `tools/enemies/w1/author_clips_crimsonknight.py` (parametric IK keys `BR_KEYS`, one pose per frame 8..44, Hermite between the keys, arms
-solved by `Author.ik` from the grip and tip points, seeded with the previous frame so the arms do not flip). 30 fps, 55 frames = 1.83 s, `impact`
-marker at frame 31 (1.0 s = BossAbilityLib BladeRush `CastAt`, so the speed fit is 1x). Timeline: 0-0.47 s anticipation (weight back and low, torso
-coil 55 degrees to the right, blade drawn back-right and above with both hands, Body 1.0 stud back), 0.47-0.57 s hold (zero tangent), 0.57-1.03 s
-accelerating cleave right to left across the front (hips lunge onto the left foot, chest twist -55 to +34 degrees, tip speed rises from 0.2 to
-3.5 rig units per frame), impact at the peak, 1.03-1.2 s hard ease-out (overshoot: chest twist +66, blade dragging low, dip on the plant foot
-at f40 with the tip 0.9 units above the floor), then a slow 0.5 s recovery to the rest pose. Blade tip (rig units, front = -Y, right = -X): draw
-(-6.6, 5.2, 9.0) -> impact (-1.6, -8.5, 5.6) -> follow-through (6.2, -3.6, 0.9); lateral travel 14.9 units = 1.65 boss heights, tip at 0.6 H at
-the impact. The tip path of frames 24..38 is also stored for the VFX (`CrimsonKnightFxData.BladeTip`, boss heights). To resample after an edit,
-run in Blender with the clip loaded: for each frame f in 24..38 take `t = (Hand_R.pose matrix @ Hand_R.matrix_local.inverted()) @ (2.52, 3.06,
-6.5)` and write `{ (f-31)/30, -t.x/H, t.z/H, t.y/H }` with H = 9.0473 (mesh height). Only the BladeRush action was re-authored; re-baking
-regenerates all CrimsonKnight clips from the saved .blend (unchanged otherwise). Pose sheet: `Assets/Models/Enemies/_v2/References/W1_RiftDungeon/
-playtest_recordings/poses/bladerush_v2/sheet.png`. Note: the authoring `.blend` has no walk action (`author_clips_crimsonknight.py` no longer needs
-one).

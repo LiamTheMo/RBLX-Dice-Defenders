@@ -9,51 +9,85 @@ local BossWalk = {}
 
 export type Data = { Stride: number, Frames: number, Joints: { [string]: { number } } }
 
-BossWalk.Data = {
-	GoblinKing = require(script.Parent.BossWalkData.GoblinKing) :: Data,
-	CursedKing = require(script.Parent.BossWalkData.CursedKing) :: Data,
-	CourtJester = require(script.Parent.BossWalkData.CourtJester) :: Data,
+-- Variant (template name) -> its module in BossWalkData. Loaded on first use: all of them together are 1.5 MB of keyframes.
+BossWalk.Modules = {
+	GoblinKing = "GoblinKing",
+	CursedKing = "CursedKing",
+	CourtJester = "CourtJester",
 	-- World 2 (Frost Peaks): the three ordinary kinds (template names SnowSlime/FrostBandit/GlacierGuard) and the bosses.
-	SnowSlime = require(script.Parent.BossWalkData.SnowSlime) :: Data,
-	FrostBandit = require(script.Parent.BossWalkData.FrostBandit) :: Data,
-	GlacierGuard = require(script.Parent.BossWalkData.GlacierGuard) :: Data,
-	AvalancheKing = require(script.Parent.BossWalkData.AvalancheKing) :: Data,
-	BlizzardShaman = require(script.Parent.BossWalkData.BlizzardShaman) :: Data,
-	IceDragon = require(script.Parent.BossWalkData.IceDragon) :: Data,
-	CrescentLord = require(script.Parent.BossWalkData.CrescentLord) :: Data,
-	DrumbeatFiend = require(script.Parent.BossWalkData.DrumbeatFiend) :: Data,
-	MountainSerpent = require(script.Parent.BossWalkData.MountainSerpent) :: Data,
-	PorcelainMaw = require(script.Parent.BossWalkData.PorcelainMaw) :: Data,
-	OrbWeaver = require(script.Parent.BossWalkData.OrbWeaver) :: Data,
-	SilkRevenant = require(script.Parent.BossWalkData.SilkRevenant) :: Data,
-	TongueFiend = require(script.Parent.BossWalkData.TongueFiend) :: Data,
-	PalmGaze = require(script.Parent.BossWalkData.PalmGaze) :: Data,
-	MirrorFiend = require(script.Parent.BossWalkData.MirrorFiend) :: Data,
-	SilkCrawler = require(script.Parent.BossWalkData.SilkCrawler) :: Data,
-	Nightwing = require(script.Parent.BossWalkData.Nightwing) :: Data,
-	MillepedeDemon = require(script.Parent.BossWalkData.MillepedeDemon) :: Data,
+	SnowSlime = "SnowSlime",
+	FrostBandit = "FrostBandit",
+	GlacierGuard = "GlacierGuard",
+	AvalancheKing = "AvalancheKing",
+	BlizzardShaman = "BlizzardShaman",
+	IceDragon = "IceDragon",
+	CrescentLord = "CrescentLord",
+	DrumbeatFiend = "DrumbeatFiend",
+	MountainSerpent = "MountainSerpent",
+	PorcelainMaw = "PorcelainMaw",
+	OrbWeaver = "OrbWeaver",
+	SilkRevenant = "SilkRevenant",
+	TongueFiend = "TongueFiend",
+	PalmGaze = "PalmGaze",
+	MirrorFiend = "MirrorFiend",
+	SilkCrawler = "SilkCrawler",
+	Nightwing = "Nightwing",
+	MillepedeDemon = "MillepedeDemon",
 	-- World 1 (Rift Dungeon) skinned models (Shared.EnemyAssets): Joints are Bone names, Transform in the bone's own frame.
-	Ant = require(script.Parent.BossWalkData.Ant) :: Data,
-	Orc = require(script.Parent.BossWalkData.Orc) :: Data,
-	Knight = require(script.Parent.BossWalkData.Knight) :: Data,
-	ScoutAnt = require(script.Parent.BossWalkData.ScoutAnt) :: Data,
-	Goblin = require(script.Parent.BossWalkData.Goblin) :: Data,
-	Mage = require(script.Parent.BossWalkData.Mage) :: Data,
-	QueenAnt = require(script.Parent.BossWalkData.QueenAnt) :: Data,
-	HighOrc = require(script.Parent.BossWalkData.HighOrc) :: Data,
-	HeavyKnight = require(script.Parent.BossWalkData.HeavyKnight) :: Data,
-	HighwayHag = require(script.Parent.BossWalkData.HighwayHag) :: Data,
-	FlowerCurse = require(script.Parent.BossWalkData.FlowerCurse) :: Data,
-	KingAnt = require(script.Parent.BossWalkData.KingAntNew) :: Data,
-	MageOrc = require(script.Parent.BossWalkData.MageOrcNew) :: Data,
-	CrimsonKnight = require(script.Parent.BossWalkData.CrimsonKnightNew) :: Data,
+	Ant = "Ant",
+	Orc = "Orc",
+	Knight = "Knight",
+	ScoutAnt = "ScoutAnt",
+	Goblin = "Goblin",
+	Mage = "Mage",
+	QueenAnt = "QueenAnt",
+	HighOrc = "HighOrc",
+	HeavyKnight = "HeavyKnight",
+	HighwayHag = "HighwayHag",
+	CrimsonAcrobat = "CrimsonAcrobat",
+	VoidSeer = "VoidSeer",
+	GrinningClerk = "GrinningClerk",
+	MazeInvader = "MazeInvader",
+	BrassBrawler = "BrassBrawler",
+	LuckyCat = "LuckyCat",
+	ConeSprite = "ConeSprite",
+	SignalSkitter = "SignalSkitter",
+	FareCollector = "FareCollector",
+	SatelliteMaw = "SatelliteMaw",
+	LanternWraith = "LanternWraith",
+	-- World 4 (Cursed School) and the raid boss
+	GutterMaw = "GutterMaw",
+	SootToad = "SootToad",
+	HollowChanter = "HollowChanter",
+	SwarmWisp = "SwarmWisp",
+	Stalkling = "Stalkling",
+	PocketHex = "PocketHex",
+	MossbackGlutton = "MossbackGlutton",
+	ClayHusk = "ClayHusk",
+	PorcelainReaver = "PorcelainReaver",
+	AbyssalTide = "AbyssalTide",
+	BriarSentinel = "BriarSentinel",
+	SeamShifter = "SeamShifter",
+	HexEmperor = "HexEmperor",
+	KingAnt = "KingAntNew",
+	MageOrc = "MageOrcNew",
+	CrimsonKnight = "CrimsonKnightNew",
 }
+
+BossWalk.Data = setmetatable({}, {
+	__index = function(loaded, variant)
+		local name = BossWalk.Modules[variant]
+		local data = if name then require(script.Parent.BossWalkData[name]) else nil
+		loaded[variant] = data
+		return data
+	end,
+}) :: { [string]: Data }
 
 -- Balance studs per animation-stud on each layout (boss speed x cycle seconds of the path, from each anim spec).
 BossWalk.Factor = table.freeze({ Solo = 1.4994, Coop = 2.259, Duel = 1.708 })
 
 function BossWalk.Has(variant: string?): boolean
-	return variant ~= nil and BossWalk.Data[variant] ~= nil
+	return variant ~= nil and BossWalk.Modules[variant] ~= nil
 end
 
 function BossWalk.Stride(variant: string, arena: (number | string)?): number

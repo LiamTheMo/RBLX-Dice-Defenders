@@ -1,5 +1,7 @@
 # World 1 boss SFX timing sheet
 
+> The bosses were re-animated on 2026-12-23. Warning, cast and hit times still hold (they come from the ability data); body beats in between (steps, swings, landings) are from the old clips.
+
 For the sound designer adding effects to the three World 1 bosses: **King Ant**, **Mage Orc**, **Crimson Knight**.
 Numbers come from the code as of **2026-12-16** (branch v0.06, working tree). Anything the code does not settle is marked **unverified**.
 Machine-readable copy, one row per cue: `Assets/Models/Enemies/_v2/References/W1_RiftDungeon/sfx_timing.csv` (columns `boss,ability_or_moment,variant,cue,offset_s,duration_s,source`).

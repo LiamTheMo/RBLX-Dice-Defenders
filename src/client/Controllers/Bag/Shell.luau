@@ -2,15 +2,17 @@
 -- Design px under one UIScale (1672x941 reference, scaled uniformly; phones below UiKit.PHONE_H use the Compact tier).
 -- Shell.new(parent, deps) -> shell. deps: fit = () -> { leftReal, bottomTopReal, topReal?, placeRow? } (required), name (root name, default "Bag"),
 -- banner = { text } (the title; other banner fields are ignored), free (no left/detail panels: one Slots.Content box),
--- tabW (tabs keep this design-px width, shrunk to leave deps.tabReserve free on phones), tabIconScale. size / popupScale / detail /
+-- z (the root ZIndex, for a window above the HUD; no tabs then), wideTabs (the tab row lines up with the content), tabW (tabs keep this design-px width, shrunk to leave deps.tabReserve free on phones), tabIconScale. size / popupScale / detail /
 -- fullDetail are accepted and ignored: every menu, Codes included, gets the same window.
 -- Fields: Bag (root), Scaled, Window, Banner (invisible title anchor), TabBar (Tab<i>.Row.Icon / .Label), CloseButton, Content, Slots, Compact.
 
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
+local NetClient = require(script.Parent.Parent.NetClient)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parts)
 local PhoneBox = require(script.Parent.PhoneBox)
@@ -80,6 +82,7 @@ Shell.__index = Shell
 
 function Shell.new(parent, deps)
 	local self = setmetatable({}, Shell)
+	local Z = deps.z or Z
 	local conns = {}
 	self._conns, self._deps = conns, deps
 	self._tab, self._tabs, self._tabButtons = 0, {}, {}
@@ -451,9 +454,10 @@ function Shell.new(parent, deps)
 
 		-- Tabs: equal widths filling the row (or deps.tabW); the label shrinks (>= 15) and the icon drops when narrow.
 		local n = math.max(1, #self._tabs)
-		local barW = winW - 2 * t.tabX
+		local tabX = if deps.wideTabs then t.side else t.tabX -- wideTabs: the row lines up with the panel under it
+		local barW = winW - 2 * tabX
 		local hitH = math.max(t.tabH, minD)
-		tabBar.Position = UDim2.fromOffset(t.tabX, t.tabTop - (hitH - t.tabH) / 2)
+		tabBar.Position = UDim2.fromOffset(tabX, t.tabTop - (hitH - t.tabH) / 2)
 		tabBar.Size = UDim2.fromOffset(barW, hitH)
 		tabBar.UIListLayout.Padding = UDim.new(0, t.tabGap)
 		local equal = (barW - (n - 1) * t.tabGap) / n
@@ -699,6 +703,24 @@ end
 
 function Shell:OnTab(cb)
 	table.insert(self._onTab, cb)
+end
+
+-- Closes the window when a match starts or the Roblox menu opens; the two connections join the caller's `conns`.
+function Shell:AutoClose(conns: { RBXScriptConnection })
+	table.insert(
+		conns,
+		NetClient.State:Connect(function(snap)
+			if self:IsOpen() and snap.Phase ~= "Lobby" and snap.Phase ~= "Ended" then
+				self:Close()
+			end
+		end)
+	)
+	table.insert(
+		conns,
+		GuiService.MenuOpened:Connect(function()
+			self:Close()
+		end)
+	)
 end
 
 function Shell:OnClose(cb)

@@ -169,6 +169,7 @@ function PlayerCard.new(parent, deps)
 		shownFor = userId
 		clear()
 		fields.Message.Text = "Loading..."
+		fields.Name.AutoLocalize, fields.Handle.AutoLocalize = false, false -- names are never translated
 		fields.Name.Text, fields.Handle.Text = player.DisplayName, "@" .. player.Name
 		task.spawn(function()
 			local ok, img = pcall(
@@ -196,6 +197,8 @@ function PlayerCard.new(parent, deps)
 				fill(decoded)
 			elseif reply == "Throttled" or reply == "Network" then
 				fields.Message.Text = "Try again"
+			elseif reply == "Private" then
+				fields.Message.Text = "This profile is private"
 			else
 				menu:Close()
 				deps.toast("Player left")

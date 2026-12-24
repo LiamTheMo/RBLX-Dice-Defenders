@@ -2,7 +2,7 @@
 
 Status: IMPLEMENTED 2026-12-16 (see section 9 for the deviations; section 1a is the E11 / L07 redesign). Original status: DESIGN ONLY. No `src` edits were made; every Lua block below is paste-ready for `src/shared/Movesets/<Rarity>.luau` but has NOT been run through `Moveset.Validate()` or any spec. Written under the owner's 2026-12-16 authorisation to invent missing movesets from research of the related anime. Anime names appear only in this design note (internal); every player line and move name is an original homage and says "shards", never "tablets".
 
-Format and vocabulary: [MOVESET_AUTHORING.md](MOVESET_AUTHORING.md) (pip 3 / 5 / 7 tiers, `capstone`, effects), [MOVESET_FRAMEWORK.md](MOVESET_FRAMEWORK.md) section 13 and the sibling note [DICE_MOVESETS_W1_NEW.md](DICE_MOVESETS_W1_NEW.md) (balance method, primitives N1 / N2 / N3, which this note reuses). Dice stats: `src/server/Config/Dice.luau`. World draft (abilities as first imagined): [DICE_V3_W4_JujutsuKaisen.md](DICE_V3_W4_JujutsuKaisen.md). Icons: `Assets/UI/icons/dice/_v2/<Id>_<Name>.png` (all 13 viewed).
+Format and vocabulary: [MOVESET_AUTHORING.md](MOVESET_AUTHORING.md) (pip 3 / 5 / 7 tiers, `capstone`, effects), [MOVESET_FRAMEWORK.md](MOVESET_FRAMEWORK.md) section 13 and the sibling note [DICE_MOVESETS_W1_NEW.md](DICE_MOVESETS_W1_NEW.md) (balance method, primitives N1 / N2 / N3, which this note reuses). Dice stats: `src/server/Config/Dice.luau`. World draft (abilities as first imagined): [DICE_V3_W4_JujutsuKaisen.md](_archive/DICE_V3_W4_JujutsuKaisen.md). Icons: `Assets/UI/icons/dice/_v2/<Id>_<Name>.png` (all 13 viewed).
 
 ---
 
@@ -55,7 +55,7 @@ E11 and L07 ran another die's kit (Soul Scythe, Time Seal). Both are replaced; t
 
 ## 2. Research (internal; sources)
 
-Fandom wikis return HTTP 402 to automated fetches (checked), so the mechanics below come from search summaries of fan explainers plus the links already recorded in section 5 of [DICE_V3_W4_JujutsuKaisen.md](DICE_V3_W4_JujutsuKaisen.md) (which this session did NOT re-fetch). Explainers disagree on small facts; only the broad idea of each ability was used. Nothing was copied word for word.
+Fandom wikis return HTTP 402 to automated fetches (checked), so the mechanics below come from search summaries of fan explainers plus the links already recorded in section 5 of [DICE_V3_W4_JujutsuKaisen.md](_archive/DICE_V3_W4_JujutsuKaisen.md) (which this session did NOT re-fetch). Explainers disagree on small facts; only the broad idea of each ability was used. Nothing was copied word for word.
 
 | Die | What the source shows | Mechanic taken | Sources |
 |---|---|---|---|
@@ -846,7 +846,9 @@ Evo 1: halo only (data above); the 3 meters stay at 10 on purpose (no sim yet); 
 
 Beats: attack `L08.windup` (halo wheel above the die glows), `L08.slash` (gold slash with a ring), `L08.impact` (ring + spark), `L08.learn` (one more spoke lights on a hit); ability `L08.turn` (the wheel spins once, gold flash on the target), `L08.chip` (gold sliver on the enemy behind), `L08.prime` (wheel flares at a boss spawn), `L08.reckon` (gold pulse across the board), `L08.judge` (none), `L08.verdict` (giant halo drops, die turns gold), `L08.halo` (evo ring).
 
-### 5.13 S02 Ruinshrine (Secret, base 13000, rate 1.0)
+### 5.13 S02 Ruinshrine (Secret, base 38000 (was 13000, raised 2026-12-23), rate 1.0)
+
+**2026-12-23:** the base was raised above every Mythic and the multipliers of its extra hits, bleeds, burns and zones were cut to about half (volley 25%, bleed 8%/s, sweep 40%, scar 30%, arrows 150% + 40%/s, blast 75%, wide 15%, shrine 75%/s). The table and code below are the original design; `src/shared/Movesets/Secret.luau` has the live numbers.
 
 - Read: red and cream torii gate, a cream disc with a red sigil, three white slash marks across it, dark stone base. Theme: a shrine of cuts. The die grows a finger per wave cleared (`fingers` meter, +1.5% each up to 20) and its Tap opens the shrine. Only Secret with a wave-based growth meter; the only W4 die that uses `PctCur` and `Exec`-style percent cuts.
 - Role: end-game carry; strong in crowds and long runs, almost nothing in wave 1.

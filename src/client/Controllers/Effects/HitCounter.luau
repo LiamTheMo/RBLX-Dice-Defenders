@@ -1,5 +1,5 @@
 -- Hit-number counters for things players must break with their weapon: the Goblin King portal, a Hammer Lock on a die
--- (same look as the World 2 pillar counter, FrostKit ctx.label). Set(key, cf, hits, total) shows "Hits hits/total" (hits still needed) or updates one;
+-- Set(key, cf, hits, total) shows "Hits hits/total" (hits still needed) or updates one;
 -- hits nil or <= 0 removes it. Fixed on-screen pixel size, like the enemy HP bars (phones smaller).
 local BossFxData = require(script.Parent.BossFxData)
 
@@ -43,13 +43,13 @@ function HitCounter.Set(key: string, cf: CFrame?, hits: number?, total: number?)
 		-- the World 2 pillar counter: dark rounded plate with a light rim round the numbers
 		local frame = Instance.new("Frame")
 		frame.Size = UDim2.fromScale(1, 1)
-		frame.BackgroundColor3 = BossFxData.Palette.BlizzardShaman.Counter
+		frame.BackgroundColor3 = BossFxData.Counter.Fill
 		frame.BackgroundTransparency = 0.05
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0.25, 0)
 		corner.Parent = frame
 		local stroke = Instance.new("UIStroke")
-		stroke.Color = BossFxData.Palette.BlizzardShaman.Bright
+		stroke.Color = BossFxData.Counter.Edge
 		stroke.Thickness = 3
 		stroke.Parent = frame
 		frame.Parent = gui
@@ -57,8 +57,8 @@ function HitCounter.Set(key: string, cf: CFrame?, hits: number?, total: number?)
 		label.Size = UDim2.fromScale(1, 1)
 		label.BackgroundTransparency = 1
 		label.TextScaled = true
-		label.TextColor3 = BossFxData.Palette.BlizzardShaman.Numeral
-		label.TextStrokeColor3 = BossFxData.Palette.BlizzardShaman.Counter
+		label.TextColor3 = BossFxData.Counter.Text
+		label.TextStrokeColor3 = BossFxData.Counter.Fill
 		label.TextStrokeTransparency = 0.1
 		label.Font = Enum.Font.GothamBold
 		label.Parent = frame

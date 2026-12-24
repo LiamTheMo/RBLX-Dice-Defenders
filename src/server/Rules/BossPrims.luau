@@ -455,13 +455,15 @@ local function view(state, obj, op: string, mk: string?)
 	}
 end
 
-local function emit(state, obj, op: string, mk: string?)
+local function emit(state, obj, op: string, mk: string?, timedOut: boolean?)
+	local info = view(state, obj, op, mk)
+	info.TimedOut = timedOut -- distinguishes a resolved timer from silent cleanup or a channel ending
 	table.insert(state.out.A, {
 		Id = obj.bossId,
 		Ability = obj.ability,
 		Phase = "object",
 		At = state.lastNow + state.paused,
-		Info = view(state, obj, op, mk),
+		Info = info,
 	})
 	state.out.dirty = true
 end
@@ -755,7 +757,7 @@ function Prims.Tick(env, state, now: number)
 		elseif obj.mode == "Persist" and now >= obj.expireAt then
 			remove(state, obj)
 			runList(env, state, obj, obj.spec.OnExpire or {})
-			emit(state, obj, "expire", marks(obj).Expire)
+			emit(state, obj, "expire", marks(obj).Expire, true)
 		end
 	end
 end

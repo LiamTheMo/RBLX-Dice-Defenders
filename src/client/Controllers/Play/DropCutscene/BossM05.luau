@@ -48,7 +48,6 @@ local LIME_RING = ramp("#D8F020", "#9BFF2E", "#4C9A3A")
 local LIME_ARROW = ramp("#B4E44A", "#7ED030", "#3F9A2A") -- warm green, not cyan-lime
 local SMOKE = ramp("#A8F848", "#48A826", "#2E8514") -- bright edge -> mid -> deep green, alpha-blended (LightEmission 0.3)
 local GOLD_FLAT = ramp("#FFC840", "#FFC840", "#FFC840") -- true gold, no orange tail
-local HAND = ramp("#D8F020", "#9BFF2E", "#4C9A3A")
 
 local FLAT = { -- ground stamps: lie flat, lifted off the floor seam
 	orientation = "VelocityPerpendicular",

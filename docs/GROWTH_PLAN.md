@@ -1,6 +1,6 @@
 # Growth plan: raids, challenges, retention, likes, spending
 
-Status 2026-12-20. Nothing here is shipped except the "Done this pass" list. All numbers are *tune*.
+Status 2026-12-22. Challenges and Ranger levels are live, evolution is on for everyone and the Raid is built but admins only. The sections below are the original design notes; the current rules are in `Config/Challenges`, `Config/Ranger` and `Config/Raids`. All numbers are *tune*.
 
 ## Done this pass (uncommitted)
 - Evolve menu uses the Guide window size (1060x580), 7 columns, larger chips; same Shell and banner as the other menus.
@@ -19,15 +19,14 @@ Status 2026-12-20. Nothing here is shipped except the "Done this pass" list. All
 5. Not verified: phone layouts of the Guidebook (844x390 looks fine: list and rewards panel both fit), Play menu, Evolve on phone.
 
 ## Raid mode (design; first slice built)
-- Built slice: `Config/Raids` ("Crimson Siege", World 1 stage 3, every boss the Crimson Knight, 2 attempts per UTC day each, party of two or admin/Studio Solo),
-  `Rules/Raids`, `StartRaid` remote, `Meta.Raid`, a RAID tab in Play. State is `profile.Challenges` keys `A<day>_<n>` (attempt) and `R<week>` (first clear paid).
+- Built slice: `Config/Raids` ("Shibuya" on its own map World5, World 1 stage 3 rules at 10x HP, every boss the Hex Emperor, burning board cells, no daily limit, party of two or admin/Studio Solo),
+  `Rules/Raids`, `StartRaid` remote, `Meta.Raid`, a RAID tab in Play. State is `profile.Challenges` key `R<week>` (first clear paid).
   First clear of the week pays tier 4+5 mats, 5 Trait Crystals, 250 gems; later clears tier 4, 2 crystals, 75 gems. Not built: 3-4 players, boss phases, tickets,
   a title, an in-run banner, cross-server start (a full server answers ServerBusy).
 - A weekly boss raid: 2-4 players, one big boss with phases, 10 minutes, shared board per player as in Co-op.
-- Reuse: `MatchService` Co-op room, party code, `Bosses`, boss ability library. New: a `Raid` mode flag in `Match.New`, a raid boss entry in `Worlds`,
-  attempts per day (2, reset UTC), a ticket item.
+- Reuse: `MatchService` Co-op room, party code, `Bosses`, boss ability library. New: a `Raid` mode flag in `Match.New`, a raid boss entry in `Worlds`.
 - Rewards: Evolution materials (the only source of the stage 2 mats), Trait Crystals, a cosmetic title. Flat pay, no HP scaling.
-- Build order: (1) config + one boss on an existing arena, (2) lobby entry + party reuse, (3) attempts and tickets, (4) rewards.
+- Build order: (1) config + one boss on an existing arena, (2) lobby entry + party reuse, (3) rewards.
 
 ## Daily / hourly challenges (first slice built)
 - Built: `Config/Challenges`, `Rules/Challenges`, `StartChallenge` remote, `profile.Challenges`, a CHALLENGES tab in Play (stage 1 of world 1, 6 modifiers, flat material / crystal / gem pay, chest for all 3 daily). Not built: an in-run modifier banner, a hosted-pass cosmetic.
@@ -63,6 +62,6 @@ Add, smallest first:
 1. Show the Starter bundle once, after the first run ends (win or lose), with the contents and a "one time only" timer.
 2. Daily Shop slots (rotating gems-for-gold offers) so a returning player sees a changed shop.
 3. A second Daily reward track for Premium players (day 1-7 doubled), shown greyed for others.
-4. Auto-roll / skip animations as a pass; a Raid extra-attempt ticket.
+4. Auto-roll / skip animations as a pass.
 5. Limited cosmetic dice skins on the hourly challenge pass.
 Rule: never sell raw power that makes the Evolve materials or first-clear rewards trivial.

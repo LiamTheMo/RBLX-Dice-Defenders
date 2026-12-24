@@ -1,12 +1,12 @@
 --!strict
 -- S04 Sanguine oath blades: up to 8 blades fanned around the floating helm, one per oath held (the server meter
--- `Mt.oath` of every S04 marker). Brighten on oathedge, go dark and re-form on crimsonvow. Each sword uses a luminous
--- spine and guard plus a tapered red edge on Full, one shared Heartbeat while any blade lives, anchored to the die
+-- `Mt.oath` of every S04 marker). Brighten on oathedge, go dark and re-form on crimsonvow. Each blade is the
+-- modelled longsword of the die's own effects (PropMeshes.SangSword), one shared Heartbeat while any blade lives, anchored to the die
 -- anchor (so they follow its scale and vanish with it). Low quality and reduced motion: no bob, 20 updates per second.
 -- slot() is pure (tests/luau/dice_overhaul.spec.luau).
 
 local RunService = game:GetService("RunService")
-local Spike = require(script.Parent.Parent.FxMeshes).FxShared_Spike
+local Sword = require(script.Parent.PropMeshes).SangSword
 
 local OathBlades = {}
 
@@ -15,15 +15,9 @@ local HELM = { x = 1.0, y = 3.3, z = 1.69 } -- OrnamentData S04 hover, die-local
 local ARC_DEG = 70 -- half fan angle
 local BASE = Color3.fromHex("#D81D3F")
 local HOT = Color3.fromHex("#FFE3E8")
-local DARK = Color3.fromHex("#2A0710")
-local BLADE = Vector3.new(0.125, 1.7, 0.135)
-local GUARD = Vector3.new(0.62, 0.135, 0.18)
-local EDGE = Vector3.new(0.38, 1.85, 0.105)
-local GRIP_Y = -0.51
-local EDGE_Y = GRIP_Y + EDGE.Y * 0.5
+local SIZE = Sword.Size * 0.48 -- on the 4-stud die
 
-type Edge = { part: Part, mesh: SpecialMesh }
-type Blade = { part: Part, guard: Part, slot: number, edge: Edge? }
+type Blade = { part: Part, slot: number }
 type Entry = { anchor: BasePart, blades: { Blade }, count: number, hotAt: number?, vowAt: number?, t0: number }
 
 local entries: { [BasePart]: Entry } = {}
@@ -58,33 +52,26 @@ function OathBlades.SetQuality(isLow: boolean, reduced: boolean)
 	lowMotion = isLow or reduced
 end
 
-local function newPart(anchor: BasePart, name: string, size: Vector3): Part
+local function newSword(anchor: BasePart, name: string, scale: number): Part
 	local p = Instance.new("Part")
 	p.Name = name
-	p.Material = Enum.Material.Neon
-	p.Color = BASE
-	p.Size = size
+	p.Size = SIZE * scale
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Massless = true, false, false, false, false, true
 	p.Transparency = 1
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.FileMesh
+	mesh.MeshId, mesh.TextureId = Sword.MeshId, Sword.Texture
+	mesh.Scale = Vector3.one * 0.48 * scale
+	mesh.Parent = p
 	p.Parent = anchor
 	return p
 end
 
--- Keep the bright central fuller readable through both faces. The spine also
--- serves as a grip, and carries the silhouette if the mesh is still loading.
-local function newEdge(spine: Part): Edge
-	local part = newPart(spine, "OathEdge", EDGE)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.FileMesh
-	mesh.MeshId = Spike.MeshId
-	mesh.Parent = part
-	return { part = part, mesh = mesh }
-end
-
-local function poseEdge(edge: Edge, frame: CFrame, scale: number, transparency: number)
-	edge.mesh.Scale = EDGE * scale / Spike.Size
-	edge.part.CFrame = frame * CFrame.new(0, EDGE_Y * scale, 0)
-	edge.part.Transparency = transparency
+-- The mesh hangs point down: +Y of `frame` is where the point goes.
+local function poseSword(p: Part, frame: CFrame, transparency: number, light: number)
+	p.CFrame = frame * CFrame.Angles(0, 0, math.pi)
+	p.Transparency = transparency;
+	(p:FindFirstChildOfClass("SpecialMesh") :: SpecialMesh).VertexColor = Vector3.one * light
 end
 
 local function pose(e: Entry, now: number)
@@ -118,25 +105,9 @@ local function pose(e: Entry, now: number)
 			local x, y, z, roll = OathBlades.slot(b.slot, n)
 			frame = e.anchor.CFrame * CFrame.new(x * k, y * k, z * k) * CFrame.Angles(0, 0, math.rad(-roll * 0.64))
 		end
-		b.part.CFrame = frame
-		b.guard.CFrame = frame * CFrame.new(0, GRIP_Y * scale, 0)
-		b.part.Size = BLADE * scale
-		b.guard.Size = GUARD * scale
-		local color = BASE:Lerp(HOT, math.min(1, 0.5 + 0.03 * n + hot * 0.5))
-			:Lerp(DARK, if e.vowAt and fade < 1 then 1 - fade else 0)
-		local transparency = math.clamp(0.1 + (1 - fade) * 0.9, 0, 1)
-		b.part.Color, b.guard.Color = color, BASE:Lerp(HOT, hot)
-		b.part.Transparency, b.guard.Transparency = transparency, transparency
-		if lowMotion then
-			if b.edge then
-				b.edge.part:Destroy()
-				b.edge = nil
-			end
-		else
-			local edge = b.edge or newEdge(b.part)
-			b.edge = edge
-			poseEdge(edge, frame, scale, transparency)
-		end
+		b.part.Size = SIZE * scale;
+		(b.part:FindFirstChildOfClass("SpecialMesh") :: SpecialMesh).Scale = Vector3.one * 0.48 * scale
+		poseSword(b.part, frame, 1 - fade, (if e.vowAt then fade else 1) * (1.15 + hot * 0.6))
 	end
 end
 
@@ -165,7 +136,6 @@ function OathBlades.Remove(anchor: BasePart)
 	if e then
 		for _, b in e.blades do
 			b.part:Destroy()
-			b.guard:Destroy()
 		end
 		entries[anchor] = nil
 	end
@@ -186,16 +156,13 @@ function OathBlades.Set(anchor: BasePart, oaths: number)
 	local entry = e :: Entry
 	while #entry.blades < count do
 		table.insert(entry.blades, {
-			part = newPart(anchor, "OathBlade", BLADE),
-			guard = newPart(anchor, "OathGuard", GUARD),
-			edge = nil,
+			part = newSword(anchor, "OathBlade", 1),
 			slot = #entry.blades + 1,
 		})
 	end
 	while #entry.blades > count do
 		local b = table.remove(entry.blades) :: Blade
 		b.part:Destroy()
-		b.guard:Destroy()
 	end
 	entry.count = count
 	pose(entry, os.clock())
@@ -216,7 +183,19 @@ function OathBlades.Pulse(anchor: BasePart, kind: string)
 	end
 end
 
--- Each flight uses the same blade and guard as the meter. Sample the server's
+local function newOrb(anchor: BasePart, size: number): Part
+	local p = Instance.new("Part")
+	p.Name = "OathFlight"
+	p.Shape = Enum.PartType.Ball
+	p.Material, p.Color = Enum.Material.Neon, HOT
+	p.Size = Vector3.one * size
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	p.Transparency = 1
+	p.Parent = anchor
+	return p
+end
+
+-- Each flight uses the same sword as the meter. Sample the server's
 -- target list once so a kill or a despawn cannot break a chain in midair.
 local function fly(
 	anchor: BasePart,
@@ -231,13 +210,7 @@ local function fly(
 		return
 	end
 	local k = anchor.Size.X / 4
-	local blade = newPart(anchor, "OathFlight", if orb then Vector3.one * (0.45 * k) else BLADE * (1.45 * k))
-	if orb then
-		blade.Shape = Enum.PartType.Ball
-	end
-	local guard = if orb then nil else newPart(blade, "FlightGuard", GUARD * (1.45 * k))
-	local edge = if orb then nil else newEdge(blade)
-	blade.Color = HOT
+	local blade = if orb then newOrb(anchor, 0.45 * k) else newSword(anchor, "OathFlight", 1.3 * k)
 	local trail = Instance.new("Trail")
 	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
 	a.Position, b.Position = Vector3.xAxis * (width * k / 2), -Vector3.xAxis * (width * k / 2)
@@ -277,12 +250,6 @@ local function fly(
 		end
 		if u >= 1 then
 			blade.Transparency = 1
-			if guard then
-				guard.Transparency = 1
-			end
-			if edge then
-				edge.part.Transparency = 1
-			end
 			trail.Enabled = false
 			return
 		end
@@ -293,12 +260,10 @@ local function fly(
 		local dir = path(math.min(1, u + 0.01)) - p
 		local frame = CFrame.lookAlong(p, if dir.Magnitude > 0.001 then dir else Vector3.zAxis)
 			* CFrame.Angles(-math.pi / 2, 0, 0)
-		blade.CFrame, blade.Transparency = frame, 0
-		if guard then
-			guard.CFrame, guard.Transparency = frame * CFrame.new(0, GRIP_Y * 1.45 * k, 0), 0
-		end
-		if edge then
-			poseEdge(edge, frame, 1.45 * k, 0)
+		if orb then
+			blade.CFrame, blade.Transparency = frame, 0
+		else
+			poseSword(blade, frame, 0, 1.3)
 		end
 		trail.Enabled = true
 	end)

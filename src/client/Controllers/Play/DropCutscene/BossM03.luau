@@ -27,14 +27,12 @@ local TEX = {
 }
 
 local GLOW = ramp("#C79BFF", "#A855FF", "#6A2BD6") -- violet glow, pale -> deep
-local PALE = ramp("#E3C2FF", "#C79BFF", "#8A4FE8") -- rays and crystal cores (never a white stop)
 local SHARD = ramp("#EBD6FF", "#B77CFF", "#7B3FE0")
 local CURL = ramp("#B58CFF", "#7F45E0", "#4A2A94") -- lit curl edges of the smoke
 local MOTE = ramp("#E3A8FF", "#A855FF", "#6A2BD6")
 local GOLD = ramp("#FFE08A", "#FFB547", "#B5651D") -- the crown's gold, a few confetti diamonds at the reveal
 local PIP = ramp("#FF8AEA", "#E3A8FF", "#A855FF") -- magenta glints (the die's violet pips)
 
-local FLAT = { orientation = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ground / orbit stamps (speed 0 is degenerate)
 
 local function with(base: { [string]: any }, o: { [string]: any }): { [string]: any }
 	local r = table.clone(base)
@@ -385,7 +383,6 @@ local rise = {
 -- Panel 5 (5.3-6.4): a spiked starburst and layered rays thrown from BEHIND the die (a forward cone away from the camera, so
 -- no ray crosses the die and washes it pale), gold and violet shards flying out, and a violet twinkle shower in front.
 -- The director draws the white core flash and the edge smoke. Particle lifetimes end by 5.7 (the hold starts there).
-local FRONT = { emissionDirection = "Front", spread = 100 } -- radiating rays seen from the camera, never toward it
 
 -- r34: a fan of rays in the screen plane: `roll` turns the emitter's Top about the view axis (as the gather arrows do), the cone
 -- is wide enough that three fans cover 360 degrees. Thick soft streaks behind the die, Low keeps them all.

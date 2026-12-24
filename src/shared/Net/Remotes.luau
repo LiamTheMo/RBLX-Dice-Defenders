@@ -1,5 +1,5 @@
 --!strict
--- Remote names under ReplicatedStorage.Remotes (docs/_archive/MVP.md, "Remotes").
+-- Remote names under ReplicatedStorage.Remotes (docs/GDD.md).
 -- Function = RemoteFunction (client -> server intent, returns (ok, code?));
 -- Event = RemoteEvent (server -> client). Nothing else is shared with clients
 -- except Core/Loader, Core/Signal, Layout, Display and SettingsDefs.
@@ -9,7 +9,8 @@ local Remotes = {}
 Remotes.Kinds = table.freeze({
 	Start = "Function", -- (seq)
 	SetWorld = "Function", -- (seq, world 1-4): the Play menu's world pick for this player's next Solo / Co-op run
-	StartRaid = "Function", -- (seq, index): the weekly Co-op raid (Rules/Raids, Config/Raids); the party leader's partner must be Ready; modifier, stage and pay derive on the server; codes NotLoaded, BadArgs, StageLocked, RaidNeedParty, PartnerNotReady, PartnerLocked, NoAttempts, PartnerNoAttempts, PartnerDeck, BadDeck, WrongPhase, ServerBusy
+	StartRaid = "Function", -- (seq, index): the weekly Co-op raid (Rules/Raids, Config/Raids); the party leader's partner must be Ready; modifier, stage and pay derive on the server; codes NotLoaded, BadArgs, StageLocked, RaidNeedParty, PartnerNotReady, PartnerLocked, PartnerDeck, BadDeck, WrongPhase, ServerBusy
+	SetChallenge = "Function", -- (seq, kind, index): the challenge this player's next Co-op run plays when both are Ready (the leader's pick counts; SetWorld clears it); same codes as StartChallenge, and CoopReady may then answer ChallengeOver (it reset) or PartnerLocked
 	StartChallenge = "Function", -- (seq, kind "Half"|"Daily"|"Weekly", index): a Solo wave-30 run of the window's random Story map (Rules/Challenges); the map, modifier, HP and drops are derived on the server; codes NotLoaded, BadArgs, StageLocked, AlreadyDone, WrongPhase, ServerBusy
 	StartRanger = "Function", -- (seq, world, level)
 	ViewPlayer = "Function", -- (seq, userId): the public profile card of a player in THIS server (Rules/PublicProfile); replies (true, jsonSummary) with only public fields (name, level, title, rank, best wave, runs, deck dice), or (false, "NotFound")
@@ -18,6 +19,7 @@ Remotes.Kinds = table.freeze({
 	EquipDeck = "Function", -- (seq, ids): up to 5 distinct owned die ids
 	TeamAction = "Function", -- (seq, "Save"|"Load", slot 1..5): team presets (Rules/Teams); the saved ids stay on the server
 	ClaimQuest = "Function", -- (seq, questId)
+	ClaimQuests = "Function", -- (seq, questIds): CLAIM ALL in the Quests menu; every listed quest that is ready pays, the rest are skipped; one PurchaseFx for all of it
 	RedeemCode = "Function", -- (seq, code)
 	ClaimBoardRewards = "Function", -- (seq): the Leaderboard NPC pays the closed season's Wave board placement, once
 	ClaimCommunity = "Function", -- (seq): the Rewards NPC's one-time group reward
@@ -30,7 +32,7 @@ Remotes.Kinds = table.freeze({
 	TraitSwap = "Function", -- swap active and stored traits on an owned die
 	TraitReroll = "Function", -- (seq, dieId, expectedTrait): spend Trait Crystals to reroll that die's trait (Rules/Traits); the reply is the new trait id
 	Cast = "Function", -- (seq, dieId): tap-to-cast the pip-7 ultimate of one deck die type (Rules/Match.TryCast); cooldown, charge and target stay on the server; codes WrongPhase, NotCastable, Cooldown, NotReady, NoTarget
-	EvolveDie = "Function", -- (seq, dieId): evolve an owned Legendary / Mythic / Secret die one stage for World materials (Rules/Evolution); lobby only, off until Balance.Evolution.Enabled; codes ComingSoon, WrongPhase, NotLoaded, UnknownDie, NotOwned, BadAmount, NotEvolvable, MaxEvolution, LevelTooLow, NoMaterials
+	EvolveDie = "Function", -- (seq, dieId): evolve an owned Legendary / Mythic / Secret die one stage for World materials (Rules/Evolution); lobby only, off until Balance.Evolution.Enabled; codes ComingSoon, WrongPhase, NotLoaded, UnknownDie, NotOwned, BadAmount, NotEvolvable, MaxEvolution, NoMaterials, NoGold
 	RaiseMastery = "Function", -- (seq, dieId): spend spare copies of a die at its top level for +1 mastery level (Rules/Mastery); off until Balance.Masteries.Enabled; codes ComingSoon, WrongPhase, NotLoaded, UnknownDie, NotOwned, BadAmount, LevelTooLow, MaxMastery, Insufficient
 	EquipTitle = "Function", -- (seq, titleId): equip an earned title ("" = none) (Rules/Titles); codes NotLoaded, UnknownTitle, Locked
 	ClaimRefund = "Function", -- (seq): take the pending revamp refund once (Rules/Refund.Claim); amounts stay on the server; codes NotLoaded, NoRefund, AlreadyClaimed, Overflow
@@ -43,21 +45,21 @@ Remotes.Kinds = table.freeze({
 	CoopReady = "Function", -- (seq, ready)
 	PartyAction = "Function", -- (seq, action, arg): Co-op party (Rules/Party.ACTIONS, Services/PartyService): Create/Leave (arg false), Join (code), Invite/Accept/Decline (userId), Search (boolean); codes WrongPhase, BadCode, OwnCode, PartyFull, NotLeader, NotInServer, AlreadyInParty, InviteExpired, Cooldown, Unavailable, FinishStarterRolls, BadDeck
 	QueueDuel = "Function", -- (seq, on): search (true) or stop searching (false) for a ranked 1v1 Duel (Services/QueueService); codes NotLoaded, FinishStarterRolls, BadDeck, WrongPhase, Unavailable, Cooldown
-	SetSpeed = "Function", -- (seq, fast): vote for 2x speed in the live match and save it as the default vote
+	SetSpeed = "Function", -- (seq, speed): vote for 1, 2 or 3 x speed in the live match and save it as the default vote; code Unavailable (3 without the 3x Speed pass)
 	WeaponSwing = "Function", -- (seq): the held weapon was swung; the server checks the cooldown and bumps the character attribute WeaponSwing for other clients (Services/WeaponService); codes NoWeapon, Cooldown, NotAlive
 	Surrender = "Function", -- (seq): give up the live Duel (Rules/Match.Surrender); codes WrongPhase, NotInDuel
 	LeaveDuel = "Function", -- (seq): leave a Duel server back to the public lobby; codes NotInDuel, WrongPhase, Unavailable
 	CoopInvite = "Event", -- S -> C, that player only: {FromUserId, FromName, Seconds}; a friend invited you to a Co-op party (answer with PartyAction Accept / Decline)
 	State = "Event", -- S -> C snapshot
 	Enemies = "Event", -- S -> C, match participants: {S, H, R, F, A}
-	Meta = "Event", -- S -> C, that player only: lobby payload (docs/_archive/MVP.md "Meta")
+	Meta = "Event", -- S -> C, that player only: lobby payload (docs/GDD.md)
 	Catalog = "Event", -- S -> C, that player only, once on load before Meta: display catalogue
 	Notice = "Event", -- S -> C, that player only: {Text}; display-only line for a toast (a claimed global gift)
 	Broadcast = "Event", -- S -> C, every player: {Text}; an admin announcement, already filtered (the client shows a banner)
-	Gifted = "Event", -- S -> C, that player only: {Text}; an admin or global gift just landed in the profile (banner)
+	Gifted = "Event", -- S -> C, that player only: {Text}; an admin gift without a reward card (a cosmetic) just landed in the profile (banner); the others come as PurchaseFx
 	Teleporting = "Event", -- S -> C, that player only: {}; a server move is starting (before the reserve + teleport calls), so the client shows its moving screen at once
-	Announce = "Event", -- S -> C, every player: {Id}; a Secret die was rolled on any server (Services/AnnounceService); the client builds the chat line
-	PurchaseFx = "Event", -- S -> C, that player only, after a Robux offer was granted: {Offer, Gold?, Gems?, Dice = {id}, Items = {{Id, Amount}}, Roll? = RollResult shape for a random-die bundle}
+	Announce = "Event", -- S -> C, every player: {Id, Name = the roller's display name}; a Secret die was rolled on any server (Services/AnnounceService); the client builds the chat line
+	PurchaseFx = "Event", -- S -> C, that player only, after a purchase or a claim: {Offer, Gold?, Gems?, TraitCrystals?, Dice = {id}, DiceCount = {[id] = n}, Items = {{Id, Amount}}, Xp?, Pass = Config/Passes key?, Gift = notice line of an admin gift?, Roll? = RollResult shape for a random-die bundle}
 	RollResult = "Event", -- S -> C, that player only, after a successful Roll: {Pool, Results = {{Id, Rarity, New}}, Pity}
 })
 

@@ -19,15 +19,16 @@ local ShopService = {}
 -- The client's reward animation: what the receipt paid, in display terms (the random die of a bundle comes as a roll).
 local function fxPayload(player: Player, offer, bundle)
 	local profile = ProfileService.Get(player)
-	local payload = { Offer = offer.Id, Dice = {}, Items = {} }
+	local payload = { Offer = offer.Id, Gift = offer.Gift, Dice = {}, DiceCount = {}, Items = {} }
 	for key, amount in bundle do
 		if key == "Gold" or key == "Gems" or key == "TraitCrystals" then
 			if amount > 0 then
 				payload[key] = amount
 			end
 		elseif key == "Dice" then
-			for id in amount do
+			for id, count in amount do
 				table.insert(payload.Dice, id)
+				payload.DiceCount[id] = count
 			end
 			table.sort(payload.Dice)
 		elseif key == "Items" then
@@ -110,13 +111,6 @@ end
 -- Studio only: the same grant code for a Robux offer, with a fake PurchaseId. Not a remote; from the command bar call
 -- game.ServerStorage.StudioGrant:Invoke(player, offerId).
 -- Yields (the save). Returns the same decision string as a receipt.
--- A paid play milestone (Claims.Claim's third value) animates like a purchase: offer = { Id, Random? = Config/Milestones Random }.
-function ShopService.FireClaim(player: Player, milestone, bundle)
-	pcall(function()
-		Net.Fire("PurchaseFx", player, fxPayload(player, milestone, bundle))
-	end)
-end
-
 -- What a profile holds that a grant can raise: Gold, Gems, item counts and each die's copies (an unowned die = 0, a new one = 1+).
 function ShopService.Holdings(profile)
 	local dice = {}
@@ -132,10 +126,12 @@ function ShopService.Holdings(profile)
 	}
 end
 
--- Plays the reward fly-in for whatever the profile gained since `before` (ShopService.Holdings): quests, the daily gift, codes
--- and gem / gold shop buys all go through this, so every gain scatters into the HUD the same way.
--- `randomDie`: the rarity of a die drawn at grant time (a quest's RandomDie), so the client plays the roll cutscene for it.
-function ShopService.FireGain(player: Player, profile, before, randomDie: string?)
+-- Plays the reward show for whatever the profile gained since `before` (ShopService.Holdings): quests, the daily gift, codes
+-- and gem / gold shop buys all go through this, so every gain is shown the same way.
+-- `random`: { [rarity] = any } of the dice drawn at grant time, so the client plays the roll cutscene for them.
+-- `gift`: the notice line of an admin gift; the show then says ADMIN GIFT (in a match it is a banner with that line).
+-- Returns false when nothing that has a reward card was gained.
+function ShopService.FireGain(player: Player, profile, before, random: { [string]: any }?, gift: string?): boolean
 	local bundle = { Dice = {}, Items = {} }
 	for _, key in { "Gold", "Gems", "TraitCrystals" } do
 		local gain = (profile[key] or 0) - (before[key] or 0)
@@ -150,13 +146,18 @@ function ShopService.FireGain(player: Player, profile, before, randomDie: string
 		end
 	end
 	for id, die in profile.Dice do
-		if die.Copies + 1 > (before.Dice[id] or 0) then
-			bundle.Dice[id] = true
+		local gain = die.Copies + 1 - (before.Dice[id] or 0)
+		if gain > 0 then
+			bundle.Dice[id] = gain
 		end
 	end
 	if bundle.Gold or bundle.Gems or bundle.TraitCrystals or next(bundle.Items) or next(bundle.Dice) then
-		ShopService.FireClaim(player, { Id = "gain", RandomDie = randomDie }, bundle)
+		pcall(function()
+			Net.Fire("PurchaseFx", player, fxPayload(player, { Id = "gain", Random = random, Gift = gift }, bundle))
+		end)
+		return true
 	end
+	return false
 end
 
 function ShopService.StudioGrant(player: Player, offerId: string): string

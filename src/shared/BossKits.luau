@@ -92,7 +92,11 @@ Kits.Kits = {
 	LotusOracle = kit(3, 14, {
 		{ From = 0, Abilities = { "FrostFans", "FrozenLotus" } },
 		{ From = 0.34, Abilities = { "RimeNeedles", "WinterMirror", "FrostFans" } },
-		{ From = 0.67, Abilities = { "PaleGarden", "FrozenLotus", "WinterMirror", "RimeNeedles", "FrostFans" }, Interval = 11 },
+		{
+			From = 0.67,
+			Abilities = { "PaleGarden", "FrozenLotus", "WinterMirror", "RimeNeedles", "FrostFans" },
+			Interval = 11,
+		},
 	}),
 	-- World 3
 	-- Highway Hag (W3B1): she sprints the road and ties dice up in her hair, then collects a burning toll, then howls a tunnel open.
@@ -101,41 +105,57 @@ Kits.Kits = {
 		{ From = 0.34, Abilities = { "EmberToll", "HighwayDash", "HairSnare" } },
 		{ From = 0.67, Abilities = { "TunnelHowl", "HairSnare", "EmberToll", "HighwayDash" }, Interval = 11 },
 	}),
-	CoreMothership = kit(3, 15, {
-		{ From = 0, Abilities = { "AbductionBeam" } },
-		{ From = 0.34, Abilities = { "AbductionBeam", "DroneDeploy", "ShieldGrid" } },
-		{ From = 0.67, Abilities = { "SpiralCharge", "DroneDeploy", "AbductionBeam", "ShieldGrid" }, Interval = 12 },
+	-- Crimson Acrobat (W3B2): ribbons cut a column, she vaults ahead, hides dice in her hat, then drops the curtain on the whole board.
+	CrimsonAcrobat = kit(3, 13, {
+		{ From = 0, Abilities = { "CrimsonPirouette", "TrapezeVault" } },
+		{ From = 0.34, Abilities = { "HatTrick", "CrimsonPirouette", "TrapezeVault" } },
+		{ From = 0.67, Abilities = { "GrandFinale", "HatTrick", "CrimsonPirouette", "TrapezeVault" }, Interval = 11 },
 	}),
-	BlackMound = kit(3, 15, {
-		{ From = 0, Abilities = { "EyeBloom" } },
-		{ From = 0.34, Abilities = { "GazeLock", "EyeBloom", "SpiralWail" } },
-		{ From = 0.67, Abilities = { "Engulf", "GazeLock", "SpiralWail", "EyeBloom" }, Interval = 12 },
+	-- Void Seer (W3B3): a palm strike silences a row, he steps through his echoes, writes a fate on dice, then opens a black hole.
+	VoidSeer = kit(3, 13, {
+		{ From = 0, Abilities = { "VoidPalm", "EchoStep" } },
+		{ From = 0.34, Abilities = { "FateSpiral", "VoidPalm", "EchoStep" } },
+		{ From = 0.67, Abilities = { "Singularity", "FateSpiral", "VoidPalm", "EchoStep" }, Interval = 11 },
 	}),
 	-- World 4
-	PatchworkCalamity = kit(3, 16, {
-		{ From = 0, Abilities = { "CursedMend" } },
-		{ From = 0.34, Abilities = { "DomainBarrier", "CursedMend", "StitchSwap" } },
-		{ From = 0.67, Abilities = { "DomainBarrier", "StitchSwap", "CursedMend" }, Interval = 13 },
+	-- Abyssal Tide (W4B1): waves run down a row and he calls his shoal, then shuts dice in a clam, then raises his own shore.
+	AbyssalTide = kit(3, 13, {
+		{ From = 0, Abilities = { "TidalSurge", "ShoalStorm" } },
+		{ From = 0.34, Abilities = { "PearlShell", "TidalSurge", "ShoalStorm" } },
+		{ From = 0.67, Abilities = { "DrownedShore", "PearlShell", "TidalSurge", "ShoalStorm" }, Interval = 11 },
 	}),
-	EmberColossus = kit(3, 16, {
-		{ From = 0, Abilities = { "MagmaVent" } },
-		{ From = 0.34, Abilities = { "MagmaVent", "MoltenStride", "Eruption" } },
-		{ From = 0.67, Abilities = { "Eruption", "MagmaVent", "MoltenStride" }, Interval = 13 },
+	-- Briar Sentinel (W4B2): roots tie dice down and thorn balls fall on a column, then buds drink from dice, then the lotus on his arm fires.
+	BriarSentinel = kit(3, 13, {
+		{ From = 0, Abilities = { "RootLash", "ThornOrbs" } },
+		{ From = 0.34, Abilities = { "LeechBuds", "RootLash", "ThornOrbs" } },
+		{ From = 0.67, Abilities = { "LotusCannon", "LeechBuds", "RootLash", "ThornOrbs" }, Interval = 11 },
 	}),
-	GroveTitan = kit(3, 16, {
-		{ From = 0, Abilities = { "RootBind" } },
-		{ From = 0.34, Abilities = { "RootBind", "Saplings", "BarkArmor" } },
-		{ From = 0.67, Abilities = { "Bloom", "RootBind", "Saplings", "BarkArmor" }, Interval = 13 },
+	-- Seam Shifter (W4B3): he twists dice into each other and surges ahead as clay, then sews dice up in an idol, then sheds his skin.
+	SeamShifter = kit(3, 13, {
+		{ From = 0, Abilities = { "SoulTwist", "SoulSurge" } },
+		{ From = 0.34, Abilities = { "StitchedIdol", "SoulTwist", "SoulSurge" } },
+		{ From = 0.67, Abilities = { "TrueForm", "StitchedIdol", "SoulTwist", "SoulSurge" }, Interval = 11 },
+	}),
+	-- Hex Emperor (RB1, the raid boss, variant HexEmperor): cuts a row and a column, weighs dice, looses a fire arrow, then opens his shrine.
+	HexEmperor = kit(3, 13, {
+		{ From = 0, Abilities = { "SeveringLine", "WeighingCut" } },
+		{ From = 0.34, Abilities = { "CinderArrow", "SeveringLine", "WeighingCut" } },
+		{ From = 0.67, Abilities = { "BoneShrine", "CinderArrow", "SeveringLine", "WeighingCut" }, Interval = 11 },
 	}),
 }
 
 -- [world][boss variant id (Bosses.ByWorld)] = kit name. W3 / W4 reuse the six variant ids (and so their walk, portrait and model keys)
 -- but run their own kits; the look of a variant is Worlds.luau's `Ability` field, so pairing a look with another set is a one-line edit here.
 Kits.Assign = {
-	[1] = { GoblinKing = "HiveSovereign", CursedKing = "HexWarlord", CourtJester = "CrimsonKnight" }, -- RiftWarden, FrostMatriarch, OrcWarlord (retired World 1 kits) stay defined
+	[1] = {
+		GoblinKing = "HiveSovereign",
+		CursedKing = "HexWarlord",
+		CourtJester = "CrimsonKnight",
+		HexEmperor = "HexEmperor",
+	}, -- HexEmperor = the raid boss (never rolled); RiftWarden, FrostMatriarch, OrcWarlord (retired World 1 kits) stay defined
 	[2] = { AvalancheKing = "CrescentReaper", BlizzardShaman = "MeridianFist", IceDragon = "LotusOracle" },
-	[3] = { GoblinKing = "HighwayHag", CursedKing = "CoreMothership", CourtJester = "BlackMound" },
-	[4] = { AvalancheKing = "PatchworkCalamity", BlizzardShaman = "EmberColossus", IceDragon = "GroveTitan" },
+	[3] = { GoblinKing = "HighwayHag", CursedKing = "CrimsonAcrobat", CourtJester = "VoidSeer" },
+	[4] = { AvalancheKing = "AbyssalTide", BlizzardShaman = "BriarSentinel", IceDragon = "SeamShifter" },
 }
 
 local function deepMerge(base: any, over: any): any

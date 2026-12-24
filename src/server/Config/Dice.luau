@@ -1,10 +1,10 @@
 -- Dice.Deck is the starter deck (docs/DICE_CATALOG.md Common table); a match plays
--- the profile's own Deck. The 66-die roster (docs/DICE_ROSTER_V3.md) is the single list: ids C01-C20, R01-R16, E01-E12, L01-L08,
--- M01-M06, S01-S04, one `world` tag each (1 Rift Dungeon, 2 Infinite Rooms, 3 Spiral Town, 4 Cursed City). A die carried over
+-- the profile's own Deck. The 72-die roster (docs/DICE_ROSTER_V3.md) is the single list: ids C01-C20, R01-R16, E01-E12, L01-L08,
+-- M01-M06, S01-S04, one `world` tag each (1 Rift Dungeon, 2 Infinite Rooms, 3 Spiral Town, 4 Cursed School). A die carried over
 -- from the old roster keeps that die's numbers and rule table; every other die is a PLAIN attack (base x rate, no perk fields)
 -- whose description is the world doc's Pip 1-2 row until its moveset is authored (Shared/Movesets, docs/MOVESET_AUTHORING.md).
 -- Stats follow docs/DICE_REBALANCE_PROPOSAL.md: per-pip DPS (base x shots x rate) is
--- ~150 Common / ~580 Rare / ~3100 Epic / ~19000 Legendary at level 1 (base x shots x rate); Progression.DamageMul
+-- ~150 Common / ~580 Rare / ~3100 Epic / ~17000 Legendary / ~26000 Mythic / ~42000 Secret at level 1; Progression.DamageMul
 -- makes every die x6 at its top level. Data-driven perks:
 --   vsKind[kind]        damage multiplier against one enemy kind
 --   vsArmored           damage multiplier against armored enemies
@@ -65,7 +65,7 @@ Dice.Types = table.freeze({
 		base = 285,
 		rate = 0.55,
 		vsArmored = 1.12,
-		description = "Slow, heavy hits that deal 12% more damage to armored enemies.",
+		description = "Slow, heavy hits, +12% damage to armored enemies. Tap (30s cd): smash 3 front enemies for 500%, stun 1.5s.",
 	}),
 	C04 = frozen({
 		name = "Venomfang",
@@ -542,11 +542,35 @@ Dice.Types = table.freeze({
 		rate = 0.75,
 		description = "Hits teach it: +3% damage per hit on a kind, up to +30%.",
 	}),
+	L09 = frozen({
+		name = "Gavel",
+		rarity = "Legendary",
+		world = 4,
+		base = 21000,
+		rate = 0.90,
+		description = "Gavel 100%. Every 5th hit: a verdict stuns 1s (not bosses), +12% damage taken for 4s.",
+	}),
+	L10 = frozen({
+		name = "Massfall",
+		rarity = "Legendary",
+		world = 4,
+		base = 22000,
+		rate = 0.85,
+		description = "Falling star: the target takes 100%, enemies within 8 studs take 35%.",
+	}),
+	L11 = frozen({
+		name = "Framelock",
+		rarity = "Legendary",
+		world = 4,
+		base = 18000,
+		rate = 1.20,
+		description = "Fast strikes 100%. Every 6th hit freezes the target 0.8s. Bosses are slowed 20% instead.",
+	}),
 	M01 = frozen({
 		name = "Dreadwing",
 		rarity = "Mythic",
 		world = 1,
-		base = 21000,
+		base = 28000,
 		rate = 1.00,
 		description = "Breath hits the front enemy and 2 behind for 50%. Hit enemies get Dread: +15% damage taken 4s (bosses +7.5%).",
 	}),
@@ -554,7 +578,7 @@ Dice.Types = table.freeze({
 		name = "Solstice",
 		rarity = "Mythic",
 		world = 2,
-		base = 20000,
+		base = 30000,
 		rate = 1.00,
 		description = "Sun slash pierces 2 more enemies for 15% and burns all it hits 5s.",
 	}),
@@ -562,7 +586,7 @@ Dice.Types = table.freeze({
 		name = "Hellrush",
 		rarity = "Mythic",
 		world = 3,
-		base = 21000,
+		base = 26000,
 		rate = 1.00,
 		description = "Slash 100%. Each hit +5% attack speed, max 12 stacks. Every 12th hit: next shot crits.",
 	}),
@@ -570,7 +594,7 @@ Dice.Types = table.freeze({
 		name = "Twin Void",
 		rarity = "Mythic",
 		world = 4,
-		base = 20000,
+		base = 26000,
 		rate = 0.80,
 		singularity = frozen({ damage = 10, speed = 1, critChance = 10, critDamage = 2 }),
 		description = "Singularity: With exactly one Twin Void on your board, it deals 10× damage and attacks 2× as fast. 10% of those hits deal 20× damage.",
@@ -579,7 +603,7 @@ Dice.Types = table.freeze({
 		name = "Joker",
 		rarity = "Mythic",
 		world = 3,
-		base = 15000,
+		base = 24000,
 		rate = 1.00,
 		joker = true, -- Rules/Board.CheckCopy: turns into the die it is dragged onto (or that is dragged onto it)
 		description = "Drag it onto any die with the same pips: Joker turns into that die and both stay. Joker on Joker merges for +1 pip.",
@@ -588,16 +612,33 @@ Dice.Types = table.freeze({
 		name = "Growth",
 		rarity = "Mythic",
 		world = 3,
-		base = 12000,
+		base = 24000,
 		rate = 1.00,
 		sprout = frozen({ every = 30 }), -- Rules/Match.grow: match seconds until it gains a pip and re-rolls its type
 		description = "Every 30s: +1 pip and it turns into a random die from your deck, even another Growth. Stops at pip 7.",
+	}),
+	M07 = frozen({
+		name = "Nullblade",
+		rarity = "Mythic",
+		world = 4,
+		base = 30000,
+		rate = 1.00,
+		targeting = "Strongest",
+		description = "Spear hits the strongest enemy. +40% damage to bosses.",
+	}),
+	M08 = frozen({
+		name = "Maelstrom",
+		rarity = "Mythic",
+		world = 4,
+		base = 27000,
+		rate = 1.00,
+		description = "Spirit stream 100%. Every kill on your lane stores a spirit, max 20: each adds 2% damage.",
 	}),
 	S01 = frozen({
 		name = "Abductor",
 		rarity = "Secret",
 		world = 3,
-		base = 37500,
+		base = 48000,
 		rate = 0.80,
 		description = "Beam 100%, pulls target back 5% every 3s (Boss 1%). Every 12th hit: lift, pull 30% (never Boss), +200%.",
 	}),
@@ -605,15 +646,15 @@ Dice.Types = table.freeze({
 		name = "Ruinshrine",
 		rarity = "Secret",
 		world = 4,
-		base = 13000,
+		base = 38000,
 		rate = 1.00,
-		description = "Slash volley: the target and 2 behind, 50%, all bleed 15%/s for 3s.",
+		description = "Slash volley: the target takes 100% and 2 behind 25%, all bleed 8%/s for 3s.",
 	}),
 	S03 = frozen({
 		name = "Revenant",
 		rarity = "Secret",
 		world = 1,
-		base = 30000,
+		base = 45000,
 		rate = 1.00,
 		description = "Shadow bolt. Every 15th hit: 10% current health from all enemies (bosses 2.5%).",
 	}),
@@ -621,9 +662,17 @@ Dice.Types = table.freeze({
 		name = "Sanguine",
 		rarity = "Secret",
 		world = 1,
-		base = 30000,
+		base = 45000,
 		rate = 1.00,
 		description = "Slash hits the front enemy and pierces 2 more for 40%.",
+	}),
+	S05 = frozen({
+		name = "Soulbound",
+		rarity = "Secret",
+		world = 4,
+		base = 46000,
+		rate = 1.00,
+		description = "Sworn blade 100%. Tap (45s cd): the queen arrives, all dice +80% damage 10s, strongest enemy takes 800%.",
 	}),
 })
 

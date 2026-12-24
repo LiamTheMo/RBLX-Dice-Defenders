@@ -41,7 +41,7 @@ local function scan(clip)
 end
 
 test("every die has idle / fire / cast with a moving die track, valid and in safe bounds", function()
-	expectEq(#IDS, 66, "dice")
+	expectEq(#IDS, 72, "dice")
 	for _, id in IDS do
 		local idle, fire, cast = clipsOf(id)
 		expect(idle and fire and cast, id .. " clips present")

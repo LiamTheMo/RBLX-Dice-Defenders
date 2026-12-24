@@ -331,9 +331,9 @@ test("progress: dice still on the placeholder rows are listed; the placeholder a
 	end
 	table.sort(onPlaceholder)
 	table.sort(real)
-	print(("  PLACEHOLDER pips (%d of 66): %s"):format(#onPlaceholder, table.concat(onPlaceholder, " ")))
+	print(("  PLACEHOLDER pips (%d of 72): %s"):format(#onPlaceholder, table.concat(onPlaceholder, " ")))
 	print(("  real entries (%d): %s"):format(#real, table.concat(real, " ")))
-	expectEq(#onPlaceholder + #real, 66, "every die is one or the other")
+	expectEq(#onPlaceholder + #real, 72, "every die is one or the other")
 	expect(#real >= 7, "C01-C05 and M04 are real")
 	for _, row in PipTiers.Rows do
 		expect(row.placeholder == true, "the mechanism stays flagged")

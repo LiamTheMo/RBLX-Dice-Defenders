@@ -1,9 +1,9 @@
 --!strict
--- Extras on a rigged enemy that EnemyView drives: ambient motes, a soft ground shadow, a hit flash and a fade-out on death.
+-- Extras on a rigged enemy that EnemyView drives: ambient motes, a soft ground shadow and a fade-out on death.
 -- Data per variant: EnemyFxData. Everything hangs on the rig's model (the shadow follows its pivot, ScaleTo scales it), so Attach
--- runs after the spawn pop-in (ScaleTo from 0.001 would blow the emitters up). Reduced motion (Effects Quality Low): no motes,
--- flash or fade, only the shadow.
--- shortcut: the hit flash is the Body going Neon for FLASH seconds (rate limited per enemy), no per-hit tween; add a Highlight if a colour is wanted.
+-- runs after the spawn pop-in (ScaleTo from 0.001 would blow the emitters up). Reduced motion (Effects Quality Low): no motes
+-- or fade, only the shadow.
+-- No hit flash here: the bodies are pure white, so turning them Neon on every hit made a 52-stud boss strobe white.
 
 local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
@@ -12,8 +12,6 @@ local EnemyFxData = require(script.Parent.EnemyFxData)
 
 local EnemyFx = {}
 
-local FLASH = 0.09 -- seconds the Body stays Neon after a hit
-local FLASH_GAP = 0.3 -- minimum seconds between two flashes of one enemy
 local FADE = 0.35 -- death fade seconds
 
 function EnemyFx.Attach(e, variant: string, still: boolean)
@@ -26,7 +24,7 @@ function EnemyFx.Attach(e, variant: string, still: boolean)
 	if body == nil or not body:IsA("MeshPart") then
 		return
 	end
-	local fx = { body = body, flashUntil = 0, nextFlash = 0 } :: any
+	local fx = { body = body } :: any
 	e.fx = fx
 	local shadowData = data.Shadow
 	if shadowData then
@@ -72,24 +70,6 @@ function EnemyFx.Attach(e, variant: string, still: boolean)
 	end
 end
 
--- A landed shot: the Body flashes bright for FLASH seconds, at most once per FLASH_GAP.
-function EnemyFx.Hit(e, clock: number)
-	local fx = e.fx
-	if fx and clock >= fx.nextFlash and fx.motes then -- no motes = reduced motion: no flash either
-		fx.nextFlash = clock + FLASH_GAP
-		fx.flashUntil = clock + FLASH
-		fx.body.Material = Enum.Material.Neon
-	end
-end
-
-function EnemyFx.Step(e, clock: number)
-	local fx = e.fx
-	if fx and fx.flashUntil > 0 and clock >= fx.flashUntil then
-		fx.flashUntil = 0
-		fx.body.Material = Enum.Material.SmoothPlastic
-	end
-end
-
 -- The enemy is leaving: fade it out instead of cutting it. Returns true when it took over e.part (it destroys it), false: destroy it as before.
 function EnemyFx.Remove(e): boolean
 	local fx = e.fx
@@ -98,7 +78,6 @@ function EnemyFx.Remove(e): boolean
 	end
 	e.gui.Enabled = false -- the health bar goes at once
 	fx.motes.Enabled = false
-	fx.body.Material = Enum.Material.SmoothPlastic
 	local info = TweenInfo.new(FADE, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	TweenService:Create(fx.body, info, { Transparency = 1 }):Play()
 	if fx.shadow then

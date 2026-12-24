@@ -1,6 +1,8 @@
 -- Floating damage numbers and HP text formatting. Presentation only: nothing here feeds back
 -- into damage, rewards or the server. The pure half (Format / newCoalescer) is headless-tested.
 
+local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
+
 local DamageText = {}
 
 DamageText.MAX_LIVE = 40
@@ -161,7 +163,8 @@ end
 
 -- worldPos: where the number starts (the enemy's centre). Hits are coalesced, then shown on the next Step.
 function DamageText.Add(id: number, worldPos: Vector3, damage: number?, critical: boolean?)
-	if damage then
+	local shown = SettingsLogic.get("damageNumbers")
+	if damage and (shown == "All" or (shown == "Crits" and critical)) then
 		coalescer.Add(id, worldPos, damage, critical)
 	end
 end

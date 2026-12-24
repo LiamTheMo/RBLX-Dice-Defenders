@@ -1,6 +1,6 @@
 # Waves and enemy HP
 
-Waves are endless in Infinite Solo, Co-op and Duel; a Stage run (below) ends at a fixed wave. Solo spawns one copy of each wave on one lane. Two-player Co-op spawns the same wave on two mirrored lanes that join before the exit; both lanes are the same length, and the players share wave progress and lives. Each player has a separate board, deck, summon budget and Power Up tiers, and every kill pays MP to both players.
+Waves are endless in Infinite Solo, Co-op and Duel; a Stage run (below) ends at a fixed wave. Solo spawns one copy of each wave on one lane. Two-player Co-op spawns the same wave on two mirrored lanes that join before the exit; both lanes are the same length, and the players share wave progress and lives. Each player has a separate board, deck and summon budget, and every kill pays MP to both players.
 
 ## Enemy HP model
 
@@ -35,7 +35,16 @@ Duel mobs use the same HP model (20 slots, no growth factor) with no boss or min
 
 ## Stages and worlds
 
-Stage mode (`Config/Stages`) uses the same wave schedule but ends at a fixed wave (10, 15, 20, 25, 25, 25 for stages 1 to 6, `Stages.ClearWaves`) and multiplies every enemy's HP by `Stages.HpMul` = 1 / 1.5 / 2 / 3 / 4 / 5. Infinite mode (opens once all six stages of a world are cleared) uses the stage-6 multiplier. World 2 (Frost Peaks) multiplies HP by a further `Balance.World2.HpMul` = 10, uses its own boss pool and never raises the Dice Kingdom best wave. Every fifth wave is a boss wave in Stage mode as in Infinite.
+Stage mode (`Config/Stages`) uses the same wave schedule but ends at a fixed wave: 10, 15, 20, 25, 30, 30 for stages 1 to 6 of World 1, and 30 for every stage of Worlds 2 to 4. Enemy HP is multiplied by `Stages.StoryHpMul`:
+
+| World | Stage 1 | 2 | 3 | 4 | 5 | 6 | Infinite |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 Rift Dungeon | 0.5 | 0.75 | 1 | 1.5 | 2 | 2.5 | 5 |
+| 2 Infinite Rooms | 2 | 3 | 4 | 6 | 8 | 10 | 20 |
+| 3 Spiral Town | 5 | 7.5 | 10 | 15 | 20 | 25 | 50 |
+| 4 Cursed School (event) | 12 | 18 | 24 | 36 | 48 | 60 | 120 |
+
+Challenges multiply the map's stage 6 by 6 / 8 / 10 (Half-hourly / Daily / Weekly) and Ranger levels by 4 / 5 / 6. Infinite opens once all six stages of a world are cleared; each world has its own boss pool and only World 1 raises the main best wave.
 
 ## Sources and limits
 

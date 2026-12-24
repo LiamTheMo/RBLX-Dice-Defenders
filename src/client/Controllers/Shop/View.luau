@@ -73,6 +73,7 @@ local ART = { -- product art per ShopLogic ART key
 	VipPass = ShopSprites.VipPass,
 	AutoRollPass = ShopSprites.AutoRollPass,
 	DisplayAllPass = ShopSprites.DisplayAllPass,
+	TripleSpeedPass = ShopSprites.TripleSpeedPass,
 	Potion = Q.Potion,
 	RollPotion = BagSprites.PotionRoll,
 	TabletPotion = BagSprites.PotionTablet,
@@ -393,6 +394,9 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 		art(self._canvas, ART[item.Art], item.Pile, ox, oy + 2, 300 * k, 150 * k, 26)
 	end
 	sparkles(self._canvas, ox, oy, iconW, iconW * 0.5, 27)
+	if item.Left then -- purchases left, under the picture
+		label(self._canvas, "Left", item.Left, ROLE.bullet, 24, ox, y + L.heroH - 16, iconW, 29)
+	end
 	local textX0 = 26 * fx
 	local textW = rowW - 50 * fx
 	label(panel, "Title", string.upper(item.Name), ROLE.title, L.titleSize, textX0, 28, textW, 29, 0)
@@ -435,6 +439,9 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 		qty.Position, qty.Size = UDim2.fromOffset(px(9), px(4) - 1), UDim2.fromOffset(math.floor(cw * 0.6), px(28))
 		qty.TextSize = px(24)
 		local name = string.gsub(b.Name or "", "^%a+ Shard$", "Shard") -- the cell colour already shows the rarity
+		if name == "Trait Crystals" and cw * K < 60 then
+			name = "Trait" -- the full name is unreadable in a phone cell and would be hidden (as RewardCell)
+		end
 		local nm = label(cell, "Name", name, ROLE.bullet, px(24), 0, 0, cw - px(12), 30)
 		nm.AnchorPoint, nm.TextXAlignment = Vector2.one, Enum.TextXAlignment.Right
 		nm.Position, nm.Size = UDim2.new(1, -px(6), 1, -px(3)), UDim2.fromOffset(cw - px(12), px(26))
@@ -480,12 +487,6 @@ local function oddsText(n: number): string
 end
 
 -- Odds window of a paid random item: every possible die with its probability (equal odds, so one line says it for the list).
-function View:_hideOdds()
-	if self._odds then
-		self._odds:Close()
-	end
-end
-
 function View:_showOdds(item)
 	self._odds = self._odds or self._shell:Sub("ShopOdds", "Odds")
 	local pool = item.RandomPool

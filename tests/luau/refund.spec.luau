@@ -13,10 +13,7 @@ local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
 local POOL = RollConfig.ById.Standard
 local PRICE = 100 -- Standard's one-roll price: asserted below so a price change fails here loudly
 
-local bossOnly = {}
-for _, id in Balance.BossDice do
-	bossOnly[id] = true
-end
+local bossOnly = Balance.DropOnly -- boss and raid dice
 
 local function idOf(rarity: string, boss: boolean?): string
 	local ids = {}
@@ -286,16 +283,14 @@ end)
 test(
 	"legacy ids: the v21 roster is priced by its own rarities, and a die the live roster lacks counts only as legacy",
 	function()
-		local retired = { E13 = { Level = 1, Copies = 3 }, L10 = { Level = 1, Copies = 0 } }
+		local retired = { E13 = { Level = 1, Copies = 3 }, E14 = { Level = 1, Copies = 0 } }
 		local live = Refund.Compute(profileWith(retired), ON)
-		expectEq(live.Gems + live.Coins, 0, "E13 and L10 are not in the live roster")
+		expectEq(live.Gems + live.Coins, 0, "E13 and E14 are not in the live roster")
 		local legacy = Refund.Compute(profileWith(retired), ON, true)
-		expectEq(legacy.Breakdown.Epic.Copies, 1 + 3, "Epic: unlock copy + spare")
-		expectEq(legacy.Breakdown.Legendary.Copies, 1, "Legendary: unlock copy")
+		expectEq(legacy.Breakdown.Epic.Copies, 1 + 3 + 1, "Epic: unlock copies + spare")
 		expectEq(
 			legacy.Gems,
-			math.ceil(4 * Refund.ExpectedRolls(POOL, "Epic") * PRICE)
-				+ math.ceil(1 * Refund.ExpectedRolls(POOL, "Legendary") * PRICE),
+			math.ceil(5 * Refund.ExpectedRolls(POOL, "Epic") * PRICE),
 			"gems"
 		)
 	end

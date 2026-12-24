@@ -1311,15 +1311,16 @@ test(
 		expectEq(countIdx("M04", "ability", 1), 2, "crit per critical shot")
 		expectEq(countIdx("M04", "ability", 2), 1, "one sweep per lane at a time")
 		expectEq(find("M04", "ability").ctx.abilityIndex, 1, "crit first")
-		-- M04 singularity: one Astral = start + loop, second one = loop stops + end
+		-- M04 singularity: the die that becomes the only Twin Void gathers once; nothing is held and nothing stays behind
 		Wiring.Board(1, board(cells({ [3] = "M04" })), { arena = 1 })
-		expectEq(countIdx("M04", "proc", 3), 0, "no start on the first sync")
-		expectEq(countIdx("M04", "proc", 4), 1, "loop held on the lone Astral")
+		expectEq(count("M04", "proc"), 0, "nothing on the first sync")
 		Wiring.Board(1, board(cells({ [3] = "M04", [8] = "M04" })), { arena = 1 })
-		expectEq(cancelled("M04.proc"), 1, "loop stops with the second Astral")
-		expectEq(countIdx("M04", "proc", 5), 1, "end beat")
-		Wiring.Board(1, board(cells({ [3] = "M04" })), { arena = 1 })
-		expectEq(countIdx("M04", "proc", 3), 1, "start when back to one")
+		expectEq(count("M04", "proc"), 0, "a second one plays nothing")
+		Wiring.Board(1, board(cells({ [8] = "M04" })), { arena = 1 })
+		Wiring.Board(1, board(cells({ [8] = "M04" })), { arena = 1 })
+		expectEq(countIdx("M04", "proc", 1), 1, "gathers once when merged back to one")
+		Wiring.Board(1, board(cells({})), { arena = 1 })
+		expectEq(count("M04", "proc"), 1, "leaving the board plays no looping rift")
 		-- XM02: Ecl marker = status start / loop / stop; Ec0 = telegraph, active at EcOn, fade at EcOff
 		setup()
 		victim = enemy(1)

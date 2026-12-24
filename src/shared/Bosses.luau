@@ -56,6 +56,12 @@ Bosses.Info = table.freeze({
 		Portrait = "BlizzardShaman",
 		Abilities = table.freeze({ "MeridianCompass" }),
 	}),
+	HexEmperor = table.freeze({ -- the raid boss: in no world's roll pool, only named by Config/Raids
+		Name = "Hex Emperor",
+		Color = Color3.fromHex("#C1122B"),
+		Portrait = "HexEmperor",
+		Abilities = table.freeze({ "SeveringLine" }),
+	}),
 	IceDragon = table.freeze({
 		Name = "Rainbow Demon",
 		Color = Color3.fromHex("#2F72BE"),

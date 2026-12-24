@@ -204,11 +204,12 @@ function Walkthrough.new(deps)
 	end)
 	self._conns = {
 		NetClient.Meta:Connect(function(meta)
-			if self._id == "G10" and type(meta.Quests) == "table" then -- the code was redeemed (however it got sent): the step is done
+			-- the step's goal is met, however the player got there (G11 has its own ending below)
+			if self._steps and self._id ~= "G11" and type(meta.Quests) == "table" then
 				for _, q in meta.Quests do
 					if
 						type(q) == "table"
-						and q.Id == "G10"
+						and q.Id == self._id
 						and type(q.Progress) == "number"
 						and q.Progress >= (q.Goal or 1)
 					then
@@ -266,6 +267,7 @@ end
 
 -- Red arrows lying on the ground from the player toward `name`'s spot, drifting along the way. Pass nil to hide them.
 function Walkthrough:_walk(name: string?)
+	self.Walking = name -- the lobby opens no other walk-up menu on the way (Lobby.watchZones)
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local spot = if name and root and root:IsA("BasePart") then walkSpot(name) else nil
@@ -369,7 +371,10 @@ function Walkthrough:_layout(phone: boolean, withNext: boolean)
 	self._head.Size = UDim2.new(1, -60, 0, if phone then 16 else 20)
 	self._text.Position = UDim2.fromOffset(12, textY)
 	self._text.Size = UDim2.new(1, -24, 0, textHeight)
-	self._text.TextSize = textSize
+	self._text.TextScaled = true -- a longer translation shrinks or wraps inside the box sized for the English line
+	local max = self._text:FindFirstChildOfClass("UITextSizeConstraint")
+		or UiKit.make("UITextSizeConstraint", { MinTextSize = 9 }, self._text)
+	max.MaxTextSize = textSize
 	self._next.Size = UDim2.fromOffset(96, buttonHeight)
 end
 
@@ -450,7 +455,12 @@ function Walkthrough:_frame()
 		local ranked = self._target ~= nil and self._target:GetAttribute("GuideRank") ~= nil
 		if
 			view.Target
-			and (self._target == nil or not shown(self._target) or ranked)
+			and (
+				self._target == nil
+				or not shown(self._target)
+				or ranked
+				or self._target:GetAttribute("Enabled") == false -- greyed out since: the card says what to do instead
+			)
 			and now - self._scanAt >= RESCAN
 		then
 			self._scanAt = now
@@ -466,6 +476,9 @@ function Walkthrough:_frame()
 					local steps = self._steps
 					local tab = view.Target == "GuideQuestDone" and string.sub(found.Name, 1, 4) == "Tab_"
 					self._targetConn = found.Activated:Connect(function()
+						if step.Stay then
+							return -- pressed again and again; the Meta push that meets the goal ends it
+						end
 						if tab then
 							self:_untarget() -- the quest is on another tab: that tab was pressed, now point at the quest itself
 							return
@@ -490,14 +503,14 @@ function Walkthrough:_frame()
 	if self._stuck then
 		self._text.Text = view.None
 	elseif target and target:GetAttribute("GuideNowClaim") then
-		self._text.Text = "Press CLAIM! for your first reward."
+		self._text.Text = "Press CLAIM! for your reward."
 	end
 	self._next.Label.Text = if self._stuck then "OK" else "NEXT"
 	-- nothing to press: the player presses NEXT (never while the thing to press is still being looked for)
 	self._next.Visible = view.Kind == "Step"
 		and not pressable
 		and (self._lostAt == nil or lost)
-		and (self._stuck or not (step and (step.Until or step.Gone)))
+		and (self._stuck or not (step and (step.Until or step.Gone or (step.Pick and not lost))))
 	self:_layout(screen.Y < 500, self._next.Visible)
 	if target and shown(target) then
 		local off = -self._gui.AbsolutePosition

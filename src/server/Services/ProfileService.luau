@@ -15,7 +15,6 @@ local TitleDefs = require(ReplicatedStorage.Shared.TitleDefs)
 local DataStoreGateway = require(script.Parent.Parent.Infrastructure.DataStoreGateway)
 local InMemoryDataStore = require(script.Parent.Parent.Infrastructure.InMemoryDataStore)
 local ProfileStore = require(script.Parent.Parent.Infrastructure.ProfileStore)
-local Claims = require(script.Parent.Parent.Rules.Claims)
 local Deck = require(script.Parent.Parent.Rules.Deck)
 
 local ProfileService = {}
@@ -23,6 +22,7 @@ local ProfileService = {}
 -- Studio playtests get their own store so test progress never touches live profiles.
 ProfileService.STORE_NAME = if RunService:IsStudio() then "DD_Profiles_v1_Studio" else "DD_Profiles_v1"
 ProfileService.AUTOSAVE_SECONDS = 60
+ProfileService.SAVE_GAP_SECONDS = 6 -- SaveSoon writes one player at most this often
 local PLAY_TICK = 30
 -- A crashed server's lease lasts SessionLease.DURATION_SECONDS (120); keep waiting a bit longer.
 ProfileService.LOAD_WAIT_SECONDS = 130
@@ -46,6 +46,7 @@ local activeGateway = nil
 local shuttingDown = false
 local loading = {} -- userId -> true while a load/release for that user is running
 local pendingLoads = 0
+local saveSoon: { [Player]: { queued: boolean, last: number } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function createStore()
 	local opened, dataStore = pcall(function()
@@ -337,6 +338,25 @@ end
 
 function ProfileService.SaveNow(player: Player)
 	return saveUser(player.UserId, false, player)
+end
+
+-- SaveNow for changes a client can trigger: the first call saves at once, the ones that follow within SAVE_GAP_SECONDS share one
+-- write after it, so a remote sent in a loop cannot use up the server's DataStore budget. Never yields. Leaving always saves.
+function ProfileService.SaveSoon(player: Player)
+	local entry = saveSoon[player]
+	if entry == nil then
+		entry = { queued = false, last = -math.huge }
+		saveSoon[player] = entry
+	end
+	if entry.queued then
+		return
+	end
+	entry.queued = true
+	task.delay(math.max(0, entry.last + ProfileService.SAVE_GAP_SECONDS - os.clock()), function()
+		waitForSaveSlot(player.UserId)
+		entry.queued, entry.last = false, os.clock() -- a change from here on needs the next save
+		saveUser(player.UserId, false, player)
+	end)
 end
 
 function ProfileService.BlockForReset(player: Player)

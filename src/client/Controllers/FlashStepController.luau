@@ -16,9 +16,7 @@ local DropCutscene = require(script.Parent.Play.DropCutscene.DropCutscene)
 local Feedback = require(script.Parent.Effects.GameFeedbackAudio)
 local FlashStepLogic = require(script.Parent.FlashStepLogic)
 local LoadingScreen = require(script.Parent.LoadingScreen)
-local RarityCell = require(script.Parent.RarityCell)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
-local SharedSprites = require(script.Parent.SharedSprites)
 local UiKit = require(script.Parent.UiKit)
 
 local FlashStepController = {}
@@ -27,6 +25,10 @@ local player = Players.LocalPlayer
 local BIND = "FlashStepCamera"
 local FlashStepFx = require(script.Parent.Effects.FlashStepFx)
 local STEP_SPACING = 4 -- studs between ground probes along the path
+-- The body swept along the path (torso and head; it starts a stud above the floor so low steps do not stop it), and the slightly
+-- smaller one that must fit where the step ends.
+local BODY, FIT, BODY_UP = Vector3.new(2.4, 4.2, 1.2), Vector3.new(1.8, 4, 0.9), Vector3.yAxis * 0.2
+local BODY_GAP = 0.2 -- studs left between the swept body and what stopped it
 local BLOCKED = {
 	[Enum.HumanoidStateType.Dead] = true,
 	[Enum.HumanoidStateType.Physics] = true,
@@ -37,11 +39,9 @@ local BLOCKED = {
 }
 
 local SHADOW = Color3.fromRGB(12, 10, 18)
-local INK = Color3.fromRGB(9, 14, 24) -- the lobby HUD's outline
-local DASH_HUE = Color3.fromRGB(80, 170, 255)
 
 local gui: ScreenGui? = nil
-local button: any = nil
+local button: ImageButton? = nil
 local conns: { RBXScriptConnection } = {}
 local lockUntil = 0 -- os.clock() before which a new step is refused
 local step: { [string]: any }? = nil -- the running step
@@ -82,12 +82,14 @@ local function canStep(): boolean
 		and not menuOpen()
 end
 
--- Nearest solid ahead (three heights so a low or high ledge counts) and the first stretch with no floor under it.
+-- Studs the body can travel: up to the nearest solid (three rays, plus the whole body swept so corners and pillars beside the rays
+-- count), only as far as it fits where it stops, and never past the first stretch with no floor under it.
 local function pathLength(character: Model, root: BasePart, dir: Vector3, wanted: number): number
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
 	params.RespectCanCollide = true
+	params.CollisionGroup = root.CollisionGroup -- only what the avatar itself bumps into
 	local nearest: number? = nil
 	for _, dy in { -2, 0, 1.5 } do
 		local hit = workspace:Raycast(root.Position + Vector3.yAxis * dy, dir * (wanted + 2), params)
@@ -96,6 +98,27 @@ local function pathLength(character: Model, root: BasePart, dir: Vector3, wanted
 		end
 	end
 	local length = FlashStepLogic.Travel(wanted, nearest)
+	local from = CFrame.lookAt(root.Position + BODY_UP, root.Position + BODY_UP + dir)
+	local swept = workspace:Blockcast(from, BODY, dir * (wanted + BODY_GAP), params)
+	if swept then
+		length = math.min(length, FlashStepLogic.Travel(wanted, swept.Distance, BODY_GAP))
+	end
+	-- Casts miss anything the body already touches at the start, so the landing spot is checked on its own.
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.FilterDescendantsInstances = { character }
+	overlap.RespectCanCollide, overlap.CollisionGroup, overlap.MaxParts = true, root.CollisionGroup, 1
+	local probe = Instance.new("Part")
+	probe.Anchored, probe.CanCollide, probe.CanTouch, probe.Transparency, probe.Size = true, false, false, 1, FIT
+	probe.Parent = workspace
+	while length >= 1 do
+		probe.CFrame = from + dir * length
+		if #workspace:GetPartsInPart(probe, overlap) == 0 then
+			break
+		end
+		length -= 1
+	end
+	probe:Destroy()
 	local function floorAt(d: number): boolean
 		return workspace:Raycast(root.Position + dir * d, Vector3.yAxis * -14, params) ~= nil
 	end
@@ -239,13 +262,13 @@ function FlashStepController.Step()
 	lagDir = dir
 	local s = {
 		t = 0,
-		done = 0,
 		autoRotate = humanoid.AutoRotate,
 		dir = dir,
 		saved = bodyTargets(character),
 		coat = shadowCoat(character),
 	}
 	step = s
+	local start = root.Position
 	humanoid.AutoRotate = false
 	if not reduced() then
 		s.fx = FlashStepFx.Start(character, root, dir, length, SettingsLogic.get("effectsQuality") == "High")
@@ -262,11 +285,11 @@ function FlashStepController.Step()
 		end
 		s.t = math.min(s.t + dt, FlashStepLogic.DURATION)
 		local want = length * FlashStepLogic.EaseOut(s.t / FlashStepLogic.DURATION)
-		local delta = want - s.done
-		s.done = want
-		local v = r.AssemblyLinearVelocity
-		r.CFrame = CFrame.lookAt(r.Position + dir * delta, r.Position + dir * (delta + 1))
-		r.AssemblyLinearVelocity = Vector3.new(dir.X, 0, dir.Z) * (delta / math.max(dt, 1e-3)) + Vector3.yAxis * v.Y
+		-- Placed from the start point, with no sideways velocity: physics adding its own travel on top carried the body past `length`,
+		-- into the wall it was meant to stop at.
+		local at = Vector3.new(start.X, r.Position.Y, start.Z) + dir * want
+		r.CFrame = CFrame.lookAt(at, at + dir)
+		r.AssemblyLinearVelocity = Vector3.yAxis * r.AssemblyLinearVelocity.Y
 		if s.fx then
 			s.fx.advance(r.Position, want / length)
 		end
@@ -306,84 +329,42 @@ local function updateButton()
 		and not DropCutscene.IsActive()
 		and not menuOpen()
 		and not blackedOut()
-	button.Hit.Visible = show
-	button.Art.GroupTransparency = if show and canStep() then 0 else 0.45
+	button.Visible = show
+	button.ImageTransparency = if show and canStep() then 0 else 0.5
 end
 
--- Touch devices only (no keyboard): a round button up and to the left of the jump button, in the style of the lobby's menu cells.
+-- Touch devices only (no keyboard): Roblox's own jump button art turned to point right, up and to the left of the jump button.
 local function buildButton()
 	gui = UiKit.make("ScreenGui", {
 		Name = "FlashStep",
 		ResetOnSpawn = false,
 		DisplayOrder = 5, -- below the lobby menus (6) and the Hud (7)
 		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, player:WaitForChild("PlayerGui"))
-	local round = UDim.new(0.5, 0)
-	local pal = RarityCell.palette(DASH_HUE)
 	local hit = UiKit.make("ImageButton", {
 		Name = "Dash",
 		BackgroundTransparency = 1,
 		AutoButtonColor = false,
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -124, 1, -124),
-		Size = UDim2.fromOffset(68, 68),
+		Image = "rbxasset://textures/ui/Input/TouchControlsSheetV2.png",
+		ImageRectSize = Vector2.new(144, 144),
+		Rotation = 90,
+		AnchorPoint = Vector2.new(0.5, 0.5),
 		Visible = false,
 	}, gui)
-	local art = UiKit.make("CanvasGroup", { -- one group, so it dims as a whole while the dash is not ready
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, 8, 1, 8), -- room for the outline
-	}, hit)
-	local scale = UiKit.make("UIScale", {}, art)
-	local function disc(parent: Instance, inset: number, color: ColorSequence, rotation: number)
-		local d = UiKit.make("Frame", {
-			BackgroundColor3 = UiKit.WHITE,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(1, -inset, 1, -inset),
-		}, parent)
-		UiKit.make("UICorner", { CornerRadius = round }, d)
-		UiKit.make("UIGradient", { Color = color, Rotation = rotation }, d)
-		return d
+	local function fit() -- the jump button is 70 px on phones and 120 px on tablets (Roblox TouchJump): same size, right beside it
+		local screen = (gui :: ScreenGui).AbsoluteSize
+		local small = math.min(screen.X, screen.Y) <= 500
+		hit.Size = if small then UDim2.fromOffset(70, 70) else UDim2.fromOffset(120, 120)
+		hit.Position = if small then UDim2.new(1, -122, 1, -107) else UDim2.new(1, -216, 1, -169)
 	end
-	disc(art, 0, ColorSequence.new(INK), 0)
-	disc(art, 7, ColorSequence.new(pal.Rim[2], pal.Rim[1]), 90)
-	local face = disc(art, 14, ColorSequence.new(pal.Fill[2], pal.Fill[1]), 45)
-	local pattern = UiKit.make("ImageLabel", {
-		BackgroundTransparency = 1,
-		Image = RarityCell.PatternImage,
-		ImageTransparency = 0.72,
-		Size = UDim2.fromScale(1, 1),
-	}, face)
-	UiKit.make("UICorner", { CornerRadius = round }, pattern)
-	UiKit.make("ImageLabel", {
-		BackgroundTransparency = 1,
-		Image = SharedSprites.GameFastForward.Image,
-		ScaleType = Enum.ScaleType.Fit,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.42),
-		Size = UDim2.fromOffset(36, 36),
-		ZIndex = 2,
-	}, art)
-	local label = UiKit.make("TextLabel", {
-		BackgroundTransparency = 1,
-		Font = Enum.Font.FredokaOne,
-		Text = "Dash",
-		TextSize = 15,
-		TextColor3 = UiKit.WHITE,
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -11),
-		Size = UDim2.new(1, 0, 0, 16),
-		ZIndex = 3,
-	}, art)
-	UiKit.make("UIStroke", { Color = INK, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round }, label)
+	fit();
+	(gui :: ScreenGui):GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	UiKit.wire(hit, function(state)
-		scale.Scale = if state == "Pressed" then 0.9 else 1
+		hit.ImageRectOffset = if state == "Pressed" then Vector2.new(146, 146) else Vector2.new(1, 146)
 	end)
+	hit.ImageRectOffset = Vector2.new(1, 146)
 	hit.Activated:Connect(FlashStepController.Step) -- Step itself refuses while it is not ready
-	button = { Hit = hit, Art = art }
+	button = hit
 end
 
 function FlashStepController.Start()
@@ -412,7 +393,7 @@ function FlashStepController.Destroy()
 	end
 	table.clear(conns)
 	if button then
-		button.Hit:Destroy()
+		button:Destroy()
 		button = nil
 	end
 	if gui then

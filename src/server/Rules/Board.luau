@@ -18,6 +18,18 @@ function Board.New(): { any }
 	return board
 end
 
+-- Up to `n` distinct entries of `list`, in the stream's order (partial Fisher-Yates on a copy).
+function Board.Pick(rng, list: { number }, n: number): { number }
+	local pool, picked = table.clone(list), {}
+	for _ = 1, math.min(n, #pool) do
+		local at = rng:NextInteger(1, #pool)
+		table.insert(picked, pool[at])
+		pool[at] = pool[#pool]
+		pool[#pool] = nil
+	end
+	return picked
+end
+
 function Board.EmptyCells(board: { any }): { number }
 	local cells = {}
 	for i = 1, Balance.BoardCells do

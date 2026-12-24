@@ -25,6 +25,8 @@ Items.DetailW = 366 -- mockup detail panel width
 Items.EmptyText = "No items yet"
 Items.EmptyTexts = { Weapons = "No weapons yet", Materials = "No materials yet" } -- only shown before the Catalog arrives
 
+local UNTIL = { PotionRoll = "RollPotionUntil", PotionShard = "TabletPotionUntil" } -- a potion's running time in Meta
+
 function Items.GetItems(meta, catalog, sprites, category: string?) -- sprites = BagSprites (nil in headless specs)
 	local items = {}
 	if category == "Weapons" then
@@ -55,12 +57,13 @@ function Items.GetItems(meta, catalog, sprites, category: string?) -- sprites = 
 		if (it.Kind == "Material") ~= (category == "Materials") then
 			continue -- stage materials live in their own tab
 		end
+		local left = if UNTIL[it.Id] then (meta[UNTIL[it.Id]] or 0) - os.time() else 0
 		table.insert(items, {
 			Id = it.Id,
 			Name = if string.match(it.Id, "^Tablet%a+$") then "Shard" else it.Name, -- the cell colour already shows the rarity,
 			Rarity = it.Rarity,
 			Quantity = it.Quantity,
-			Description = it.Description,
+			Description = it.Description .. (if left > 0 then ` Active: {math.ceil(left / 60)} min left.` else ""),
 			Icon = BagLogic.iconFor(it.Id, it.Icon, sprites),
 			Sell = it.Sell,
 			Use = it.Use,

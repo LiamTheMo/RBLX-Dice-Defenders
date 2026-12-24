@@ -186,7 +186,7 @@ function Catalog.Build(now: number?)
 				Description = item.Description,
 				Icon = item.Icon,
 				Sell = item.Sell,
-				Use = useText(item.Use),
+				Use = if item.Potion then `+{item.Potion.Seconds // 60} min` else useText(item.Use),
 				Kind = item.Kind,
 			}
 		end),
@@ -228,14 +228,17 @@ function Catalog.Build(now: number?)
 		Stages = (function() -- Stage mode display: the first-clear and repeat rewards of every stage, per world
 			local worlds = {}
 			for world = 1, Worlds.Count do
-				local mul = if Worlds.Hard(world) then Balance.World2.RewardMul else 1
 				local list = {}
 				for stage = 1, Stages.Count do
+					local first = Rewards.Lines(Stages.Reward(world, stage, true))
+					if Stages.Flag(world, stage) == Stages.FirstWin.Flag then -- display only: which die is drawn at the clear
+						table.insert(first, 1, { Kind = "RandomDie", Id = Stages.FirstWin.Rarity, Amount = 1 })
+					end
 					table.insert(list, {
 						Stage = stage,
 						ClearWave = Stages.ClearWave(world, stage),
-						FirstClear = Rewards.Lines(Stages.Reward(world, stage, true, mul)),
-						Repeat = Rewards.Lines(Stages.Reward(world, stage, false, mul)),
+						FirstClear = first,
+						Repeat = Rewards.Lines(Stages.Reward(world, stage, false)),
 					})
 				end
 				worlds[world] = list
@@ -296,10 +299,9 @@ function Catalog.Build(now: number?)
 			Crit = table.clone(dieLevel.Crit),
 			Offset = table.clone(dieLevel.Offset),
 		},
-		World2 = { -- Frost Peaks, display only (Match / Quests apply it): harder and richer, no boss dice, Trait Crystal drops
-			HpMul = Balance.World2.HpMul,
+		WorldPay = map(Balance.WorldPay, table.clone), -- by world, display only: Gold / Gems of a plain wave, Trait Crystal chance
+		World2 = { -- Worlds 2-4, display only (Match / Quests apply it): harder and richer, no boss dice, Trait Crystal drops
 			RewardMul = Balance.World2.RewardMul,
-			CrystalPct = Balance.World2.CrystalPct,
 			CrystalMin = Balance.World2.CrystalMin,
 			CrystalMax = Balance.World2.CrystalMax,
 			IcicleDropPct = Balance.World2.IcicleDropPct,
@@ -383,7 +385,9 @@ function Catalog.Build(now: number?)
 					DrRestore = o.DrRestore,
 					ProductId = o.ProductId,
 					-- Robux that buys Gems or a random die: blocked for players whose region restricts paid random items (Meta.GemBuyAllowed)
-					PaidRandom = o.Currency == "Robux" and (o.Grant.Gems ~= nil or o.DoubleRun == true or o.RandomDie ~= nil) or nil,
+					PaidRandom = o.Currency == "Robux"
+							and (o.Grant.Gems ~= nil or o.DoubleRun == true or o.RandomDie ~= nil)
+						or nil,
 					Available = o.Currency ~= "Robux" or o.ProductId ~= nil, -- a Robux offer needs its developer product
 				}
 			end),

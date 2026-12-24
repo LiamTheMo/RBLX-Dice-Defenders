@@ -62,23 +62,4 @@ def _wrap(m):
 
 
 def build_props():
-    sc = fresh("HagProps")
-    out = {}
-    for i, (name, fn, color) in enumerate((("HagKnot", _knot, "ECE4EC"), ("HagLantern", _lantern, "6E6480"), ("HagCoin", _coin, "F0AE32"), ("HagWrap", _wrap, "ECE4EC"))):
-        m = Mesh()
-        fn(m)
-        me = bpy.data.meshes.new(name)
-        me.from_pydata([tuple(v) for v in m.v], [], m.f)
-        bm = bmesh.new()
-        bm.from_mesh(me)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        bmesh.ops.triangulate(bm, faces=bm.faces)
-        bm.to_mesh(me)
-        bm.free()
-        me.materials.append(material("M_" + name, hexrgb(color)))
-        ob = bpy.data.objects.new(name, me)
-        sc.collection.objects.link(ob)
-        ob.location.x = 0
-        out[name] = ob
-    stage(sc)
-    return sc, out
+    return props("HagProps", (("HagKnot", _knot, "ECE4EC"), ("HagLantern", _lantern, "6E6480"), ("HagCoin", _coin, "F0AE32"), ("HagWrap", _wrap, "ECE4EC")))

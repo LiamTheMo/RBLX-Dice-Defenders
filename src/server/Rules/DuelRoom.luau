@@ -117,16 +117,18 @@ function DuelRoom.Admit(desc: any, teleportData: any, userId: number): boolean
 		and DuelRoom.SeatOf(desc, userId) ~= nil
 end
 
--- "Start" when every expected human is loaded; "Abort" when one failed to load or the wait ran out (no DR changes);
--- else "Wait". `loaded` and `failed` are sets of user ids; `since` is when the first expected player arrived.
+-- "Start" when every expected human is loaded and past their loading screen; "Abort" when one failed to load or never showed up
+-- in time (no DR changes); else "Wait". `loaded` (profile in), `ready` (loading screen gone) and `failed` are sets of user ids;
+-- `since` is when the first expected player arrived.
 function DuelRoom.Decide(
 	desc,
 	loaded: { [number]: boolean },
+	ready: { [number]: boolean },
 	failed: { [number]: boolean },
 	since: number,
 	now: number
 ): string
-	local allLoaded = true
+	local allLoaded, allReady = true, true
 	for _, info in desc.Players do
 		if failed[info.UserId] then
 			return "Abort"
@@ -134,9 +136,12 @@ function DuelRoom.Decide(
 		if not loaded[info.UserId] then
 			allLoaded = false
 		end
+		if not ready[info.UserId] then
+			allReady = false
+		end
 	end
 	if allLoaded then
-		return "Start"
+		return if allReady then "Start" else "Wait" -- bounded: LoadingService counts everyone as ready after ClientLoadSeconds
 	end
 	if now - since >= Config.SecondPlayerTimeoutSeconds then
 		return "Abort"

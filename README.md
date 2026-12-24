@@ -4,52 +4,73 @@ Dice Defenders is a Roblox dice-merging lane defense written in Luau. Enemies wa
 
 ## Game modes
 
-- **Solo:** one player, one lane. Pick a world (Rift Dungeon; each next world opens once all 6 stages of the one before are cleared; Cursed City is an event world, off by default; see docs/WORLD_REPLACEMENT.md) and either a Stage (6 per world, cleared at a fixed wave) or Infinite, which opens once every stage of the world is cleared (`Config/Stages`).
-- **Co-op:** two players share wave progress and lives. Each has their own board, deck, MP and Power Up tiers. Two mirrored lanes join before the exit. Players team up by random search, a join code or a friend invite.
-- **Duel (1v1, ranked):** each player has their own lane and lives. Each wave ends with a boss per lane, and the match ends at 0 lives or a surrender. Players are matched by rank, or get a bot after 6 s, and earn Dice Rating (DR). Open from account level 1.
+- **Solo:** one player, one lane, in one of the open worlds (Rift Dungeon, Infinite Rooms, Spiral Town; Cursed City is an event world, off by default). Each world has six Stages. Clearing all six opens the next world, that world's Infinite mode and its three Ranger levels.
+- **Challenges:** Half-hourly, Daily and Weekly solo runs with a twist. They drop evolution materials.
+- **Co-op:** two players share wave progress and lives. Each has their own board, deck and MP. Players team up by random search, a join code or a friend invite.
+- **Duel (1v1, ranked):** each player has their own lane and lives, with a boss per lane after each wave. Players are matched by rank, or get a bot after 6 s, and earn Dice Rating (DR).
+- **Raids:** a weekly two-player boss run. Built, but admins only for now.
 
 ## How a match works
 
-1. Your deck is five dice from your collection. Starter dice are Mana Shard, Rift Dagger, Gate Maul, Twin Fang and Hunter Bow (C01 to C05).
-2. You start with 100 MP, enough for four summons. Each summon costs 10 more than the last: 10, 20, 30, 40 ...
-3. A summon puts a pip-1 die of a random deck type in a random empty cell. A die's attack rate is its base rate times its pips, so a 7-pip die fires seven times as often as a 1-pip die.
-4. Merge two dice of the same type and pip to make one die with pip + 1. The new type is re-rolled from your deck. Pips cap at 7.
-5. Kills pay MP. Spend it on summons, or on Power Up tiers (tier 1 to 5) that raise a die type's damage for the rest of the match.
-6. Grunts and Runners that reach the exit cost 1 life, Brutes and Bosses cost 2.
-7. Infinite waves are endless. A boss comes every 5th wave up to 35 and then on odd waves, with Brute mini-bosses in between. HP follows the Random Dice model ([WAVE_SCALING.md](docs/WAVE_SCALING.md)). Stage runs end at their clear wave (10, 15, 20, 25, 25, 25).
-8. Players can swing a held weapon (Wooden Bat by default) at enemies, and vote for 2x match speed (it runs only when every human in the room votes for it).
+1. Your deck is five dice from your collection. You start with 100 MP; each summon costs 10 more than the last.
+2. A summon puts a pip-1 die of a random deck type in a random empty cell. A die's attack rate is its base rate times its pips.
+3. Merge two dice of the same type and pip to make one die with pip + 1. The new type is re-rolled from your deck. Pips cap at 7, and dice unlock stronger abilities at pips 3, 5 and 7.
+4. Kills pay MP, which only buys summons.
+5. Grunts and Runners that reach the exit cost 1 life, Brutes and Bosses cost 2.
+6. Players can also swing a held weapon at enemies, and vote for 2x speed (3x with a game pass).
 
-## Progression and economy
-
-- **Gold, Gems and Trait Crystals:** earned from waves and stage clears, quests, the login calendar, milestones, codes, leaderboard seasons and the Shop. Gold pays for die levels; Gems pay for rolls; Trait Crystals pay for trait rerolls at the Trait NPC.
-- **Dice:** rolled for Gems (Mythic pity at 1500 rolls) and found as rewards or shards. Rarities are Common, Rare, Epic, Legendary, Mythic and Secret. A die levels up with spare copies and Gold; its top level depends on rarity (Common 15 down to Secret 5).
-- **Traits:** each owned die carries one trait (a permanent buff), rerolled for Trait Crystals.
-- **MP:** match-only currency, never saved.
-- **Also:** Bag (dice, materials, items, cosmetics, weapons, five saved teams), Guidebook and story quests, Achievements, Mastery, redeem codes, Wave and DR leaderboards, experience badges and admin gifts.
+The full rules are in [docs/GDD.md](docs/GDD.md).
 
 ## Project layout
 
-- `src/server/` (maps to `ServerScriptService.Server`): `Config/` holds the balance numbers, `Rules/` the pure game logic, `Services/` the Roblox services that connect them, `Infrastructure/` the data store, MemoryStore and teleport gateways and the guarded remotes.
-- `src/shared/` (`ReplicatedStorage.Shared`): code used by client and server: `Bosses`, `Display`, `Layout`, `SettingsDefs`, `TraitDefs`, `Weapons`, `FeatureLocks`, `Core/` (loader, signal) and `Net/Remotes`.
-- `src/client/` (`StarterPlayerScripts.Client`): `Controllers/` for the HUD, lobby menus, board and enemy views, effects and dice visuals, plus the client entry point.
-- `tests/luau/`: headless specs for the game logic. Run `python tests/luau/run.py`; it needs the `luau` CLI on your PATH.
-- `docs/`: design documents (below).
-- `default.project.json`: the Rojo project that maps `src` into Roblox Studio.
-- `tools/`: helper scripts (simulation scripts in `tools/sim`, cutscene SFX, VFX lab, snapshot loop). `snapshots/` and `cinematic/` hold dice reference snapshots and videos.
-- `Assets/`: art, models, audio and references. It is gitignored and exists only on the owner's machine, so a fresh clone does not have it.
-- `build/`: local place files and check logs, also gitignored.
-- `reports/` and `research_notes/` are local working folders (git-excluded), not part of the game.
-- `HANDOFF.md`: the current work-in-progress handoff note.
-- `aftman.toml` and `selene.toml`: tool pins and lint config.
+| Path | What it holds |
+|---|---|
+| `src/server/` | `Config/` balance numbers, `Rules/` pure game logic, `Services/` the Roblox code that connects them, `Infrastructure/` data store, MemoryStore, teleport and the guarded remotes |
+| `src/shared/` | Code used by client and server: worlds, bosses, movesets, layout, titles, traits, `Net/Remotes` |
+| `src/client/` | `Controllers/` for the HUD, menus, board and enemy views, effects and dice visuals |
+| `tests/luau/` | Headless specs for the game logic |
+| `tools/` | Asset generators and helpers: `sim` (balance simulations), `enemies` (Blender scripts), `audio`, `studio` |
+| `docs/` | Design documents (below); `docs/_archive/` holds finished plans and old reports |
+| `Assets/`, `build/` | Art sources and local place files. Gitignored: a fresh clone does not have them |
+
+`default.project.json` is the Rojo project. `aftman.toml` and `selene.toml` pin the tools and the lint rules.
+
+**The server decides everything that matters.** The client sends a choice (summon, merge from cell A to B, buy offer X) and never a result, a price, a target or a reward. New remotes go through `Net.Handle` with an argument spec in `Infrastructure/RemoteGuard` and a rate limit in `Balance.Remotes`.
+
+## Checks
+
+```powershell
+python tests/luau/run.py
+```
+
+```powershell
+selene src
+```
+
+The first needs the `luau` CLI on your PATH; it runs every spec, or only the ones whose file name starts with a word you add (`run.py quests settings`). `selene` and `stylua` are pinned in `aftman.toml`.
 
 ## Documentation
 
-- [GDD.md](docs/GDD.md): what the game is and how it works today, with a short list of proposals.
-- [WAVE_SCALING.md](docs/WAVE_SCALING.md): enemy HP, wave schedule and Challenge Tiers.
-- [DICE_RATING.md](docs/DICE_RATING.md): the Duel mode, DR, matchmaking and bots.
-- [DICE_CATALOG.md](docs/DICE_CATALOG.md): dice roster, stats and perks.
-- [BALANCING.md](docs/BALANCING.md): MP, rewards, levels, roll odds and prices.
-- [FUTURE_UPDATES.md](docs/FUTURE_UPDATES.md): proposed content only.
-- [REVAMP_PLAN.md](docs/REVAMP_PLAN.md): the planned full revamp (not implemented).
-- [ART_PIPELINE.md](docs/ART_PIPELINE.md): art and model requirements for new dice and UI.
-- [BOSS_VFX.md](docs/BOSS_VFX.md), [DICE_REBALANCE_PROPOSAL.md](docs/DICE_REBALANCE_PROPOSAL.md), [ANALYTICS_PLAN.md](docs/ANALYTICS_PLAN.md), [NEW_DICE_ART_PROMPT.md](docs/NEW_DICE_ART_PROMPT.md), [NEW_DICE_L03_M05.md](docs/NEW_DICE_L03_M05.md): boss effects, the rebalance proposal, analytics events and new-dice notes.
+**Start here**
+- [GDD](docs/GDD.md): what the game is and how it works today.
+- [BALANCING](docs/BALANCING.md): rewards, levels, roll odds and prices. [WAVE_SCALING](docs/WAVE_SCALING.md): enemy HP and wave schedule.
+- [FUTURE_UPDATES](docs/FUTURE_UPDATES.md), [GROWTH_PLAN](docs/GROWTH_PLAN.md): ideas and retention notes. [REVAMP_PLAN](docs/REVAMP_PLAN.md): the decisions behind the 2026-12 revamp.
+
+**Systems**
+- [WORLD_REPLACEMENT](docs/WORLD_REPLACEMENT.md) (worlds), [DICE_RATING](docs/DICE_RATING.md) (Duels), [QUESTS_V2](docs/QUESTS_V2.md), [EVO_MATERIALS](docs/EVO_MATERIALS.md) (evolution, Challenges, Ranger), [TITLES](docs/TITLES.md), [PLAYER_NAMETAGS](docs/PLAYER_NAMETAGS.md), [LOBBY_FOLLOWERS](docs/LOBBY_FOLLOWERS.md), [ICONS_TODO](docs/ICONS_TODO.md) (icons still to draw), [DICE_STATS_POPUP](docs/DICE_STATS_POPUP.md), [FLASH_STEP](docs/FLASH_STEP.md)
+- [REVAMP_REFUND](docs/REVAMP_REFUND.md), [REFUND_TRAIT_CRYSTALS](docs/REFUND_TRAIT_CRYSTALS.md), [ANALYTICS_PLAN](docs/ANALYTICS_PLAN.md)
+
+**Dice**
+- [DICE_CATALOG](docs/DICE_CATALOG.md): all 72 dice. [MOVESET_AUTHORING](docs/MOVESET_AUTHORING.md): how to write a moveset. [DICE_DECKS](docs/DICE_DECKS.md): deck ideas.
+- Design records: [DICE_ROSTER_V3](docs/DICE_ROSTER_V3.md), [MOVESET_FRAMEWORK](docs/MOVESET_FRAMEWORK.md), [DICE_REBALANCE_PROPOSAL](docs/DICE_REBALANCE_PROPOSAL.md), movesets for [World 1](docs/DICE_MOVESETS_W1_NEW.md) ([extra](docs/DICE_MOVESETS_W1_EXTRA.md)), [2](docs/DICE_MOVESETS_W2_NEW.md), [3](docs/DICE_MOVESETS_W3_NEW.md), [4](docs/DICE_MOVESETS_W4_NEW.md)
+- Per-area build notes with no link here sit next to these files (`BOSS_VFX_*`, `DICE_VFX_W1_*_TEXTURES`, `ENEMY_REFERENCE_SOURCES_*`).
+- Models and visuals: [ART_PIPELINE](docs/ART_PIPELINE.md), [DICE_PIPELINE](docs/DICE_PIPELINE.md), [DICE_VFX_KIT](docs/DICE_VFX_KIT.md) (clip baker), [DICE_PROPS](docs/DICE_PROPS.md) (every die's effects), [DICE_BODY_ANIM](docs/DICE_BODY_ANIM.md), [DICE_IDLE_PERSISTENT](docs/DICE_IDLE_PERSISTENT.md), [DICE_ORNAMENTS](docs/DICE_ORNAMENTS.md), [DICE_CHARMS](docs/DICE_CHARMS.md), [DICE_PIP_VISUALS](docs/DICE_PIP_VISUALS.md), [DICE_OVERHAUL_WIRING](docs/DICE_OVERHAUL_WIRING.md), [MODEL_BUDGET_AUDIT](docs/MODEL_BUDGET_AUDIT.md), [VFX_KIT_ATLAS](docs/VFX_KIT_ATLAS.md)
+
+**Enemies and bosses**
+- [BOSS_ABILITIES_V2](docs/BOSS_ABILITIES_V2.md), [BOSS_ABILITY_AUTHORING](docs/BOSS_ABILITY_AUTHORING.md), [WORLD2_BOSS_REWORK](docs/WORLD2_BOSS_REWORK.md), [GAME_FEEL_BOSS_PLAYBOOK](docs/GAME_FEEL_BOSS_PLAYBOOK.md)
+- [BOSS_CLIPS](docs/BOSS_CLIPS.md), [BOSS_VFX](docs/BOSS_VFX.md), [BOSS_VFX_BRIEF_W1](docs/BOSS_VFX_BRIEF_W1.md)
+- [ENEMY_HAND_MODELLING](docs/ENEMY_HAND_MODELLING.md), [ENEMY_PIPELINE](docs/ENEMY_PIPELINE.md), [ENEMY_W1_CHECK](docs/ENEMY_W1_CHECK.md)
+
+**Audio**
+- [GAME_AUDIO_DESIGN](docs/GAME_AUDIO_DESIGN.md), [COMBAT_AUDIO](docs/COMBAT_AUDIO.md), [COMBAT_SOUND_DESIGN](docs/COMBAT_SOUND_DESIGN.md), [BOSS_SFX_TIMING](docs/BOSS_SFX_TIMING.md)
+- Still to do: [CUTSCENE_SOUNDS_TODO](docs/CUTSCENE_SOUNDS_TODO.md), [W3_BOSS_SOUNDS_TODO](docs/W3_BOSS_SOUNDS_TODO.md)

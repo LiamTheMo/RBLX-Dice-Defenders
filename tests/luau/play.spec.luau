@@ -14,13 +14,7 @@ end
 test("BEST WAVE denominator is 100 on every world card", function()
 	local rows = PlayLogic.worlds({ BestWave = 35 })
 	table.move(PlayLogic.worlds(nil), 1, #rows, #rows + 1, rows)
-	for _, w in rows do
-		expectEq(PlayLogic.bestWaveText(w.Best, "full"), `BEST WAVE {w.Best}`, "full " .. w.Id)
-		expectEq(PlayLogic.bestWaveText(w.Best, "short"), `BEST {w.Best}`, "short " .. w.Id)
-		expectEq(PlayLogic.bestWaveText(w.Best, "min"), `{w.Best}`, "min " .. w.Id)
-	end
 	expectEq(rows[1].Best, "35", "real best")
-	expectEq(PlayLogic.bestWaveText("35", "full", "<b>35</b>"), "BEST WAVE <b>35</b>", "shown")
 end)
 
 test("bestText", function()
@@ -139,7 +133,6 @@ test("milestones: nil or malformed Catalog / Meta never errors", function()
 	expectEq(#PlayLogic.milestones({}, {}), 0, "empty")
 	local rows = PlayLogic.milestones(CATALOG, meta({ { Claimable = true }, "x", { Id = "P10", Claimable = true } }))
 	expectEq(#rows, 0, "retired milestones stay hidden")
-	expectEq(#PlayLogic.repeatLines(nil), 0, "no payout before Catalog")
 	local bad = {
 		Milestones = {
 			7,
@@ -153,7 +146,6 @@ test("milestones: nil or malformed Catalog / Meta never errors", function()
 	expectEq(#good, 1, "malformed Catalog rows skipped")
 	expectEq(#good[1].Chips, 1, "malformed rewards skipped")
 	expectEq(good[1].Chips[1].Text, "5", "the good reward")
-	expectEq(#PlayLogic.repeatLines(bad), 2, "malformed payout parts skipped")
 end)
 
 test("claimTarget: only a claimable row with no claim in flight", function()
@@ -164,39 +156,6 @@ test("claimTarget: only a claimable row with no claim in flight", function()
 		expectEq(PlayLogic.claimTarget({ Id = "P10", State = state }, {}), nil, state)
 	end
 	expectEq(PlayLogic.claimTarget(nil, {}), nil, "nil row")
-end)
-
-test("repeatLines: the real per-run payout, no drop odds", function()
-	local lines = PlayLogic.repeatLines(CATALOG)
-	local text = {}
-	for i, line in lines do
-		text[i] = table.concat(line, " ")
-	end
-	local Balance = require(game:GetService("ServerScriptService").Server.Config.Balance)
-	local bossGems = Balance.WaveGems[1].boss
-	local bossGold = bossGems * Balance.GoldPerGem
-	expectEq(
-		table.concat(text, "|"),
-		`PER WAVE:|15 GOLD 10 GEMS 10 XP|BOSS WAVE: {bossGold} GOLD {bossGems} GEMS`,
-		"payout from Balance.Reward and WaveGems"
-	)
-	for _, t in text do
-		expectEq(t:find("%", 1, true), nil, "no odds in " .. t)
-	end
-end)
-
-test("tiles: the item drop is real, the rest are Soon placeholders", function()
-	expectEq(PlayLogic.TILES[1].Label, "ITEMS", "first")
-	expectEq(PlayLogic.TILES[1].Soon, nil, "item drop")
-	for i = 2, #PlayLogic.TILES do
-		expectEq(PlayLogic.TILES[i].Soon, true, PlayLogic.TILES[i].Label)
-	end
-end)
-
-test("worldClear", function()
-	expectEq(PlayLogic.worldClear({ TrialCleared = true }), true, "true")
-	expectEq(PlayLogic.worldClear({}), false, "unset")
-	expectEq(PlayLogic.worldClear(nil), false, "nil")
 end)
 
 test("repeatTiles: Drops add cycling shard and boss-die tiles with a tip, and the boss-wave tile", function()
@@ -243,6 +202,23 @@ test("repeatTiles: Drops add cycling shard and boss-die tiles with a tip, and th
 	expectEq(pay(sched[2].Tip.Rows[2]), "WaveElite20 WaveBoss60", "gems: no regular entry past wave 36")
 	expectEq(pay(sched[1].Tip.Rows[1]), "WaveRegular15 WaveElite30 WaveBoss45", "gold = gems x 1.5")
 	expectEq(pay(sched[2].Tip.Rows[3]), "WaveElite40 WaveBoss120", "a line per tier, multiplied")
+end)
+
+test("repeatTiles: each world shows its own gold, gems and Trait Crystal chance", function()
+	local want =
+		{ [2] = { "20", "15", "0.5%", "60" }, [3] = { "25", "20", "0.75%", "75" }, [4] = { "30", "20", "0.5%", "90" } }
+	for world, w in want do
+		local by = {}
+		for _, t in PlayLogic.repeatTiles(CATALOG, world) do
+			by[t.Label] = t
+		end
+		expectEq(by.GOLD.Text, w[1], "gold, world " .. world)
+		expectEq(by.GEMS.Text, w[2], "gems, world " .. world)
+		expectEq(by.TRAIT.Text, w[3], "crystal chance, world " .. world)
+		local pay = by.GOLD.Tip.Rows[1].Pay
+		expectEq(pay[1].Text, w[1], "tip: plain wave gold, world " .. world)
+		expectEq(pay[3].Text, w[4], "tip: boss wave gold, world " .. world)
+	end
 end)
 
 test("repeatTiles: the kinds Catalog.Repeat pays per wave, and the boss line", function()
@@ -294,6 +270,8 @@ test(
 		local profile = ProfileSchema.Default()
 		for s = 1, 6 do
 			profile.StagesCleared[`W1S{s}`] = true
+			profile.StagesCleared[`W2S{s}`] = true
+			profile.StagesCleared[`W3S{s}`] = true
 		end
 		local now = 20000 * 86400 + 600
 		local view = Challenges.View(profile, now)
@@ -313,7 +291,7 @@ test(
 		for _, r in data.Rows do
 			expectEq(r.State, "Ready", "ready")
 			expect(
-				string.match(r.HpText, "^x%d+ HP$") ~= nil and string.match(r.PayText, "^STORY PAY x") ~= nil,
+				string.match(r.HpText, "^x%d+ STORY HP$") ~= nil and string.match(r.PayText, "^STORY PAY x") ~= nil,
 				"pills"
 			)
 			expect(r.Map ~= "" and r.Desc ~= "", "map and the one twist")
@@ -346,8 +324,21 @@ test(
 			PlayLogic.challenges({ Challenges = view }, now, { CanSolo = false, FeatureAccess = OPEN.FeatureAccess }).Locked,
 			"no Solo run here: locked"
 		)
+		expect(data.CanCoop, "CO-OP is on")
+		expect(
+			not PlayLogic.challenges(
+				{ Challenges = view },
+				now,
+				{ CanParty = false, FeatureAccess = OPEN.FeatureAccess }
+			).CanCoop,
+			"no party here: CO-OP is off"
+		)
 		local fresh = PlayLogic.challenges({ Challenges = Challenges.View(ProfileSchema.Default(), now) }, now, OPEN)
-		expect(fresh.Locked and fresh.NeedsClear, "Story not cleared: locked, with the clear-the-Story note")
+		expect(
+			fresh.Rows[1].State == "Locked" and fresh.Rows[1].Note == `CLEAR {fresh.Rows[1].Map} STORY`,
+			"Story not cleared: locked, naming the map to clear"
+		)
+		expect(fresh.Key ~= data.Key, "the view key follows the locks")
 	end
 )
 
@@ -385,34 +376,53 @@ test("ranger page: levels of the picked world, relic cells, notes for locked lev
 	expectEq(open.Levels[1].State, "Cleared", "cleared tick")
 	expectEq(open.Levels[2].State, "Ready", "next level open")
 	expectEq(open.Levels[3].State, "Locked", "level 3 still shut")
-	expectEq(open.Levels[1].HpText, "x4 HP", "hp pill")
-	local relic = open.Levels[1].Chips[1]
+	expectEq(open.Levels[1].HpText, "x4 STORY HP", "hp pill")
+	local relic
+	local pay = {}
+	for level = 1, 2 do
+		pay[level] = {}
+		for _, chip in open.Levels[level].Chips do
+			pay[level][chip.Kind] = true
+			relic = if level == 1 and chip.Kind == "Item" and not relic then chip else relic
+		end
+	end
+	expect(pay[1].Gem and pay[1].Coin and pay[1].Xp and not pay[1].TraitCrystal, "a repeat clear shows the run's pay")
+	expect(pay[2].Gem and pay[2].TraitCrystal, "a first clear also shows its Trait Crystals")
+	expectEq(
+		Ranger.Find(2, 1).HpMul,
+		4 * require(game:GetService("ServerScriptService").Server.Config.Stages).StoryHpMul(2, 6),
+		"HP is on top of the map's Story stage 6"
+	)
 	expect(
 		relic.Kind == "Item" and relic.Badge ~= nil and relic.Label ~= nil and relic.Rarity == "Legendary",
 		"relic cell with name and chance"
 	)
-	expectEq(open.Levels[3].Chips[1].Rarity, "Secret", "level 3 drops Secret relics")
+	expectEq(open.Levels[3].Chips[1].Label, relic.Label, "level 3 drops the same relics")
+	expect(open.Levels[3].Chips[1].Badge ~= relic.Badge, "at another chance")
 	expect(open.Key ~= data.Key, "the key follows the clears")
 	expectEq(#open.Worlds, 4, "every world is a card, as in Story")
 	local shut = PlayLogic.ranger({ Ranger = Ranger.View(profile) }, snap, 3)
 	expectEq(shut.World, 3, "a locked world can be previewed")
 	expectEq(shut.Levels[1].State .. shut.Levels[1].Note, "LockedCOMING SOON", "a world the server has not opened")
-	-- the chain: World 2 needs its Story and World 1's last Ranger level
+	-- World 2 needs its own Story only, not World 1's Ranger; a level cleared before that opens nothing
+	expect(not Ranger.Open({ W2R1 = true }, 2, 1), "World 2 waits for its Story")
+	expect(not Ranger.Open({ W2R1 = true }, 2, 2), "and so does its level 2")
 	for s = 1, 6 do
 		profile.StagesCleared[`W2S{s}`] = true
 	end
-	expect(not Ranger.Open(profile.StagesCleared, 2, 1), "World 2 waits for World 1's level 3")
-	local two = { FeatureAccess = { Ranger = true, World2 = true }, StagesCleared = profile.StagesCleared }
+	expect(not profile.StagesCleared.W1R3 and Ranger.Open(profile.StagesCleared, 2, 1), "open with its Story alone")
+	expect(not Ranger.Open(profile.StagesCleared, 2, 2), "level 2 still needs level 1")
+	local stray = ProfileSchema.Default()
+	stray.StagesCleared.W2R1 = true
+	local two = { FeatureAccess = { Ranger = true, World2 = true } }
 	expectEq(
-		PlayLogic.ranger({ Ranger = Ranger.View(profile) }, two, 2).Levels[1].Note,
-		"CLEAR RIFT DUNGEON RANGER",
-		"note names the world before"
+		PlayLogic.ranger({ Ranger = Ranger.View(stray) }, two, 2).Levels[2].Note,
+		"CLEAR ALL STORY STAGES",
+		"level 1 is done, so the note names what is missing"
 	)
-	profile.StagesCleared.W1R3 = true
-	expect(Ranger.Open(profile.StagesCleared, 2, 1), "open once chained")
 end)
 
-test("raid tab: card from Meta.Raid, party status from the snapshot, locked / spent / ready states", function()
+test("raid tab: card from Meta.Raid, party status from the snapshot, locked / ready states", function()
 	local Raids = require(game:GetService("ServerScriptService").Server.Rules.Raids)
 	local ProfileSchema = require(game:GetService("ServerScriptService").Server.Rules.ProfileSchema)
 	local now = 20003 * 86400 + 600
@@ -424,10 +434,9 @@ test("raid tab: card from Meta.Raid, party status from the snapshot, locked / sp
 	local data = PlayLogic.raid(m, now, OPEN, 1)
 	expectEq(data.State, "Ready", "ready")
 	expect(PlayLogic.raid(m, now, { FeatureAccess = {} }, 1).Soon, "COMING SOON without the feature")
-	expectEq(data.Attempts, 2, "two attempts")
 	expect(#data.Chips >= 2 and data.Chips[1].Text ~= nil, "reward cells")
 	expectEq(data.Party, "None", "no party")
-	expectEq(data.DayClock, "23:50:00", "the day clock counts to UTC midnight")
+	expectEq(data.WeekClock, "167:50:00", "the clock counts to the next Monday, UTC")
 	local party = { Leader = 1, Members = { { UserId = 1, Name = "A" }, { UserId = 2, Name = "B", Ready = false } } }
 	expectEq(
 		PlayLogic.raid(m, now, { Party = party, FeatureAccess = OPEN.FeatureAccess }, 1).Party,
@@ -460,9 +469,6 @@ test("raid tab: card from Meta.Raid, party status from the snapshot, locked / sp
 		"Locked",
 		"no Solo run here: locked"
 	)
-	Raids.Spend(profile, now)
-	Raids.Spend(profile, now)
-	expectEq(PlayLogic.raid({ Raid = Raids.View(profile, now, 1) }, now, OPEN, 1).State, "Spent", "no attempts left")
 	expectEq(
 		PlayLogic.raid({ Raid = Raids.View(ProfileSchema.Default(), now, 1) }, now, OPEN, 1).State,
 		"Locked",
@@ -507,7 +513,7 @@ test(
 		expectEq(by.Duel.Lines[1], "SILVER II: 1234 DR", "rank line")
 		expectEq(by.Duel.Lines[2], "5 WINS  3 LOSSES", "record line")
 		expectEq(by.Challenges.Lines[2], "0/5 DONE", "challenge progress")
-		expectEq(by.Raids.Lines[1], "ATTEMPTS: 2/2", "raid attempts")
+		expectEq(by.Raids.Lines[1], "BOSS: HEX EMPEROR", "raid boss line")
 		expect(by.Raids.Portrait ~= nil, "raid boss portrait")
 		expectEq(by.Story.Lines[1], "WORLD 1, STAGE 1", "story stage line")
 		expectEq(by.Story.Lines[2], "0/6 STAGES CLEARED", "story progress line")

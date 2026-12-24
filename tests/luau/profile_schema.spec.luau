@@ -550,8 +550,8 @@ test("v5 fields keep only valid counts, known ids, true flags and milestone leve
 		expect(q.Login.Streak == 0 and q.Login.LastDay == 0, "bad login -> 0")
 		expectEq(q.Mastery.C01.Xp, 0, "bad mastery xp -> 0")
 	end
-	expectEq(ProfileSchema.Migrate({ Version = 5, Login = { Streak = 8 } }).Login.Streak, 0, "streak above 7")
-	expectEq(ProfileSchema.Migrate({ Version = 5, Login = { Streak = 7 } }).Login.Streak, 7, "streak 7 kept")
+	expectEq(ProfileSchema.Migrate({ Version = 5, Login = { Streak = 29 } }).Login.Streak, 0, "past the calendar")
+	expectEq(ProfileSchema.Migrate({ Version = 5, Login = { Streak = 28 } }).Login.Streak, 28, "day 28 kept")
 	for _, bad in { "x", 5, true } do
 		local q = ProfileSchema.Migrate({
 			Version = 5,
@@ -656,7 +656,7 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 				or key == "GrantedPasses"
 				or key == "AllUnlocked"
 				or key == "PlaySeconds"
-				or key == "FastSpeed"
+				or key == "SpeedVote"
 				or key == "BestWave2"
 				or key == "StagesCleared"
 				or key == "BoardClaims"
@@ -665,6 +665,7 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 				or key == "Titles" -- later field, defaulted by the cleaner
 				or key == "DiceQuests" -- v23 field, defaulted by the cleaner
 				or key == "Challenges" -- added without a version bump, defaulted by the cleaner
+				or key == "Endless" -- added without a version bump, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v5 sample covers " .. key
 		)
@@ -678,17 +679,17 @@ test("v6 Settings keep only registry keys with cleaned values", function()
 		Version = 6,
 		Settings = {
 			shadows = false,
-			autoSkipWaves = true,
+			showFps = true,
 			effectsQuality = "Low",
 			uiScale = 73, -- snaps to 75
 			masterVolume = 500, -- clamps to 100
 			musicVolume = -3, -- clamps to 0
-			effectScale = NAN,
-			sfxVolume = INF,
+			sfxVolume = NAN,
+			interfaceVolume = INF,
 			ambienceVolume = "50",
-			showFps = 1,
+			screenShake = 1,
 			language = "French",
-			highContrast = { true },
+			nameTags = { true },
 			nope = true,
 			[1] = true,
 		},
@@ -697,7 +698,7 @@ test("v6 Settings keep only registry keys with cleaned values", function()
 		snap(p.Settings),
 		snap({
 			shadows = false,
-			autoSkipWaves = true,
+			showFps = true,
 			effectsQuality = "Low",
 			uiScale = 75,
 			masterVolume = 100,
@@ -795,7 +796,7 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 				or key == "GrantedPasses"
 				or key == "AllUnlocked"
 				or key == "PlaySeconds"
-				or key == "FastSpeed"
+				or key == "SpeedVote"
 				or key == "BestWave2"
 				or key == "StagesCleared"
 				or key == "BoardClaims"
@@ -804,6 +805,7 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 				or key == "Titles" -- later field, defaulted by the cleaner
 				or key == "DiceQuests" -- v23 field, defaulted by the cleaner
 				or key == "Challenges" -- added without a version bump, defaulted by the cleaner
+				or key == "Endless" -- added without a version bump, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v6 sample covers " .. key
 		)
@@ -915,7 +917,7 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				or key == "GrantedPasses"
 				or key == "AllUnlocked"
 				or key == "PlaySeconds"
-				or key == "FastSpeed"
+				or key == "SpeedVote"
 				or key == "BestWave2"
 				or key == "StagesCleared"
 				or key == "BoardClaims"
@@ -924,6 +926,7 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				or key == "Titles" -- later field, defaulted by the cleaner
 				or key == "DiceQuests" -- v23 field, defaulted by the cleaner
 				or key == "Challenges" -- added without a version bump, defaulted by the cleaner
+				or key == "Endless" -- added without a version bump, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v7 sample covers " .. key
 		)

@@ -87,6 +87,7 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 			"S1",
 			"G2",
 			"G3",
+			"G18",
 			"G5",
 			"G6",
 			"G8",
@@ -123,7 +124,7 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 	for _ in Dice.Types do
 		dice += 1
 	end
-	expectEq(n, 1 + #QuestConfig.List + 208 + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
+	expectEq(n, 1 + #QuestConfig.List + 229 + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
 end)
 
 test("quest ids claim through the router: paid once, then AlreadyClaimed", function()
@@ -133,11 +134,12 @@ test("quest ids claim through the router: paid once, then AlreadyClaimed", funct
 	p.Login.Streak = 1
 	local pick = QuestRules.WeeklySet(math.floor((D + 3) / 7))[1] -- the week's first quest, finished
 	p.Weekly = { Week = math.floor((D + 3) / 7), C = { [pick.Counter] = pick.Goal }, Claimed = {} }
-	for _, id in { "G2", "S1", pick.Id } do
+	p.Stats.Merges = 1
+	for _, id in { "G3", "G18", "G2", "S1", pick.Id } do
 		local reward = QuestConfig.ById[id].Reward
 		local gold, gems = p.Gold, p.Gems
 		expect(Claims.Claim(p, id, N), id .. " claimed")
-		expect(p.Gold == gold + reward.Gold and p.Gems == gems + reward.Gems, id .. " paid")
+		expect(p.Gold == gold + (reward.Gold or 0) and p.Gems == gems + reward.Gems, id .. " paid")
 		reject(p, id, N, "AlreadyClaimed", id .. " twice")
 	end
 	reject(
@@ -225,7 +227,7 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		check(bundle, "mastery Lv" .. level)
 	end
 	expectEq(levels, #Progression.Mastery.Milestones, "one reward per milestone level")
-	expectEq(#Daily.Days, 7, "seven calendar days")
+	expectEq(#Daily.Days, 28, "every calendar day")
 	for i, day in Daily.Days do
 		expectEq(day.Day, i, "day order " .. i)
 		check(day.Reward, "day " .. i)
@@ -268,25 +270,25 @@ test("LOGIN: first claim pays Day 1, the next UTC day Day 2; the same day twice 
 	expectEq(p.Gold, gold + Daily.Days[2].Reward.Gold, "day 2 Gold")
 end)
 
-test("LOGIN: a missed day resets to Day 1; after Day 7 comes Day 1", function()
+test("LOGIN: a missed day only waits; after Day 28 comes Day 1", function()
 	local p = fresh()
-	for i = 1, 7 do
+	for i = 1, 28 do
 		expect(Claims.Claim(p, "LOGIN", N + (i - 1) * DAY), "day " .. i)
 		expectEq(p.Login.Streak, i, "streak " .. i)
 	end
-	expect(Claims.Claim(p, "LOGIN", N + 7 * DAY), "the day after day 7")
-	expectEq(p.Login.Streak, 1, "back to day 1 after day 7")
-	expect(Claims.Claim(p, "LOGIN", N + 9 * DAY), "after a missed day")
-	expectEq(p.Login.Streak, 1, "a missed day resets")
+	expect(Claims.Claim(p, "LOGIN", N + 28 * DAY), "the day after day 28")
+	expectEq(p.Login.Streak, 1, "back to day 1 after day 28")
+	expect(Claims.Claim(p, "LOGIN", N + 30 * DAY), "after a missed day")
+	expectEq(p.Login.Streak, 2, "a missed day goes on")
 
 	local q = fresh()
 	for i = 1, 3 do
 		Claims.Claim(q, "LOGIN", N + (i - 1) * DAY)
 	end
 	local gold = q.Gold
-	expect(Claims.Claim(q, "LOGIN", N + 4 * DAY), "skipped day 4")
-	expectEq(q.Login.Streak, 1, "mid-streak miss resets to day 1")
-	expectEq(q.Gold, gold + Daily.Days[1].Reward.Gold, "pays day 1 again")
+	expect(Claims.Claim(q, "LOGIN", N + 4 * DAY), "skipped a day")
+	expectEq(q.Login.Streak, 4, "goes on with day 4")
+	expectEq(q.Gold, gold + Daily.Days[4].Reward.Gold, "pays day 4")
 end)
 
 test("LOGIN: Day 7 pays the whole chest bundle", function()
@@ -303,8 +305,8 @@ test("LOGIN: Day 7 pays the whole chest bundle", function()
 		end
 	end
 	expectEq(mythics, 1, "one random Mythic die")
-	expectEq(p.RollPotionUntil, N + Daily.Days[7].Potions.RollPotion, "Roll Potion time")
-	expectEq(p.TabletPotionUntil, N + Daily.Days[7].Potions.TabletPotion, "Shard Potion time")
+	expectEq(p.Items.PotionRoll, Daily.Days[7].Potions.RollPotion / 1800, "Roll Potion")
+	expectEq(p.Items.PotionShard, Daily.Days[7].Potions.TabletPotion / 1800, "Shard Potion")
 end)
 
 test("LOGIN: a clock going backwards or a far-future LastDay never pays; bad time is BadTime", function()
@@ -344,10 +346,10 @@ test("View.Login: Streak, ClaimedToday, NextClaimAt and NextDay; View is pure", 
 	v = Claims.View(p, N + DAY).Login
 	expect(v.Streak == 1 and v.ClaimedToday == false and v.NextDay == 2, "tomorrow pays day 2")
 	v = Claims.View(p, N + 2 * DAY).Login
-	expect(v.Streak == 0 and v.NextDay == 1, "a missed day shows day 1")
-	p.Login = { Streak = 7, LastDay = D }
+	expect(v.Streak == 1 and v.NextDay == 2, "a missed day still shows day 2")
+	p.Login = { Streak = 28, LastDay = D }
 	v = Claims.View(p, N + DAY).Login
-	expect(v.Streak == 0 and v.NextDay == 1, "after day 7 shows day 1")
+	expect(v.Streak == 0 and v.NextDay == 1, "after day 28 shows day 1")
 	p.Login = { Streak = 2, LastDay = D + 50 }
 	v = Claims.View(p, N).Login
 	expect(v.ClaimedToday == true and v.NextDay == nil and v.NextClaimAt == (D + 51) * DAY, "far future: locked")

@@ -120,3 +120,18 @@ test("remote shape: integer ids 1..2^53 only, wired in the guard", function()
 	)
 	expectEq(RemoteGuard.Specs.ViewPlayer.argc, 2)
 end)
+
+test("Public Profile off: Private for others, still open for its owner", function()
+	local p = profile()
+	p.Settings.publicProfile = false
+	local function as(viewer)
+		return PublicProfile.View(5, function()
+			return { Name = "bob", DisplayName = "Bob" }
+		end, function()
+			return p
+		end, viewer)
+	end
+	local ok, code = as(6)
+	expect(not ok and code == "Private", "a stranger")
+	expect((as(5)), "the owner")
+end)

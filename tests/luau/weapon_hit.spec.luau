@@ -29,6 +29,15 @@ test("in arc: bat 200 deg is wide, icicle 70 deg is narrow", function()
 	expect(WeaponHit.InReach(O, { X = 0, Z = 0 }, { X = 2, Z = 2 }, 4, 70, 0), "no facing: no arc test")
 end)
 
+test("a NaN root position from the client hits nothing", function()
+	local nan = 0 / 0
+	expect(not WeaponHit.InReach({ X = nan, Z = nan }, FWD, { X = 100, Z = 0 }, 4.5, 200, 2), "NaN root")
+	expect(
+		not WeaponHit.InReach({ X = nan, Z = nan }, { X = 0, Z = 0 }, { X = 100, Z = 0 }, 4.5, 200, 2),
+		"NaN, no facing"
+	)
+end)
+
 test("weapon data carries the ruled numbers", function()
 	expectEq(Weapons.ById.WoodenBat.Reach, 4.5, "bat reach")
 	expectEq(Weapons.ById.WoodenBat.ArcDeg, 200, "bat arc")

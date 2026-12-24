@@ -30,7 +30,7 @@ local DAY = 86400
 local N = 20000 * DAY -- start of day 20000
 
 local DAILY_DAY = 20000
-local function dailyQuest(day) -- the first of the day's four: its counter, goal and reward drive the claim tests
+local function dailyQuest(day) -- the first of the day's set: its counter, goal and reward drive the claim tests
 	return Quests.DailySet(day)[1]
 end
 
@@ -85,7 +85,7 @@ local function find(view, id)
 	error("quest missing " .. id)
 end
 
-test("guide begins with daily, roll, equip and play", function()
+test("guide begins with a game, then merge, daily, roll and equip", function()
 	local p = fresh()
 	local view = Quests.View(p, N)
 	local ids = {}
@@ -94,7 +94,7 @@ test("guide begins with daily, roll, equip and play", function()
 			table.insert(ids, row.Id)
 		end
 	end
-	expect(ids[1] == "G2" and ids[2] == "S1" and ids[3] == "G11" and ids[4] == "G3", "guide order")
+	expect(ids[1] == "G3" and ids[2] == "G18" and ids[3] == "G2" and ids[4] == "S1" and ids[5] == "G11", "guide order")
 	expectEq(find(view, "G11").Progress, 0, "empty deck")
 	p.Deck = table.clone(require(Server.Config.Dice).Deck)
 	expectEq(find(Quests.View(p, N), "G11").Progress, 5, "five equipped dice")
@@ -106,7 +106,7 @@ test(
 		local p = fresh()
 		p.RunsPlayed, p.BestWave, p.TrialCleared = 4, 9, true
 		p.Stats.Rolls = 3
-		p.Claimed.G2 = true
+		p.Claimed.G3, p.Claimed.G18, p.Claimed.G2 = true, true, true
 		local before = snap(p)
 		local view = Quests.View(p, N + 5)
 		expectEq(snap(p), before, "View did not mutate")
@@ -115,10 +115,11 @@ test(
 			sections[q.Section] = (sections[q.Section] or 0) + 1
 			expect(q.Section ~= "Story", "no Story quests: " .. q.Id)
 		end
-		expectEq(sections.Guide, 15, "nine steps of chapter I, six of chapter II")
+		expectEq(sections.Guide, 16, "eight steps in each chapter")
 		expectEq(sections.GuideFinal, 2, "one completion row per chapter")
-		expectEq(sections.Daily, 5, "four dailies and the chest")
-		expectEq(sections.Weekly, 4, "three weeklies and the chest")
+		expectEq(sections.Daily, 7, "six dailies and the chest")
+		expectEq(sections.Weekly, 7, "six weeklies and the chest")
+		expectEq(sections.Endless, #Config.Endless, "every open endless quest")
 		for i, q in Quests.DailySet(20000) do
 			expectEq(find(view, q.Id).Section, "Daily", "set quest " .. i)
 		end
@@ -142,7 +143,7 @@ test("Claim: UnknownQuest, NotComplete, ok, AlreadyClaimed; stats never change",
 	expectEq(notYet, "NotComplete", "not complete")
 	expectEq(snap(p), before, "unchanged")
 	p.Stats.Rolls = 1 -- First Roll
-	p.Claimed.G2 = true
+	p.Claimed.G3, p.Claimed.G18, p.Claimed.G2 = true, true, true
 	local stats = p.RunsPlayed .. p.BestWave .. tostring(p.TrialCleared) .. p.LastRewardRunId
 	expect(Quests.Claim(p, "S1", N), "claimed")
 	expectEq(p.Gold, Config.ById.S1.Reward.Gold, "gold paid")
@@ -156,7 +157,7 @@ end)
 test("Claim near the Gold cap: Overflow leaves the profile unchanged", function()
 	local p = fresh()
 	p.Stats.Rolls = 1
-	p.Claimed.G2 = true
+	p.Claimed.G3, p.Claimed.G18, p.Claimed.G2 = true, true, true
 	p.Gold = 1e9 - 10
 	local before = snap(p)
 	local ok, code = Quests.Claim(p, "S1", N)
@@ -253,7 +254,7 @@ test("a clock going backwards never reopens a claimed day", function()
 	expectEq(Quests.View(p, N).DailyResetAt, 20002 * DAY, "reset uses effective day")
 	settle(p, 2, 6, 30, N) -- backwards clock must not roll back
 	expectEq(p.Daily.Day, 20001, "day did not go back")
-	expectEq(p.Daily.C.Kills, 30, "kills join the stored day")
+	expectEq(p.Daily.C.Kills, 30 + (if d1.Counter == "Kills" then d1.Goal else 0), "kills join the stored day")
 	local _, code2 = Quests.Claim(p, d1.Id, N)
 	expectEq(code2, "AlreadyClaimed", "still claimed after another run")
 	expectEq(p.Gems, gems + infGems(6), "only the run reward arrived")
@@ -415,7 +416,7 @@ test("quest claims pay their Reward bundle (Gold and Gems) once; rows show Gold,
 	local p = fresh()
 	p.RunsPlayed, p.BestWave, p.TrialCleared = 1, 5, true
 	p.Stats.Rolls = 1
-	p.Claimed.G2 = true
+	p.Claimed.G3, p.Claimed.G18, p.Claimed.G2 = true, true, true
 	local reward = Config.ById.S1.Reward
 	local gold, gems = p.Gold, p.Gems
 	expect(Quests.Claim(p, "S1", N), "S1 claimed")
@@ -434,7 +435,7 @@ test("quest claims pay their Reward bundle (Gold and Gems) once; rows show Gold,
 	end
 	local rich = fresh()
 	rich.Stats.Rolls = 1
-	rich.Claimed.G2 = true
+	rich.Claimed.G3, rich.Claimed.G18, rich.Claimed.G2 = true, true, true
 	rich.Gems = Economy.MAX
 	refuse(rich, "S1", N, "Overflow", "Gems at the cap refuse the Gold too")
 end)
@@ -455,7 +456,7 @@ test("weekly quests: progress only from settled runs, claim once, roll at the ne
 		settle(p, run, 50, 500, MON + run)
 	end
 	expectEq(p.Weekly.C.Runs, 9, "runs this week")
-	expectEq(p.Weekly.C.Wave30, 9, "runs reaching wave 30")
+	expectEq(p.Weekly.C.InfWave30, 9, "Infinite runs reaching wave 30")
 	expectEq(p.Weekly.C.Kills, 4500, "kills this week")
 	expect(p.Weekly.Claimed[q.Id] == nil, "nothing claimed")
 	p.Weekly.C[q.Counter] = q.Goal - 1
@@ -486,7 +487,10 @@ test("weekly quests: progress only from settled runs, claim once, roll at the ne
 end)
 test("daily claim bonus: a low roll adds a random die, a mid roll a potion; the shard always pays", function()
 	local real = Quests.Rng
-	local quest = Quests.DailySet(DAILY_DAY)[3] -- a quest that pays a shard
+	local quest -- one of the day's that pays a shard
+	for _, q in Quests.DailySet(DAILY_DAY) do
+		quest = if q.Reward.Items then q else quest
+	end
 	local function claimWith(...)
 		local p = fresh()
 		p.Daily = { Day = DAILY_DAY, C = { [quest.Counter] = quest.Goal }, Claimed = {} }
@@ -507,7 +511,7 @@ test("daily claim bonus: a low roll adds a random die, a mid roll a potion; the 
 	local p, bonus = claimWith(0)
 	expect(bonus and bonus.Die and p.Dice[bonus.Die] ~= nil, "random die")
 	local q, potion = claimWith(0.02, 0.9)
-	expect(potion and potion.Potion == "TabletPotion" and q.TabletPotionUntil == N + 100 + 1800, "shard potion time")
+	expect(potion and potion.Potion == "TabletPotion" and q.Items.PotionShard == 1, "a Shard Potion")
 	local _, none = claimWith(0.5)
 	expect(none == nil, "most claims have no bonus")
 end)

@@ -1,5 +1,5 @@
 -- Quest Log controller: one Shell (title, close; Mastery / Achievements are COMING SOON), the shared Toolbar and Detail, and the Quests page: category tabs
--- (All / Daily / Weekly / Dice / Event) over a search field + quest card list (left, ~40%) and the detail panel (right, ~58%).
+-- (All / Daily / Weekly / Endless / Dice / Event) over a search field + quest card list (left, ~40%) and the detail panel (right, ~58%).
 -- QuestLog.new(parent, { hud = LobbyHud, toast = (string) -> () (unused) }) -> :Open(tab?) :Close() :Toggle() :IsOpen() :SetTab(n) :Destroy()
 -- Rows come from NetClient.LastMeta (quests, achievement progress, mastery) joined with NetClient.LastCatalog (achievement and
 -- mastery names, goals and rewards); re-rendered on NetClient.Meta.
@@ -57,7 +57,7 @@ local function questModel(row, busy, claimAll)
 		Name = row.Name,
 		Icon = row.Icon,
 		ClaimId = row.Id, -- a Dice row's id maps to its ClaimIds in claim()
-		Body = { Desc = row.Desc, Progress = row.Progress, Goal = row.Goal, Gold = row.Gold, Gems = row.Gems },
+		Body = { Desc = row.Desc, Progress = row.Progress, Goal = row.Goal, Chips = QuestLogic.rewardChips(row) },
 		Action = { Label = ACTION_LABEL[state], State = state, Enabled = state == "Claim" and not busy },
 		Section = row.Section,
 		ClaimAllCount = claimAll,
@@ -205,7 +205,6 @@ function QuestLog.new(parent, deps)
 		local weeklyAt = meta and meta.WeeklyResetAt
 		local d = QuestLogic.resetText(dailyAt - now)
 		local w = if type(weeklyAt) == "number" then QuestLogic.resetText(weeklyAt - now) else nil
-		quests:SetResetText(d, w)
 		detail:SetResetText(d, w)
 	end
 
@@ -223,7 +222,7 @@ function QuestLog.new(parent, deps)
 				table.insert(open, row)
 			end
 		end
-		rows = QuestLogic.filterQuests(open, query, mode)
+		rows = QuestLogic.readyFirst(QuestLogic.filterQuests(open, query, mode))
 		claimable = 0
 		for _, row in rows do
 			if QuestLogic.claimState(row) == "Claim" then
@@ -335,7 +334,7 @@ function QuestLog.new(parent, deps)
 		end)
 	end
 
-	-- Sends ClaimQuest for every complete quest in the list, one after another (the server checks each, and the Meta push removes it).
+	-- One ClaimQuests for every complete quest in the list: the server pays them together, so it is one reward show.
 	local claimingAll = false
 	local function claimAll()
 		if claimingAll then
@@ -345,16 +344,14 @@ function QuestLog.new(parent, deps)
 		local ids = {}
 		for _, row in rows do
 			if QuestLogic.claimState(row) == "Claim" and not pending[row.Id] then
-				table.insert(ids, row.Id)
+				for _, id in claimIds[row.Id] or { row.Id } do
+					table.insert(ids, id)
+				end
 			end
 		end
 		task.spawn(function()
-			for _, id in ids do
-				pending[id] = true
-				if not sendClaims(id) then
-					pending[id] = nil
-				end
-				task.wait(0.15) -- NetClient throttles ClaimQuest to one per 0.1 s; back-to-back calls were dropped
+			if #ids > 0 then
+				NetClient.Request("ClaimQuests", ids)
 			end
 			claimingAll = false
 			if shell:IsOpen() then

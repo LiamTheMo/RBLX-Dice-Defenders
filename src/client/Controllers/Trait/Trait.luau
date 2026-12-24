@@ -392,6 +392,10 @@ function Trait.new(parent, deps)
 				Label = Display.Dice[d.Id].Name, -- the die's name, not the generic "Dice"
 				Trait = d.Trait,
 			}, 0, 0, CELL, Z + 15, i)
+			local name = cell:FindFirstChild("RewardName")
+			if name then
+				name:SetAttribute("FloorKeep", true) -- a long die name (Venomfang) stays on phones
+			end
 			local hit = make("TextButton", {
 				Name = "Hit",
 				BackgroundTransparency = 1,
@@ -512,12 +516,10 @@ function Trait.new(parent, deps)
 
 	local heldInput = nil
 	local holdToken = 0
-	local autoRunning = false
 	local suppressClick = false
 	local function stopAuto()
 		holdToken += 1
 		heldInput = nil
-		autoRunning = false
 		holdHint.Text = "HOLD TO AUTO-REROLL"
 	end
 	local function roll(id, expectedTrait)
@@ -576,7 +578,6 @@ function Trait.new(parent, deps)
 		task.delay(0.5, function()
 			if token ~= holdToken or heldInput ~= input or not shell:IsOpen() then return end
 			suppressClick = true
-			autoRunning = true
 			holdHint.Text = "AUTO-REROLLING..."
 			while token == holdToken and heldInput == input and shell:IsOpen() and selected == id do
 				if picker:IsOpen() or filters:IsOpen() or index:IsOpen() or confirm.Visible then break end

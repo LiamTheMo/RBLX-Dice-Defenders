@@ -50,7 +50,12 @@ DiceMoves.EACH_MAX = 6
 DiceMoves.EACH_HARD_MAX = 8
 DiceMoves.EACH_GAP_MS = 30
 -- Second Vow refreshes on every hit. Show the self cue once per three-second buff window.
-DiceMoves.REPEAT_GAP = table.freeze({ ["S04.second"] = 3 }) :: { [string]: number }
+DiceMoves.REPEAT_GAP = table.freeze({
+	["S04.second"] = 3,
+	["L09.guilty"] = 1.5,
+	["L11.rush"] = 2,
+	["M08.flow"] = 2,
+}) :: { [string]: number }
 -- profile att_offset frames: the die top for these two, the die centre for every other overhaul die
 DiceMoves.TOP_FRAME = table.freeze({ C04 = true, C05 = true })
 
@@ -78,6 +83,7 @@ DiceMoves.MAP = {
 		quake = { s(1, "die"), s(2, "victims", { ms = 500 }) },
 		crack = { s(3, "tgt") },
 		slam = { s(4, "die"), s(5, "lane", { ms = 500 }), s(6, "victims", { ms = 500 }) },
+		aftershock = { s(1, "die"), s(2, "victims", { ms = 500 }) },
 	},
 	C04 = {
 		rend = { s(1, "each") },
@@ -448,7 +454,7 @@ DiceMoves.MAP = {
 		sync = { s(8, "die") },
 		fullbeam = { s(9, "lane", { feel = "L04beam" }), s(10, "each", { ms = 350 }) },
 	},
-	-- Mythic identity build (docs/DICE_IDENTITY_VFX_BUILD_MYTHIC.md): M02 Solstice, M03 Hellrush, M04 Twin Void.
+	-- Mythic identity build (docs/_archive/DICE_IDENTITY_VFX_BUILD_MYTHIC.md): M02 Solstice, M03 Hellrush, M04 Twin Void.
 	M02 = {
 		slash = { s(1, "each") },
 		step = { s(2, "lane"), s(1, "victims", { ms = 110, max = 4 }) },
@@ -477,7 +483,7 @@ DiceMoves.MAP = {
 	},
 	M05 = {
 		trick = { s(1, "tgt") },
-		cards = { s(2, "victims") },
+		cards = { s(2, "victims", { from = "die" }) },
 		encore = { s(3, "tgt") },
 		finale = { s(4, "die"), s(5, "lane", { ms = 450, feel = "M05finale" }), s(6, "centre", { ms = 1000 }) },
 	},
@@ -486,6 +492,59 @@ DiceMoves.MAP = {
 		spore = { s(2, "ground") },
 		wildbloom = { s(3, "die"), s(4, "each", { ms = 300 }) },
 		harvest = { s(5, "die"), s(6, "lane", { ms = 600, feel = "M06harvest" }), s(7, "centre", { ms = 1300 }) },
+	},
+	-- Raid update (docs/DICE_ROSTER_V3.md): L09 L10 M07 S05 drop from the raid, L11 M08 come from rolls.
+	L09 = {
+		verdict = { s(1, "tgt") },
+		guilty = { s(2, "tgt") },
+		strike = { s(3, "victims") },
+		confiscate = { s(4, "tgt") },
+		court = { s(5, "centre"), s(6, "centre", { ms = 450 }) },
+		sentence = { s(7, "die"), s(8, "tgtc", { ms = 600, feel = "L09sentence" }) },
+	},
+	L10 = {
+		impact = { s(1, "ground") },
+		accrete = { s(2, "die") },
+		starfall = { s(3, "victims") },
+		orbit = { s(4, "victims") },
+		horizon = { s(5, "zone", { loop = 4 }) },
+		collapse = { s(6, "die"), s(7, "centre", { ms = 650, feel = "L10collapse" }) },
+	},
+	L11 = {
+		still = { s(1, "tgt") },
+		rush = { s(2, "die") },
+		reel = { s(3, "lane") },
+		sync = { s(4, "die") },
+		doubletake = { s(5, "tgt") },
+		jumpcut = { s(6, "victims") },
+		freezeframe = { s(7, "die"), s(8, "centre", { ms = 500, feel = "L11freeze" }) },
+	},
+	M07 = {
+		nullify = { s(1, "tgt") },
+		chain = { s(2, "victims") },
+		soulcut = { s(3, "tgt") },
+		threepart = { s(4, "victims") },
+		reaper = { s(5, "die") },
+		behead = { s(6, "tgt") },
+		heavenfall = { s(7, "die"), s(8, "tgtc", { ms = 600, feel = "M07heavenfall" }) },
+	},
+	M08 = {
+		absorb = { s(1, "die") },
+		flow = { s(2, "tgt") },
+		swarm = { s(3, "victims") },
+		tide = { s(4, "centre") },
+		possess = { s(5, "tgt") },
+		legion = { s(6, "victims") },
+		eye = { s(7, "zone", { loop = 5 }) },
+		spiral = { s(8, "die"), s(9, "lane", { ms = 800, feel = "M08spiral" }), s(10, "centre", { ms = 1400 }) },
+	},
+	S05 = {
+		queen = { s(1, "die", { glow = 1 }), s(2, "tgtc", { ms = 800, feel = "S05queen" }) },
+		claw = { s(3, "victims") },
+		borrow = { s(4, "die") },
+		blades = { s(5, "victims") },
+		vowfield = { s(6, "centre") },
+		purelove = { s(7, "die", { glow = 1 }), s(8, "lane", { ms = 650, feel = "S05purelove" }), s(9, "each", { ms = 900 }) },
 	},
 	S01 = {
 		tug = { s(1, "tgt") },

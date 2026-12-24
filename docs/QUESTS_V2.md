@@ -1,18 +1,39 @@
 # Quests V2: design (2026-12-16)
 
+## Current state: the 2026-12-23 overhaul
+
+This section wins over the design below it, which stays for the reasons and for the Guidebook, Dice quests and anti-exploit rules (unchanged). The lists, goals and rewards live in `src/server/Config/Quests.luau`.
+
+| Tab | What | Resets |
+|---|---|---|
+| Daily | 6 a day, one per group: Fight, Build, Story, Dice, Infinite, Modes (Ranger, Challenges, duels, Co-op). Pool of 34 | 00:00 UTC |
+| Weekly | 6 a week: Grind, Build, Story, Infinite, Dice, Modes. Pool of 20 | Monday 00:00 UTC |
+| Endless | 17 quests, one per activity, always open. A claim spends the goal and the quest starts again; what is over the goal carries on | never |
+| Dice | one ladder per die (section 5) | never |
+| Event | hidden while `View` sends no Event quest | event window |
+
+- **Chests** open with any 4 of the 6 claimed, so a new player is not blocked by Ranger, Infinite or Evolve quests.
+- **Counters** (`Config.Counters`): the any-mode wave counters are gone. `InfWave10/15/20/30` count Infinite runs that reached the wave, `InfWaves` adds up waves cleared in Infinite, `RangerClears` counts cleared Ranger levels, `StageClears` counts Story stages and Ranger levels. Run counters go through the Active rule and the 12 runs a day cap (6.3).
+- **Endless state** is `profile.Endless = { C = {[counter] = n}, Claims = n }`, no version bump: a save without it loads empty. Each counter belongs to one Endless quest at most. A quest never pays back more of a currency than its own action costs.
+- **Locked features** (`FeatureLocks` Challenges, Ranger, TraitReroll) take their quests out of every list.
+- **Rewards** went up about 4 times, to sit just under the Challenges' pay: a Daily pays 120 to 350 Gems and the chest 400, a Weekly 900 to 1,500 and the chest 2,000 plus a random Epic die. All six dailies every day and all six weeklies are about 21,000 Gems a week (before: about 5,000); the Daily and Weekly Challenges pay 27,500. *tune*
+- **Menu**: a card and the detail panel show every reward (at most four kinds), and finished quests come first. Pictures still wanted: [ICONS_TODO.md](ICONS_TODO.md).
+
+## Original design (2026-12-16)
+
 Status: IMPLEMENTED (2026-12-16, profile v23; not yet seen in Studio). Deviations from this design: the Daily / Weekly pick is a hashed walk per slot (never repeats the previous period, no Random); Pip5 / Pip7 count merge events that reach pip 5 / 7; CoopKills uses the lane kills of a Co-op run; the 12 counted runs a day cap applies to every quest counter; Dice Quest crystals total 188 and copies 192 (not 180 / 295 below); no per-die Titles are set yet (the Title hook is inert without `Titles.Granted`); the Event tab is empty until `Config/QuestEvents` gets entries and View is extended; no new remotes (ClaimQuest takes the `DQ_<die>_<slot>` ids). Original design text follows. The owner delegated every decision ("decide, record rulings, do not ask"). Numbers marked *tune* are first guesses to be checked in the sim. Player text is original, "shards" never "tablets", no anime names in any player string (the roster's anime column stays internal).
 
 ## 0. What exists today (read end to end)
 
 | Piece | Where | Facts |
 |---|---|---|
-| Catalog | `src/server/Config/Quests.luau` | 24 quests: 9 Guide steps (G2 S1 G11 G3 G5 G6 G8 G9 G10) + GF completion; 5 Story (S2 wave 5, S4 wave 15, S5 wave 30, S6 wave 50, S7 25 runs); 5 Daily (D1-D3 kills 300/800/1500, D4 wave 30 x3, D5 wave 50 x5); 5 Weekly (W1 5000 kills, W2 wave 50 x10, W3 15000 kills, W4 wave 80 x10, W5 wave 100 x5). Daily and Weekly are fixed lists, not rotating. |
+| Catalog | `src/server/Config/Quests.luau` | 24 quests: 8 Guide steps (G3 G18 G2 S1 G11 G5 G6 G9) + GF completion; 5 Story (S2 wave 5, S4 wave 15, S5 wave 30, S6 wave 50, S7 25 runs); 5 Daily (D1-D3 kills 300/800/1500, D4 wave 30 x3, D5 wave 50 x5); 5 Weekly (W1 5000 kills, W2 wave 50 x10, W3 15000 kills, W4 wave 80 x10, W5 wave 100 x5). Daily and Weekly are fixed lists, not rotating. |
 | Rules | `src/server/Rules/Quests.luau` | Progress is derived, never stored: one-time quests read profile stats (`Derived` table), Daily reads `profile.Daily.{Kills,Runs,Wave30,Wave50}`, Weekly reads `profile.Weekly.*`. `SettleRun` is the only place counters move and periods roll (effective day = max(Day(now), Daily.Day), so a backwards clock never reopens a day). `Claim` pays one `Rewards.Apply` bundle then writes the flag. Daily/Weekly claims roll a hidden bonus (`Config.Bonus`: 0.3% Rare die, 4% potion daily; 1.5% Epic die, 12% potion weekly). |
 | Client | `src/client/Controllers/QuestLog/` (`QuestLog.luau`, `QuestLogic.luau`, `Tabs/Quests.luau`, `Detail.luau`, `Toolbar.luau`) | Tabs: All / Daily / **Infinite (always empty, "coming soon")** / Story / Event (actually shows Weekly). List left (~40%), detail right (~58%), claim button per card, red badge per tab, LazyFill cards, reset timers. Rows come from `Meta.Quests` (full list pushed on every Meta). Guidebook is a separate menu (`Guide/Guide.luau`) fed by `Section = "Guide"` rows. |
 | Profile | `ProfileSchema.luau` (VERSION 22) | `Claimed` (one-time flags), `Daily` {Day, Kills, Runs, Wave30, Wave50, Claimed}, `Weekly` {Week, Kills, Runs, Wave50, Wave80, Wave100, Claimed}, `Stats` {Kills, Wins, Rolls, Tablets, Rerolls}, `RunsPlayed`, `BestWave`, `StagesCleared`, `Mastery[id].Xp` (waves fielded per die), `Dice[id]` {Level, Copies, Trait, Evo 0..2, Mas}, `Titles` {Equipped}, `Login.Streak`, `Rating.Wins/Losses`. |
 | Reward types | `Rules/Rewards` bundle | Gold, Gems, TraitCrystals, Xp, Items (shards, materials), Dice (copies), Cosmetics, plus Quests-only `RandomDie = rarity`. No title field yet. |
 | Titles | `Shared/TitleDefs.luau`, `Rules/Titles.luau` | 25 titles, all DERIVED from stats; only `Equipped` is stored. A concurrent agent is building the Titles menu; `docs/TITLES.md` does not exist yet. |
-| Dice | `docs/DICE_ROSTER_V3.md` | 64 dice (20C 16R 12E 8L 4M 4S), 4 worlds. Evolution: Legendary 1 stage; Mythic and Secret 2 stages (`PipTiers.SecondEvo`); needs top level + world materials (`Rules/Evolution`). Pip 7 = `Board.MAX_PIP`; pip abilities at 3/5/7. Die mastery needs max level + copies (`DieMastery`). |
+| Dice | `docs/DICE_ROSTER_V3.md` | 64 dice (20C 16R 12E 8L 4M 4S), 4 worlds. Evolution: Legendary 1 stage; Mythic and Secret 2 stages (`PipTiers.SecondEvo`); any die level, needs materials (`Rules/Evolution`). Pip 7 = `Board.MAX_PIP`; pip abilities at 3/5/7. Die mastery needs max level + copies (`DieMastery`). |
 | Match | `Rules/Match.luau`, `Services/MatchService.luau` | In memory per seat: `summons`, `merges`, `kills`, `deck`. Kill attribution exists (`target.lastHit = {seat, cell, ab}`). Not persisted: summons, merges, peak pip, boss kills, per-die kills. Duels return before `SettleRun` (no run quests from duels). |
 
 ### Problems found
@@ -61,7 +82,7 @@ Card = left: big icon (die icon, enemy/wave icon, currency icon; never a text la
 
 ### Claim flow
 
-Unchanged transport: the client sends `ClaimQuest(id)`, server `Claims.Claim` routes by id, `Quests.Claim` validates (id known, period current, progress >= goal, not claimed, die owned for DQ ids, Guide order for guide steps), builds one `Rewards.Apply` bundle, writes the flag in the same non-yielding step, rolls the hidden bonus (daily and weekly only), returns, and the next Meta push repaints. Add "Claim all" to the detail panel (already has `ClaimAllCount`).
+Unchanged transport: the client sends `ClaimQuest(id)`, server `Claims.Claim` routes by id, `Quests.Claim` validates (id known, period current, progress >= goal, not claimed, die owned for DQ ids, Guide order for guide steps), builds one `Rewards.Apply` bundle, writes the flag in the same non-yielding step, rolls the hidden bonus (daily and weekly only), returns, and the next Meta push repaints. CLAIM ALL sends the ids once with `ClaimQuests(ids)` (`Quests.ClaimAll`, no Guide steps): one payment, one reward reveal.
 
 ## 3. Triggers: what exists vs what is new
 
@@ -93,57 +114,13 @@ New persistent per-run values passed into `SettleRun` as one table `runStats = {
 
 All ids below are final and never reused. Rewards: G = gems, Au = gold, C = Trait Crystals, S = shard id. *tune*.
 
-### 4.1 Daily pool (20 defs, 4 shown: one per slot, UTC day seed)
+### 4.1 and 4.2 Daily and Weekly pools
 
-Selection: `Quests.DailySet(day)` = for each slot, `Random.new(day * 7919 + slotIndex)` picks one def, rerolling once if it equals yesterday's pick (computed the same way). Pure and testable; no storage.
-
-| Id | Slot | Text | Counter | Goal | Reward |
-|---|---|---|---|---|---|
-| DA1 | A Fight | Defeat 300 enemies | Kills | 300 | 60 G, 250 Au |
-| DA2 | A Fight | Defeat 600 enemies | Kills | 600 | 80 G, 350 Au |
-| DA3 | A Fight | Defeat 5 bosses | BossKills | 5 | 80 G, 1 Common shard |
-| DA4 | A Fight | Defeat 150 enemies in Co-op | CoopKills | 150 | 70 G, 300 Au |
-| DA5 | A Fight | Win 3 runs reaching wave 10 | Wave10 | 3 | 90 G, 1 Rare shard |
-| DB1 | B Build | Summon 60 dice | Summons | 60 | 60 G, 250 Au |
-| DB2 | B Build | Merge dice 25 times | Merges | 25 | 70 G, 300 Au |
-| DB3 | B Build | Reach pip 5 on any die | Pip5 | 1 | 70 G, 1 Common shard |
-| DB4 | B Build | Reach pip 7 on any die | Pip7 | 1 | 110 G, 1 Rare shard |
-| DB5 | B Build | Summon 120 dice | Summons | 120 | 90 G, 400 Au |
-| DC1 | C Explore | Finish 3 runs | Runs | 3 | 70 G, 300 Au |
-| DC2 | C Explore | Clear any stage | StageClears | 1 | 90 G, 1 Rare shard |
-| DC3 | C Explore | Clear 2 stages | StageClears | 2 | 120 G, 1 Epic shard |
-| DC4 | C Explore | Play 1 Co-op run | CoopRuns | 1 | 70 G, 300 Au |
-| DC5 | C Explore | Reach wave 12 in a run | Wave12 | 1 | 80 G, 1 Common shard |
-| DD1 | D Care | Level up a die | Upgrades | 1 | 70 G, 300 Au |
-| DD2 | D Care | Roll 3 dice | Rolls | 3 | 80 G, 1 C |
-| DD3 | D Care | Win a duel against a player | DuelWins | 1 | 90 G, 1 C |
-| DD4 | D Care | Reroll a trait | Rerolls | 1 | 60 G, 1 C |
-| DD5 | D Care | Use 2 shards | Shards | 2 | 60 G, 300 Au |
-
-Daily Chest (id `DCH`, claimable when all 4 shown dailies are claimed): 100 G, 2 C, 1 Rare shard, plus the existing hidden bonus roll. Per-quest total about 70 to 90 G, so a full day = about 300 G + 100 G chest = about 400 G, 8 C and a few shards.
-
-### 4.2 Weekly pool (12 defs, 3 shown: one per band, week seed)
-
-| Id | Band | Text | Counter | Goal | Reward |
-|---|---|---|---|---|---|
-| WG1 | Grind | Defeat 3,000 enemies | Kills | 3000 | 450 G, 1,500 Au, 3 Rare shards |
-| WG2 | Grind | Defeat 8,000 enemies | Kills | 8000 | 650 G, 2,500 Au, 2 Epic shards |
-| WG3 | Grind | Finish 20 runs | Runs | 20 | 500 G, 2,000 Au |
-| WG4 | Grind | Summon 600 dice | Summons | 600 | 500 G, 2,000 Au |
-| WS1 | Skill | Reach wave 20, 3 times | Wave20 | 3 | 600 G, 2 Epic shards |
-| WS2 | Skill | Reach wave 30 once | Wave30 | 1 | 700 G, 3 C, 1 Legendary shard |
-| WS3 | Skill | Defeat 40 bosses | BossKills | 40 | 600 G, 2 Epic shards |
-| WS4 | Skill | Reach pip 7 on 10 dice (total) | Pip7 | 10 | 600 G, 3 C |
-| WC1 | Collect | Clear 6 stages | StageClears | 6 | 600 G, 3 C, 1 Epic shard |
-| WC2 | Collect | Level up dice 8 times | Upgrades | 8 | 500 G, 3 C |
-| WC3 | Collect | Win 5 duels against players | DuelWins | 5 | 600 G, 5 C |
-| WC4 | Collect | Roll 25 dice | Rolls | 25 | 700 G, 5 C (a gem refund of the cost shape: net positive but small) |
-
-Weekly Chest (`WCH`, all 3): 500 G, 5 C, 1 Legendary shard, plus the hidden bonus roll. A full week = about 1,500 G + 500 G chest = about 2,000 G.
+Replaced: see "Current state" at the top.
 
 ### 4.3 Guide (Guidebook menu)
 
-Chapter I is unchanged (ids, order, rewards, `GF`). `GF`'s Goal stays 9 and counts only steps with `Chapter = 1` (missing Chapter = 1). Chapter II appends after GF, paid in order like Chapter I, with its own final `GF2` (row Section `GuideFinal`; the client already finds one final row, so it must now find one per chapter).
+Chapter I has eight steps (the trait reroll `G8` and the code `G10` moved to the end of Chapter II on 2026-12-23): `G18` (Merge Two Dice, Stats.Merges, 300 Au, 50 G) follows `G3`. `GF`'s Goal is 8 and counts only steps with `Chapter = 1` (missing Chapter = 1). Chapter II appends after GF, paid in order like Chapter I, with its own final `GF2` (row Section `GuideFinal`; the client already finds one final row, so it must now find one per chapter).
 
 | Id | Step | Counter | Goal | Reward |
 |---|---|---|---|---|
@@ -153,7 +130,7 @@ Chapter I is unchanged (ids, order, rewards, `GF`). `GF`'s Goal stays 9 and coun
 | G15 | Clear Rift Dungeon, Stage 1 | StagesCleared count | 1 | 600 Au, 200 G |
 | G16 | Level a die to 3 | derived (max Level) | 3 | 600 Au, 150 G, 2 C |
 | G17 | Claim a Dice quest | DiceQuestClaims | 1 | 800 Au, 250 G |
-| GF2 | Guidebook II complete | GuideClaimed (Chapter 2) | 6 | 3,000 Au, 600 G, 5 C, 1 random Epic die |
+| GF2 | Guidebook II complete | GuideClaimed (Chapter 2) | 8 | 5,000 Au, 2,000 G, 20 C, 1 random Legendary die |
 
 Reasoning: Chapter I teaches menus (roll, equip, play, shard, upgrade, reroll, claim, code). Chapter II teaches the loop (summon, merge, pip, stage, level) and ends by pushing the player into the Dice tab. Evolve is deliberately not a guide step (Legendary and up, far away); it is the Q3 of the Legendary dice quests.
 
@@ -189,7 +166,7 @@ Numbers by rarity (*tune*, check in the sim):
 
 Gold = 1.5 x gems on every quest (`Balance.GoldPerGem`). The LAST quest of every Mythic and Secret die also carries `Title = "DQT_<id>"` (hook, section 7). The last quest of every other die carries no title. Total: 200 quests, 37,200 gems, 188 crystals, 192 copies (as built), one time, across the whole roster (a full-roster player is months in; compare 4,800 gems per week from login alone).
 
-Level targets sanity: copies to Level 6 are 16 (Common), 11 (Rare); Level 5 is 6 (Epic) from `Progression.DieLevel.CopiesBy`. Evolve costs world materials and needs the top level (`Rules/Evolution`).
+Level targets sanity: copies to Level 6 are 16 (Common), 11 (Rare); Level 5 is 6 (Epic) from `Progression.DieLevel.CopiesBy`. Evolve costs materials and has no level requirement (`Rules/Evolution`).
 
 Anti-grind: Q1 counts kills across ALL modes that reach `SettleRun`, cumulative; Q2 keeps only the best pip, so a one-off pays; Q3 and Q4 are state, so they cannot be farmed or lost.
 
@@ -326,7 +303,7 @@ Add optional `Reward.Title = "<TitleDefs id>"` (string). `Quests.Claim`, after a
 
 ## 8. Economy impact
 
-Reference income (from the code): a run to wave 15 pays about 530 gems (240 base x `InfiniteMul.Gems` 2.2); login 7-day cycle = 5,000 gems per week; a roll costs 100 gems; old nominal quest income was up to about 1,000 gems/day + 10,000 gems/week.
+Reference income (from the code): a run to wave 15 pays about 530 gems (240 base x `InfiniteMul.Gems` 2.2); the login calendar pays about 27,800 gems over 28 days (it was 5,000 per 7 days when this was written); a roll costs 100 gems; old nominal quest income was up to about 1,000 gems/day + 10,000 gems/week.
 
 | Source | New gems/day (max) | Notes |
 |---|---|---|
@@ -334,7 +311,7 @@ Reference income (from the code): a run to wave 15 pays about 530 gems (240 base
 | Weeklies (3 + chest) | about 2,000 per week = about 285/day | |
 | Recurring total | about 690/day | about equal to login (714/day) and about 1.3 starter runs; old nominal was about 2,400/day but unreachable (wave 30 to 100 asks) |
 | Dice quests (one time) | 37,200 total, about 200 to 2,200 per die | released slowly: they pay as the player owns, upgrades and evolves |
-| Guide Chapter II | 1,550 + GF2 600 + an Epic die | one time, first day |
+| Guide Chapter II | 1,550 + GF2 2,000 + a Legendary die | one time, first day |
 
 Net: realistic payout rises (every card is reachable), nominal ceiling falls about 70%. Risk to watch: copies from dice quests (295 total) are a small extra roll currency; the sim (3 bots) should confirm they do not move the "starter Commons end about wave 15" target.
 

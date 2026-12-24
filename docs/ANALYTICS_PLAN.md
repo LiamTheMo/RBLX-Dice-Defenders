@@ -34,7 +34,7 @@ rows). Admin grants and Studio grants are excluded by design.
 |---|---|---|---|---|---|---|
 | E1 | Implemented: `MatchService.luau:746` (settle, Coop/Solo branch, after `Quests.SettleRun` ok, per player; Snap at 725) | Quests.SettleRun | RunPayout | Gameplay | Gold, Gems, Xp Source; Tablets Source (random drops) | f1 `match.mode` (`Coop`/`Solo`), f3 shard id (auto) |
 | E2 | Implemented: `MatchService.luau:701` (Duel branch, after `DuelSettle.Run`, per human profile; Snap at 672) | DuelSettle.Run | DuelPayout | Gameplay | DR Source or Sink (delta), Gold, Xp, Gems Source | f1 Outcome (Win/Loss/Draw), f2 `"Bot"` or `"Human"` |
-| E3 | Implemented: `MatchService.luau:1369` (handleClaimQuest, after `Claims.Claim` ok; Snap at 1351) | Claims.Claim | `CLAIM_REASON` (line 242) by `Claims.Kind(id)`: Quest/Achievement/Mastery -> QuestClaim, Milestone/RankReward -> MilestoneClaim, Login -> LoginClaim; other kinds log nothing | Gameplay; LoginClaim = TimedReward | any bundle part | f1 claim id, f2 login streak day for Login |
+| E3 | Implemented: `MatchService.luau:1369` (handleClaimQuest, after `Claims.Claim` ok; Snap at 1351) | Claims.Claim | `CLAIM_REASON` (line 242) by `Claims.Kind(id)`: Quest/Achievement/Mastery -> QuestClaim, Milestone/RankReward -> MilestoneClaim, Login -> LoginClaim; other kinds log nothing | Gameplay; LoginClaim = TimedReward | any bundle part (CLAIM ALL logs one row with claim id `ALL`) | f1 claim id, f2 login streak day for Login |
 | E4 | Implemented: `RedeemService.luau:37` (code redeem, after `Redeem.Attempt` ok) | Redeem.Attempt | CodeRedeem | Gameplay | Gold, Gems Source | f1 the code's stable `Codes` Id (never the typed text) |
 | E4b | Implemented: `RedeemService.luau:70` (community reward, `Redeem.ClaimId`) | Redeem.ClaimId | CodeRedeem | Gameplay | per bundle | f1 `"community"` |
 | E5 | Implemented: `MatchService.luau:1440` (handleRoll, after `Roll.Buy` ok) | Roll.Buy | RollBuy | Shop | Gems Sink, DiceCopies Source | f1 pool id, f2 count |
@@ -80,10 +80,11 @@ Custom events (1 of 100 names): `Analytics.Event.RunWaves`, value = `match.waves
 | 2 | Run Started | each member of a starting match |
 | 3 | First Summon | first die summoned |
 | 4 | First Merge | first merge |
-| 5 | Run Finished | Coop/Solo run settled; Duel does not send it |
+| 5 | Run Finished | Coop/Solo run settled, not when a player quits mid-run; Duel does not send it |
 | 6 | Stage 1 Cleared | World 1, Stage 1 run settled as `Cleared` |
+| 7 | Second Run Started | a Solo or Co-op run starts with one finished run on the profile |
 
-- **GuidebookV3** (`Analytics.Funnel`, `Analytics.GuidebookStep`; fired at `MatchService.luau:1364`): guide reward claims in `QuestConfig.List` order, omitting the trait step while Trait Reroll is locked; completion (`GuideFinal`, name "Guidebook complete") is the next number. The historical `Guidebook` funnel is untouched. When `FeatureLocks.CanAccess("TraitReroll", ...)` is true for the player, the funnel is named `GuidebookV3Traits` and includes the trait step under its own numbering. Session id = user id; once per player and step per server session.
+- **GuidebookV4** (`Analytics.Funnel`, `Analytics.GuidebookStep`; fired at `MatchService.luau:1364`): guide reward claims in `QuestConfig.List` order; completion (`GuideFinal`, name "Guidebook complete") is the next number. The historical `Guidebook` funnel is untouched. Session id = user id; once per player and step per server session.
 - Roblox analytics events are server-only and do not appear from Studio playtests; dashboard verification requires a published place.
 
 ## 3. Dedupe and ordering
@@ -116,8 +117,8 @@ types top 20 shown, excess dropped silently.
 | Currencies | 8 (Gold, Gems, Xp, DR, Tablets, Consumables, DiceCopies, TraitCrystals) | 10 | `Analytics.Currency`, spec asserts <= 10 |
 | Transaction types | 4 in use (IAP, TimedReward, Shop, Gameplay) | 20 | `Analytics.Tx` |
 | Economy itemSku | 14 reasons + ~20 offer ids | 100 | `REASONS`, Config/Shop ids; item ids go in a field |
-| Funnels | 1 onboarding + 2 named Guidebook funnels (`GuidebookV3`, `GuidebookV3Traits`; a player only ever sees one) + the legacy `Guidebook` history | 10 | named in code, no registry; spec asserts `Analytics.Funnels == nil` |
-| Onboarding steps | 6 | 100 | `Analytics.Onboard` / `ONBOARD_NAMES` |
+| Funnels | 1 onboarding + 1 named Guidebook funnel (`GuidebookV4`) + the legacy `Guidebook` history | 10 | named in code, no registry; spec asserts `Analytics.Funnels == nil` |
+| Onboarding steps | 7 | 100 | `Analytics.Onboard` / `ONBOARD_NAMES` |
 | Custom event names | 1 (RunWaves) | 100 | name registry caps at 100 |
 | Custom fields per event | max 3 (strings, cut to 50 chars) | 3 | `fieldsOf` |
 | Field combos | Tablets id (6) x reason (~10) + small enums (<50 each) | 8,000 | far under |

@@ -80,9 +80,23 @@ return {
 			},
 		},
 	},
-	-- C03 Gate Maul: slow and heavy; quake every 4th hit, cracks armour, Tap Gate Slam
+	-- C03 Gate Maul: slow and heavy; Tap Gate Slam from pip 1 (the starter deck's cast, taught in the first run), quake every 4th
+	-- hit, cracks armour
 	C03 = {
 		moves = {
+			{
+				id = "slam",
+				pip = 1,
+				on = "Tap",
+				cooldown = 30,
+				auto = { enemies = 8, boss = true },
+				txt = "Tap ({cooldown:cd}): smash {fx1.count:num} front enemies for {fx1.mul:pct}, stun {fx2.secs:secs}, Boss +{fx3.amount:pct} damage",
+				effects = {
+					{ fx = "Dmg", shape = "Front", count = 3, mul = 5 },
+					{ fx = "Stun", to = "victims", secs = 1.5 },
+					{ fx = "Weak", to = "victims", amount = 0.25, secs = 4, kinds = { Boss = true } },
+				},
+			},
 			{
 				id = "quake",
 				pip = 3,
@@ -108,15 +122,11 @@ return {
 			scale = { dmg = 1.5, radius = 1.25 },
 			moves = {
 				{
-					id = "slam",
-					on = "Tap",
-					cooldown = 45,
-					auto = { enemies = 8, boss = true },
-					txt = "Tap ({cooldown:cd}): smash the front for {fx1.mul:pct}, stun {fx2.secs:secs}, Boss +{fx3.amount:pct} damage taken",
+					id = "aftershock",
+					on = "Nth",
+					every = 10,
 					effects = {
-						{ fx = "Dmg", shape = "Front", mul = 12 },
-						{ fx = "Stun", to = "victims", secs = 1.5 },
-						{ fx = "Weak", to = "victims", amount = 0.25, secs = 4, kinds = { Boss = true } },
+						{ fx = "Dmg", shape = "Front", count = 3, mul = 3 },
 					},
 				},
 			},
