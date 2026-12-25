@@ -15,7 +15,7 @@ test("every original model family has a distinct engraving and overhauled models
 		seen[image] = true
 		count += 1
 	end
-	expectEq(count, 55, "original families")
+	expectEq(count, 60, "original families")
 	for id in Overhaul.MoveRouted do
 		expect(Engravings[id] ~= nil, id .. " engraving")
 	end

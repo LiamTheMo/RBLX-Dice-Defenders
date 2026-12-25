@@ -22,6 +22,7 @@ local NetClient = {}
 NetClient.State = Signal.new()
 NetClient.Enemies = Signal.new()
 NetClient.Rejected = Signal.new()
+NetClient.Equipped = Signal.new() -- confirmed deck, saved team, cosmetic or title
 NetClient.Meta = Signal.new()
 NetClient.Catalog = Signal.new()
 NetClient.RollResult = Signal.new()
@@ -48,6 +49,8 @@ local MIN_INTERVAL = {
 	ClaimQuests = 1.0, -- server bucket 1/s, burst 3
 	RedeemCode = 1.0,
 	ClaimCommunity = 1.0,
+	ClaimChest = 1.0,
+	Afk = 2.0, -- server bucket 0.2/s, burst 3
 	ClaimBoardRewards = 1.0,
 	SetWorld = 0.3,
 	SetChallenge = 0.3,
@@ -60,6 +63,7 @@ local MIN_INTERVAL = {
 	Roll = 0.1,
 	Buy = 0.1,
 	UpgradeDie = 0.1,
+	BuyMarket = 0.3, -- server bucket 4/s, burst 6
 	EvolveDie = 0.5, -- server bucket 2/s, burst 4
 	RaiseMastery = 0.3, -- server bucket 4/s, burst 6
 	EquipTitle = 0.3, -- server bucket 4/s, burst 6
@@ -77,13 +81,14 @@ local MIN_INTERVAL = {
 	PartyAction = 0.5,
 	QueueDuel = 1.0, -- server bucket 1/s, burst 3
 	SetSpeed = 1.0, -- server bucket 1/s, burst 3
-	WeaponSwing = 0.12, -- server bucket 8/s, burst 10 (the weapon cooldown is checked per weapon)
+	Tap = 0.1, -- server bucket 12/s, burst 15 (the cooldown itself is in Match.Tap)
+	PickRule = 0.5,
 	Surrender = 1.0, -- server bucket 1/s, burst 2
 	LeaveDuel = 1.0, -- server bucket 1/s, burst 2
 }
 -- Requests of an intent allowed in flight at once (default 1). A slow round trip would otherwise cap a spammed button below
 -- its 10 clicks/s: each upgrade / summon / merge / power-up press is its own action, so a few may overlap (server bucket 10/s, burst 12).
-local MAX_INFLIGHT = { UpgradeDie = 3, Summon = 3, Merge = 3, WeaponSwing = 3 } -- swings overlap on a slow round trip: a dropped one plays but never hits
+local MAX_INFLIGHT = { UpgradeDie = 3, Summon = 3, Merge = 3, Tap = 5 } -- taps overlap on a slow round trip: a dropped one plays but never hits
 local pending = {}
 local seq = 0
 local lastSent = {}
@@ -117,6 +122,15 @@ function NetClient.Request(name: string, ...): (boolean, string?)
 	if result ~= true then
 		return reject(name, if type(code) == "string" then code else "Rejected")
 	end
+	local action = ...
+	if
+		name == "EquipDeck"
+		or (name == "TeamAction" and action == "Load")
+		or (name == "BagAction" and action == "Equip")
+		or (name == "EquipTitle" and action ~= "")
+	then
+		NetClient.Equipped:Fire()
+	end
 	return true, if type(code) == "string" then code else nil
 end
 
@@ -135,6 +149,8 @@ function NetClient.Start()
 				"ClaimQuests",
 				"RedeemCode",
 				"ClaimCommunity",
+				"ClaimChest",
+				"Afk",
 				"ClaimBoardRewards",
 				"SetWorld",
 				"SetChallenge",
@@ -148,6 +164,7 @@ function NetClient.Start()
 				"Buy",
 				"UpgradeDie",
 				"EvolveDie",
+				"BuyMarket",
 				"RaiseMastery",
 				"EquipTitle",
 				"ClaimRefund",
@@ -164,7 +181,8 @@ function NetClient.Start()
 				"PartyAction",
 				"QueueDuel",
 				"SetSpeed",
-				"WeaponSwing",
+				"Tap",
+				"PickRule",
 				"Surrender",
 				"LeaveDuel",
 				"LoadingDone",

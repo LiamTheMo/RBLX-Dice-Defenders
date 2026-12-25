@@ -3,8 +3,8 @@
 --   Header   Summary (every Solo / Co-op mode): crest, outcome, mode and map. 1v1: both players' cards.
 --   Stats    strips: wave, time, enemies (Summary) or DR change, total, time (1v1).
 --   Rewards  one cell per reward (RewardCell), popping in one at a time; more than six scroll sideways.
---   Buttons  CONTINUE (the X does the same) and, beside it, the paid 2x Rewards / Restore DR.
--- ResultsView.new(parent, { hud, onContinue, onRestore }) -> :Render(v, animate) :Show() :Hide() :Skip() :Destroy()
+--   Buttons  CONTINUE (the X does the same) and, beside it, the paid 2x Rewards / Restore DR and, after a won stage, NEXT STAGE.
+-- ResultsView.new(parent, { hud, onContinue, onRestore, onNext }) -> :Render(v, animate) :Show() :Hide() :Skip() :Destroy()
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -28,6 +28,7 @@ local HEAD_Y, HEAD_H = 8, 96
 local STAT_Y, STAT_H, GAP = 118, 92, 14
 local REW_Y, REW_H = 224, 224
 local BTN_Y, BTN_H, BTN_W = 462, 72, 470
+local THREE_MID = 240 -- CONTINUE's width between a paid button and NEXT STAGE
 local CELL, CELL_GAP, CELL_Y, GLOW = 140, 14, 60, 16 -- GLOW: a cell's light reaches this far past it
 local Z_ROOT = 300 -- above the lobby HUD (its top item is Z 200 + children) and menus; the toast is at Z 400+
 local Z = Z_ROOT + 3 -- the content
@@ -46,7 +47,10 @@ local CELL_KIND = { Coins = "Coin", Gems = "Gem", Xp = "Xp" }
 local ResultsView = {}
 ResultsView.__index = ResultsView
 
-function ResultsView.new(parent: GuiObject, handlers: { hud: any, onContinue: () -> (), onRestore: () -> () })
+function ResultsView.new(
+	parent: GuiObject,
+	handlers: { hud: any, onContinue: () -> (), onRestore: () -> (), onNext: () -> () }
+)
 	local self = setmetatable({ _handlers = handlers, _token = 0, _counts = {}, _pops = {}, _bands = {} }, ResultsView)
 	local dim = make("TextButton", {
 		Name = "ResultsDim",
@@ -210,7 +214,6 @@ function ResultsView:_player(name: string, x: number, w: number, who)
 		AutoLocalize = false, -- names are never translated
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, 3)
-	label:SetAttribute("FloorKeep", true) -- phones shorten a long name, never hide it
 	if who.DRText then
 		art(box, Sprites.Trophy, 118, 70, 30)
 		text(box, who.DRText, 142, 54, w - 156, 32, 26, { Name = "DR", TextColor3 = GOLD })
@@ -244,7 +247,11 @@ function ResultsView:_stats(v)
 		add("DR Earned", if d.NoDR then "No DR" else d.DeltaText, Sprites.Trophy, tone)
 		add("Total DR", d.DRText, Sprites.Trophy, GOLD)
 	else
-		add("Wave Reached", v.Wave, Sprites.ShieldCube)
+		if v.BossLeft then
+			add("Boss Health Left", v.BossLeft, Sprites.ShieldCube)
+		else
+			add("Wave Reached", v.Wave, Sprites.ShieldCube)
+		end
 	end
 	add(if d then "Match Time" else "Run Time", v.RunTime, Sprites.Stopwatch)
 	if not d then
@@ -271,12 +278,12 @@ end
 function ResultsView:_rewards(v)
 	local box = self:_box(Chrome.panel, "Rewards", 0, REW_Y, CW, REW_H)
 	text(box, "Rewards", 20, 8, 300, 36, 28)
-	local note = v.BonusLine or (v.Duel and v.Duel.InfoLine)
+	local note = v.BonusLine or (v.Duel and v.Duel.InfoLine) or v.Tomorrow
 	if note then
 		text(box, note, 330, 10, CW - 350, 32, 22, {
 			Name = "Note",
 			TextXAlignment = RIGHT,
-			TextColor3 = if v.BonusLine then GREEN else DIM,
+			TextColor3 = if v.BonusLine then GREEN elseif v.Tomorrow then GOLD else DIM,
 		})
 	end
 	local n = #v.Tiles
@@ -317,7 +324,7 @@ function ResultsView:_rewards(v)
 			Id = t.DieId or t.ArtKey,
 			Rarity = t.Rarity,
 			Text = if drop then `x{t.Count}` else t.Text,
-			Label = if drop and t.Cell ~= "TraitCrystal" then t.Name else nil,
+			Label = if drop and t.Cell ~= "TraitCrystal" and t.Cell ~= "RaidToken" then t.Name else nil,
 		}, 0, 0, CELL, Z + 3, i, true)
 		if not drop then
 			self:_countUp(amount, t.Text)
@@ -333,23 +340,32 @@ end
 -- Buttons --------------------------------------------------------------------------------------------------
 
 function ResultsView:_buttons(v)
-	local function button(o, x: number, cb: () -> ())
-		o.Size, o.TextSize = UDim2.fromOffset(BTN_W, BTN_H), 36
+	local three = v.Restore ~= nil and v.Next ~= nil
+	local size = if three then 30 else 36
+	local function button(o, x: number, w: number, cb: () -> ())
+		o.Size, o.TextSize = UDim2.fromOffset(w, BTN_H), size
 		local btn = Parts.button(self._body, o)
 		btn.Position = UDim2.fromOffset(x, BTN_Y)
 		btn.Activated:Connect(cb)
 		return btn
 	end
+	-- Three buttons: paid | CONTINUE | NEXT STAGE. Two: the free one that matters most stays on the right. One: centred.
+	local side = if three then (CW - THREE_MID) / 2 - GAP else BTN_W
 	if v.Restore then
-		local btn = button({ Name = "Restore", Style = "Yellow", Label = v.Restore.Text }, 0, self._handlers.onRestore)
+		local btn =
+			button({ Name = "Restore", Style = "Yellow", Label = v.Restore.Text }, 0, side, self._handlers.onRestore)
 		local z = { ZIndex = btn.Label.ZIndex } -- the price sits right of the words, on its own
 		btn.Label.Size = UDim2.new(1, -140, 1, -8)
-		text(btn, tostring(v.Restore.Price), BTN_W - 84, 0, 72, BTN_H, 34, z, 3)
-		art(btn, ShopSprites.Robux, BTN_W - 108, BTN_H / 2, 36).ZIndex = z.ZIndex
+		text(btn, tostring(v.Restore.Price), side - 84, 0, 72, BTN_H, size - 2, z, 3)
+		art(btn, ShopSprites.Robux, side - 108, BTN_H / 2, 36).ZIndex = z.ZIndex
+	end
+	if v.Next then
+		button({ Name = "Next", Style = "Green", Label = "NEXT STAGE" }, CW - side, side, self._handlers.onNext)
 	end
 	button(
-		{ Name = "Continue", Style = "Green", Label = "CONTINUE" },
-		if v.Restore then CW - BTN_W else (CW - BTN_W) / 2,
+		{ Name = "Continue", Style = if v.Next then "Purple" else "Green", Label = "CONTINUE" },
+		if three then side + GAP elseif v.Next then 0 elseif v.Restore then CW - BTN_W else (CW - BTN_W) / 2,
+		if three then THREE_MID else BTN_W,
 		function()
 			self.Shell:Close()
 		end

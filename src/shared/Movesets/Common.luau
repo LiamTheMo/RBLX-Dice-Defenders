@@ -10,12 +10,12 @@ return {
 			-- moves run in list order: splash is listed first so a flag earned on a shot is spent on the NEXT one
 			{
 				id = "splash",
-				pip = 3,
+				pip = 7,
 				on = "Hit",
 				spend = { key = "splash", n = 1 },
 				txt = "Charged shot: blast {fx1.radius:studs} for {fx1.mul:pct} damage",
 				effects = {
-					{ fx = "Dmg", shape = "Zone", mul = 1.2, radius = 8 },
+					{ fx = "Dmg", shape = "Zone", mul = 1.8, radius = 10 },
 				},
 			},
 			{
@@ -36,21 +36,21 @@ return {
 					{ fx = "Charge", key = "mana", add = 3, grant = { every = 5, key = "splash" } },
 				},
 			},
+			{
+				id = "overflow",
+				pip = 3,
+				on = "Tap",
+				cooldown = 6,
+				need = { key = "mana", n = 5 },
+				auto = { enemies = 8, boss = true, full = "mana" },
+				effects = {
+					{ fx = "Dmg", shape = "All", mul = 0.3, perKey = "mana", perMul = 0.2, spend = "mana" },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, radius = 1.25 },
-			moves = {
-				{
-					id = "overflow",
-					on = "Tap",
-					cooldown = 6,
-					need = { key = "mana", n = 5 },
-					auto = { enemies = 8, boss = true, full = "mana" },
-					effects = {
-						{ fx = "Dmg", shape = "All", mul = 0.45, perKey = "mana", perMul = 0.2, spend = "mana" },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 	-- C02 Rift Dagger: fast stabs; crit echoes, kills speed it up, every 10th attack a blade flurry
@@ -297,7 +297,7 @@ return {
 				effects = { { fx = "Pull", frac = 0.08, bossMul = 0.5 } },
 			},
 			-- pip 5: dumb luck pays: cheaper Power Ups, MP for every giant felled
-			{ id = "fortune", pip = 5, on = "Passive", dmg = 0.1, pu = 0.15 },
+			{ id = "fortune", pip = 5, on = "Passive", dmg = 0.1, spd = 0.1 },
 			{
 				id = "bounty",
 				pip = 5,
@@ -359,7 +359,7 @@ return {
 				effects = { { fx = "Emp", who = "Self", add = 0.4, secs = 4 } },
 			},
 			-- pip 5: fate loves variety; a teammate's merge pays out for them
-			{ id = "variety", pip = 5, on = "Passive", dmg = 0.25, when = { Types = 4 } },
+			{ id = "variety", pip = 5, on = "Passive", per = "Types", max = 5, dmg = 0.07 },
 			{
 				id = "gift",
 				pip = 5,
@@ -429,10 +429,10 @@ return {
 			{
 				id = "mark",
 				txt = "Every {every:secs}: mark the toughest, +{fx1.amount:pct} damage taken {fx1.secs:secs}",
-				pip = 3,
+				pip = 7,
 				on = "Cd",
 				every = 6,
-				effects = { { fx = "Weak", to = "strong", amount = 0.12, secs = 5 } },
+				effects = { { fx = "Weak", to = "strong", amount = 0.18, secs = 6 } },
 			},
 			{ id = "peck", pip = 3, on = "Nth", every = 3, effects = { { fx = "Dmg", shape = "Weak", mul = 1 } } },
 			{
@@ -452,23 +452,23 @@ return {
 				kinds = { Boss = true },
 				effects = { { fx = "Haste", who = "All", add = 0.2, secs = 6 } },
 			},
+			{
+				id = "flock",
+				pip = 3,
+				txt = "Tap ({cooldown:secs} cd): {fx1.count:num} crows hit, enemies +{fx2.amount:pct} damage taken, dice +{fx3.add:pct} speed",
+				on = "Tap",
+				cooldown = 40,
+				auto = { enemies = 6, boss = true },
+				effects = {
+					{ fx = "Dmg", shape = "Rand", count = 4, mul = 0.65 },
+					{ fx = "Weak", to = "all", amount = 0.13, secs = 5 },
+					{ fx = "Haste", who = "All", add = 0.13, secs = 4 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, buff = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "flock",
-					txt = "Tap ({cooldown:secs} cd): {fx1.count:num} crows hit, enemies +{fx2.amount:pct} damage taken, dice +{fx3.add:pct} speed",
-					on = "Tap",
-					cooldown = 40,
-					auto = { enemies = 6, boss = true },
-					effects = {
-						{ fx = "Dmg", shape = "Rand", count = 4, mul = 1 },
-						{ fx = "Weak", to = "all", amount = 0.2, secs = 6 },
-						{ fx = "Haste", who = "All", add = 0.2, secs = 5 },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -651,29 +651,29 @@ return {
 			},
 			{
 				id = "seal",
-				pip = 5,
+				pip = 7,
 				on = "Spawn",
 				kinds = { Boss = true },
-				effects = { { fx = "Seal", secs = 4 }, { fx = "Weak", amount = 0.15, secs = 4 } },
+				effects = { { fx = "Seal", secs = 5 }, { fx = "Weak", amount = 0.15, secs = 5 } },
 			},
 			{ id = "ink", pip = 5, on = "Passive", dmg = 0.10 },
+			{
+				id = "rain",
+				pip = 5,
+				txt = "Tap ({cooldown:secs} cd): tag all +{fx1.amount:pct} for {fx1.secs:secs}, hit {fx2.mul:pct}, seal bosses",
+				on = "Tap",
+				cooldown = 40,
+				auto = { enemies = 6, boss = true },
+				effects = {
+					{ fx = "Weak", to = "all", amount = 0.30, secs = 5 },
+					{ fx = "Dmg", shape = "All", mul = 0.35 },
+					{ fx = "Seal", to = "all", secs = 3 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "rain",
-					txt = "Tap ({cooldown:secs} cd): tag all +{fx1.amount:pct} for {fx1.secs:secs}, hit {fx2.mul:pct}, seal bosses",
-					on = "Tap",
-					cooldown = 40,
-					auto = { enemies = 6, boss = true },
-					effects = {
-						{ fx = "Weak", to = "all", amount = 0.30, secs = 6 },
-						{ fx = "Dmg", shape = "All", mul = 0.5 },
-						{ fx = "Seal", to = "all", secs = 4 },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -826,25 +826,25 @@ return {
 				cooldown = 20,
 				effects = { { fx = "Emp", who = "All", add = 0.25, secs = 10 } },
 			},
-			{ id = "mend", pip = 5, on = "Clear", every = 10, effects = { { fx = "Life", n = 1, cap = 2 } } },
+			{ id = "mend", pip = 7, on = "Clear", every = 10, effects = { { fx = "Life", n = 1, cap = 2 } } },
 			{ id = "warm", pip = 5, on = "Passive", who = "Nei", dmg = 0.12 },
+			{
+				id = "reversal",
+				pip = 5,
+				txt = "Tap ({cooldown:secs} cd): reset all timers, you and your teammate +{fx2.add:pct} damage {fx2.secs:secs}",
+				on = "Tap",
+				cooldown = 60,
+				auto = { enemies = 8 },
+				effects = {
+					{ fx = "Reset", who = "All" },
+					{ fx = "Emp", who = "All", add = 0.13, secs = 3 },
+					{ fx = "Emp", who = "Mate", add = 0.13, secs = 3 },
+				},
+			},
 		},
 		capstone = {
 			scale = { buff = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "reversal",
-					txt = "Tap ({cooldown:secs} cd): reset all timers, you and your teammate +{fx2.add:pct} damage {fx2.secs:secs}",
-					on = "Tap",
-					cooldown = 60,
-					auto = { enemies = 8 },
-					effects = {
-						{ fx = "Reset", who = "All" },
-						{ fx = "Emp", who = "All", add = 0.2, secs = 4 },
-						{ fx = "Emp", who = "Mate", add = 0.2, secs = 4 },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 

@@ -5,9 +5,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local DiceBodyAnim = require(script.Parent.Parent.Effects.Dice.DiceBodyAnim)
-local DiceVisuals = require(script.Parent.Parent.Dice.Visuals)
-local Effects = require(script.Parent.Parent.Effects.Dice)
 local FxCore = require(script.Parent.Parent.Effects.FxCore)
 local RewardCell = require(script.Parent.Parent.RewardCell)
 local RollOrbit = require(script.Parent.Parent.Roll.Cutscene.RollOrbit)
@@ -44,26 +41,8 @@ local function build(stage, info)
 	local hue, sat = (die and die.Color or GOLD):ToHSV()
 	local light = Color3.fromHSV(hue, math.clamp(sat, 0.55, 0.85), 1)
 
-	-- the die
-	local model = make("Model", { Name = "Die" }, stage.folder)
-	local anchor = make("Part", {
-		Name = "Anchor",
-		Anchored = true,
-		CanCollide = false,
-		CanQuery = false,
-		CanTouch = false,
-		CastShadow = false,
-		Transparency = 1,
-		Size = Vector3.one * DIE,
-		CFrame = stage.origin,
-	}, model)
-	model.PrimaryPart = anchor
-	model.DescendantAdded:Connect(function(p)
-		if p:IsA("BasePart") then
-			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-		end
-	end)
-	DiceVisuals.Apply(anchor, info.Id, 1, light)
+	local body = stage.die(info.Id, DIE, light)
+	local model = body.model
 	local burn = make("Highlight", {
 		Adornee = model,
 		DepthMode = Enum.HighlightDepthMode.Occluded,
@@ -144,7 +123,8 @@ local function build(stage, info)
 		if #food >= ESSENCE then
 			break
 		end
-		local art = RewardCell.Art({ Kind = if line.Id == "Gold" then "Coin" else "Item", Id = line.Id })
+		local kind = if line.Id == "Gold" then "Coin" elseif line.Id == "RaidTokens" then "RaidToken" else "Item"
+		local art = RewardCell.Art({ Kind = kind, Id = line.Id })
 		local draw, beam = stage.card(if type(art) == "table" then art.Image else art, WHITE)
 		beam.LightEmission = 0
 		table.insert(food, { draw = draw, trail = (stage.card("SoftGlow", light, 0.2)) })
@@ -228,31 +208,8 @@ local function build(stage, info)
 	end)
 
 	local pose = stage.origin
-	local stopIdle = nil
 	stage.at(BURST + 0.05, function() -- the die's own effect, as on the board
-		if stage.reduced then
-			return
-		end
-		local ok, _, cancel = pcall(Effects.Play, info.Id, "idle", {
-			cf = stage.origin,
-			dieSize = DIE,
-			anchor = anchor,
-			follow = function()
-				return if anchor.Parent then CFrame.new(anchor.Position) else nil
-			end,
-			parent = stage.folder,
-			dieKey = "EvolveShow",
-			context = "lobby",
-			reducedMotion = false,
-		})
-		stopIdle = if ok then cancel else nil
-	end)
-	anchor.Destroying:Once(function()
-		if stopIdle then
-			pcall(stopIdle, "destroy")
-			pcall(Effects.Forget, "EvolveShow")
-		end
-		pcall(DiceBodyAnim.Detach, anchor)
+		body.idle(Vector3.zero)
 	end)
 
 	local spin, clock = 0, 0

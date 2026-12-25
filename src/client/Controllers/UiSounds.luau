@@ -25,7 +25,7 @@ local function resync()
 end
 
 -- Keep the lobby, battle fallback and raid ready. Load world music on demand.
-local function loop(track): AudioPlayer
+local function loop(track, ambience: boolean?): AudioPlayer
 	if music[track.id] then
 		return music[track.id]
 	end
@@ -40,9 +40,29 @@ local function loop(track): AudioPlayer
 	wire.SourceInstance = sound
 	wire.TargetInstance = output
 	wire.Parent = sound
-	music[track.id] = sound
-	sound:GetPropertyChangedSignal("IsReady"):Connect(resync)
+	if not ambience then
+		music[track.id] = sound
+		sound:GetPropertyChangedSignal("IsReady"):Connect(resync)
+	end
 	return sound
+end
+
+-- The stall is audible from the player's position, even with an overhead camera.
+-- Both stalls share one loop. The nearest one sets the level.
+local stall: AudioPlayer?
+function UiSounds.MarketAmbience(distance: number)
+	if not stall then
+		return
+	end
+	local volume = SettingsLogic.get("masterVolume") * SettingsLogic.get("ambienceVolume") / 10000
+	stall.Volume = 0.09 * volume * math.clamp((32 - distance) / 22, 0, 1)
+	if stall.Volume > 0 and stall.IsReady then
+		if not stall.IsPlaying then
+			stall:Play()
+		end
+	elseif stall.IsPlaying then
+		stall:Stop()
+	end
 end
 
 local function settle()
@@ -92,7 +112,9 @@ end
 local lastSlam = 0
 local materials = { Coin = true, Gem = true, Crystal = true, Xp = true, Die = true, Potion = true }
 local function materialOf(card)
-	if materials[card.Kind] then
+	if card.Kind == "RaidToken" then
+		return "Token"
+	elseif materials[card.Kind] then
 		return card.Kind
 	elseif card.Kind == "Item" then
 		if card.Id == "PotionRoll" or card.Id == "PotionShard" then
@@ -133,17 +155,25 @@ end
 
 local currencies = { Coin = true, Gem = true, Crystal = true, Xp = true }
 local lastCollect = 0
+local tokenPitch = 0
 function UiSounds.RewardCue(cue: string, kind: string?)
 	if cue == "Burst" then
 		Feedback.Play(if kind == "Item" or kind == "Die" then "RewardScatter" else "RewardBurst", "sfxVolume")
 	elseif cue == "Plop" then
 		Feedback.Play("RewardPlop", "sfxVolume", 1, 0.96 + math.random() * 0.08)
+	elseif cue == "Collect" and kind == "RaidToken" then
+		tokenPitch = tokenPitch % 3 + 1
+		Feedback.Play("RewardCollectToken", "sfxVolume", 1, 0.88 + tokenPitch * 0.1)
 	elseif cue == "Collect" and kind and currencies[kind] then
 		local now = os.clock()
 		local gain = if now - lastCollect < 0.1 then 0.65 else 1
 		lastCollect = now
 		Feedback.Play("RewardCollect" .. kind .. math.random(3), "sfxVolume", gain, 0.96 + math.random() * 0.08)
 	end
+end
+
+function UiSounds.LevelUp()
+	Feedback.Play("LevelUp", "sfxVolume")
 end
 
 function UiSounds.Leak()
@@ -181,7 +211,12 @@ local function hoverTarget(playerGui: PlayerGui, x: number, y: number): GuiButto
 		local button = if hit:IsA("GuiButton") then hit else hit:FindFirstAncestorWhichIsA("GuiButton")
 		if button then
 			-- Bag and roll controls expose their disabled state as an attribute.
-			if not button.Active or not button.Interactable or button:GetAttribute("Enabled") == false then
+			if
+				not button.Active
+				or not button.Interactable
+				or button:GetAttribute("Enabled") == false
+				or button:GetAttribute("SilentHover")
+			then
 				return nil
 			end
 			local node = button
@@ -216,7 +251,50 @@ function UiSounds.Start()
 	loop(StoryMusic.Lobby)
 	loop(StoryMusic.Battle)
 	loop(StoryMusic.Raid)
-	NetClient.State:Connect(syncBgm)
+	loop(StoryMusic.Culling)
+	loop(StoryMusic.Boss)
+	stall = loop({ name = "MarketStall", id = 86157785283252 }, true)
+	local previous = NetClient.Last
+	NetClient.State:Connect(function(snapshot)
+		local cleared, cue = StoryMusic.WaveCues(previous, snapshot)
+		previous = snapshot
+		if cleared then
+			Feedback.Play("WaveClear", "sfxVolume")
+		end
+		if cue then
+			Feedback.Play(cue, "sfxVolume")
+		end
+		syncBgm(snapshot)
+	end)
+	NetClient.Equipped:Connect(function()
+		Feedback.Play("UiEquip")
+	end)
+	NetClient.Rejected:Connect(function(intent, code)
+		if code == "Throttled" then
+			return
+		end
+		if intent == "Merge" then
+			Feedback.Play("MergeDenied", "sfxVolume")
+		elseif
+			intent == "Buy"
+			or intent == "BuyMarket"
+			or intent == "Roll"
+			or intent == "BagAction"
+			or intent == "TeamAction"
+			or intent == "EquipDeck"
+			or intent == "EquipTitle"
+			or intent == "UpgradeDie"
+			or intent == "EvolveDie"
+			or intent == "SetWorld"
+			or intent == "Start"
+			or intent == "StartRaid"
+			or intent == "StartChallenge"
+			or intent == "TraitReroll"
+			or intent == "RedeemCode"
+		then
+			Feedback.Play("UiError")
+		end
+	end)
 	SettingsLogic.onChanged(function(id)
 		if id == "masterVolume" or id == "musicVolume" then
 			resync()

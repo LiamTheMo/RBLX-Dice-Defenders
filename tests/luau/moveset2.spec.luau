@@ -122,7 +122,8 @@ test("the move data is sound; M04 has the three pip rows, the Evo effects and wr
 		for i, row in rows do
 			expect(not row.Locked and row.Text ~= "", id .. " row " .. i .. " is written")
 			local words = 0
-			for _ in string.gmatch(row.Text, "%S+") do
+			-- the "Tap opens at N pips." note of an Evo row is not part of the authored line's budget
+			for _ in string.gmatch((row.Text:gsub("Tap opens at %d pips?%.", "")), "%S+") do
 				words += 1
 			end
 			if i >= 2 then

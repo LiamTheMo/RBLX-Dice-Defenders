@@ -1,5 +1,5 @@
 -- The cards of a reward show (RewardReveal), pure: which rewards get a card, in which order, with which words. No Roblox calls.
--- A group is a RewardFx group: { Kind = "Coin" | "Gem" | "Crystal" | "Xp" | "Die" | "Item" | "Weapon" | "Pass", Id?, Amount?, Name?, Rarity?,
+-- A group is a RewardFx group: { Kind = "Coin" | "Gem" | "Crystal" | "RaidToken" | "Xp" | "Die" | "Item" | "Weapon" | "Pass", Id?, Amount?, Name?, Rarity?,
 -- Label? (stands where the rarity does) }.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Display = require(Shared:WaitForChild("Display"))
@@ -7,12 +7,14 @@ local NumberFormat = require(Shared:WaitForChild("NumberFormat"))
 
 local RewardRevealLogic = {}
 
-local ORDER = { Coin = 1, Xp = 2, Gem = 3, Crystal = 4, Item = 5, Weapon = 6, Die = 7, Pass = 8 } -- the best kind comes last
+local ORDER = { Coin = 1, Xp = 2, Gem = 3, Crystal = 4, RaidToken = 5, Item = 6, Weapon = 7, Die = 8, Pass = 9 } -- the best kind comes last
 local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Secret = 6 }
+RewardRevealLogic.RANK = table.freeze(RANK)
 local NAME = {
 	Coin = "Gold",
 	Gem = "Gems",
 	Crystal = "Trait Crystals",
+	RaidToken = "Raid Tokens",
 	Xp = "XP",
 }
 

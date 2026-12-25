@@ -63,3 +63,19 @@ What changed to get here:
 Still open:
 - **Growth and Sealcube are in every top deck.** Growth is the next nerf candidate if fifth-slot variety matters.
 - Not simulated: evolved dice, traits, Co-op, 1v1, World 3, real players.
+
+## Raid dice decks, 2026-12-24 (Solo World 1 Infinite, simulated)
+
+Every die at its top level, no traits, masteries or evolution, simple automatic player, 5 seeds (3 where marked *). Each raid die has a partner that switches on a bonus while both are on the board.
+
+| Deck | Mean wave |
+| --- | ---: |
+| **Both raids:** Caldera · Sevensplit · Growth · Sealcube · Soulmold | 112.8 |
+| **Raid Secrets:** Soulbound · Nullblade · Caldera · Sevensplit · Growth | 106.8 |
+| **The Culling only:** Soulbound · Nullblade · Massfall · Gavel · Growth | 104.4 |
+| **Shibuya only:** Caldera · Sevensplit · Marionette · Reefmaw · Growth | 102.4 |
+| Monarch and Knight (the best before) | 100.4 |
+| Legendary only, The Culling: Massfall · Gavel · Growth · Sealcube · Abductor * | 96.3 |
+| Legendary only, Shibuya: Marionette · Reefmaw · Growth · Sealcube · Abductor * | 90.0 |
+
+The bonds: Caldera with Sevensplit (all dice +60% damage, +25% speed), Massfall with Gavel and Marionette with Reefmaw (all dice +40% damage, +15% speed), all from pip 5. Nullblade, Gavel, Marionette and Reefmaw also hit weakened or burning enemies harder. Growth is still in every top deck.

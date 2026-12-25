@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Feedback = require(script.Parent.Effects.GameFeedbackAudio)
+local RaidAudio = require(script.Parent.Effects.RaidAudio)
 
 local Display = require(ReplicatedStorage.Shared.Display)
 local MatchClock = require(script.Parent.MatchClock)
@@ -125,10 +126,50 @@ end
 -- Settings "Enemy Health Bars": the name, bar and numbers hide; the status icons stay (they say what your dice do).
 local function showBar(e)
 	local mode = SettingsLogic.get("healthBars")
-	local on = mode == "All" or (mode == "Bosses" and e.kind == "Boss")
+	local on = (mode == "All" or (mode == "Bosses" and e.kind == "Boss")) and not e.standsSince -- the raid boss's bar is the HUD's
 	for _, name in { "EnemyName", "Back", "HpText" } do
 		e.gui[name].Visible = on
 	end
+end
+
+-- The break bar under a boss's health bar: filled by players' taps (server Match.Tap), full = stunned.
+local function buildBreak(gui: BillboardGui, room: number, S: (number) -> number)
+	local track = Instance.new("Frame")
+	track.Name = "Break"
+	track.AnchorPoint = Vector2.new(0.5, 0)
+	track.Position = UDim2.new(0.5, 0, 1, 4 - room)
+	track.Size = UDim2.new(0.8, 0, 0, S(5))
+	track.BackgroundColor3 = Color3.fromRGB(58, 42, 8)
+	track.BorderSizePixel = 0
+	track.Parent = gui
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BackgroundColor3 = Color3.fromRGB(255, 205, 60)
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.Parent = track
+	for _, bar in { track, fill } do
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = bar
+	end
+	local outline = Instance.new("UIStroke")
+	outline.Color = Color3.fromRGB(8, 8, 10)
+	outline.Thickness = 2
+	outline.Parent = track
+	local label = Parts.text(gui, {
+		Name = "BreakText",
+		Text = "TAP!",
+		TextSize = S(13),
+		TextColor3 = Color3.fromRGB(255, 220, 110),
+		TextTruncate = Enum.TextTruncate.None,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 1, 4 - room + S(5)),
+		Size = UDim2.new(1, 0, 0, S(13)),
+		ZIndex = 10,
+	}, 1.5)
+	label.TextXAlignment = Enum.TextXAlignment.Center
+	return { fill = fill, label = label }
 end
 
 local spawn
@@ -169,6 +210,9 @@ function spawn(record, finishedWaiting: boolean?)
 	local base = if look then look.Scale else 1
 	if look and height and EnemyRig.IsOwn(record.Kind, record.Variant, record.Look) then
 		base = Worlds.ScaleFor(look, height)
+	end
+	if record.BornAt then
+		base *= 1.35 -- the raid boss towers over the street
 	end
 	if height then
 		size = height
@@ -272,7 +316,8 @@ function spawn(record, finishedWaiting: boolean?)
 		ZIndex = 10,
 	}, 1.5) -- the name's outline thickness
 	hpText.TextXAlignment = Enum.TextXAlignment.Center
-	showBar({ gui = gui, kind = record.Kind })
+	local breakBar = if boss and not record.BornAt then buildBreak(gui, room, S) else nil
+	showBar({ gui = gui, kind = record.Kind, standsSince = record.BornAt })
 
 	p.Parent = folder
 	enemies[record.Id] = {
@@ -281,8 +326,10 @@ function spawn(record, finishedWaiting: boolean?)
 		gui = gui, -- the status icon strip lives in it
 		fill = fill,
 		hpText = hpText,
+		breakBar = breakBar,
 		spawnAt = record.SpawnAt,
 		speed = record.Speed,
+		standsSince = record.BornAt, -- the raid boss: he stands at SpawnAt x Speed and faces the boards
 		maxHp = record.MaxHp,
 		hp = record.Hp,
 		over = 0, -- hp the counted shots overshoot 0 by (the server clamps Hp at 0)
@@ -317,8 +364,10 @@ function spawn(record, finishedWaiting: boolean?)
 				rig,
 				spawnDistance,
 				spawnGround,
-				Layout.PositionAt(spawnDistance + 1, e.seat, e.playerCount),
-				SettingsLogic.get("reducedMotion") == true,
+				if e.standsSince
+					then spawnGround + Vector3.zAxis
+					else Layout.PositionAt(spawnDistance + 1, e.seat, e.playerCount),
+				e.standsSince ~= nil or SettingsLogic.get("reducedMotion") == true,
 				nil
 			)
 		end
@@ -367,7 +416,7 @@ local function playHitSound()
 	end
 end
 
--- Status stamps ride the F record, weapon statuses the H record; e.st exists only once one was seen.
+-- Status stamps ride the F record, the break bar the H record; e.st exists only once one was seen.
 -- Settings: the attack effects of a die on `seat` (nil = a marker without one) are shown.
 local function showsEffects(seat: number?): boolean
 	local own = NetClient.Last and NetClient.Last.Seat or 1
@@ -475,11 +524,18 @@ local function onBatch(batch)
 		if e then
 			e.hp, e.over = record.Hp, record.Over or 0
 			noteStatus(e, record, true)
+			if e.breakBar then
+				e.breakBar.fill.Size = UDim2.fromScale(math.clamp(record.Bk or 0, 0, 1), 1)
+				e.breakBar.label.Text = if record.Wd then "STUNNED!" elseif record.Bk then "" else "TAP!"
+			end
 			if e.kind == "Boss" then
 				BossFxRegistry.Hp(e) -- phase 2 / 3 moments
 				BossClipDirector.Hp(e) -- Phase2 / Phase3 clips
 			end
 			if record.Speed and record.SpawnAt then
+				if e.standsSince and e.variant == "StormSovereign" and record.Speed < 0 and e.speed >= 0 then
+					Feedback.Play("ThrownBack", "sfxVolume")
+				end
 				e.speed, e.spawnAt = record.Speed, record.SpawnAt
 			end
 			settle(record.Id, e, now)
@@ -580,7 +636,13 @@ local function onFrame(dt: number)
 			if e.hover then
 				ground += Vector3.yAxis * e.hover
 			end
-			local ahead = Layout.PositionAt(visualDist + 1, e.seat, e.playerCount)
+			local stands = e.standsSince ~= nil and e.speed < 0.01 -- a raid boss who walks turns to the lane
+			if e.standsSince and not e.diedAt then
+				RaidAudio.SovereignWalk(e, dist)
+			end
+			local ahead = if stands
+				then ground + Vector3.zAxis
+				else Layout.PositionAt(visualDist + 1, e.seat, e.playerCount)
 			-- a running boss ability clip overrides the walk pose (the server holds the boss still meanwhile)
 			if e.kind == "Boss" then
 				BossClipDirector.Step(e)
@@ -588,7 +650,14 @@ local function onFrame(dt: number)
 			local pose = BossClips.Pose(e.rig.model)
 			local override = if still then nil else pose
 			if crowd <= CROWD or e.kind == "Boss" or (frameNo + id) % 2 == 0 then -- the motor writes are the cost of a crowd
-				EnemyRig.Step(e.rig, dist, ground, ahead, still or BossClips.Holding(e.rig.model), override)
+				EnemyRig.Step(
+					e.rig,
+					dist,
+					ground,
+					ahead,
+					still or stands or BossClips.Holding(e.rig.model),
+					override
+				)
 			end
 		end
 	end
@@ -630,6 +699,15 @@ function EnemyView.Any(): boolean
 		end
 	end
 	return false
+end
+
+-- The living bosses on screen: fn(entry).
+function EnemyView.EachBoss(fn: (any) -> ())
+	for _, e in enemies do
+		if e.kind == "Boss" and not e.dead then
+			fn(e)
+		end
+	end
 end
 
 function EnemyView.Start()

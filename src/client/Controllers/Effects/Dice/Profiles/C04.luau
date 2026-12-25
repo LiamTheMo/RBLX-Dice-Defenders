@@ -7,26 +7,18 @@ local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
 local GROUND = { anchor = "ground" }
 
 local function jaws(s: number, mid: number)
-	return keys(
-		{
-			{ 0, { y = mid + 3 * s, s = s * 0.8 } },
-			{ 0.45, { y = mid + 0.9 * s, s = s }, "in" },
-			{ 0.6, { y = mid + 1.2 * s } },
-			{ 1, { y = mid + 1.8 * s } },
-		},
-		0.08,
-		0.65
-	),
-		keys(
-			{
-				{ 0, { y = mid - 3 * s, s = s * 0.8 } },
-				{ 0.45, { y = mid - 0.9 * s, s = s }, "in" },
-				{ 0.6, { y = mid - 1.2 * s } },
-				{ 1, { y = mid - 1.8 * s } },
-			},
-			0.08,
-			0.65
-		)
+	return keys({
+		{ 0, { y = mid + 3 * s, s = s * 0.8 } },
+		{ 0.45, { y = mid + 0.9 * s, s = s }, "in" },
+		{ 0.6, { y = mid + 1.2 * s } },
+		{ 1, { y = mid + 1.8 * s } },
+	}, 0.08, 0.65),
+		keys({
+			{ 0, { y = mid - 3 * s, s = s * 0.8 } },
+			{ 0.45, { y = mid - 0.9 * s, s = s }, "in" },
+			{ 0.6, { y = mid - 1.2 * s } },
+			{ 1, { y = mid - 1.8 * s } },
+		}, 0.08, 0.65)
 end
 local UP, LOW = jaws(0.6, 0)
 local BIG_UP, BIG_LOW = jaws(1.05, 0.6)
@@ -57,15 +49,11 @@ return PropBuild.die({
 			{
 				"lower",
 				"VenJawL",
-				keys(
-					{
-						{ 0, { y = FLOOR - 2, s = 1.2 } },
-						{ 0.4, { y = FLOOR, s = 1.3 }, "in" },
-						{ 1, { y = FLOOR - 0.6 } },
-					},
-					0.06,
-					0.7
-				),
+				keys({
+					{ 0, { y = FLOOR - 2, s = 1.2 } },
+					{ 0.4, { y = FLOOR, s = 1.3 }, "in" },
+					{ 1, { y = FLOOR - 0.6 } },
+				}, 0.06, 0.7),
 			},
 			seconds = 0.9,
 		},
@@ -77,28 +65,20 @@ return PropBuild.die({
 			{
 				"one",
 				"VenFang",
-				keys(
-					{
-						{ 0, { x = 2.4, y = 1, lean = -math.pi / 2, s = 0.5 } },
-						{ 0.5, { y = 3.2, s = 0.95 }, "back" },
-						{ 1, { y = 3.6 } },
-					},
-					0.1,
-					0.65
-				),
+				keys({
+					{ 0, { x = 2.4, y = 1, lean = -math.pi / 2, s = 0.5 } },
+					{ 0.5, { y = 3.2, s = 0.95 }, "back" },
+					{ 1, { y = 3.6 } },
+				}, 0.1, 0.65),
 			},
 			{
 				"two",
 				"VenFang",
-				keys(
-					{
-						{ 0, { x = -2.4, y = 1, lean = -math.pi / 2, s = 0.5 } },
-						{ 0.5, { y = 3.2, s = 0.95 }, "back" },
-						{ 1, { y = 3.6 } },
-					},
-					0.1,
-					0.65
-				),
+				keys({
+					{ 0, { x = -2.4, y = 1, lean = -math.pi / 2, s = 0.5 } },
+					{ 0.5, { y = 3.2, s = 0.95 }, "back" },
+					{ 1, { y = 3.6 } },
+				}, 0.1, 0.65),
 			},
 			seconds = 0.35,
 			fx = "rise",
@@ -108,28 +88,20 @@ return PropBuild.die({
 			{
 				"one",
 				"VenFang",
-				keys(
-					{
-						{ 0, { y = 1, z = -1.5, s = 0.6, yaw = 0 } },
-						{ 0.5, { z = -3.6, s = 1.1, x = 2.4 }, "back" },
-						{ 1, { z = -5, x = 4 } },
-					},
-					0.1,
-					0.65
-				),
+				keys({
+					{ 0, { y = 1, z = -1.5, s = 0.6, yaw = 0 } },
+					{ 0.5, { z = -3.6, s = 1.1, x = 2.4 }, "back" },
+					{ 1, { z = -5, x = 4 } },
+				}, 0.1, 0.65),
 			},
 			{
 				"two",
 				"VenFang",
-				keys(
-					{
-						{ 0, { y = 1, z = -1.5, s = 0.6, yaw = 0 } },
-						{ 0.5, { z = -3.6, s = 1.1, x = -2.4 }, "back" },
-						{ 1, { z = -5, x = -4 } },
-					},
-					0.1,
-					0.65
-				),
+				keys({
+					{ 0, { y = 1, z = -1.5, s = 0.6, yaw = 0 } },
+					{ 0.5, { z = -3.6, s = 1.1, x = -2.4 }, "back" },
+					{ 1, { z = -5, x = -4 } },
+				}, 0.1, 0.65),
 			},
 			seconds = 0.4,
 		},
@@ -137,15 +109,11 @@ return PropBuild.die({
 			{
 				"fang",
 				"VenFang",
-				keys(
-					{
-						{ 0, { y = 4.5, z = 3, lean = -0.9, s = 0.8 } },
-						{ 0.5, { y = 0.5, z = 0, s = 1 }, "in" },
-						{ 1, { y = -0.4, z = -1 } },
-					},
-					0.1,
-					0.6
-				),
+				keys({
+					{ 0, { y = 4.5, z = 3, lean = -0.9, s = 0.8 } },
+					{ 0.5, { y = 0.5, z = 0, s = 1 }, "in" },
+					{ 1, { y = -0.4, z = -1 } },
+				}, 0.1, 0.6),
 			},
 			{ "drop", "VenDrop", P.rise(1, 3, 0.7, { at = 0.4 }) },
 			seconds = 0.4,

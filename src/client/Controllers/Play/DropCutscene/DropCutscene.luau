@@ -23,8 +23,10 @@ local StarterGui = game:GetService("StarterGui")
 
 local Audio = require(script.Parent.DropCutsceneAudio)
 local Data = require(script.Parent.DropCutsceneData)
+local FovOffset = require(script.Parent.Parent.Parent.Effects.FovOffset)
 local FxCore = require(script.Parent.Parent.Parent.Effects.FxCore)
 local Logic = require(script.Parent.DropCutsceneLogic)
+local MoveControls = require(script.Parent.Parent.Parent.MoveControls)
 local NetClient = require(script.Parent.Parent.Parent.NetClient)
 local RollMusicDuck = require(script.Parent.Parent.Parent.Roll.Cutscene.RollMusicDuck)
 local SettingsLogic = require(script.Parent.Parent.Parent.Settings.SettingsLogic)
@@ -40,7 +42,6 @@ local S = Data.Stage
 
 local run = nil -- the active run, nil when idle
 local queue = {} -- ids waiting for the active run to end
-local controlsOff = 0 -- counter so overlapping or aborted runs never leave controls off
 
 local function try(fn, ...)
 	local ok, err = pcall(fn, ...)
@@ -101,30 +102,6 @@ local function setTopbar(r, hidden: boolean)
 	elseif r.topbar then
 		r.topbar = nil
 		pcall(StarterGui.SetCore, StarterGui, "TopbarEnabled", true)
-	end
-end
-
-local function setControls(r, off: boolean)
-	if off == (r.controls ~= nil) then
-		return
-	end
-	if off then
-		local ps = Players.LocalPlayer:FindFirstChild("PlayerScripts")
-		local module = ps and ps:FindFirstChild("PlayerModule")
-		if module == nil then
-			return
-		end
-		local controls = require(module):GetControls()
-		r.controls = controls
-		controlsOff += 1
-		controls:Disable()
-	else
-		local controls = r.controls
-		r.controls = nil
-		controlsOff = math.max(controlsOff - 1, 0)
-		if controlsOff == 0 then
-			controls:Enable()
-		end
 	end
 end
 
@@ -225,7 +202,7 @@ local function restore(r)
 			cam.Focus = r.saved.focus
 		end)
 	end
-	try(setControls, r, false)
+	try(MoveControls.Hold, r, false)
 	try(setTopbar, r, false)
 	try(setCoreGui, r, false)
 	try(setGuis, r, false)
@@ -1158,14 +1135,14 @@ local function startShow(r, t: number)
 		type = cam.CameraType,
 		subject = cam.CameraSubject,
 		cframe = cam.CFrame,
-		fov = cam.FieldOfView,
+		fov = FovOffset.Base(cam),
 		focus = cam.Focus,
 	}
 	cam.CameraType = Enum.CameraType.Scriptable
 	try(setLighting, r, true)
 	try(addBurstFx, r)
 	try(addSmoke, r)
-	try(setControls, r, true)
+	try(MoveControls.Hold, r, true)
 	try(setCoreGui, r, true)
 	try(setTopbar, r, true)
 	try(setGuis, r, true)

@@ -7,15 +7,11 @@ local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
 local GROUND = { anchor = "ground" }
 
 local function ram(x: number, z: number, at: number)
-	return keys(
-		{
-			{ at, { x = x, y = 1.8, z = z, yaw = -x * 0.3, s = 0.5 } },
-			{ at + 0.3, { x = x * 0.25, y = 0.9, z = z * 0.25, yaw = 0, s = 0.72 }, "in" },
-			{ 1, { x = x * 0.4, y = 1.3, z = z * 0.4, yaw = x * 0.3 } },
-		},
-		0.1,
-		0.5
-	)
+	return keys({
+		{ at, { x = x, y = 1.8, z = z, yaw = -x * 0.3, s = 0.5 } },
+		{ at + 0.3, { x = x * 0.25, y = 0.9, z = z * 0.25, yaw = 0, s = 0.72 }, "in" },
+		{ 1, { x = x * 0.4, y = 1.3, z = z * 0.4, yaw = x * 0.3 } },
+	}, 0.1, 0.5)
 end
 
 return PropBuild.die({
@@ -64,28 +60,20 @@ return PropBuild.die({
 			{
 				"cube_a",
 				"PhaCube",
-				keys(
-					{
-						{ 0, { x = 5, yaw = 0.6, s = 1.1 } },
-						{ 0.45, { x = 0, yaw = 0, s = 1.55 }, "in" },
-						{ 1, { s = 1.9 } },
-					},
-					0.1,
-					0.55
-				),
+				keys({
+					{ 0, { x = 5, yaw = 0.6, s = 1.1 } },
+					{ 0.45, { x = 0, yaw = 0, s = 1.55 }, "in" },
+					{ 1, { s = 1.9 } },
+				}, 0.1, 0.55),
 			},
 			{
 				"cube_b",
 				"PhaCube",
-				keys(
-					{
-						{ 0, { x = -5, yaw = -0.6, s = 1.1 } },
-						{ 0.45, { x = 0, yaw = 0, s = 1.55 }, "in" },
-						{ 1, { s = 2.1, yaw = 0.6 } },
-					},
-					0.1,
-					0.55
-				),
+				keys({
+					{ 0, { x = -5, yaw = -0.6, s = 1.1 } },
+					{ 0.45, { x = 0, yaw = 0, s = 1.55 }, "in" },
+					{ 1, { s = 2.1, yaw = 0.6 } },
+				}, 0.1, 0.55),
 			},
 			{ "lotus", "PhaLotus", P.spread(FLOOR, 0.4, 1.1, { at = 0.42, turn = 0.6 }) },
 			seconds = 0.9,
@@ -115,16 +103,12 @@ return PropBuild.die({
 			{
 				"ram",
 				"PhaDie",
-				keys(
-					{
-						{ 0, { y = 6, pitch = 0.6, s = 0.7 } },
-						{ 0.4, { y = 1.1, pitch = 0, s = 1.15 }, "in" },
-						{ 0.55, { sy = 0.8 } },
-						{ 1, { y = 1.6, sy = 1, s = 1.3 } },
-					},
-					0.08,
-					0.6
-				),
+				keys({
+					{ 0, { y = 6, pitch = 0.6, s = 0.7 } },
+					{ 0.4, { y = 1.1, pitch = 0, s = 1.15 }, "in" },
+					{ 0.55, { sy = 0.8 } },
+					{ 1, { y = 1.6, sy = 1, s = 1.3 } },
+				}, 0.08, 0.6),
 			},
 			{ "wisp", "PhaWisp", P.pop(0, 1.3, { at = 0.4, turn = 2 }) },
 			seconds = 0.6,
@@ -176,7 +160,11 @@ return PropBuild.die({
 		},
 		-- Ultimate: the ghost leaves the die, then blooms round it.
 		outofbody_hollow = {
-			{ "ghost", "PhaDie", keys({ { 0, { y = 0, s = 1.5 } }, { 1, { y = 5.6, yaw = 1.57, s = 2 } } }, 0.1, 0.75) },
+			{
+				"ghost",
+				"PhaDie",
+				keys({ { 0, { y = 0, s = 1.5 } }, { 1, { y = 5.6, yaw = 1.57, s = 2 } } }, 0.1, 0.75),
+			},
 			{ "lotus", "PhaLotus", P.spread(FLOOR, 0.5, 1.2, { turn = 0.6 }) },
 			seconds = 0.4,
 			fx = "rise",
@@ -194,15 +182,11 @@ return PropBuild.die({
 			{
 				"ghost",
 				"PhaDie",
-				keys(
-					{
-						{ 0, { y = 5.6, s = 2 } },
-						{ 0.6, { y = 4.6, yaw = 1.57 }, "inout" },
-						{ 1, { y = 0, s = 1.5 }, "in" },
-					},
-					0.05,
-					0.8
-				),
+				keys({
+					{ 0, { y = 5.6, s = 2 } },
+					{ 0.6, { y = 4.6, yaw = 1.57 }, "inout" },
+					{ 1, { y = 0, s = 1.5 }, "in" },
+				}, 0.05, 0.8),
 			},
 			{ "coil", "PhaCoil", keys({ { 0, { y = -1, s = 1 } }, { 1, { y = 2, yaw = 8, s = 1.35 } } }) },
 			seconds = 0.85,

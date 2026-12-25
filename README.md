@@ -61,7 +61,7 @@ The first needs the `luau` CLI on your PATH; it runs every spec, or only the one
 - [REVAMP_REFUND](docs/REVAMP_REFUND.md), [REFUND_TRAIT_CRYSTALS](docs/REFUND_TRAIT_CRYSTALS.md), [ANALYTICS_PLAN](docs/ANALYTICS_PLAN.md)
 
 **Dice**
-- [DICE_CATALOG](docs/DICE_CATALOG.md): all 72 dice. [MOVESET_AUTHORING](docs/MOVESET_AUTHORING.md): how to write a moveset. [DICE_DECKS](docs/DICE_DECKS.md): deck ideas.
+- [DICE_CATALOG](docs/DICE_CATALOG.md): all 76 dice. [MOVESET_AUTHORING](docs/MOVESET_AUTHORING.md): how to write a moveset. [DICE_DECKS](docs/DICE_DECKS.md): deck ideas.
 - Design records: [DICE_ROSTER_V3](docs/DICE_ROSTER_V3.md), [MOVESET_FRAMEWORK](docs/MOVESET_FRAMEWORK.md), [DICE_REBALANCE_PROPOSAL](docs/DICE_REBALANCE_PROPOSAL.md), movesets for [World 1](docs/DICE_MOVESETS_W1_NEW.md) ([extra](docs/DICE_MOVESETS_W1_EXTRA.md)), [2](docs/DICE_MOVESETS_W2_NEW.md), [3](docs/DICE_MOVESETS_W3_NEW.md), [4](docs/DICE_MOVESETS_W4_NEW.md)
 - Per-area build notes with no link here sit next to these files (`BOSS_VFX_*`, `DICE_VFX_W1_*_TEXTURES`, `ENEMY_REFERENCE_SOURCES_*`).
 - Models and visuals: [ART_PIPELINE](docs/ART_PIPELINE.md), [DICE_PIPELINE](docs/DICE_PIPELINE.md), [DICE_VFX_KIT](docs/DICE_VFX_KIT.md) (clip baker), [DICE_PROPS](docs/DICE_PROPS.md) (every die's effects), [DICE_BODY_ANIM](docs/DICE_BODY_ANIM.md), [DICE_IDLE_PERSISTENT](docs/DICE_IDLE_PERSISTENT.md), [DICE_ORNAMENTS](docs/DICE_ORNAMENTS.md), [DICE_CHARMS](docs/DICE_CHARMS.md), [DICE_PIP_VISUALS](docs/DICE_PIP_VISUALS.md), [DICE_OVERHAUL_WIRING](docs/DICE_OVERHAUL_WIRING.md), [MODEL_BUDGET_AUDIT](docs/MODEL_BUDGET_AUDIT.md), [VFX_KIT_ATLAS](docs/VFX_KIT_ATLAS.md)

@@ -144,10 +144,11 @@ test(
 			expect(abilities3 >= 1, id .. " pip 3 is a new ability")
 			expect(at[5] >= 1, id .. " has a pip 5 row")
 			expect(def.capstone ~= nil and def.capstone.scale ~= nil, id .. " has a capstone scale")
-			expect(
-				def.capstone.moves ~= nil and #def.capstone.moves >= 1 and #def.capstone.moves <= 2,
-				id .. " has 1-2 signature moves"
-			)
+			local signatures = 0 -- pip 7 rows: capstone moves and the moves authored at pip 7
+			for _, move in def.moves do
+				signatures += if move.pip == 7 and move.evo == nil then 1 else 0
+			end
+			expect(signatures >= 1 and signatures <= 2, id .. " has 1-2 signature moves")
 			expect(
 				string.find(PipAbilities.Dice[id].pip7, "^All earlier effects") ~= nil,
 				id .. " pip 7 text starts with the scale"

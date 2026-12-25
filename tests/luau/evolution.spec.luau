@@ -24,7 +24,11 @@ local function profileWith(id: string, level: number?, items: { [string]: number
 	local p = ProfileSchema.Default()
 	p.Dice[id] = { Level = level or Progression.MaxLevel(Dice.Types[id].rarity), Copies = 0 }
 	for k, v in items or {} do
-		p.Items[k] = v
+		if k == "RaidTokens" then
+			p.RaidTokens = v
+		else
+			p.Items[k] = v
+		end
 	end
 	p.Gold = 100000
 	return p
@@ -54,17 +58,24 @@ test("recipe ids exist in Inventory.Items; pools and relic are used correctly", 
 	for id, info in Dice.Types do
 		if PipTiers.EvoRarities[info.rarity] then
 			for stage = 1, Evolution.MaxStage(id) do
-				local epic, legendary, mythic, relic = 0, 0, 0, 0
+				local epic, legendary, mythic, relic, raid = 0, 0, 0, 0, 0
 				for _, l in Evolution.Cost(id, stage) do
+					if l.Id == "RaidTokens" then -- a currency in the relic's place
+						expect(id == "S02" and stage == 2, "only the raid stage")
+						relic += 1
+						continue
+					end
 					local item = Inventory.Items[l.Id]
 					expect(item ~= nil, l.Id .. " is an item")
 					if item.Rarity == "Epic" and table.find(EvoMats.Pools.Epic, l.Id) then
 						epic += 1
+					elseif EvoMats.RaidRelics[id] and l.Id == EvoMats.RaidMats[EvoMats.RaidRelics[id]] then
+						raid += 1
 					elseif item.Rarity == "Legendary" and table.find(EvoMats.Pools.Legendary, l.Id) then
 						legendary += 1
 					elseif item.Rarity == "Mythic" and table.find(EvoMats.Pools.Mythic, l.Id) then
 						mythic += 1
-					elseif l.Id == "Relic" .. id or (id == "S02" and stage == 2 and l.Id == "EmperorHeart") then -- the raid stage
+					elseif l.Id == "Relic" .. id then
 						relic += 1
 					end
 				end
@@ -73,7 +84,8 @@ test("recipe ids exist in Inventory.Items; pools and relic are used correctly", 
 					epic == 1
 						and legendary == (if info.rarity == "Legendary" then 2 else 3)
 						and mythic == wantHeart
-						and relic == 1,
+						and relic == 1
+						and raid == (if table.find(Balance.RaidDice, id) then 1 else 0), -- the raid's own material
 					id .. " stage " .. stage .. " shape"
 				)
 			end
@@ -161,7 +173,7 @@ test("Evolve rejects bad input with a code and changes nothing", function()
 end)
 
 test("profile v20: Evolved becomes Evo, junk stages are dropped, Evo is capped per die", function()
-	expectEq(ProfileSchema.VERSION, 23, "version")
+	expectEq(ProfileSchema.VERSION, 25, "version")
 	-- the steps up to v21 speak the old roster's ids: old M01 (Twin Void) is the new M04, old L02 a retired one-stage Legendary
 	local steps = ProfileSchema.MigrateTo({
 		Version = 19,
@@ -199,4 +211,17 @@ test("EvolveDie remote shape: one die id of 1 to 8 bytes", function()
 		expect(not shape.check(bad), "rejects " .. tostring(bad))
 	end
 	expect(Balance.Remotes.EvolveDie.rate > 0 and Balance.Remotes.EvolveDie.burst > 0, "a bucket exists")
+end)
+
+test("the raid stage spends Raid Tokens from the wallet, and old Hearts become tokens", function()
+	local p = profileWith("S02", nil, itemsFor("S02", 2))
+	p.Dice.S02.Evo = 1
+	p.RaidTokens = 119
+	expectEq(select(2, Evolution.Evolve(p, "S02")), "NoMaterials", "one short")
+	expect(p.RaidTokens == 119 and p.Items.EssenceViolet ~= nil, "nothing spent")
+	p.RaidTokens = 125
+	expect(Evolution.Evolve(p, "S02"), "evolved")
+	expect(p.RaidTokens == 5 and p.Dice.S02.Evo == 2, "120 spent")
+	local old = ProfileSchema.Migrate({ Version = 24, RaidTokens = 5, Items = { EmperorHeart = 3 } })
+	expect(old.RaidTokens == 35 and old.Items.EmperorHeart == nil, "10 tokens a Heart")
 end)

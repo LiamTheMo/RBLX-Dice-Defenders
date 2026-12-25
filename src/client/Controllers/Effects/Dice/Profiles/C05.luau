@@ -34,15 +34,11 @@ return PropBuild.die({
 			{
 				"sight",
 				"DeaSight",
-				keys(
-					{
-						{ 0, { y = 3.6, lean = TILT, s = 2.6, roll = 2 } },
-						{ 0.4, { s = 0.9, roll = 0 }, "back" },
-						{ 1, { s = 0.72 } },
-					},
-					0.06,
-					0.75
-				),
+				keys({
+					{ 0, { y = 3.6, lean = TILT, s = 2.6, roll = 2 } },
+					{ 0.4, { s = 0.9, roll = 0 }, "back" },
+					{ 1, { s = 0.72 } },
+				}, 0.06, 0.75),
 			},
 			{
 				"arrow",
@@ -65,15 +61,11 @@ return PropBuild.die({
 			{
 				"sight",
 				"DeaSight",
-				keys(
-					{
-						{ 0, { y = 0.4, lean = 0.75, s = 2, roll = 3 } },
-						{ 0.08, { s = 0.85, roll = 0 }, "back" },
-						{ 1, { roll = 5 }, "line" },
-					},
-					0.02,
-					0.92
-				),
+				keys({
+					{ 0, { y = 0.4, lean = 0.75, s = 2, roll = 3 } },
+					{ 0.08, { s = 0.85, roll = 0 }, "back" },
+					{ 1, { roll = 5 }, "line" },
+				}, 0.02, 0.92),
 				{ anchor = "enemy" },
 			},
 			seconds = 4,
@@ -83,15 +75,11 @@ return PropBuild.die({
 			{
 				"sight",
 				"DeaSight",
-				keys(
-					{
-						{ 0, { y = FLOOR + 0.1, lean = math.pi / 2, s = 2.4, roll = 2 } },
-						{ 0.6, { s = 1.1, roll = 0 }, "back" },
-						{ 1, { s = 1.05 } },
-					},
-					0.08,
-					0.75
-				),
+				keys({
+					{ 0, { y = FLOOR + 0.1, lean = math.pi / 2, s = 2.4, roll = 2 } },
+					{ 0.6, { s = 1.1, roll = 0 }, "back" },
+					{ 1, { s = 1.05 } },
+				}, 0.08, 0.75),
 			},
 			seconds = 0.5,
 			fx = "pull",

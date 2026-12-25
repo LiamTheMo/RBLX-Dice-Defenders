@@ -62,6 +62,25 @@ Bosses.Info = table.freeze({
 		Portrait = "HexEmperor",
 		Abilities = table.freeze({ "SeveringLine" }),
 	}),
+	-- the three bosses of the raid "The Culling", in the order they come
+	HighRoller = table.freeze({
+		Name = "High Roller",
+		Color = Color3.fromHex("#6B2FA0"),
+		Portrait = "HighRoller",
+		Abilities = table.freeze({ "ReelDrop" }),
+	}),
+	GrandMagistrate = table.freeze({
+		Name = "Grand Magistrate",
+		Color = Color3.fromHex("#C98A1E"),
+		Portrait = "GrandMagistrate",
+		Abilities = table.freeze({ "GavelFall" }),
+	}),
+	StormSovereign = table.freeze({
+		Name = "Storm Sovereign",
+		Color = Color3.fromHex("#1FA9C9"),
+		Portrait = "StormSovereign",
+		Abilities = table.freeze({ "SkySpear" }),
+	}),
 	IceDragon = table.freeze({
 		Name = "Rainbow Demon",
 		Color = Color3.fromHex("#2F72BE"),

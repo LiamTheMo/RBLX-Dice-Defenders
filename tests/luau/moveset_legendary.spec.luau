@@ -170,7 +170,8 @@ test("every Legendary entry validates and covers each tier (evo 1 for all, evo 2
 			id == "L07",
 			id .. " carries Evo 2 data only for L07 (dormant: Legendary has one stage)"
 		)
-		expect(def.capstone ~= nil and def.capstone.scale ~= nil and #def.capstone.moves >= 1, id .. " has a capstone")
+		-- pip 7 is the scale plus a pip 7 row (pips[7] above); the capstone may add no move of its own
+		expect(def.capstone ~= nil and def.capstone.scale ~= nil, id .. " has a capstone")
 		expect(taps <= 1, id .. " has at most one Tap")
 	end
 end)
@@ -203,11 +204,16 @@ test("smoke: below pip 3 nothing fires; at pip 7 every non-passive row fires (ev
 		local low, lowDie = play(id, 2, 2, 20)
 		fireEvents(low, def)
 		runFor(low, 1)
-		local n = 0
-		for _ in fired(low, id) do
-			n += 1
+		-- evolution rows are permanent upgrades (on at any pip) and a Tap opens a tier earlier per stage (auto ult is off here)
+		local allowed = {}
+		for _, move in def.moves do
+			if move.evo or (move.on == "Tap" and Data.TapPip(move, 2) <= 2) then
+				allowed[move.id] = true
+			end
 		end
-		expectEq(n, 0, id .. " fires nothing at pip 2")
+		for name in fired(low, id) do
+			expect(allowed[name], id .. "." .. name .. " fired at pip 2")
+		end
 		expect(lowDie.pip == 2, id .. " stayed pip 2")
 
 		local state = play(id, 7, 2, 60, function(s)

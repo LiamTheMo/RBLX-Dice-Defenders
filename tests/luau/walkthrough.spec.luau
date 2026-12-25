@@ -101,3 +101,36 @@ test("a step with no menu shows at once", function()
 	end)
 	expect(v.Kind == "Step" and v.Target == nil, "NPC step")
 end)
+
+test("targets: every button a guide or first-match step points at is still built by the client", function()
+	local Onboarding = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.OnboardingSteps)
+	local built = {}
+	for path, source in __sources do
+		if
+			string.find(path, "/Client/Controllers/", 1, true)
+			and not string.find(path, "Walkthrough", 1, true)
+			and not string.find(path, "OnboardingSteps", 1, true)
+		then
+			table.insert(built, source)
+		end
+	end
+	local all = table.concat(built, "\n")
+	local PREFIX = { Roll1 = "Roll", Tab_Dice = "Tab_" } -- named by joining a prefix and an id
+	local function check(owner: string, target: string?)
+		if target then
+			local name = PREFIX[target] or target
+			expect(string.find(all, `"{name}"`, 1, true) ~= nil, `{owner} points at {target}`)
+		end
+	end
+	for _, step in Onboarding.Steps do
+		check("first match " .. step.Id, step.Target)
+	end
+	local ids = Logic.Ids()
+	table.insert(ids, "Tour")
+	table.insert(ids, "Reward")
+	for _, id in ids do
+		for _, step in Logic.Steps(id) do
+			check(id, step.Target)
+		end
+	end
+end)

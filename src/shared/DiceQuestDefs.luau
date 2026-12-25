@@ -59,7 +59,7 @@ local RARITY = {
 RARITY.C.Rarity, RARITY.R.Rarity, RARITY.E.Rarity = "Common", "Rare", "Epic"
 RARITY.L.Rarity, RARITY.M.Rarity, RARITY.S.Rarity = "Legendary", "Mythic", "Secret"
 
--- { id, die name, quest names (3 or 4) }: the 72 dice in roster order.
+-- { id, die name, quest names (3 or 4) }: the 77 dice in roster order.
 local ROSTER = {
 	{ "C01", "Manacite", "Shard Spark", "Gem Glow", "Brimming Core" },
 	{ "C02", "Flurry", "Quick Hands", "Blur of Blades", "Razor Rush" },
@@ -120,6 +120,8 @@ local ROSTER = {
 	{ "L09", "Gavel", "Court Opens", "Full Bench", "Final Judgment" },
 	{ "L10", "Massfall", "Heavy Star", "Critical Mass", "Event Horizon" },
 	{ "L11", "Framelock", "Frame One", "Final Cut", "Second Take" },
+	{ "L12", "Marionette", "First Strings", "Full Charge", "Master of Puppets" },
+	{ "L13", "Reefmaw", "First Bite", "Feeding Time", "The Whole Sea" },
 	{ "M01", "Dreadwing", "Wing Beat", "Dread Peak", "Dragon Descent", "Skyfall" },
 	{ "M02", "Solstice", "Dawn Strike", "Sun Peak", "Eclipse", "High Noon" },
 	{ "M03", "Hellrush", "Hell Gate", "Rush Hour", "Inferno Form", "Hellbent" },
@@ -128,11 +130,14 @@ local ROSTER = {
 	{ "M06", "Growth", "First Sprout", "Tall Canopy", "Deep Roots", "Evergreen" },
 	{ "M07", "Nullblade", "First Contract", "Lone Hunter", "Heaven Cut", "Unbound Blade" },
 	{ "M08", "Maelstrom", "Spirit Catch", "Rising Spiral", "Eye of the Storm", "Endless Parade" },
+	{ "M09", "Sevensplit", "On the Clock", "Seven to Three", "Exact Point", "Overtime Pay" },
 	{ "S01", "Abductor", "Tractor Beam", "Mothership Peak", "Abduction", "Total Takeover" },
 	{ "S02", "Ruinshrine", "Shrine Awakens", "Ruin Peak", "Desecration", "Shrine of Ruin" },
 	{ "S03", "Revenant", "Shadow Roll", "Sovereign Peak", "Arise", "Monarch Reborn" },
 	{ "S04", "Sanguine", "First Blood", "Crimson Peak", "Red Ascension", "Blood Eternal" },
 	{ "S05", "Soulbound", "The Ring", "Vow Peak", "Queen Unveiled", "Forever Bound" },
+	{ "S06", "Caldera", "First Smoke", "Vow of Ash", "Crater Opened", "The Sky Burns" },
+	{ "S07", "Patchwork", "First Stitch", "Whole Cloth", "Needle Crown", "The Masterpiece" },
 }
 
 -- Hand-written wording for the showcase dice: [id] = { [slot] = text }. Same conditions as the template.
@@ -191,7 +196,7 @@ local SHOWCASE = {
 
 local DiceQuestDefs = {}
 
-DiceQuestDefs.Ids = {} -- the 72 ids in roster order
+DiceQuestDefs.Ids = {} -- the 76 ids in roster order
 local BY_ID = {}
 for _, row in ROSTER do
 	local id = row[1]

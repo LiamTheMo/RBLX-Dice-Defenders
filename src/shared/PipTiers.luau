@@ -28,11 +28,14 @@ PipTiers.SecondEvo = table.freeze({
 	M06 = true,
 	M07 = true,
 	M08 = true,
+	M09 = true,
 	S01 = true,
 	S02 = true,
 	S03 = true,
 	S04 = true,
 	S05 = true,
+	S06 = true,
+	S07 = true,
 })
 
 -- Cumulative (damage, attack speed) fractions for a die at `pip` with evolution `evo` (0 = none).

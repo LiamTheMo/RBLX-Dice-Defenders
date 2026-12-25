@@ -9,21 +9,21 @@ local GROUND = { anchor = "ground" }
 -- Crescent lying flat, its back edge forwards.
 local function cutter(s: number)
 	return keys(
-		{ { 0, { yaw = math.pi / 2, pitch = 1.15, s = s * 0.6 } }, { 0.25, { s = s } }, { 1, { s = s * 1.05 }, "line" } },
+		{
+			{ 0, { yaw = math.pi / 2, pitch = 1.15, s = s * 0.6 } },
+			{ 0.25, { s = s } },
+			{ 1, { s = s * 1.05 }, "line" },
+		},
 		0.05,
 		0.999
 	)
 end
 local function rain(s: number)
-	return keys(
-		{
-			{ 0, { x = -2.6, y = 9, roll = -0.3, s = s * 0.8 } },
-			{ 0.45, { x = 0, y = 1.2, s = s }, "in" },
-			{ 1, { y = 0.7, s = s * 1.05 }, "line" },
-		},
-		0.08,
-		0.6
-	)
+	return keys({
+		{ 0, { x = -2.6, y = 9, roll = -0.3, s = s * 0.8 } },
+		{ 0.45, { x = 0, y = 1.2, s = s }, "in" },
+		{ 1, { y = 0.7, s = s * 1.05 }, "line" },
+	}, 0.08, 0.6)
 end
 
 return PropBuild.die({
@@ -83,15 +83,11 @@ return PropBuild.die({
 			{
 				"right",
 				"LunCrescent",
-				keys(
-					{
-						{ 0, { x = 0, y = 2.4, z = 1, roll = math.pi, s = 0.4 } },
-						{ 0.5, { x = -1.7, y = 0.5, s = 1.05 }, "back" },
-						{ 1, { x = -3 }, "in" },
-					},
-					0.12,
-					0.6
-				),
+				keys({
+					{ 0, { x = 0, y = 2.4, z = 1, roll = math.pi, s = 0.4 } },
+					{ 0.5, { x = -1.7, y = 0.5, s = 1.05 }, "back" },
+					{ 1, { x = -3 }, "in" },
+				}, 0.12, 0.6),
 			},
 			{ "seal", "LunSeal", P.spread(FLOOR, 0.2, 1, { turn = 1.6 }) },
 			seconds = 1.1,
@@ -100,28 +96,20 @@ return PropBuild.die({
 			{
 				"left",
 				"LunCrescent",
-				keys(
-					{
-						{ 0, { x = 3.4, y = 0.5, z = 1.2, s = 0.9 } },
-						{ 0.45, { x = 0.3, s = 1 }, "in" },
-						{ 0.7, { s = 1.05 } },
-					},
-					0.1,
-					0.7
-				),
+				keys({
+					{ 0, { x = 3.4, y = 0.5, z = 1.2, s = 0.9 } },
+					{ 0.45, { x = 0.3, s = 1 }, "in" },
+					{ 0.7, { s = 1.05 } },
+				}, 0.1, 0.7),
 			},
 			{
 				"right",
 				"LunCrescent",
-				keys(
-					{
-						{ 0, { x = -3.4, y = 0.5, z = 1.2, roll = math.pi, s = 0.9 } },
-						{ 0.45, { x = -0.3, s = 1 }, "in" },
-						{ 0.7, { s = 1.05 } },
-					},
-					0.1,
-					0.7
-				),
+				keys({
+					{ 0, { x = -3.4, y = 0.5, z = 1.2, roll = math.pi, s = 0.9 } },
+					{ 0.45, { x = -0.3, s = 1 }, "in" },
+					{ 0.7, { s = 1.05 } },
+				}, 0.1, 0.7),
 			},
 			{ "full", "LunFull", P.pop(0.6, 1, { at = 0.42, z = 1.5, turn = 0 }) },
 			seconds = 0.9,
@@ -150,15 +138,11 @@ return PropBuild.die({
 			{
 				"fan",
 				"LunFan",
-				keys(
-					{
-						{ 0, { y = 0, z = -1, s = 0.7 } },
-						{ 0.7, { z = -9, s = 1.5 } },
-						{ 1, { z = -12, s = 1.6 }, "line" },
-					},
-					0.08,
-					0.6
-				),
+				keys({
+					{ 0, { y = 0, z = -1, s = 0.7 } },
+					{ 0.7, { z = -9, s = 1.5 } },
+					{ 1, { z = -12, s = 1.6 }, "line" },
+				}, 0.08, 0.6),
 			},
 			kind = "lane",
 			seconds = 0.55,

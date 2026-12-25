@@ -21,7 +21,17 @@ local ENEMY_GAP = 6 -- seconds the cast hint stays up with an empty lane: it bli
 local FirstRunHints = {}
 
 local function onScreen(obj: GuiObject?): boolean
-	return obj ~= nil and obj:IsDescendantOf(game) and obj.AbsoluteSize.X > 0 and obj.Visible
+	if obj == nil or not obj:IsDescendantOf(game) or obj.AbsoluteSize.X <= 0 then
+		return false
+	end
+	local o: Instance? = obj
+	while o and o:IsA("GuiObject") do -- a hidden group hides what is in it (the 2x cell in the speed pill)
+		if not o.Visible then
+			return false
+		end
+		o = o.Parent
+	end
+	return true
 end
 
 -- The first visible Hud object called `name` (a deck has one Cast star per die: point at one that can be pressed).
@@ -92,7 +102,7 @@ function FirstRunHints.Start()
 		BackgroundTransparency = 1,
 		Image = SharedSprites.CloseX.Image,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 112), -- under the speed buttons
+		Position = UDim2.new(1, -12, 0, 66), -- under the top bar
 		Size = UDim2.fromOffset(52, 52),
 		ZIndex = 6,
 	}, gui)

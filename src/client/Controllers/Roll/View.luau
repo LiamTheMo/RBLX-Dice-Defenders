@@ -62,7 +62,7 @@ local function aspect(rec): number
 	return rec.Ink.Width / rec.Ink.Height
 end
 
-local K = 1 -- real px per design px under the shell's UIScales (set per build)
+local K = UiKit.PC_SCALE
 
 local function clear(parent)
 	for _, c in parent:GetChildren() do
@@ -101,17 +101,16 @@ local function compute(W: number, H: number, rows: number) -- rows: offer bars u
 	local f = math.clamp(H / 507, 0.5, 1)
 	local w = math.clamp(W / 1068, 0.4, 1.3)
 	local L = { W = W, H = H, f = f, w = w }
-	local phone = W * K < 700 -- a phone window: the whole menu must show at once, so the floors are a little lower
-	L.tmin = math.max(8, math.ceil((if phone then 11 else 14) / K)) -- design px of the 14 real px text floor (11 on phones)
+	L.tmin = math.max(8, math.ceil(14 / K)) -- design px of the 14 real px text floor
 	L.gap = round(10 * w)
-	L.pityH = math.max(round(80 * f), math.ceil((if phone then 34 else 44) / K) + 8, 3 * L.tmin + 18)
-	L.btnH = math.max(round(87 * f), math.ceil((if phone then 40 else 44) / K)) -- hit area >= 44 real px (40 on phones)
+	L.pityH = math.max(round(80 * f), math.ceil(44 / K) + 8, 3 * L.tmin + 18)
+	L.btnH = math.max(round(87 * f), math.ceil(44 / K))
 	L.btnW = math.min(math.max(L.btnH * 3.48, 235 * w), (W - 2 * L.gap) / 3)
 	L.btnGap = round(11 * f)
 	-- the panel never gets shorter than six rows of the 14 real px text under the heading: below that the stack scrolls
 	local panelMin = round(61 * f) + 6 * (L.tmin + 2) + 5 * round(2 * f) + round(12 * f)
 	local stacked = W * K < 380 -- only a very narrow window stacks the two panels; phones keep them side by side
-	local split = if W * K < 700 then 0.52 else 0.64 -- featured panel's share of the width
+	local split = 0.64 -- featured panel's share of the width
 	L.rowH = math.max(round(40 * f), math.ceil(44 / K)) + L.btnGap
 	L.vipH = rows * L.rowH -- the VIP / AUTO bars under the buttons
 	L.panelH = math.max(panelMin, H - L.pityH - L.btnH - 2 * L.btnGap - 8 - L.vipH)
@@ -774,21 +773,6 @@ function View.new(slot)
 			if w <= 0 or h <= 0 then
 				return
 			end
-			local k = 1
-			local a = slot
-			while a and a.Name ~= "Root" do -- real px per design px: every UIScale above the slot except the open animation's Pop
-				for _, c in a:GetChildren() do
-					if c:IsA("UIScale") and c.Name ~= "Pop" then
-						k *= c.Scale
-						if not scaleSeen[c] then -- a later scale change (window resize) must rebuild: K sizes the hit boxes
-							scaleSeen[c] = true
-							table.insert(self._conns, c:GetPropertyChangedSignal("Scale"):Connect(rebuild))
-						end
-					end
-				end
-				a = a.Parent
-			end
-			K = k
 			local L = compute(w, h, if self._pool == "Standard" and self._vip then 1 else 0)
 			canvas.Size = UDim2.fromOffset(w, math.max(h, L.total))
 			self._L = L

@@ -150,7 +150,7 @@ end)
 
 test("Kill: a Grunt kill fills mana on the SEAT, 5 mana grants a splash flag, the next shot splashes", function()
 	local state = newState()
-	place(state, 5, "C01", 3)
+	place(state, 5, "C01", 7) -- the splash is the pip 7 row
 	state.meters = { C01 = { mana = 4 } }
 	addEnemy(state, "Grunt", 1, 90) -- the front: killed by the first shot
 	local keep = addEnemy(state, "Grunt", HUGE, 86)
@@ -163,6 +163,18 @@ test("Kill: a Grunt kill fills mana on the SEAT, 5 mana grants a splash flag, th
 	expect(#markers(state, "C01.splash") == 1, "the next shot splashed once")
 	expectEq(state.meters.C01.splash, 0, "the flag is spent")
 	expect(keep.hp < HUGE and near.hp < HUGE and other.hp == HUGE, "the splash reached the near enemy only")
+end)
+
+test("Kill: below pip 7 a full set of mana grants the flag but no shot splashes", function()
+	local state = newState()
+	place(state, 5, "C01", 5)
+	state.autoUlt = "Off"
+	state.meters = { C01 = { mana = 4 } }
+	addEnemy(state, "Grunt", 1, 90)
+	addEnemy(state, "Grunt", HUGE, 86)
+	runFor(state, 2)
+	expectEq(state.meters.C01.splash, 1, "the flag waits")
+	expectEq(#markers(state, "C01.splash"), 0, "no splash below pip 7")
 end)
 
 test("Kill filters: Brutes fill 3 mana only from Pip 5 (stacking rows)", function()
@@ -376,9 +388,9 @@ test("tap-to-cast: validation, highest-pip copy, shared cooldown, minimum gap, m
 	empty.meters = { C01 = { mana = 9 } }
 	expectEq(select(2, Match.TryCast(empty, "C01", 1)), "NoTarget", "nothing to hit")
 	local low = newState()
-	place(low, 1, "C01", 6)
+	place(low, 1, "C01", 2)
 	addEnemy(low, "Grunt", HUGE, 20)
-	expectEq(select(2, Match.TryCast(low, "C01", 1)), "NotCastable", "needs a pip-7 copy")
+	expectEq(select(2, Match.TryCast(low, "C01", 1)), "NotCastable", "needs a pip-3 copy")
 	state.phase = "Ended"
 	expectEq(select(2, Match.TryCast(state, "C01", 1)), "WrongPhase", "after the match")
 end)

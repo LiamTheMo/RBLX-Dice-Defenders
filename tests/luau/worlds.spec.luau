@@ -39,17 +39,19 @@ test("every world has its full variant list; unique ids and existing boss abilit
 	end
 end)
 
-test("only world 4 is the event, and it is locked by default", function()
+test("only world 4 is the event, and the Cursed School update is open to players", function()
 	for w = 1, 3 do
 		expect(Worlds.Info[w].Event ~= true, "not an event " .. w)
 	end
 	expect(Worlds.Info[4].Event == true, "world 4 is the event")
-	expect(not FeatureLocks.CanAccess("World4", false), "off for players by default")
+	expect(FeatureLocks.CanAccess("World4", false), "the event is on for players")
 	expect(FeatureLocks.CanAccess("World3", false), "world 3 is open to players")
 	expect(FeatureLocks.CanAccess("Challenges", false) and FeatureLocks.CanAccess("Ranger", false), "both are open")
-	expect(not FeatureLocks.CanAccess("Raids", false), "raids are unfinished: admins only")
-	expect(not FeatureLocks.CanAccess("UpdateLog03", false), "the unreleased update's log: admins only")
-	for _, rel in require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.UpdateLog.UpdateLogData) do
+	expect(FeatureLocks.CanAccess("Raids", false), "raids are open")
+	expect(FeatureLocks.CanAccess("UpdateLog03", false), "the update's log is readable")
+	for _, rel in
+		require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.UpdateLog.UpdateLogData)
+	do
 		expect(rel.Lock == nil or FeatureLocks.Definitions[rel.Lock] ~= nil, rel.Name .. " names a real lock")
 	end
 end)

@@ -29,8 +29,11 @@ Layout.W2_MAP_X = table.freeze({ Solo = 9000, Duel = 9400, Coop = 9800 })
 Layout.W3_MAP_X = table.freeze({ Solo = 13000, Duel = 13400, Coop = 13800 })
 -- World 4 (Cursed School, ReplicatedStorage.Maps.World4.*)
 Layout.W4_MAP_X = table.freeze({ Solo = 17000, Duel = 17400, Coop = 17800 })
--- The raid street (Worlds.RaidMap, ReplicatedStorage.Maps.World5.*): no Duel is played there
-Layout.RAID_MAP_X = table.freeze({ Solo = 21000, Coop = 21800 })
+-- The raid maps (Worlds.RaidMaps, ReplicatedStorage.Maps.World5.* and World6.*): no Duel is played there
+Layout.RAID_MAP_X = table.freeze({
+	[5] = table.freeze({ Solo = 21000, Coop = 21800 }),
+	[6] = table.freeze({ Solo = 25000, Coop = 25800 }),
+})
 
 -- Map model to clone for a run (world 1: Maps[arenaKey], unchanged) and the X shift that moves it to its arena origin.
 function Layout.MapPath(arenaKey: string, world: number?): { string }
@@ -46,7 +49,7 @@ function Layout.MapShift(arenaKey: string, world: number?): number
 		then Layout.W2_MAP_X[arenaKey]
 		elseif world == 3 then Layout.W3_MAP_X[arenaKey]
 		elseif world == 4 then Layout.W4_MAP_X[arenaKey]
-		elseif world == Worlds.RaidMap then Layout.RAID_MAP_X[arenaKey]
+		elseif Layout.RAID_MAP_X[world] then Layout.RAID_MAP_X[world][arenaKey]
 		elseif arenaKey == "Duel" then Layout.DUEL_MAP_X
 		elseif arenaKey == "Coop" then Layout.COOP_MAP_X
 		else Layout.SOLO_MAP_X
@@ -412,7 +415,7 @@ local worlds = {
 	},
 }
 worlds[4] = worlds[3] -- Cursed School's paths follow the same lines (its RoutePlan.png)
-worlds[Worlds.RaidMap] = worlds[3] -- and so do the raid street's
+worlds[5], worlds[6] = worlds[3], worlds[3] -- and so do the raid maps'
 Layout.PathLength = VIRTUAL_LENGTH
 Layout.CoopJunction = worlds[1].Coop.walked[COOP_JUNCTION_INDEX] * worlds[1].Coop.scale -- server balance: World 1 values
 Layout.CoopPathLength = VIRTUAL_LENGTH
@@ -424,15 +427,15 @@ function Layout.World(): number
 	return activeWorld
 end
 
-function Layout.Path(seat: number?, arenaKey: (number | string)?)
-	local r = worlds[activeWorld][arenaOf(arenaKey)]
+function Layout.Path(seat: number?, arenaKey: (number | string)?, world: number?)
+	local r = worlds[world or activeWorld][arenaOf(arenaKey)]
 	return r.paths[if seat == 2 and r.paths[2] then 2 else 1]
 end
 
 -- World position at `dist` balance studs along the path, clamped to [0, PathLength].
-function Layout.PositionAt(dist: number, seat: number?, arenaKey: (number | string)?): Vector3
-	local waypoints = Layout.Path(seat, arenaKey)
-	local r = worlds[activeWorld][arenaOf(arenaKey)]
+function Layout.PositionAt(dist: number, seat: number?, arenaKey: (number | string)?, world: number?): Vector3
+	local waypoints = Layout.Path(seat, arenaKey, world)
+	local r = worlds[world or activeWorld][arenaOf(arenaKey)]
 	local walked, scale = r.walked, r.scale
 	if dist ~= dist or dist <= 0 then
 		return waypoints[1]
@@ -475,7 +478,7 @@ local W4_BOUNDS = table.freeze({
 	Coop = table.freeze({ MinX = -40, MaxX = 40, MinZ = -17, MaxZ = 16 }),
 	Duel = table.freeze({ MinX = -52, MaxX = 52, MinZ = -18.5, MaxZ = 16 }),
 })
-local BOUNDS = { Layout.WalkBounds, W2_BOUNDS, W3_BOUNDS, W4_BOUNDS, W4_BOUNDS } -- 5 = the raid street, the same yard
+local BOUNDS = { Layout.WalkBounds, W2_BOUNDS, W3_BOUNDS, W4_BOUNDS, W4_BOUNDS, W4_BOUNDS } -- 5, 6 = the raid maps, the same yard
 function Layout.BoundsFor(arenaKey: (number | string)?, world: number?)
 	return (BOUNDS[world or activeWorld] or W2_BOUNDS)[arenaOf(arenaKey)]
 end
@@ -495,7 +498,7 @@ local views = {
 	table.freeze({ Solo = view(O, 45, 33, -5, 54), Coop = view(CO, 55, 40, -4, 54), Duel = view(DO, 66, 47, -4, 56) }),
 }
 views[4] = views[3]
-views[Worlds.RaidMap] = views[3]
+views[5], views[6] = views[3], views[3]
 Layout.Camera = views[1].Solo
 
 function Layout.CameraFor(arenaKey: (number | string)?, _seat: number?, world: number?)

@@ -142,6 +142,22 @@ Kits.Kits = {
 		{ From = 0.34, Abilities = { "CinderArrow", "SeveringLine", "WeighingCut" } },
 		{ From = 0.67, Abilities = { "BoneShrine", "CinderArrow", "SeveringLine", "WeighingCut" }, Interval = 11 },
 	}),
+	-- Raid "The Culling" (RB2-RB4): RaidFight runs their attacks; these phases only serve a boss that walks a lane.
+	HighRoller = kit(3, 13, {
+		{ From = 0, Abilities = { "ReelDrop", "TokenRain" } },
+		{ From = 0.34, Abilities = { "LuckyDoors", "ReelDrop", "TokenRain" } },
+		{ From = 0.67, Abilities = { "JackpotPunch", "LuckyDoors", "ReelDrop", "TokenRain" }, Interval = 11 },
+	}),
+	GrandMagistrate = kit(3, 13, {
+		{ From = 0, Abilities = { "GavelFall", "VerdictSeal" } },
+		{ From = 0.34, Abilities = { "IronDock", "GavelFall", "VerdictSeal" } },
+		{ From = 0.67, Abilities = { "ScalesOfLaw", "IronDock", "GavelFall", "VerdictSeal" }, Interval = 11 },
+	}),
+	StormSovereign = kit(3, 13, {
+		{ From = 0, Abilities = { "SkySpear", "ChargeMarks" } },
+		{ From = 0.34, Abilities = { "StormAnchor", "SkySpear", "ChargeMarks" } },
+		{ From = 0.67, Abilities = { "ThunderBeast", "StormAnchor", "SkySpear", "ChargeMarks" }, Interval = 11 },
+	}),
 }
 
 -- [world][boss variant id (Bosses.ByWorld)] = kit name. W3 / W4 reuse the six variant ids (and so their walk, portrait and model keys)
@@ -152,7 +168,10 @@ Kits.Assign = {
 		CursedKing = "HexWarlord",
 		CourtJester = "CrimsonKnight",
 		HexEmperor = "HexEmperor",
-	}, -- HexEmperor = the raid boss (never rolled); RiftWarden, FrostMatriarch, OrcWarlord (retired World 1 kits) stay defined
+		HighRoller = "HighRoller",
+		GrandMagistrate = "GrandMagistrate",
+		StormSovereign = "StormSovereign",
+	}, -- the last four = raid bosses (never rolled); RiftWarden, FrostMatriarch, OrcWarlord (retired World 1 kits) stay defined
 	[2] = { AvalancheKing = "CrescentReaper", BlizzardShaman = "MeridianFist", IceDragon = "LotusOracle" },
 	[3] = { GoblinKing = "HighwayHag", CursedKing = "CrimsonAcrobat", CourtJester = "VoidSeer" },
 	[4] = { AvalancheKing = "AbyssalTide", BlizzardShaman = "BriarSentinel", IceDragon = "SeamShifter" },

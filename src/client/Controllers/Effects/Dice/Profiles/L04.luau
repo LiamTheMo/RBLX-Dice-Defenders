@@ -18,15 +18,11 @@ local function roll(side: number)
 end
 -- The train pulls out of the die and runs down the lane.
 local function run(s: number, from: number, to: number)
-	return keys(
-		{
-			{ 0, { y = FLOOR + 0.2, z = from, s = s * 0.8 } },
-			{ 0.25, { z = from + (to - from) * 0.12, s = s }, "in" },
-			{ 1, { z = to }, "line" },
-		},
-		0.08,
-		0.8
-	)
+	return keys({
+		{ 0, { y = FLOOR + 0.2, z = from, s = s * 0.8 } },
+		{ 0.25, { z = from + (to - from) * 0.12, s = s }, "in" },
+		{ 1, { z = to }, "line" },
+	}, 0.08, 0.8)
 end
 
 return PropBuild.die({
@@ -129,16 +125,12 @@ return PropBuild.die({
 			{
 				"bubble",
 				"RailBubble",
-				keys(
-					{
-						{ 0, { y = 0.4, s = 0.2 } },
-						{ 0.25, { y = 1.1, s = 1 }, "back" },
-						{ 0.8, { y = 1.4, yaw = 1.2, s = 1.04 }, "line" },
-						{ 1, { s = 1.3 } },
-					},
-					0.08,
-					0.85
-				),
+				keys({
+					{ 0, { y = 0.4, s = 0.2 } },
+					{ 0.25, { y = 1.1, s = 1 }, "back" },
+					{ 0.8, { y = 1.4, yaw = 1.2, s = 1.04 }, "line" },
+					{ 1, { s = 1.3 } },
+				}, 0.08, 0.85),
 			},
 			seconds = 1.5,
 			fx = "rise",

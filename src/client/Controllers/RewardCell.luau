@@ -1,6 +1,6 @@
 -- Reward cell: the one look every menu gives a reward (the Play menu's chips, the match Summary tiles): a rarity cell with its
 -- soft glow, the amount top left, the icon centred, the name bottom right. Chip = { Kind = "Coin" | "Gem" | "Xp" | "Die" | "Item" |
--- "RandomDie" | "TraitCrystal" | "Pass", Id?, Text = "250", Label? (overrides the name),
+-- "RandomDie" | "TraitCrystal" | "RaidToken" | "Pass", Id?, Text = "250", Label? (overrides the name),
 -- Badge? = "80%" (its drop chance, top right) }.
 
 local UiKit = require(script.Parent.UiKit)
@@ -43,6 +43,8 @@ function RewardCell.Art(chip)
 		return BagSprites["RandomDie" .. tostring(chip.Id)] or Sprites.Icon.Roll, nil
 	elseif chip.Kind == "TraitCrystal" then
 		return Sprites.TraitCrystal
+	elseif chip.Kind == "RaidToken" then
+		return Sprites.RaidToken
 	elseif chip.Kind == "Pass" then -- a game pass (admin gifts): its shop badge
 		return ShopSprites[tostring(chip.Id)] or Sprites.Gem
 	elseif chip.Kind == "Enemy" then
@@ -74,6 +76,13 @@ function RewardCell.Look(chip)
 			{
 				Fill = { C(120, 24, 78), C(168, 74, 20) },
 				Rim = { C(255, 64, 160), C(255, 206, 60) },
+			}
+	elseif chip.Kind == "RaidToken" then
+		return "Raid Tokens",
+			C(255, 60, 60),
+			{
+				Fill = { C(58, 8, 16), C(140, 22, 26) },
+				Rim = { C(150, 30, 34), C(255, 176, 80) },
 			}
 	elseif chip.Kind == "Enemy" then -- cell colour = the enemy class: normal light yellow, fast orange, elite red, boss crimson
 		local d = Display.Enemies[chip.Id or ""]

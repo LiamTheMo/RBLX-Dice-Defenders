@@ -17,7 +17,7 @@ local MpFlight = {}
 
 local MAX_FLYERS = 8 -- pooled sparkle labels alive at once (a Vault sends 6 per tick)
 local STAGGER = 0.05
-local MP_X, MP_Y = 548 / 660, 36 / 74 -- the MP text position inside the status bar art (Hud.luau BAR coordinates)
+local MP_X, MP_Y = 572 / 726, 43 / 88 -- the MP text position inside the status bar art (Hud.luau BAR coordinates)
 local FONT = Enum.Font.GothamBold
 
 local gui: ScreenGui? = nil

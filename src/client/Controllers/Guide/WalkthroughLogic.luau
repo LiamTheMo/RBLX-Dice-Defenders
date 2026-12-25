@@ -50,7 +50,7 @@ local STEPS = {
 	G3 = PLAY("Press SOLO."), -- Start a Game
 	G18 = PLAY("Press SOLO, then drag matching dice together."), -- Merge Two Dice
 	G2 = { -- Daily Reward
-		{ Open = "Daily", Hud = "Daily", Text = "Press CLAIM.", Target = "Claim", None = "Already claimed today. Come back tomorrow." },
+		{ Open = "Daily", Hud = "Daily", Text = "Press CLAIM.", Target = "Claim", None = "Already claimed. Come back when the timer ends." },
 	},
 	S1 = { -- Roll for Dice (the Roll menu is a walk-up station, not a lobby button)
 		{

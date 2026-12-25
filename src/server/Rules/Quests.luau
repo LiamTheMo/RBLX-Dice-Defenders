@@ -630,9 +630,9 @@ function Quests.DropPct(drop: any, wave: number): number
 end
 
 -- The Mythic a cleared boss wave `wave` drops (id) or nil: StartPct from the first boss, rising from wave From, only for a released die.
-function Quests.BossDieDrop(wave: number, variant: string?): string?
+function Quests.BossDieDrop(wave: number, variant: string?, world: number?): string?
 	local cfg, id = Balance.BossDieDrop, if variant then Balance.BossDice[variant] else nil
-	if id == nil or Dice.Types[id] == nil then
+	if id == nil or Dice.Types[id] == nil or Dice.Types[id].world ~= (world or 1) then
 		return nil
 	end
 	local pct = math.min(cfg.MaxPct, cfg.StartPct + cfg.PerWavePct * math.max(0, wave - cfg.From))

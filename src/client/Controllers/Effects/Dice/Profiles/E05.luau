@@ -46,17 +46,13 @@ return PropBuild.die({
 			{
 				"bell",
 				"PenBell",
-				keys(
-					{
-						{ 0, { y = 7, s = 0.85 } },
-						{ 0.3, { y = 1.6, s = 1 }, "in" },
-						{ 0.45, { y = 2, roll = 0.3 } },
-						{ 0.65, { roll = -0.25 }, "inout" },
-						{ 1, { y = 2.4, roll = 0.1 }, "inout" },
-					},
-					0.06,
-					0.8
-				),
+				keys({
+					{ 0, { y = 7, s = 0.85 } },
+					{ 0.3, { y = 1.6, s = 1 }, "in" },
+					{ 0.45, { y = 2, roll = 0.3 } },
+					{ 0.65, { roll = -0.25 }, "inout" },
+					{ 1, { y = 2.4, roll = 0.1 }, "inout" },
+				}, 0.06, 0.8),
 				GROUND,
 			},
 			{ "rings", "PenRings", P.spread(0.05, 0.2, 0.95, { at = 0.28, turn = 0.6 }), GROUND },
@@ -67,15 +63,11 @@ return PropBuild.die({
 			{
 				"chain",
 				"PenChain",
-				keys(
-					{
-						{ 0, { y = 0.4, z = 5, s = 0.9, sz = 0.3 } },
-						{ 0.4, { z = 3.5, sz = 0.9 } },
-						{ 1, { z = 5, sz = 0.5 }, "in" },
-					},
-					0.1,
-					0.8
-				),
+				keys({
+					{ 0, { y = 0.4, z = 5, s = 0.9, sz = 0.3 } },
+					{ 0.4, { z = 3.5, sz = 0.9 } },
+					{ 1, { z = 5, sz = 0.5 }, "in" },
+				}, 0.1, 0.8),
 			},
 			{
 				"shackle",
@@ -92,16 +84,12 @@ return PropBuild.die({
 			{
 				"slabs",
 				"PenSlabs",
-				keys(
-					{
-						{ 0, { y = -4, s = 1, sy = 0.5 } },
-						{ 0.1, { y = 0, sy = 1.1 }, "back" },
-						{ 0.86, { yaw = 0.12, sy = 1 }, "line" },
-						{ 1, { y = -4 }, "in" },
-					},
-					0.03,
-					0.95
-				),
+				keys({
+					{ 0, { y = -4, s = 1, sy = 0.5 } },
+					{ 0.1, { y = 0, sy = 1.1 }, "back" },
+					{ 0.86, { yaw = 0.12, sy = 1 }, "line" },
+					{ 1, { y = -4 }, "in" },
+				}, 0.03, 0.95),
 				GROUND,
 			},
 			seconds = 3,
@@ -111,17 +99,13 @@ return PropBuild.die({
 			{
 				"bell",
 				"PenBell",
-				keys(
-					{
-						{ 0, { y = 4.6, s = 0.2 } },
-						{ 0.18, { y = 3.2, s = 0.42 }, "back" },
-						{ 0.4, { roll = 0.35 }, "inout" },
-						{ 0.65, { roll = -0.35 }, "inout" },
-						{ 1, { roll = 0.2 }, "inout" },
-					},
-					0.06,
-					0.85
-				),
+				keys({
+					{ 0, { y = 4.6, s = 0.2 } },
+					{ 0.18, { y = 3.2, s = 0.42 }, "back" },
+					{ 0.4, { roll = 0.35 }, "inout" },
+					{ 0.65, { roll = -0.35 }, "inout" },
+					{ 1, { roll = 0.2 }, "inout" },
+				}, 0.06, 0.85),
 				{ anchor = "enemy" },
 			},
 			seconds = 1.4,
@@ -132,17 +116,13 @@ return PropBuild.die({
 			{
 				"bell",
 				"PenBell",
-				keys(
-					{
-						{ 0, { y = 13, s = 1.5 } },
-						{ 0.32, { y = 4.2, s = 1.9 }, "in" },
-						{ 0.5, { y = 5, roll = 0.18 } },
-						{ 0.75, { roll = -0.15 }, "inout" },
-						{ 1, { y = 5.6, roll = 0.05 }, "inout" },
-					},
-					0.06,
-					0.8
-				),
+				keys({
+					{ 0, { y = 13, s = 1.5 } },
+					{ 0.32, { y = 4.2, s = 1.9 }, "in" },
+					{ 0.5, { y = 5, roll = 0.18 } },
+					{ 0.75, { roll = -0.15 }, "inout" },
+					{ 1, { y = 5.6, roll = 0.05 }, "inout" },
+				}, 0.06, 0.8),
 				GROUND,
 			},
 			{ "rings", "PenRings", P.spread(0.05, 0.3, 1.8, { at = 0.3, turn = 0.5 }), GROUND },
@@ -153,16 +133,12 @@ return PropBuild.die({
 			{
 				"seal",
 				"PenSeal",
-				keys(
-					{
-						{ 0, { y = 0.04, s = 0.2 } },
-						{ 0.1, { yaw = 0.8, s = 1.25 }, "back" },
-						{ 0.9, { yaw = 2 }, "line" },
-						{ 1, { yaw = 2.1, s = 1.4 } },
-					},
-					0.03,
-					0.92
-				),
+				keys({
+					{ 0, { y = 0.04, s = 0.2 } },
+					{ 0.1, { yaw = 0.8, s = 1.25 }, "back" },
+					{ 0.9, { yaw = 2 }, "line" },
+					{ 1, { yaw = 2.1, s = 1.4 } },
+				}, 0.03, 0.92),
 				GROUND,
 			},
 			seconds = 4,

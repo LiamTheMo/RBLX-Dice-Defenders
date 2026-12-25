@@ -69,6 +69,12 @@ BossWalk.Modules = {
 	BriarSentinel = "BriarSentinel",
 	SeamShifter = "SeamShifter",
 	HexEmperor = "HexEmperor",
+	-- raid "The Culling"
+	HighRoller = "HighRoller",
+	GrandMagistrate = "GrandMagistrate",
+	StormSovereign = "StormSovereign",
+	TokenRunner = "TokenRunner",
+	BarrierWarden = "BarrierWarden",
 	KingAnt = "KingAntNew",
 	MageOrc = "MageOrcNew",
 	CrimsonKnight = "CrimsonKnightNew",

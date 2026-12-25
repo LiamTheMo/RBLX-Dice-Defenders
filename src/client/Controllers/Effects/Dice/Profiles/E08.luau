@@ -8,15 +8,11 @@ local GROUND = { anchor = "ground" }
 
 -- Falling note of the ultimate.
 local function drop(x: number, at: number, s: number)
-	return keys(
-		{
-			{ at, { x = x, y = 8, roll = x * 0.2, s = s } },
-			{ at + 0.35, { y = 1.9, roll = 0 }, "in" },
-			{ 1, { y = 1.5, roll = -x * 0.1 } },
-		},
-		0.08,
-		0.7
-	)
+	return keys({
+		{ at, { x = x, y = 8, roll = x * 0.2, s = s } },
+		{ at + 0.35, { y = 1.9, roll = 0 }, "in" },
+		{ 1, { y = 1.5, roll = -x * 0.1 } },
+	}, 0.08, 0.7)
 end
 
 return PropBuild.die({
@@ -104,19 +100,15 @@ return PropBuild.die({
 			{
 				"keys",
 				"DisGhost",
-				keys(
-					{
-						{ 0, { y = 6, s = 0.8 } },
-						{ 0.12, { y = 0 }, "in" },
-						{ 0.2, { y = 1.2 } },
-						{ 0.55, { y = 1 }, "line" },
-						{ 0.62, { y = 0 }, "in" },
-						{ 0.7, { y = 1.2 } },
-						{ 1, { y = 2 }, "line" },
-					},
-					0.04,
-					0.85
-				),
+				keys({
+					{ 0, { y = 6, s = 0.8 } },
+					{ 0.12, { y = 0 }, "in" },
+					{ 0.2, { y = 1.2 } },
+					{ 0.55, { y = 1 }, "line" },
+					{ 0.62, { y = 0 }, "in" },
+					{ 0.7, { y = 1.2 } },
+					{ 1, { y = 2 }, "line" },
+				}, 0.04, 0.85),
 				GROUND,
 			},
 			{ "waves", "DisWaves", P.spread(0.05, 0.2, 1.2, { at = 0.1 }), GROUND },

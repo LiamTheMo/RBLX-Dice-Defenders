@@ -86,7 +86,7 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	end
 	expectEq(
 		table.concat(order, "|"),
-		"STARTER PACK|MYTHIC BUNDLE|GAMEPASSES|TRAIT CRYSTALS|GEMS|GOLD|DICE SHARDS|BOOSTS",
+		"STARTER PACK|SHIBUYA BUNDLE|CULLING BUNDLE|MYTHIC BUNDLE|GAMEPASSES|TRAIT CRYSTALS|GEMS|GOLD|DICE SHARDS|BOOSTS",
 		"one page, in order"
 	)
 	local hero = (section(s, "STARTER PACK").Items :: { any })[1]
@@ -111,6 +111,21 @@ test("sections: two bundle heroes with their real contents, then a card section 
 		"Coin:40k Gold|Gem:25k Gems|Crystal:25 Trait Crystals|Chest:3 Mythic Shards|Dice3:1 Random Mythic Die",
 		"shard and random die"
 	)
+	local raid = (section(s, "SHIBUYA BUNDLE").Items :: { any })[1]
+	text = {}
+	for _, b in raid.Bullets do
+		table.insert(text, `{b.Icon}:{b.Text}:{b.Rarity}`)
+	end
+	expectEq(
+		table.concat(text, "|"),
+		"Gem:25k Gems:Epic|Crystal:25 Trait Crystals:Epic|RaidToken:100 Raid Tokens:Rare|Chest:10 Hex Embers:Epic|Chest:4 Spotted Wraps:Mythic|Dice3:1 Sevensplit Die:Mythic",
+		"raid bundle"
+	)
+	expect(
+		raid.Art == "ShibuyaArt" and raid.RandomPool == nil and #raid.Bullets <= ShopLogic.HERO_SLOTS,
+		"its picture, nothing random, one line"
+	)
+	expectEq(raid.Value, "+586% VALUE", "its die counts as a shard of its rarity")
 end)
 
 test("value tags: a bundle counts everything in it, the base pack has none, bigger packs read a percent", function()
@@ -191,11 +206,19 @@ test("button state: a Robux offer with a product is on; a bundle leaves the shop
 	expect(hero.Label == nil and hero.Enabled == true, "Starter ready")
 	local owned = data(0, 0, { { Id = "Starter", Count = 1 } }, withProducts)
 	local o = ShopLogic.sections(owned)
-	expect(o[1].Heading == "MYTHIC BUNDLE" and o[1].Title == "BUNDLES", "Starter gone, the next bundle takes the title")
+	expect(
+		o[1].Heading == "SHIBUYA BUNDLE" and o[1].Title == "BUNDLES",
+		"Starter gone, the next bundle takes the title"
+	)
 	expectEq(hero.Left, "1/1 LEFT", "Starter limit")
-	expectEq((o[1].Items :: { any })[1].Left, "3/3 LEFT", "Mythic limit")
+	expectEq((o[1].Items :: { any })[1].Left, "3/3 LEFT", "Shibuya limit")
 	local function mythic(count)
-		return data(0, 0, { { Id = "Starter", Count = 1 }, { Id = "MythBundle", Count = count } }, withProducts)
+		return data(0, 0, {
+			{ Id = "Starter", Count = 1 },
+			{ Id = "ShibuyaBundle", Count = 3 },
+			{ Id = "CullingBundle", Count = 3 },
+			{ Id = "MythBundle", Count = count },
+		}, withProducts)
 	end
 	expectEq((ShopLogic.sections(mythic(2))[1].Items :: { any })[1].Left, "1/3 LEFT", "two bought")
 	expect(ShopLogic.key(mythic(1)) ~= ShopLogic.key(mythic(2)), "each purchase redraws the count")

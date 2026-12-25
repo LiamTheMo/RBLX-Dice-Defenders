@@ -8,17 +8,13 @@ local GROUND = { anchor = "ground" }
 
 local function lock(s: number)
 	return function(side: number)
-		return keys(
-			{
-				{ 0, { x = side * 4, s = s } },
-				{ 0.45, { x = 0 }, "in" },
-				{ 0.55, { s = s * 0.95 } },
-				{ 0.7, { s = s }, "back" },
-				{ 1, { s = s * 1.12 } },
-			},
-			0.1,
-			0.7
-		)
+		return keys({
+			{ 0, { x = side * 4, s = s } },
+			{ 0.45, { x = 0 }, "in" },
+			{ 0.55, { s = s * 0.95 } },
+			{ 0.7, { s = s }, "back" },
+			{ 1, { s = s * 1.12 } },
+		}, 0.1, 0.7)
 	end
 end
 
@@ -76,17 +72,13 @@ return PropBuild.die({
 			{
 				"cage",
 				"SealCage",
-				keys(
-					{
-						{ 0, { y = 6, s = 1.05, yaw = 0.8 } },
-						{ 0.35, { y = 0.6, s = 0.78, yaw = 0 }, "in" },
-						{ 0.45, { sy = 0.88 } },
-						{ 0.6, { sy = 1 }, "back" },
-						{ 1, { yaw = 0.25 }, "line" },
-					},
-					0.08,
-					0.8
-				),
+				keys({
+					{ 0, { y = 6, s = 1.05, yaw = 0.8 } },
+					{ 0.35, { y = 0.6, s = 0.78, yaw = 0 }, "in" },
+					{ 0.45, { sy = 0.88 } },
+					{ 0.6, { sy = 1 }, "back" },
+					{ 1, { yaw = 0.25 }, "line" },
+				}, 0.08, 0.8),
 			},
 			seconds = 0.8,
 		},
@@ -132,17 +124,13 @@ return PropBuild.die({
 			{
 				"cage",
 				"SealCage",
-				keys(
-					{
-						{ 0, { y = 16, s = 2.5 } },
-						{ 0.45, { y = 6.2 }, "in" },
-						{ 0.55, { sy = 0.92 } },
-						{ 0.7, { sy = 1 }, "back" },
-						{ 1, {} },
-					},
-					0.1,
-					0.85
-				),
+				keys({
+					{ 0, { y = 16, s = 2.5 } },
+					{ 0.45, { y = 6.2 }, "in" },
+					{ 0.55, { sy = 0.92 } },
+					{ 0.7, { sy = 1 }, "back" },
+					{ 1, {} },
+				}, 0.1, 0.85),
 			},
 			{ "lattice", "SealLattice", P.spread(0.05, 0.2, 1.1, { at = 0.4 }) },
 			seconds = 0.7,

@@ -63,7 +63,11 @@ return PropBuild.die({
 				"rings",
 				"RipRings",
 				keys(
-					{ { 0, { y = 0.03, s = 0.1 } }, { 0.15, { s = 0.5 }, "back" }, { 1, { s = 0.55, yaw = 2 }, "line" } },
+					{
+						{ 0, { y = 0.03, s = 0.1 } },
+						{ 0.15, { s = 0.5 }, "back" },
+						{ 1, { s = 0.55, yaw = 2 }, "line" },
+					},
 					0.04,
 					0.8
 				),
@@ -76,15 +80,11 @@ return PropBuild.die({
 			{
 				"wrap",
 				"RipWrap",
-				keys(
-					{
-						{ 0, { y = -0.5, s = 0.3 } },
-						{ 0.35, { y = 0.1, s = 0.9, yaw = 3 }, "back" },
-						{ 1, { y = 0.4, s = 0.75, yaw = 6 } },
-					},
-					0.08,
-					0.7
-				),
+				keys({
+					{ 0, { y = -0.5, s = 0.3 } },
+					{ 0.35, { y = 0.1, s = 0.9, yaw = 3 }, "back" },
+					{ 1, { y = 0.4, s = 0.75, yaw = 6 } },
+				}, 0.08, 0.7),
 				GROUND,
 			},
 			seconds = 0.65,
@@ -104,15 +104,11 @@ return PropBuild.die({
 			{
 				"wrap",
 				"RipWrap",
-				keys(
-					{
-						{ 0, { y = FLOOR, s = 0.4 } },
-						{ 0.3, { s = 1.15, sy = 1.6, yaw = 4 }, "back" },
-						{ 1, { s = 1, yaw = 11 }, "line" },
-					},
-					0.06,
-					0.75
-				),
+				keys({
+					{ 0, { y = FLOOR, s = 0.4 } },
+					{ 0.3, { s = 1.15, sy = 1.6, yaw = 4 }, "back" },
+					{ 1, { s = 1, yaw = 11 }, "line" },
+				}, 0.06, 0.75),
 			},
 			{ "rings", "RipRings", P.spread(FLOOR, 0.3, 1.1) },
 			seconds = 1,

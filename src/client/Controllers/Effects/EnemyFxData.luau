@@ -110,6 +110,41 @@ return table.freeze({
 		},
 		Shadow = { Diameter = 7, Transparency = 0.6 },
 	},
+	RB2 = { -- High Roller: green sparks and gold
+		Motes = {
+			Color = Color3.fromHex("#7CFF5A"),
+			Color2 = Color3.fromHex("#FFC02E"),
+			Rate = 6,
+			Life = 1.4,
+			Rise = 2,
+			Size = 0.45,
+		},
+		Shadow = { Diameter = 7, Transparency = 0.6 },
+	},
+	RB3 = { -- Grand Magistrate: gold dust
+		Motes = {
+			Color = Color3.fromHex("#FFC24A"),
+			Color2 = Color3.fromHex("#FFF1CC"),
+			Rate = 6,
+			Life = 1.4,
+			Rise = 2,
+			Size = 0.45,
+		},
+		Shadow = { Diameter = 7, Transparency = 0.6 },
+	},
+	RB4 = { -- Storm Sovereign: cyan sparks and gold
+		Motes = {
+			Color = Color3.fromHex("#40E4F5"),
+			Color2 = Color3.fromHex("#FFC24A"),
+			Rate = 6,
+			Life = 1.4,
+			Rise = 2,
+			Size = 0.45,
+		},
+		Shadow = { Diameter = 7, Transparency = 0.6 },
+	},
+	R2N1 = { Shadow = { Diameter = 3, Transparency = 0.6 } }, -- Token Runner
+	R2E1 = { Shadow = { Diameter = 5, Transparency = 0.6 } }, -- Barrier Warden
 	W1B1 = { -- King Ant: acid-green and lilac hive motes (Boss/KingAntFx adds the idle aura, ring and eye glow on top)
 		Motes = {
 			Color = Color3.fromRGB(123, 224, 106), -- #7BE06A

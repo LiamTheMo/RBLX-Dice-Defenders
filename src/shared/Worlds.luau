@@ -2,7 +2,7 @@
 -- The four worlds and their enemy variants (docs/WORLD_REPLACEMENT.md). Pure data and pure picks, shared by the server (which
 -- variant spawns), the client (name, colour, model) and the specs. Player-facing names are originals (no licensed names).
 -- World ids are the old ones: 1 = was Dice Kingdom, 2 = was Frost Peaks (saved flags "W1S1".. and BestWave2 keep their meaning);
--- 3 and 4 are new. 4 is a time-limited EVENT world, off until FeatureLocks.World4.Locked is cleared.
+-- 3 and 4 are new. 4 is a time-limited EVENT world, open while FeatureLocks.World4.Locked is false.
 --
 -- Enemy roles stay the existing kinds (Grunt = normal, Runner = fast, Brute = elite, Boss): stats are shared per role, a variant
 -- is only a look. Model = the ReplicatedStorage.EnemyModels template name; every one is a TODO (the owner models them), and the
@@ -14,7 +14,8 @@ local FeatureLocks = require(script.Parent.FeatureLocks)
 local Worlds = {}
 
 Worlds.Count = 4
-Worlds.RaidMap = 5 -- a map that belongs to no world: the raid street (Maps.World5); only Config/Raids names it
+-- Maps that belong to no world: [map] = its place name (ReplicatedStorage.Maps.World<map>); only Config/Raids names them.
+Worlds.RaidMaps = table.freeze({ [5] = "Shibuya", [6] = "The Culling" })
 Worlds.Roles = table.freeze({ "Grunt", "Runner", "Brute", "Boss" })
 
 local function hex(s: string): Color3
@@ -54,8 +55,11 @@ local function world(fields)
 	for _, v in byRole.Boss do
 		bossLook[v.Ability] = v.Id
 	end
-	for _, v in fields.Raid or {} do -- raid bosses have a look here but are never rolled or listed
-		byId[v.Id], bossLook[v.Ability] = v, v.Id
+	for _, v in fields.Raid or {} do -- raid enemies have a look here but are never rolled or listed
+		byId[v.Id] = v
+		if v.Ability then
+			bossLook[v.Ability] = v.Id
+		end
 	end
 	for _, list in byRole do
 		table.freeze(list)
@@ -97,6 +101,11 @@ Worlds.Info = table.freeze({
 		},
 		Raid = {
 			variant("RB1", "Boss", "Hex Emperor", "HexEmperor", "#C1122B", 1, "HexEmperor"),
+			variant("RB2", "Boss", "High Roller", "HighRoller", "#6B2FA0", 1, "HighRoller"),
+			variant("RB3", "Boss", "Grand Magistrate", "GrandMagistrate", "#C98A1E", 1, "GrandMagistrate"),
+			variant("RB4", "Boss", "Storm Sovereign", "StormSovereign", "#1FA9C9", 1, "StormSovereign"),
+			variant("R2N1", "Runner", "Token Runner", "TokenRunner", "#D8B35A", 1.25),
+			variant("R2E1", "Brute", "Barrier Warden", "BarrierWarden", "#7A3FC0"),
 		},
 	}),
 	world({
@@ -153,7 +162,7 @@ Worlds.Info = table.freeze({
 		Name = "Cursed School",
 		Legacy = nil,
 		Intro = "The barrier is failing. Hold the school.",
-		Event = true, -- time-limited: FeatureLocks.World4 (Locked = true = admins only, the default)
+		Event = true, -- time-limited: FeatureLocks.World4 (Locked = true = admins only)
 		Palette = table.freeze({ Primary = hex("#0A0A12"), Secondary = hex("#C1121F"), Accent = hex("#2D7BFF") }),
 		Icon = "BannerSchool",
 		Map = 4,
@@ -198,7 +207,7 @@ function Worlds.Valid(w: any): boolean
 	return type(w) == "number" and w % 1 == 0 and w >= 1 and w <= Worlds.Count
 end
 
--- Worlds 2-4 are the tougher, richer ones (shared Balance.World2 values, own wave pay in Balance.WorldPay, no boss dice).
+-- Worlds 2-4 are the tougher, richer ones (shared Balance.World2 values, own wave pay in Balance.WorldPay).
 function Worlds.Hard(w: number?): boolean
 	return w ~= nil and w >= 2
 end
@@ -218,7 +227,7 @@ end
 
 -- The Layout world (1, 2 or 3) whose routes and map a world plays on.
 function Worlds.LayoutOf(w: any): number
-	if w == Worlds.RaidMap then
+	if Worlds.RaidMaps[w] then
 		return w
 	end
 	local info = if Worlds.Valid(w) then Worlds.Info[w] else nil
@@ -227,10 +236,7 @@ end
 
 -- Display name of the place a run is played on: its own map's (snapshot.Map) or its world's; nil for an unknown id.
 function Worlds.PlaceName(id: any): string?
-	if id == Worlds.RaidMap then
-		return "Shibuya"
-	end
-	return if Worlds.Valid(id) then Worlds.Info[id].Name else nil
+	return Worlds.RaidMaps[id] or (if Worlds.Valid(id) then Worlds.Info[id].Name else nil)
 end
 
 -- Look (variant id) of a spawn: a pure function of (world, role, runId, seq), so the sim stays deterministic and never touches

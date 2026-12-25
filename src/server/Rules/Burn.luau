@@ -103,7 +103,10 @@ function Burn.View(seat, match: any?): ({ any }?, { any }?)
 		shift += match.pauseUntil - match.pauseStart
 	end
 	for cell, fire in seat.burns or {} do
-		table.insert(list, { C = cell, Id = fire.id, H = fire.hot or nil, At = if fire.hot then fire.at + shift else nil })
+		table.insert(
+			list,
+			{ C = cell, Id = fire.id, H = fire.hot or nil, At = if fire.hot then fire.at + shift else nil }
+		)
 	end
 	for cell, receipt in seat.burnResults or {} do
 		if match and match.lastNow - receipt.at <= 1 then

@@ -30,7 +30,7 @@ local CAM_BACK, CAM_UP, FLY_TIME = 12, 6.5, 0.5
 -- seconds at the latest (*tune*). The menus' art, dice icons and dice models keep loading in the background (Preload).
 local MAX_WAIT = 30
 
-local KEEP = { LoadingScreen = true, PreloadWarmup = true, TeleportingGui = true } -- gui names that stay on
+local KEEP = { LoadingScreen = true, PreloadWarmup = true, TeleportingGui = true, AfkChamber = true } -- gui names that stay on
 
 -- Tells the server the screen is gone: a run waiting on a reserved server (1v1, Solo, Co-op) starts once everyone has said so. Retried: the first tries can land before the remotes exist.
 local function sendDone()

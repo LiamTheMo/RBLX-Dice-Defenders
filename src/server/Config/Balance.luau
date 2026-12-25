@@ -48,10 +48,11 @@ end
 -- World 1 normal runs only: Hard worlds and stages roll no boss dice, Match.rollSeatDrop). Killing that boss on a cleared wave can drop its die (rolled per
 -- seat at spawn), from the first boss on, with this chance in percent: StartPct up to wave From, then plus PerWavePct per wave after it, capped at
 -- MaxPct (a secret rate: at most 1%). Only released dice drop (Quests.BossDieDrop). Never in a roll pool or banner (Config/Roll, Rules/Shop).
-Balance.BossDieDrop = table.freeze({ From = 1, StartPct = 0.01, PerWavePct = 0.01, MaxPct = 1 })
-Balance.BossDice = table.freeze({ CourtJester = "S04" }) -- { [bossVariant] = dieId }; every consumer also accepts an empty table
+Balance.BossDieDrop = table.freeze({ From = 1, StartPct = 0.025, PerWavePct = 0.025, MaxPct = 1 })
+-- { [bossVariant] = dieId }: it drops only in the die's own world (Config/Dice `world`), as World 4 reuses World 2's variant ids.
+Balance.BossDice = table.freeze({ CourtJester = "S04", IceDragon = "S07" })
 -- Dice no roll, banner, bundle or random reward ever gives: the boss drops above and the raid drops (Config/Raids names their chances).
-Balance.RaidDice = table.freeze({ "L09", "L10", "M07", "S05" })
+Balance.RaidDice = table.freeze({ "L09", "L10", "L12", "L13", "M07", "M09", "S05", "S06" })
 Balance.DropOnly = {} -- [dieId] = true
 for _, list in { Balance.BossDice, Balance.RaidDice } :: { any } do
 	for _, id in list do
@@ -65,20 +66,21 @@ Balance.WorldPay = table.freeze({
 	table.freeze({ Gold = 15, Gems = 10, CrystalPct = 0 }), -- the base: equals WaveGems[1].wave and x GoldPerGem (spec-checked)
 	table.freeze({ Gold = 20, Gems = 15, CrystalPct = 0.5 }),
 	table.freeze({ Gold = 25, Gems = 20, CrystalPct = 0.75 }),
-	table.freeze({ Gold = 30, Gems = 20, CrystalPct = 0.5 }), -- the event world
+	table.freeze({ Gold = 30, Gems = 25, CrystalPct = 0.75 }), -- the event world
 })
 -- Enemy HP of each world (*tune*): Config/Stages multiplies it by the stage's own 1 to 5. The step between worlds shrinks (x4, x2.5, x2.4) and
 -- a world's stage 1 is easier than the last stage of the world before it. Infinite is twice the world's stage 6.
 Balance.WorldHpMul = table.freeze({ 0.5, 2, 5, 12 })
 -- Worlds 2-4: harder and richer. Enemy HP: WorldHpMul, Xp and shard drop chances x RewardMul (Gold and Gems: WorldPay);
--- no boss dice; a crystal drop is CrystalMin..CrystalMax Trait Crystals, and each cleared wave rolls IcicleDropPct percent for the Icicle weapon. Closed to players for now:
+-- no boss dice; a crystal drop is CrystalMin..CrystalMax Trait Crystals. Closed to players for now:
 -- only admins can pick it while the World2 feature lock is enabled. World 2 waves never raise BestWave. *tune*
 Balance.World2 = table.freeze({
 	RewardMul = 2.0,
 	CrystalMin = 1,
 	CrystalMax = 2,
-	IcicleDropPct = 1, -- each cleared wave: this percent chance to drop the Icicle weapon (once owned, it stops dropping)
 })
+Balance.Tap = require(game:GetService("ReplicatedStorage").Shared.TapConfig)
+Balance.IcicleGems = 2500 -- weapons are gone: what an owned Icicle pays, once (ProfileSchema v24)
 Balance.TabletPotionMul = 1.5 -- Shard Potion: every shard drop chance (after its cap) is multiplied while it lasts
 Balance.TabletDrops = table.freeze({
 	drop("TabletCommon", 1, 4, 0.2, 30),
@@ -177,9 +179,10 @@ Balance.Remotes = table.freeze({
 	PartyAction = table.freeze({ rate = 2, burst = 6 }), -- *tune* (Join / Search can cost MemoryStore calls)
 	QueueDuel = table.freeze({ rate = 1, burst = 3 }), -- *tune* (each call can cost a MemoryStore write)
 	SetSpeed = table.freeze({ rate = 1, burst = 3 }), -- *tune*
-	WeaponSwing = table.freeze({ rate = 8, burst = 10 }), -- *tune* (the cooldown itself is checked per weapon)
+	Tap = table.freeze({ rate = 12, burst = 15 }), -- *tune* (the cooldown itself is in Match.Tap)
 	Surrender = table.freeze({ rate = 1, burst = 2 }), -- *tune*
 	LeaveDuel = table.freeze({ rate = 1, burst = 2 }), -- *tune*
+	PickRule = table.freeze({ rate = 2, burst = 4 }), -- *tune*
 	Summon = table.freeze({ rate = 10, burst = 12 }),
 	Merge = table.freeze({ rate = 10, burst = 12 }),
 	EquipDeck = table.freeze({ rate = 10, burst = 12 }),
@@ -189,6 +192,8 @@ Balance.Remotes = table.freeze({
 	RedeemCode = table.freeze({ rate = 1, burst = 3 }),
 	ClaimBoardRewards = table.freeze({ rate = 1, burst = 3 }),
 	ClaimCommunity = table.freeze({ rate = 1, burst = 3 }),
+	ClaimChest = table.freeze({ rate = 1, burst = 3 }),
+	Afk = table.freeze({ rate = 0.2, burst = 3 }), -- each one can reserve a server
 	SetWorld = table.freeze({ rate = 2, burst = 4 }),
 	SetChallenge = table.freeze({ rate = 2, burst = 4 }),
 	StartChallenge = table.freeze({ rate = 1, burst = 3 }),
@@ -205,6 +210,7 @@ Balance.Remotes = table.freeze({
 	TraitReroll = table.freeze({ rate = 10, burst = 12 }), -- *tune*
 	Cast = table.freeze({ rate = 2, burst = 4 }), -- *tune* (Config/Movesets.CastGap is the real gap between two taps)
 	EvolveDie = table.freeze({ rate = 2, burst = 4 }), -- *tune*
+	BuyMarket = table.freeze({ rate = 4, burst = 6 }), -- *tune*
 	RaiseMastery = table.freeze({ rate = 4, burst = 6 }), -- *tune*
 	EquipTitle = table.freeze({ rate = 4, burst = 6 }), -- *tune*
 	ClaimRefund = table.freeze({ rate = 1, burst = 3 }),

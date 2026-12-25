@@ -362,14 +362,14 @@ test("active roster has the requested counts; every drawable die can roll; remov
 			Common = 20,
 			Rare = 16,
 			Epic = 12,
-			Legendary = 11,
-			Mythic = 8,
-			Secret = 5, -- docs/DICE_ROSTER_V3.md
+			Legendary = 13,
+			Mythic = 9,
+			Secret = 7, -- docs/DICE_ROSTER_V3.md
 		}
 	do
 		expectEq(counts[rarity], count, rarity .. " roster")
 	end
-	for _, id in { "C21", "R17", "E13", "L12", "M09", "S06" } do -- ids past the roster are unknown
+	for _, id in { "C21", "R17", "E13", "L14", "M10", "S08" } do -- ids past the roster are unknown
 		expect(Dice.Types[id] == nil, id .. " not in Config")
 		for _, die in STANDARD.Dice do
 			expect(die.Id ~= id, id .. " excluded from rolls")

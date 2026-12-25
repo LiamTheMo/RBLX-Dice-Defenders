@@ -4,6 +4,16 @@
 -- An empty id renders blank; never guess an id (the overseer's uploader fills them).
 
 return {
+	GoldMarketBanner = {
+		Image = "rbxassetid://103733903454100",
+		Size = Vector2.new(1130, 170),
+		Ink = Rect.new(0, 0, 1130, 170),
+	}, -- Assets/UI/shop menu/market/GoldMarketBanner.png
+	RaidShopBanner = {
+		Image = "rbxassetid://74641853424701",
+		Size = Vector2.new(1130, 170),
+		Ink = Rect.new(0, 0, 1130, 170),
+	}, -- Assets/UI/shop menu/market/RaidShopBanner.png
 	HeroArt = {
 		Image = "rbxassetid://75577328346501",
 		Size = Vector2.new(1024, 1024),
@@ -14,6 +24,16 @@ return {
 		Size = Vector2.new(1024, 1024),
 		Ink = Rect.new(0, 0, 1024, 1024),
 	}, -- MythicBundle_v2.png (Assets/UI/icons/shop, group 33284082)
+	ShibuyaArt = {
+		Image = "rbxassetid://137467932463367",
+		Size = Vector2.new(1024, 1024),
+		Ink = Rect.new(0, 0, 1024, 1024),
+	}, -- ShibuyaBundle.png
+	CullingArt = {
+		Image = "rbxassetid://123604878166354",
+		Size = Vector2.new(1024, 1024),
+		Ink = Rect.new(0, 0, 1024, 1024),
+	}, -- CullingBundle.png
 	GemBag = { Image = "rbxassetid://74905164109034", Size = Vector2.new(178, 189), Ink = Rect.new(0, 0, 178, 189) }, -- Shop_GemBag.png
 	ChestOpenGems = {
 		Image = "rbxassetid://135207190790007",

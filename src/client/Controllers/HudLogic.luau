@@ -1,7 +1,9 @@
 -- Match HUD pure logic: hearts, text, summon state, visibility. No Roblox APIs (unit-tested headless).
 -- Display hints only: the server decides every Summon; affordability here just styles the button.
 
-local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local NumberFormat = require(Shared:WaitForChild("NumberFormat"))
+local Rules = require(Shared:WaitForChild("RaidRules"))
 
 local HudLogic = {}
 
@@ -24,12 +26,81 @@ function HudLogic.hearts(lives: number?, maxLives: number?): (number, number)
 	return full, m - full
 end
 
+-- Real seconds until sim time `at`.
+function HudLogic.secondsLeft(at: number, now: number, mult: number): number
+	return math.max(0, math.ceil((at - now) / mult))
+end
+
 function HudLogic.waveText(wave: number?, total: number?): string
 	return "WAVE " .. whole(wave) .. (if total then "/" .. whole(total) else "")
 end
 
+-- The raid's boss fight (snapshot.Fight) at sim time `now`: seconds until his patience ends and the one thing to do right now.
+-- Kind: "Clash", "Open", "Dodge", "Task" (Fight.Play), "Ban" (a law that forbids something) or "Tap" (nothing else to do).
+-- Several bosses: the medallion counts them, the clock takes its place for the last minute.
+local TASKS = {}
+
+function TASKS.Reels(play: any, secs: number): (string, string)
+	local lit = 0
+	for _, want in play.Wants do
+		lit += if want.Lit then 1 else 0
+	end
+	if lit == #play.Wants then
+		return "Task", `DONE! HELP YOUR PARTNER  {secs}s`
+	end
+	return "Task", `PUT MATCHING DICE ON THE DRUMS {lit}/{#play.Wants}  {secs}s`
+end
+
+function TASKS.Laws(play: any, secs: number): (string, string)
+	local law = Rules.Laws[play.Law]
+	local count = if (law.Need or 1) > 1 then ` {play.Have}/{law.Need}` else ""
+	local verdict = if play.Reading and play.Verdict
+		then (if play.Verdict == "Kept" then "WELL DONE!  " else "GUILTY!  ")
+		else ""
+	return if law.Ban then "Ban" else "Task",
+		`{verdict}LAW {play.N}/{play.Of}: {law.Name}{count}  {if play.Reading and law.Ban
+			then "GET READY"
+			else secs .. "s"}`
+end
+
+function TASKS.Circuit(_play: any, secs: number): (string, string)
+	return "Task", `CHAIN YOUR DICE FROM ROD TO ROD  {secs}s`
+end
+
+function HudLogic.fight(fight: any, now: number, mult: number): { Clock: string, Kind: string?, Text: string? }
+	local function left(at: number): number
+		return HudLogic.secondsLeft(at, now, mult)
+	end
+	local secs = left(fight.EndsAt)
+	local clock = if (fight.Count or 1) > 1 and secs > 60
+		then `BOSS {fight.Index}/{fight.Count}`
+		else string.format("%d:%02d", secs // 60, secs % 60)
+	local clash = fight.Clash
+	if fight.NextAt then
+		return { Clock = clock, Kind = "Open", Text = `NEXT BOSS IN {left(fight.NextAt)}s` }
+	elseif clash then
+		local who = if clash.Need > 3 then "MERGE TOGETHER" else "MERGE"
+		return {
+			Clock = clock,
+			Kind = "Clash",
+			Text = `DOMAIN CLASH! {who} {clash.Have}/{clash.Need}  {left(clash.At)}s`,
+		}
+	elseif fight.Play then
+		local kind, words = TASKS[fight.Play.Kind](fight.Play, left(fight.Play.At))
+		return { Clock = clock, Kind = kind, Text = words }
+	elseif fight.OpenUntil and fight.OpenUntil > now then
+		return { Clock = clock, Kind = "Open", Text = `STUNNED! x{fight.OpenMul} DAMAGE  {left(fight.OpenUntil)}s` }
+	elseif fight.Near and fight.Near > 0.6 then
+		return { Clock = clock, Kind = "Dodge", Text = "HE IS AT YOUR BASE! TAP HIM BACK" }
+	elseif fight.Cuts then
+		return { Clock = clock, Kind = "Dodge", Text = "MOVE YOUR DICE OUT OF THE RED!" }
+	end
+	return { Clock = clock, Kind = "Tap", Text = "TAP THE BOSS! FILL THE YELLOW BAR" }
+end
+
+-- The HUD draws the MP crystal beside both numbers.
 function HudLogic.mpText(mp: number?): string
-	return NumberFormat.Commas(whole(mp)) .. " MP"
+	return NumberFormat.Commas(whole(mp))
 end
 
 -- "idle" when MP covers SummonCost, else "insufficient" (also when SummonCost is unknown).
@@ -41,7 +112,7 @@ function HudLogic.summonState(summonCost: number?, mp: number?): string
 end
 
 function HudLogic.summonCostText(summonCost: number?): string
-	return NumberFormat.Commas(whole(summonCost)) .. " MP"
+	return NumberFormat.Commas(whole(summonCost))
 end
 
 -- Which parts show per snapshot phase (mirrors the old Hud.render): everything is Playing-only; the hint also
@@ -98,6 +169,54 @@ function HudLogic.bottomBox(
 		return baseW, 12, 28
 	end
 	return math.max(baseW, (screenX / s - 24) / groupK), 0, 12
+end
+
+-- The bottom group's parts in design px, and the scale the group has inside the HUD.
+HudLogic.SLOT = table.freeze({ W = 128 * 158 / 140, H = 140, Gap = 18 }) -- die tile art (128x140) scaled uniformly
+HudLogic.SUMMON = table.freeze({ W = 347, H = 136 })
+HudLogic.GROUP_K = 0.8 -- bar, slots and summon sit 10-20% over the lobby equivalents (hotbar slot 104x106 -> 115x126); owner: unify with the lobby
+HudLogic.DESIGN = Vector2.new(1672, 941)
+HudLogic.PHONE_FLOOR = 0.5 -- same floor as the lobby HUD
+HudLogic.PHONE_COLS = 2 -- phones stack the tiles in the corner: in one row they ran under the board and kept it small
+
+function HudLogic.isPhone(screenY: number): boolean
+	return screenY < 500 -- UiKit.PHONE_H
+end
+
+-- The HUD's uniform scale on a w x h px screen, before the player's own UI Scale setting.
+function HudLogic.scale(w: number, h: number): number
+	local s = math.min(w / HudLogic.DESIGN.X, h / HudLogic.DESIGN.Y)
+	return if HudLogic.isPhone(h) then math.max(s, HudLogic.PHONE_FLOOR) else s
+end
+
+-- Size (design px) of the die tiles laid out in `cols` columns.
+function HudLogic.slotsSize(cols: number): (number, number)
+	local S, rows = HudLogic.SLOT, math.ceil(5 / cols)
+	return cols * S.W + (cols - 1) * S.Gap, rows * S.H + (rows - 1) * S.Gap
+end
+
+-- What the match HUD covers, in screen px (CameraFit keeps the board out of it): everything over Top (RaidTop in a raid, whose boss
+-- plate and call-out ribbon hang lower) and under Bottom, and Corners.
+function HudLogic.blocks(w: number, h: number, left: number, right: number)
+	local s = HudLogic.scale(w - left - right, h)
+	local top, raidTop, k = 200 * s, 212 * s, s * HudLogic.GROUP_K
+	if not HudLogic.isPhone(h) then
+		return { Top = top, RaidTop = raidTop, Bottom = h - 28 * s - (HudLogic.SLOT.H + 24) * k, Corners = {} }
+	end
+	local tilesW, tilesH = HudLogic.slotsSize(HudLogic.PHONE_COLS)
+	return {
+		Top = top,
+		RaidTop = raidTop,
+		Bottom = h - 6,
+		Corners = {
+			{ X0 = -math.huge, X1 = left + 18 * s + tilesW * k, Y0 = h - 18 * s - tilesH * k },
+			{
+				X0 = w - right - 18 * s - HudLogic.SUMMON.W * k,
+				X1 = math.huge,
+				Y0 = h - 18 * s - HudLogic.SUMMON.H * k,
+			},
+		},
+	}
 end
 
 return HudLogic

@@ -432,7 +432,7 @@ test("diceRows: one card per die, owned first, pips, claim ids, unowned locked",
 		{ Id = "Z99", Kills = 5 },
 		"junk",
 	})
-	expectEq(#rows, 72, "every die has a card")
+	expectEq(#rows, 77, "every die has a card")
 	expectEq(rows[1].Id, "DIE_C01", "owned dice first, in roster order")
 	expect(rows[2].Id == "DIE_M04" and not rows[2].Unowned, "second owned die")
 	expect(rows[3].Unowned and rows[#rows].Unowned, "the rest are locked at the bottom")
@@ -455,7 +455,7 @@ test("diceRows: one card per die, owned first, pips, claim ids, unowned locked",
 		1,
 		"badge counts dice"
 	)
-	expectEq(#QuestLogic.diceRows(nil), 72, "no meta: all locked")
+	expectEq(#QuestLogic.diceRows(nil), 77, "no meta: all locked")
 	expectEq(QuestLogic.diceRows(nil)[1].ClaimIds[1], nil, "nothing to claim")
 	local done = QuestLogic.diceRows({ { Id = "C01", Kills = 250, Pip = 5, Level = 9, Evo = 0, Claimed = 7 } })[1]
 	expect(done.Claimed and done.Progress == 3 and done.Desc == "All quests complete", "fully claimed die")

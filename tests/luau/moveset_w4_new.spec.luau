@@ -265,20 +265,37 @@ end)
 test(
 	"MP payment (W4-N1): a negative MP cost that cannot be paid aborts the move, spends no cooldown and runs nothing after it",
 	function()
-		local s = solo("R16", 7, 0, true)
-		local foe = addEnemy(s, "Grunt", HUGE, 90)
-		local seat = Match.Seat(s, 1)
-		seat.mp = 0
-		local ok, code = Match.TryCast(s, "R16", 1)
-		expect(ok == false and code == "NotReady", "no MP: refused with NotReady: " .. tostring(code))
-		expectEq(lost(foe), 0, "the damage after the payment never ran")
-		expectEq(fired(s, "R16").forfeit, nil, "no marker either")
-		seat.mp = 1e6
-		seat.castAt, seat.castGap = {}, 0
-		local before = seat.mp
-		expect(Match.TryCast(s, "R16", 1), "casts once it can pay (the failed try spent no cooldown)")
-		expectEq(before - seat.mp, 2 * Formulas.SummonCost(seat.summons), "two summons of MP paid")
-		expectEq(lost(foe), math.floor(Dice.Types.R16.base * 9 * 1.0), "900% to the strongest")
+		-- no die pays MP on a Tap any more, so a probe entry stands in for R16 (restored below)
+		local saved = Data.Dice.R16
+		Data.Dice.R16 = {
+			moves = {
+				{
+					id = "pay",
+					pip = 1,
+					on = "Tap",
+					cooldown = 40,
+					effects = { { fx = "MP", cost = -2 }, { fx = "Dmg", shape = "Strong", mul = 9 } },
+				},
+			},
+		}
+		local ran, err = pcall(function()
+			local s = solo("R16", 7, 0, true)
+			local foe = addEnemy(s, "Grunt", HUGE, 90)
+			local seat = Match.Seat(s, 1)
+			seat.mp = 0
+			local ok, code = Match.TryCast(s, "R16", 1)
+			expect(ok == false and code == "NotReady", "no MP: refused with NotReady: " .. tostring(code))
+			expectEq(lost(foe), 0, "the damage after the payment never ran")
+			expectEq(fired(s, "R16").pay, nil, "no marker either")
+			seat.mp = 1e6
+			seat.castAt, seat.castGap = {}, 0
+			local before = seat.mp
+			expect(Match.TryCast(s, "R16", 1), "casts once it can pay (the failed try spent no cooldown)")
+			expectEq(before - seat.mp, 2 * Formulas.SummonCost(seat.summons), "two summons of MP paid")
+			expectEq(lost(foe), math.floor(Dice.Types.R16.base * 9), "900% to the strongest")
+		end)
+		Data.Dice.R16 = saved
+		expect(ran, tostring(err))
 	end
 )
 
@@ -401,15 +418,21 @@ test("C19: patch, reverse on a lost life, mend every 10 clears (cap 2), warm, re
 	expect(near(o.emp or 0, 0.25), "reverse: +25% team damage")
 	Match.Fire(s1, "Leak", 1, nil)
 	expectEq(fired(s1, "C19").reverse, 1, "20s cooldown")
-	local s2 = solo("C19", 5, 0, true)
+	local early = solo("C19", 5, 0, true)
+	for _ = 1, 10 do
+		Match.Fire(early, "Clear", 1, nil)
+	end
+	expectEq(fired(early, "C19").mend, nil, "no mend below pip 7")
+	local s2 = solo("C19", 7, 0, true)
 	local seat = Match.Seat(s2, 1)
 	seat.lives = 1
 	for _ = 1, 10 do
 		Match.Fire(s2, "Clear", 1, nil)
 	end
 	expectEq(fired(s2, "C19").mend, 1, "mend after 10 clears")
-	local nd = place(s2, 4, "C01", 1, true)
-	expect(near(select(1, Moveset.Bonus(seat, nd)), 0.12), "warm +12% for the neighbour")
+	local w = solo("C19", 5, 0, true)
+	local nd = place(w, 4, "C01", 1, true)
+	expect(near(select(1, Moveset.Bonus(Match.Seat(w, 1), nd)), 0.12), "warm +12% for the neighbour")
 	-- reversal: re-arms every Cd move, never a Tap
 	local s3 = solo("C19", 7, 0, true)
 	local mate = place(s3, 4, "C19", 1, true)
@@ -417,7 +440,10 @@ test("C19: patch, reverse on a lost life, mend every 10 clears (cap 2), warm, re
 	local foe = addEnemy(s3, "Grunt", HUGE, 90)
 	local seat3 = Match.Seat(s3, 1)
 	expect(Match.TryCast(s3, "C19", 1), "reversal casts")
-	expect(foe ~= nil and seat3.board[5].emp ~= nil and near(seat3.board[5].emp, 0.2 + 0), "all dice +20% damage")
+	expect(
+		foe ~= nil and seat3.board[5].emp ~= nil and near(seat3.board[5].emp, 0.13 * 1.5),
+		"all dice +13% x1.5 damage"
+	)
 end)
 
 -- Reset against the other Cd dice ------------------------------------------------------------------------------------------------------
@@ -559,7 +585,7 @@ test(
 -- R15 Clapswap ------------------------------------------------------------------------------------------------------------------------
 
 test(
-	"R15: clap chain, swap every 10s moves the die and buffs its neighbours, again on a merge, slide, encore on two picked dice",
+	"R15: clap chain, swap every 10s moves the die and buffs its neighbours, again on a merge, slide, encore trades places with a random die",
 	function()
 		local base = Dice.Types.R15.base
 		local s0, d0 = solo("R15", 1)
@@ -587,29 +613,47 @@ test(
 			end
 		end
 		expect(at ~= nil, "the die is still on the board")
-		-- encore: two picked dice trade places and both get +50%
-		local s2 = solo("R15", 7, 0, true)
+		-- encore (Tap from pip 1): swaps with a random die, then this die and the neighbours of its new cell are empowered
+		local s2 = solo("R15", 1, 0, true)
 		addEnemy(s2, "Grunt", HUGE, 90)
 		local seat2 = Match.Seat(s2, 1)
-		local x, y = place(s2, 1, "C01", 1, true), place(s2, 2, "C02", 1, true)
-		local okc, codec = Match.TryCast(s2, "R15", 1, { cell = 1, cell2 = 2 })
-		expect(okc, "encore casts on two cells: " .. tostring(codec))
-		expect(seat2.board[1] == y and seat2.board[2] == x, "the dice traded places")
-		expect(
-			near(x.emp or 0, 0.5) and near(y.emp or 0, 0.5),
-			"both +50% (a signature row is not scaled): " .. tostring(x.emp)
-		)
-		local bad = Match.TryCast(s2, "R15", 1, { cell = 1, cell2 = 1 })
-		expect(bad == false, "the same cell twice is refused")
+		local me, x = seat2.board[5], place(s2, 1, "C01", 1, true)
+		local okc, codec = Match.TryCast(s2, "R15", 1)
+		expect(okc, "encore casts from pip 1: " .. tostring(codec))
+		expect(seat2.board[1] == me and seat2.board[5] == x, "the dice traded places")
+		expect(near(me.emp or 0, 0.35), "this die +35%: " .. tostring(me.emp))
+		local ok2, code2 = Match.TryCast(s2, "R15", 1)
+		expect(not ok2 and code2 == "Cooldown", "45s cooldown")
+		local s2b = solo("R15", 1, 0, true)
+		addEnemy(s2b, "Grunt", HUGE, 90)
+		local seatB = Match.Seat(s2b, 1)
+		for cell = 1, 15 do
+			if cell ~= 5 then
+				place(s2b, cell, "C01", 1, true)
+			end
+		end
+		local caster = seatB.board[5]
+		expect(Match.TryCast(s2b, "R15", 1), "encore on a full board")
+		local buffed = 0
+		for cell = 1, 15 do
+			local die = seatB.board[cell]
+			buffed += if die ~= caster and near(die.emp or 0, 0.35) then 1 else 0
+		end
+		expect(buffed >= 2, "the neighbours are empowered: " .. buffed)
 		-- slide and slam
-		local s3, d3 = solo("R15", 5)
+		local early, de = solo("R15", 5)
+		addEnemy(early, "Grunt", HUGE, 90)
+		untilHits(early, de, 6)
+		expectEq(fired(early, "R15").slam, nil, "no slam below pip 7")
+		local s3, d3 = solo("R15", 7)
 		for i = 1, 4 do
 			addEnemy(s3, "Grunt", HUGE, 100 - i * 8)
 		end
 		untilHits(s3, d3, 6)
 		expectEq(fired(s3, "R15").slam, 1, "slam on the 6th hit")
+		local p = solo("R15", 5, 0, true)
 		expect(
-			near(select(1, Moveset.Bonus(Match.Seat(s3, 1), place(s3, 4, "C01", 1, true))), 0.1),
+			near(select(1, Moveset.Bonus(Match.Seat(p, 1), place(p, 4, "C01", 1, true))), 0.1),
 			"partner +10% for a neighbour"
 		)
 	end
@@ -634,8 +678,11 @@ test("R16: vow costs the board speed and hits the two toughest, tithe pays MP fo
 	expect(near(select(1, Moveset.Bonus(seat, seat.board[5])), 0.1), "ledger +10%")
 	local mp = seat.mp
 	Match.Fire(s1, "Wave", 1, nil)
+	expectEq(seat.mp, mp, "no tithe below pip 7")
+	seat.board[5].pip = 7
+	Match.Fire(s1, "Wave", 1, nil)
 	expect(mp - seat.mp == Formulas.SummonCost(seat.summons), "a summon of MP is paid")
-	expect(other.emp ~= nil and other.emp >= 0.2, "dice +20% damage")
+	expect(other.emp ~= nil and other.emp >= 0.3, "dice +30% damage")
 	seat.mp = 0
 	other.emp = nil
 	Match.Fire(s1, "Wave", 1, nil)
@@ -660,14 +707,21 @@ test("E10: bite stacks, toad pulls and stuns the toughest, pounce every 3rd atta
 		fired(s1, "E10").pounce >= 1 and stat(s1, "E10.pounce").dmg >= 2 * math.floor(base * 0.9),
 		"pounce bites two"
 	)
-	local s2 = solo("E10", 5, 0, true)
+	local early = solo("E10", 5, 0, true)
+	addEnemy(early, "Grunt", HUGE, 90)
+	runFor(early, 10.3)
+	expectEq(fired(early, "E10").nue, nil, "no nue below pip 7")
+	local s2 = solo("E10", 7, 0, true)
 	for i = 1, 4 do
 		addEnemy(s2, "Grunt", HUGE, 100 - i * 10)
 	end
 	runFor(s2, 10.3)
 	expectEq(#lastRecord(s2, "E10.nue").Ids, 3, "nue strikes three")
 	local _, spd = Moveset.Bonus(Match.Seat(s2, 1), Match.Seat(s2, 1).board[5])
-	expect(near(spd, 0.05), "pack +5% speed")
+	expectEq(spd, 0, "a lone Shadowpack has no pack")
+	place(s2, 9, "E10", 1, true)
+	local _, spd2 = Moveset.Bonus(Match.Seat(s2, 1), Match.Seat(s2, 1).board[5])
+	expect(near(spd2, 0.04), "pack +4% speed per other Shadowpack")
 	local s3 = solo("E10", 7, 0, true)
 	addEnemy(s3, "Grunt", HUGE, 90)
 	expect(Match.TryCast(s3, "E10", 1), "flood casts")
@@ -746,7 +800,7 @@ test("E12: flash 20%, rush after a flash, deep only after an earlier flash, quak
 	local before = speedOf(s3, d3)
 	expect(Match.TryCast(s3, "E12", 1), "calm casts")
 	expect(speedOf(s3, d3) >= before + 0.5 - 1e-9, "+50% in its own slot")
-	expectEq(stat(s3, "E12.calm").dmg, 5 * 2 * base, "five cuts of 200%")
+	expectEq(stat(s3, "E12.calm").dmg, 5 * math.floor(base * 1.35 * 1.5), "five cuts of 135% x1.5")
 end)
 
 -- L07 Sealcube (replaces the old Time Seal) ----------------------------------------------------------------------------------------
@@ -765,11 +819,15 @@ test(
 			not boss.frozen and boss.slowMul ~= nil and boss.ability.castAt >= s0.lastNow + 6 - 1e-6,
 			"a boss is slowed 40% and sealed 6s"
 		)
-		local s1, d1 = solo("L07", 3)
+		local early, de = solo("L07", 5)
+		addEnemy(early, "Grunt", HUGE, 90)
+		untilHits(early, de, 8)
+		expectEq(fired(early, "L07").lattice, nil, "no lattice below pip 7")
+		local s1, d1 = solo("L07", 7)
 		local g = addEnemy(s1, "Grunt", HUGE, 90)
 		untilHits(s1, d1, 8)
 		expectEq(fired(s1, "L07").lattice, 1, "lattice on the 8th hit")
-		expect(g.frozen == true, "frozen 1.5s")
+		expect(g.frozen == true, "frozen 2s")
 		local s2 = solo("L07", 5, 0, true)
 		local p, bo = addEnemy(s2, "Grunt", HUGE, 90), addEnemy(s2, "Boss", HUGE, 80)
 		Match.Fire(s2, "Leak", 1, nil)
@@ -780,7 +838,7 @@ test(
 		local r1, r2 = addEnemy(s3, "Grunt", HUGE, 90), addEnemy(s3, "Boss", HUGE, 80)
 		local other = place(s3, 9, "C01", 1, true)
 		expect(Match.TryCast(s3, "L07", 1), "realm casts")
-		expect(r1.frozen == true and not r2.frozen and r2.slowMul ~= nil, "all frozen, the boss slowed 50%")
+		expect(r1.frozen == true and not r2.frozen and r2.slowMul ~= nil, "all frozen, the boss slowed 40%")
 		expect(near(speedOf(s3, other), 0.4), "the dice +40% speed")
 		local e1, de1 = solo("L07", 7, 1)
 		local pulled = addEnemy(e1, "Grunt", HUGE, laneLen() * 0.5)
@@ -980,6 +1038,11 @@ test(
 						seat.meters[id][move.need.key] = def.meters[move.need.key].max
 					end
 					seat.castAt, seat.castGap = {}, 0
+					for _, e in move.effects do
+						if e.fx == "Eat" then
+							place(state, 15, "C01", e.pip) -- something to eat
+						end
+					end
 					local pick = nil
 					if move.pick == "Enemy" then
 						pick = { enemy = state.enemies[1].id }

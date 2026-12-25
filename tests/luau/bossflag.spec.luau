@@ -64,7 +64,7 @@ test("S04 Sanguine: never from Hard worlds, never from a stage run, and a losing
 	Quests.Rng = keep
 end)
 
-test("S04 chance rises from wave 1 and caps at wave 100", function()
+test("S04 chance rises 0.025 points a wave and caps at 1% on wave 40", function()
 	local keep = Quests.Rng
 	local roll = 0
 	Quests.Rng = {
@@ -74,11 +74,11 @@ test("S04 chance rises from wave 1 and caps at wave 100", function()
 	}
 	for _, case in
 		{
-			{ 1, 0.009, true },
-			{ 1, 0.011, false },
-			{ 50, 0.499, true },
-			{ 50, 0.501, false },
-			{ 100, 0.999, true },
+			{ 1, 0.024, true },
+			{ 1, 0.026, false },
+			{ 20, 0.499, true },
+			{ 20, 0.501, false },
+			{ 40, 0.999, true },
 			{ 150, 1.001, false },
 		}
 	do

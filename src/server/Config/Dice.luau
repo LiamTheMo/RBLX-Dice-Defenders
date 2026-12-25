@@ -1,5 +1,5 @@
 -- Dice.Deck is the starter deck (docs/DICE_CATALOG.md Common table); a match plays
--- the profile's own Deck. The 72-die roster (docs/DICE_ROSTER_V3.md) is the single list: ids C01-C20, R01-R16, E01-E12, L01-L08,
+-- the profile's own Deck. The 76-die roster (docs/DICE_ROSTER_V3.md) is the single list: ids C01-C20, R01-R16, E01-E12, L01-L08,
 -- M01-M06, S01-S04, one `world` tag each (1 Rift Dungeon, 2 Infinite Rooms, 3 Spiral Town, 4 Cursed School). A die carried over
 -- from the old roster keeps that die's numbers and rule table; every other die is a PLAIN attack (base x rate, no perk fields)
 -- whose description is the world doc's Pip 1-2 row until its moveset is authored (Shared/Movesets, docs/MOVESET_AUTHORING.md).
@@ -349,7 +349,7 @@ Dice.Types = table.freeze({
 		world = 4,
 		base = 340,
 		rate = 1.00,
-		description = "Clap hits the target and the next enemy for 70%.",
+		description = "Clap hits the target and the next enemy for 70%. Tap (45s cd): trade places with a random die, new neighbours +35% damage 6s.",
 	}),
 	R16 = frozen({
 		name = "Vowcoin",
@@ -423,7 +423,7 @@ Dice.Types = table.freeze({
 		base = 4600,
 		rate = 0.70,
 		pull = frozen({ every = 7, count = 5, back = 0.12, bossSlow = 0.35, bossSlowFor = 1.5 }),
-		description = "Every 7s pulls 5 enemies back 12% of the lane. Bosses are slowed 35% instead.",
+		description = "Every 7s pulls 5 enemies back 12% (bosses slowed 35%). Tap (45s cd): pull the front enemy back 50%, hit for 200%.",
 	}),
 	E08 = frozen({
 		name = "Dissonance",
@@ -514,7 +514,7 @@ Dice.Types = table.freeze({
 		world = 3,
 		base = 17000,
 		rate = 1.00,
-		description = "Shot 100%. Ghost echo repeats every shot at 40%.",
+		description = "Shot 100%, its ghost echo repeats at 40%. Tap (40s cd): this die +20% damage and +20% speed for 6.5s.",
 	}),
 	L07 = frozen({
 		name = "Sealcube",
@@ -566,6 +566,22 @@ Dice.Types = table.freeze({
 		rate = 1.20,
 		description = "Fast strikes 100%. Every 6th hit freezes the target 0.8s. Bosses are slowed 20% instead.",
 	}),
+	L12 = frozen({
+		name = "Marionette",
+		rarity = "Legendary",
+		world = 4,
+		base = 20000,
+		rate = 1.00,
+		description = "Palm shot 100%. Every hit saves 1 energy, max 15: the cannon spends it.",
+	}),
+	L13 = frozen({
+		name = "Reefmaw",
+		rarity = "Legendary",
+		world = 4,
+		base = 19000,
+		rate = 1.10,
+		description = "Biting fish 100%. Every 3rd attack the target is bitten again for 75%.",
+	}),
 	M01 = frozen({
 		name = "Dreadwing",
 		rarity = "Mythic",
@@ -588,7 +604,7 @@ Dice.Types = table.freeze({
 		world = 3,
 		base = 26000,
 		rate = 1.00,
-		description = "Slash 100%. Each hit +5% attack speed, max 12 stacks. Every 12th hit: next shot crits.",
+		description = "Slash 100%. Each hit +5% attack speed, max 12. Every 12th hit: next shot crits. Tap (45s cd): +33% speed 6.5s, 7 hits of 65%.",
 	}),
 	M04 = frozen({
 		name = "Twin Void",
@@ -614,7 +630,6 @@ Dice.Types = table.freeze({
 		world = 3,
 		base = 24000,
 		rate = 1.00,
-		sprout = frozen({ every = 30 }), -- Rules/Match.grow: match seconds until it gains a pip and re-rolls its type
 		description = "Every 30s: +1 pip and it turns into a random die from your deck, even another Growth. Stops at pip 7.",
 	}),
 	M07 = frozen({
@@ -633,6 +648,14 @@ Dice.Types = table.freeze({
 		base = 27000,
 		rate = 1.00,
 		description = "Spirit stream 100%. Every kill on your lane stores a spirit, max 20: each adds 2% damage.",
+	}),
+	M09 = frozen({
+		name = "Sevensplit",
+		rarity = "Mythic",
+		world = 4,
+		base = 28000,
+		rate = 1.05,
+		description = "Blunt cut 100%. Every 3rd hit measures the target: +20% damage taken for 4s.",
 	}),
 	S01 = frozen({
 		name = "Abductor",
@@ -673,6 +696,23 @@ Dice.Types = table.freeze({
 		base = 46000,
 		rate = 1.00,
 		description = "Sworn blade 100%. Tap (45s cd): the queen arrives, all dice +80% damage 10s, strongest enemy takes 800%.",
+	}),
+	S06 = frozen({
+		name = "Caldera",
+		rarity = "Secret",
+		world = 4,
+		base = 44000,
+		rate = 1.00,
+		description = "Lava bomb 100%. Every hit burns the target for 25% per second for 5s.",
+	}),
+	S07 = frozen({
+		name = "Patchwork",
+		rarity = "Secret",
+		world = 4,
+		base = 42000,
+		rate = 1.00,
+		sews = true, -- Rules/Board.Sew
+		description = "Drag any die with the same pips onto it: it is sewn in, +1 pip, and Patchwork uses its abilities (last 2 dice).",
 	}),
 })
 

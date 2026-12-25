@@ -37,7 +37,7 @@ test("all assigned boss kits have effects and object routes", function()
 	for _ in unique do
 		count += 1
 	end
-	expectEq(count, 57, "assigned abilities")
+	expectEq(count, 69, "assigned abilities")
 end)
 
 -- Every assigned boss: its kit and the clip file of the model that plays it (W2 and W4 share the World 2 rigs' names).
@@ -55,6 +55,9 @@ local CLIPS = {
 	BriarSentinel = "BriarSentinel",
 	SeamShifter = "SeamShifter",
 	HexEmperor = "HexEmperor",
+	HighRoller = "HighRoller",
+	GrandMagistrate = "GrandMagistrate",
+	StormSovereign = "StormSovereign",
 }
 
 test("every boss plays its own clips and strikes on the server beat", function()

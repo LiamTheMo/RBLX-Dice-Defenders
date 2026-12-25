@@ -457,7 +457,7 @@ test("v4 -> v8 keeps every v4 value and drops stray values of the new fields; fr
 		-- stray: v4 had none of these
 		Stats = f({ Kills = 500, Wins = 3 }),
 		Weekly = f({ Week = 9, Kills = 9, Runs = 9, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = f({ W1 = true }) }),
-		Login = f({ Streak = 3, LastDay = 7 }),
+		Login = f({ Streak = 3, LastDay = 7, LastAt = 0 }),
 		Milestones = f({ P10 = true }),
 		Achievements = f({ A1 = true }),
 		Mastery = f({ C01 = f({ Xp = 50, Claimed = f({ ["5"] = true }) }) }),
@@ -610,7 +610,7 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 		Cosmetics = f({ Owned = f({ ThornDice = true }) }),
 		Stats = f({ Kills = 500, Wins = 3 }),
 		Weekly = f({ Week = 9, Kills = 9, Runs = 9, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = f({ W1 = true }) }),
-		Login = f({ Streak = 3, LastDay = 7 }),
+		Login = f({ Streak = 3, LastDay = 7, LastAt = 0 }),
 		Milestones = f({ P10 = true }),
 		Achievements = f({ A1 = true }),
 		Mastery = f({ C01 = f({ Xp = 50, Claimed = f({ ["5"] = true }) }) }),
@@ -642,6 +642,9 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 		expect(
 			key == "Settings"
 				or key == "TraitCrystals"
+				or key == "RaidTokens"
+				or key == "ChestAt"
+				or key == "NotifyId"
 				or key == "Teams"
 				or key == "RollPity"
 				or key == "Purchases"
@@ -666,6 +669,7 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 				or key == "DiceQuests" -- v23 field, defaulted by the cleaner
 				or key == "Challenges" -- added without a version bump, defaulted by the cleaner
 				or key == "Endless" -- added without a version bump, defaulted by the cleaner
+				or key == "Market" -- added without a version bump, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v5 sample covers " .. key
 		)
@@ -752,7 +756,7 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 		Cosmetics = f({ Owned = f({ ThornDice = true }), Equipped = f({ DiceSkin = "ThornDice" }) }), -- stray Equipped
 		Stats = f({ Kills = 500, Wins = 3 }),
 		Weekly = f({ Week = 9, Kills = 9, Runs = 9, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = f({ W1 = true }) }),
-		Login = f({ Streak = 3, LastDay = 7 }),
+		Login = f({ Streak = 3, LastDay = 7, LastAt = 0 }),
 		Milestones = f({ P10 = true }),
 		Achievements = f({ A1 = true }),
 		Mastery = f({ C01 = f({ Xp = 50, Claimed = f({ ["5"] = true }) }) }),
@@ -783,6 +787,9 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 		expect(
 			key == "Teams"
 				or key == "TraitCrystals"
+				or key == "RaidTokens"
+				or key == "ChestAt"
+				or key == "NotifyId"
 				or key == "RollPity"
 				or key == "Purchases"
 				or key == "Receipts"
@@ -806,6 +813,7 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 				or key == "DiceQuests" -- v23 field, defaulted by the cleaner
 				or key == "Challenges" -- added without a version bump, defaulted by the cleaner
 				or key == "Endless" -- added without a version bump, defaulted by the cleaner
+				or key == "Market" -- added without a version bump, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v6 sample covers " .. key
 		)
@@ -875,7 +883,7 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 		Cosmetics = f({ Owned = f({ ThornDice = true }), Equipped = f({ DiceSkin = "ThornDice" }) }),
 		Stats = f({ Kills = 500, Wins = 3, Rolls = 40 }), -- stray Rolls: v7 had no rolls
 		Weekly = f({ Week = 9, Kills = 9, Runs = 9, Wave50 = 0, Wave80 = 0, Wave100 = 0, Claimed = f({ W1 = true }) }),
-		Login = f({ Streak = 3, LastDay = 7 }),
+		Login = f({ Streak = 3, LastDay = 7, LastAt = 0 }),
 		Milestones = f({ P10 = true }),
 		Achievements = f({ A1 = true }),
 		Mastery = f({ C01 = f({ Xp = 50, Claimed = f({ ["5"] = true }) }) }),
@@ -905,6 +913,9 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 		expect(
 			key == "Teams"
 				or key == "TraitCrystals"
+				or key == "RaidTokens"
+				or key == "ChestAt"
+				or key == "NotifyId"
 				or key == "Purchases"
 				or key == "Receipts"
 				or key == "RollPotionUntil"
@@ -927,6 +938,7 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				or key == "DiceQuests" -- v23 field, defaulted by the cleaner
 				or key == "Challenges" -- added without a version bump, defaulted by the cleaner
 				or key == "Endless" -- added without a version bump, defaulted by the cleaner
+				or key == "Market" -- added without a version bump, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v7 sample covers " .. key
 		)

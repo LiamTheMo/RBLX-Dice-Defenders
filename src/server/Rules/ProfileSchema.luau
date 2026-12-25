@@ -3,6 +3,7 @@
 -- metadata (profileRevision, sessionLease) rides along but is not gameplay data.
 
 local Achievements = require(script.Parent.Parent.Config.Achievements)
+local Balance = require(script.Parent.Parent.Config.Balance)
 local Codes = require(script.Parent.Parent.Config.Codes)
 local Dice = require(script.Parent.Parent.Config.Dice)
 local GiftConfig = require(script.Parent.Parent.Config.Gifts)
@@ -27,20 +28,14 @@ local Deck = require(script.Parent.Deck)
 local Evolution = require(script.Parent.Evolution)
 local Refund = require(script.Parent.Refund)
 local Challenges = require(script.Parent.Challenges)
+local Market = require(script.Parent.Market)
 local RangerConfig = require(script.Parent.Parent.Config.Ranger)
 local Teams = require(script.Parent.Teams)
 local Validate = require(script.Parent.Validate)
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 23
-
-local DEFAULT_WEAPON = "" -- the Inventory.Weapons entry marked Default: always owned, equipped on a new or migrated profile
-for id, weapon in Inventory.Weapons do
-	if weapon.Default then
-		DEFAULT_WEAPON = id
-	end
-end
+ProfileSchema.VERSION = 25
 
 local NEW_PLAYER_GEMS = 500 -- a brand-new profile starts with these
 local LEGACY_STARTER_GEMS = 50 -- old profiles migrating from v3 once (v3 -> v4)
@@ -178,10 +173,10 @@ function ProfileSchema.Default()
 		Redeemed = {},
 		Gems = NEW_PLAYER_GEMS,
 		TraitCrystals = 0,
+		RaidTokens = 0, -- raids pay them, Config/EvoMats.Raid spends them
 		Xp = 0,
 		Items = { TabletCommon = 1 }, -- the Guidebook's "Use a Shard" step needs one in the Bag from the first join
 		Cosmetics = { Owned = {}, Equipped = {} },
-		Weapons = { Owned = {}, Equipped = DEFAULT_WEAPON }, -- Owned = {[id] = true} for non-Default weapons; Equipped "" = bare hands
 		Stats = {
 			Kills = 0,
 			Wins = 0,
@@ -196,7 +191,9 @@ function ProfileSchema.Default()
 			StageClears = 0,
 		},
 		Weekly = { Week = 0, C = {}, Claimed = {} },
-		Login = { Streak = 0, LastDay = 0 },
+		Login = { Streak = 0, LastDay = 0, LastAt = 0 }, -- LastAt = os.time of the last Daily claim (0 in older saves: LastDay decides)
+		ChestAt = 0, -- os.time the away chest was last opened (Shared/AwayRewards); 0 = never, so the first one is full
+		NotifyId = "", -- the Roblox notification scheduled by the last Daily claim (Services/NotificationService)
 		Milestones = {},
 		Achievements = {},
 		Mastery = {},
@@ -207,6 +204,7 @@ function ProfileSchema.Default()
 		Receipts = {},
 		Gifts = {},
 		GrantedPasses = {},
+		Market = { Day = 0, B = {} }, -- today's market purchases (Rules/Market); a save without it loads empty
 		Challenges = {}, -- paid Hourly / Daily challenge keys (Rules/Challenges); a save without it loads as {} (no VERSION bump)
 		RollPotionUntil = 0,
 		TabletPotionUntil = 0,
@@ -244,6 +242,11 @@ local RETIRED_V12 = {
 	L06 = "L01",
 }
 local EPIC_IDS_V13 = { E03 = "E02", E05 = "E03" }
+
+-- An os.time() value (past count's cap), else 0.
+local function cleanTime(value: any): number
+	return if Validate.IsInt(value, 0, 2 ^ 40) then value else 0
+end
 
 local function clampInt(value: any, min: number, max: number, fallback: number): number
 	return if Validate.IsInt(value, min, max) then value else fallback
@@ -444,7 +447,7 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 		data.Gifts = nil
 		return data
 	end,
-	-- v17 -> v18: Weapons starts empty with the Default weapon equipped (any stray value is dropped).
+	-- v17 -> v18: Weapons starts empty (any stray value is dropped); v24 removes it.
 	[17] = function(data)
 		data.Weapons = nil
 		return data
@@ -642,6 +645,25 @@ MIGRATIONS[22] = function(data)
 	return data
 end
 
+-- v23 -> v24: weapons are gone (Match.Tap: bare hands). An owned Icicle is paid once in Gems, version gated.
+MIGRATIONS[23] = function(data)
+	local owned = if type(data.Weapons) == "table" then data.Weapons.Owned else nil
+	if type(owned) == "table" and owned.Icicle == true then
+		data.Gems = math.min(Validate.MAX_INT, count(data.Gems) + Balance.IcicleGems)
+	end
+	data.Weapons = nil
+	return data
+end
+
+-- v25: the raid pays a currency, not the Emperor's Heart (10 tokens each).
+MIGRATIONS[24] = function(data)
+	if type(data.Items) == "table" and data.Items.EmperorHeart ~= nil then
+		data.RaidTokens = math.min(Validate.MAX_INT, count(data.RaidTokens) + count(data.Items.EmperorHeart) * 10)
+		data.Items.EmperorHeart = nil
+	end
+	return data
+end
+
 -- Keeps only `true` flags for the `list` entries that pass `accept` (default: all).
 -- Walks the config list, not the stored table, so an oversized stored table costs nothing.
 local function cleanFlags(stored: any, list, accept: ((any) -> boolean)?)
@@ -758,26 +780,6 @@ local function cleanCosmetics(stored: any)
 				end
 			end
 		end
-	end
-	return { Owned = owned, Equipped = equipped }
-end
-
--- Owned = known non-Default weapon ids; Equipped = "" or an id that is Default or owned (a missing table equips the Default).
-local function cleanWeapons(stored: any)
-	if type(stored) ~= "table" then
-		return { Owned = {}, Equipped = DEFAULT_WEAPON }
-	end
-	local owned = {}
-	if type(stored.Owned) == "table" then
-		for id, weapon in Inventory.Weapons do
-			if stored.Owned[id] == true and not weapon.Default then
-				owned[id] = true
-			end
-		end
-	end
-	local equipped = stored.Equipped
-	if equipped ~= "" and not (type(equipped) == "string" and (equipped == DEFAULT_WEAPON or owned[equipped])) then
-		equipped = DEFAULT_WEAPON
 	end
 	return { Owned = owned, Equipped = equipped }
 end
@@ -996,11 +998,17 @@ function ProfileSchema.Migrate(stored: any)
 		Onboarded = data.Onboarded == true,
 		PlaySeconds = count(data.PlaySeconds),
 		TrialCleared = data.TrialCleared == true,
-		SpeedVote = if Validate.IsInt(data.SpeedVote, 1, 3) then data.SpeedVote elseif data.FastSpeed == true then 2 else 1, -- FastSpeed: the older 2x-only vote
+		SpeedVote = if Validate.IsInt(data.SpeedVote, 1, 3)
+			then data.SpeedVote
+			elseif data.FastSpeed == true then 2
+			else 1, -- FastSpeed: the older 2x-only vote
 		AllUnlocked = data.AllUnlocked == true,
 		LastRewardRunId = if Validate.IsInt(data.LastRewardRunId, 0, 2 ^ 31 - 1) then data.LastRewardRunId else 0, -- run ids are 31-bit
 		StageWaveReward = {
-			RunId = if type(data.StageWaveReward) == "table" and Validate.IsInt(data.StageWaveReward.RunId, 0, 2 ^ 31 - 1) then data.StageWaveReward.RunId else 0,
+			RunId = if type(data.StageWaveReward) == "table"
+					and Validate.IsInt(data.StageWaveReward.RunId, 0, 2 ^ 31 - 1)
+				then data.StageWaveReward.RunId
+				else 0,
 			Waves = if type(data.StageWaveReward) == "table" then count(data.StageWaveReward.Waves) else 0,
 			Gold = if type(data.StageWaveReward) == "table" then count(data.StageWaveReward.Gold) else 0,
 			Gems = if type(data.StageWaveReward) == "table" then count(data.StageWaveReward.Gems) else 0,
@@ -1022,10 +1030,10 @@ function ProfileSchema.Migrate(stored: any)
 		Redeemed = cleanRedeemed(data.Redeemed),
 		Gems = count(data.Gems),
 		TraitCrystals = count(data.TraitCrystals),
+		RaidTokens = count(data.RaidTokens),
 		Xp = count(data.Xp),
 		Items = cleanCounts(data.Items, Inventory.Items),
 		Cosmetics = cleanCosmetics(data.Cosmetics),
-		Weapons = cleanWeapons(data.Weapons),
 		Stats = {
 			Kills = count(stats.Kills),
 			Wins = count(stats.Wins),
@@ -1043,7 +1051,14 @@ function ProfileSchema.Migrate(stored: any)
 		Login = {
 			Streak = if Validate.IsInt(login.Streak, 0, 28) then login.Streak else 0,
 			LastDay = count(login.LastDay),
+			LastAt = cleanTime(login.LastAt),
 		},
+		ChestAt = cleanTime(data.ChestAt),
+		NotifyId = if type(data.NotifyId) == "string"
+				and string.match(data.NotifyId, "^[%w%-]+$")
+				and #data.NotifyId <= 64
+			then data.NotifyId
+			else "",
 		Milestones = cleanMilestones(data.Milestones),
 		Achievements = cleanFlags(data.Achievements, Achievements.List),
 		Mastery = cleanMastery(data.Mastery),
@@ -1055,8 +1070,9 @@ function ProfileSchema.Migrate(stored: any)
 		Gifts = cleanGifts(data.Gifts),
 		GrantedPasses = cleanGrantedPasses(data.GrantedPasses),
 		Challenges = Challenges.Clean(data.Challenges),
-		RollPotionUntil = if Validate.IsInt(data.RollPotionUntil, 0, 2 ^ 40) then data.RollPotionUntil else 0, -- os.time the Roll Potion lasts to
-		TabletPotionUntil = if Validate.IsInt(data.TabletPotionUntil, 0, 2 ^ 40) then data.TabletPotionUntil else 0, -- same for the Shard Potion
+		Market = Market.Clean(data.Market),
+		RollPotionUntil = cleanTime(data.RollPotionUntil), -- os.time the Roll Potion lasts to
+		TabletPotionUntil = cleanTime(data.TabletPotionUntil), -- same for the Shard Potion
 		Rating = cleanRating(data.Rating),
 	}
 

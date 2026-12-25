@@ -45,7 +45,7 @@ function BossAbilityPlayer.On(e, record)
 		Target = record.Target,
 		Info = record.Info,
 		Config = cfg,
-		Seat = e.seat,
+		Seat = record.Info and record.Info.Seat or e.seat, -- the raid boss strikes both boards
 		Arena = e.playerCount,
 		Position = e.part.Position,
 	}

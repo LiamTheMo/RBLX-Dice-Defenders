@@ -60,6 +60,22 @@ local SIGNS = {
 		Ring = Color3.fromRGB(255, 200, 60),
 		Colours = GOLD,
 	},
+	{
+		Name = "GoldMarketNpc",
+		Line = "Spend your Gold",
+		Title = "GOLD MARKET",
+		Up = 7,
+		Ring = Color3.fromRGB(255, 200, 60),
+		Colours = GOLD,
+	},
+	{
+		Name = "RaidMarketNpc",
+		Line = "Spend your Raid Tokens",
+		Title = "RAID SHOP",
+		Up = 7,
+		Ring = Color3.fromRGB(255, 80, 60),
+		Colours = { Color3.fromRGB(255, 190, 120), Color3.fromRGB(255, 52, 44), Color3.fromRGB(96, 8, 16) },
+	},
 }
 -- Studs. Wide enough for the longest line, so the row heights alone set the text sizes and every sign gets the same.
 local SIGN_W, LINE_H, TITLE_H = 30, 1.5, 2.4
@@ -175,6 +191,10 @@ function TraitNpc.Start()
 			Lobby.OpenEvolve()
 		elseif prompt.Name == "BoardPrompt" then
 			Lobby.OpenBoardRewards()
+		elseif prompt.Name == "GoldMarketPrompt" then
+			Lobby.OpenMarket("GoldMarket")
+		elseif prompt.Name == "RaidMarketPrompt" then
+			Lobby.OpenMarket("RaidMarket")
 		end
 	end)
 end

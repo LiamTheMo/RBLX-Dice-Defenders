@@ -18,15 +18,11 @@ local function bump(side: number)
 end
 -- A glove that shoots out of the die along the lane and springs back.
 local function jab(x: number, y: number, at: number)
-	return keys(
-		{
-			{ at, { x = x, y = y, z = 0, pitch = -QUARTER, yaw = -x * 0.08, s = 0.7 } },
-			{ at + 0.3, { z = -4.4, x = x * 1.5, s = 1 }, "in" },
-			{ 1, { z = -1.5, x = x, s = 0.8 } },
-		},
-		0.08,
-		0.7
-	)
+	return keys({
+		{ at, { x = x, y = y, z = 0, pitch = -QUARTER, yaw = -x * 0.08, s = 0.7 } },
+		{ at + 0.3, { z = -4.4, x = x * 1.5, s = 1 }, "in" },
+		{ 1, { z = -1.5, x = x, s = 0.8 } },
+	}, 0.08, 0.7)
 end
 
 return PropBuild.die({
@@ -84,16 +80,12 @@ return PropBuild.die({
 			{
 				"bubble",
 				"SnpBubble",
-				keys(
-					{
-						{ 0, { y = 0.4, s = 0.3 } },
-						{ 0.4, { yaw = 1, s = 1.12 }, "back" },
-						{ 0.6, { s = 1 } },
-						{ 1, { yaw = 2, y = 0.7 }, "line" },
-					},
-					0.1,
-					0.75
-				),
+				keys({
+					{ 0, { y = 0.4, s = 0.3 } },
+					{ 0.4, { yaw = 1, s = 1.12 }, "back" },
+					{ 0.6, { s = 1 } },
+					{ 1, { yaw = 2, y = 0.7 }, "line" },
+				}, 0.1, 0.75),
 			},
 			seconds = 0.52,
 			fx = "pull",
@@ -111,16 +103,12 @@ return PropBuild.die({
 			{
 				"bubble",
 				"SnpBubble",
-				keys(
-					{
-						{ 0, { y = 0.4, s = 0.4 } },
-						{ 0.25, { yaw = 1, s = 0.9 }, "back" },
-						{ 0.85, { yaw = 3 }, "line" },
-						{ 1, { s = 1.15 } },
-					},
-					0.06,
-					0.86
-				),
+				keys({
+					{ 0, { y = 0.4, s = 0.4 } },
+					{ 0.25, { yaw = 1, s = 0.9 }, "back" },
+					{ 0.85, { yaw = 3 }, "line" },
+					{ 1, { s = 1.15 } },
+				}, 0.06, 0.86),
 				{ anchor = "enemy" },
 			},
 			seconds = 0.8,
@@ -136,16 +124,12 @@ return PropBuild.die({
 			{
 				"fist",
 				"SnpFist",
-				keys(
-					{
-						{ 0, { y = 6, roll = math.pi, s = 0.8 } },
-						{ 0.35, { y = 2.6, s = 1.1 }, "in" },
-						{ 0.5, { y = 3.1 } },
-						{ 1, { y = 3.6 } },
-					},
-					0.08,
-					0.7
-				),
+				keys({
+					{ 0, { y = 6, roll = math.pi, s = 0.8 } },
+					{ 0.35, { y = 2.6, s = 1.1 }, "in" },
+					{ 0.5, { y = 3.1 } },
+					{ 1, { y = 3.6 } },
+				}, 0.08, 0.7),
 				{ anchor = "enemy" },
 			},
 			{ "star", "SnpStar", P.pop(1, 0.8, { at = 0.32, z = -1 }), { anchor = "enemy" } },
@@ -157,16 +141,12 @@ return PropBuild.die({
 			{
 				"fist",
 				"SnpFist",
-				keys(
-					{
-						{ 0, { y = 14, roll = math.pi, s = 2.4 } },
-						{ 0.34, { y = 5.2, s = 2.7 }, "in" },
-						{ 0.48, { y = 6 } },
-						{ 1, { y = 7.5 } },
-					},
-					0.06,
-					0.72
-				),
+				keys({
+					{ 0, { y = 14, roll = math.pi, s = 2.4 } },
+					{ 0.34, { y = 5.2, s = 2.7 }, "in" },
+					{ 0.48, { y = 6 } },
+					{ 1, { y = 7.5 } },
+				}, 0.06, 0.72),
 				GROUND,
 			},
 			{ "rings", "SnpRings", P.spread(0.05, 0.3, 1.7, { at = 0.32, turn = 0.5 }), GROUND },
@@ -177,16 +157,12 @@ return PropBuild.die({
 			{
 				"crater",
 				"SnpCrater",
-				keys(
-					{
-						{ 0, { y = 0.03, s = 0.2 } },
-						{ 0.06, { yaw = 0.25, s = 1.2 }, "back" },
-						{ 0.9, { yaw = 0.5 }, "line" },
-						{ 1, { s = 0.9, sy = 0.2 } },
-					},
-					0.02,
-					0.93
-				),
+				keys({
+					{ 0, { y = 0.03, s = 0.2 } },
+					{ 0.06, { yaw = 0.25, s = 1.2 }, "back" },
+					{ 0.9, { yaw = 0.5 }, "line" },
+					{ 1, { s = 0.9, sy = 0.2 } },
+				}, 0.02, 0.93),
 				GROUND,
 			},
 			seconds = 4,

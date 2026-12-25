@@ -68,6 +68,8 @@ local THEMES = {
 	L09 = { "Stone", 0.66 },
 	L10 = { "Crystal", 0.66 },
 	L11 = { "Machine", 0.84 },
+	L12 = { "Machine", 0.7 },
+	L13 = { "Wind", 0.7 },
 	M01 = { "Flame", 0.61 },
 	M02 = { "Flame", 0.78 },
 	M03 = { "Wind", 0.76 },
@@ -76,11 +78,14 @@ local THEMES = {
 	M06 = { "Toxin", 0.62 },
 	M07 = { "Blade", 0.68 },
 	M08 = { "Shadow", 0.6 },
+	M09 = { "Blade", 0.78 },
 	S01 = { "Machine", 0.57 },
 	S02 = { "Blade", 0.59 },
 	S03 = { "Shadow", 0.55 },
 	S04 = { "Blade", 0.73 },
 	S05 = { "Blade", 0.63 },
+	S06 = { "Flame", 0.55 },
+	S07 = { "Blade", 0.6 },
 }
 
 local BOSS_THEMES = {
@@ -97,6 +102,9 @@ local BOSS_THEMES = {
 	BriarSentinel = "Stone",
 	SeamShifter = "Shadow",
 	HexEmperor = "Flame",
+	HighRoller = "Chime",
+	GrandMagistrate = "Stone",
+	StormSovereign = "Electric",
 	GoblinKing = "Toxin",
 	CursedKing = "Flame",
 	CourtJester = "Blade",
@@ -179,6 +187,11 @@ local bladeMoves = {
 -- Queen is available at pip one. Heavenfall and Freeze Frame are tap moves,
 -- while Behead and Jump Cut are separate automatic moves on the same dice.
 local signatures = {
+	S06 = { skyfall = "SigS06" },
+	S07 = { unravel = "SigS07" },
+	M09 = { closing = "SigM09" },
+	L12 = { absolute = "SigL12" },
+	L13 = { swallow = "SigL13" },
 	S05 = { queen = "SigS05Queen", purelove = "SigS05" },
 	M07 = { heavenfall = "SigM07" },
 	M08 = { spiral = "SigM08" },
@@ -191,6 +204,106 @@ local signatures = {
 
 -- Region, gain and minimum seconds between repeats across the entire board.
 local moveCues = {
+	["C01.overflow"] = { "C01Overflow", 0.09, 0.75 },
+	["C03.slam"] = { "C03Slam", 0.09, 0.75 },
+	["C09.flock"] = { "C09Flock", 0.09, 0.75 },
+	["C12.crush"] = { "C12Crush", 0.09, 0.75 },
+	["C13.rain"] = { "C13Rain", 0.09, 0.75 },
+	["C17.bellow"] = { "C17Bellow", 0.09, 0.75 },
+	["C19.reversal"] = { "C19Reversal", 0.09, 0.75 },
+	["C20.rain"] = { "C20Rain", 0.09, 0.75 },
+	["E01.extract"] = { "E01Extract", 0.09, 0.75 },
+	["E03.deepwinter"] = { "E03Deepwinter", 0.09, 0.75 },
+	["E04.sky"] = { "E04Sky", 0.09, 0.75 },
+	["E05.absolution"] = { "E05Absolution", 0.09, 0.75 },
+	["E06.ruin"] = { "E06Ruin", 0.09, 0.75 },
+	["E07.throw"] = { "E07Throw", 0.09, 0.75 },
+	["E08.finale"] = { "E08Finale", 0.09, 0.75 },
+	["E09.quake"] = { "E09Quake", 0.09, 0.75 },
+	["E10.flood"] = { "E10Flood", 0.09, 0.75 },
+	["E11.remold"] = { "E11Remold", 0.09, 0.75 },
+	["E12.calm"] = { "E12Calm", 0.09, 0.75 },
+	["R01.judgement"] = { "R01Judgement", 0.09, 0.75 },
+	["R02.jackpot"] = { "R02Jackpot", 0.09, 0.75 },
+	["R04.hellbite"] = { "R04Hellbite", 0.09, 0.75 },
+	["R05.fog"] = { "R05Fog", 0.09, 0.75 },
+	["R07.score"] = { "R07Score", 0.09, 0.75 },
+	["R08.rage"] = { "R08Rage", 0.09, 0.75 },
+	["R09.ballet"] = { "R09Ballet", 0.09, 0.75 },
+	["R10.omen"] = { "R10Omen", 0.09, 0.75 },
+	["R11.finale"] = { "R11Finale", 0.09, 0.75 },
+	["R12.ghosts"] = { "R12Ghosts", 0.09, 0.75 },
+	["R13.comet"] = { "R13Comet", 0.09, 0.75 },
+	["R14.nightfall"] = { "R14Nightfall", 0.09, 0.75 },
+	["R15.encore"] = { "R15Encore", 0.09, 0.75 },
+	["S04.crimsonvow"] = { "S04Crimsonvow", 0.09, 0.75 },
+	["L03.crimson"] = { "L03Crimson", 0.046, 0.36 },
+	["L04.express"] = { "L04Express", 0.046, 0.36 },
+	["L05.missiles"] = { "L05Missiles", 0.046, 0.36 },
+	["L06.twin"] = { "L06Twin", 0.046, 0.36 },
+	["L07.implode"] = { "L07Implode", 0.046, 0.36 },
+	["L09.court"] = { "L09Court", 0.064, 0.62 },
+	["L10.horizon"] = { "L10Horizon", 0.064, 0.62 },
+	["L11.doubletake"] = { "L11Doubletake", 0.046, 0.36 },
+	["L11.directorscut"] = { "L11Directorscut", 0.046, 0.36 },
+	["M01.wyrm"] = { "M01Wyrm", 0.046, 0.36 },
+	["M01.sovereign"] = { "M01Sovereign", 0.046, 0.36 },
+	["M01.reign"] = { "M01Reign", 0.064, 0.62 },
+	["M01.nightmare"] = { "M01Nightmare", 0.064, 0.62 },
+	["M02.eight"] = { "M02Eight", 0.046, 0.36 },
+	["M02.clear"] = { "M02Clear", 0.046, 0.36 },
+	["M03.rake"] = { "M03Rake", 0.046, 0.36 },
+	["M03.cross"] = { "M03Cross", 0.046, 0.36 },
+	["M04.rift"] = { "M04Rift", 0.064, 0.62 },
+	["M05.cards"] = { "M05Cards", 0.046, 0.36 },
+	["M05.encore"] = { "M05Encore", 0.046, 0.36 },
+	["M06.spore"] = { "M06Spore", 0.046, 0.36 },
+	["M06.wildbloom"] = { "M06Wildbloom", 0.046, 0.36 },
+	["M07.soulcut"] = { "M07Soulcut", 0.046, 0.36 },
+	["M07.threepart"] = { "M07Threepart", 0.046, 0.36 },
+	["M07.reaper"] = { "M07Reaper", 0.046, 0.36 },
+	["M08.legion"] = { "M08Legion", 0.046, 0.36 },
+	["M08.eye"] = { "M08Eye", 0.064, 0.62 },
+	["M09.seventenths"] = { "M09Seventenths", 0.046, 0.36 },
+	["S01.armada"] = { "S01Armada", 0.046, 0.36 },
+	["S01.descent"] = { "S01Descent", 0.046, 0.36 },
+	["S02.wide"] = { "S02Wide", 0.046, 0.36 },
+	["S02.ten"] = { "S02Ten", 0.046, 0.36 },
+	["S02.king"] = { "S02King", 0.046, 0.36 },
+	["S02.twin"] = { "S02Twin", 0.046, 0.36 },
+	["S02.rule"] = { "S02Rule", 0.046, 0.36 },
+	["S03.seize"] = { "S03Seize", 0.046, 0.36 },
+	["S03.chainbolt"] = { "S03Chainbolt", 0.046, 0.36 },
+	["S04.second"] = { "S04Second", 0.046, 0.36 },
+	["S04.swornblades"] = { "S04Swornblades", 0.046, 0.36 },
+	["S05.blades"] = { "S05Blades", 0.046, 0.36 },
+	["L04.whistle"] = { "L04Whistle", 0.105, 1 },
+	["M01.wail"] = { "M01Wail", 0.095, 1 },
+	["L01.apex"] = { "L01Devour", 0.11, 1 },
+	["R16.forfeit"] = { "R16Forfeit", 0.095, 1 },
+	["S07.stitch"] = { "S07Stitch", 0.025, 0.36 },
+	["S07.fist"] = { "S07Fist", 0.066, 0.65 },
+	["S07.crown"] = { "S07Crown", 0.023, 0.38 },
+	["S07.masterpiece"] = { "S07Masterpiece", 0.072, 0.75 },
+	["S07.spools"] = { "S07Spools", 0.066, 0.75 },
+	["E11.reshape"] = { "E11Reshape", 0.06, 0.5 },
+	["E10.litter"] = { "E10Litter", 0.05, 0.45 },
+	["S06.vents"] = { "S06Vents", 0.053, 0.45 },
+	["S06.beetles"] = { "S06Beetles", 0.043, 0.38 },
+	["S06.eruption"] = { "S06Eruption", 0.065, 0.65 },
+	["S06.crater"] = { "S06Crater", 0.067, 0.75 },
+	["M09.measure"] = { "M09Mark", 0.024, 0.35 },
+	["M09.ratio"] = { "M09Ratio", 0.05, 0.38 },
+	["M09.collapse"] = { "M09Collapse", 0.067, 0.65 },
+	["M09.grid"] = { "M09Grid", 0.061, 0.75 },
+	["L12.rocket"] = { "L12Rocket", 0.046, 0.36 },
+	["L12.cannon"] = { "L12Cannon", 0.063, 0.52 },
+	["L12.strings"] = { "L12Strings", 0.055, 0.6 },
+	["L12.spare"] = { "L12Spare", 0.047, 0.55 },
+	["L13.gnaw"] = { "L13Gnaw", 0.027, 0.35 },
+	["L13.shoal"] = { "L13Shoal", 0.045, 0.38 },
+	["L13.riptide"] = { "L13Riptide", 0.06, 0.65 },
+	["L13.lagoon"] = { "L13Lagoon", 0.058, 0.75 },
 	["S05.claw"] = { "S05Claw", 0.044, 0.35 },
 	["S05.borrow"] = { "S05Borrow", 0.056, 0.45 },
 	["S05.vowfield"] = { "S05VowField", 0.068, 0.65 },
@@ -210,6 +323,11 @@ for id, def in Movesets.Dice do
 	-- The lead capstone can be automatic (Dream Rail, for example). Pip-seven
 	-- evolution procs and secondary hits must not replay its full sound.
 	local lead = def.capstone and def.capstone.moves and def.capstone.moves[1]
+	for _, move in def.moves do -- a Tap below pip 7 is the signature of a die without a capstone move
+		if not lead and move.on == "Tap" then
+			lead = move
+		end
+	end
 	for _, move in def.moves do
 		local key = id .. "." .. move.id
 		local accent
@@ -308,6 +426,9 @@ function Cues.Dice(id, phase, beat, ctx)
 		arbiterKey = phase
 		voice, accent = if phase == "merge" then "Chime" else "Pop", timbre
 		volume, gap, priority = 0.075, 0.16, 2
+		if id == "S07" and phase == "merge" then
+			preferred, castTimed = "S07Sew", true
+		end
 	elseif phase == "ability" or phase == "proc" then
 		name = tostring(ctx.moveId or beat.name or ctx.abilityIndex or phase)
 		local key = id .. "." .. name
@@ -334,7 +455,7 @@ function Cues.Dice(id, phase, beat, ctx)
 		local clip = moveCues[key]
 		if clip and not follow then
 			preferred, volume, gap = clip[1], clip[2], clip[3]
-			priority, castTimed = 2, true
+			priority, castTimed = if rule and rule.cast then 3 else 2, true
 		elseif rule and rule.signatureCue then
 			if follow then
 				preferred = "Hit" .. voice
@@ -441,6 +562,18 @@ assign("SeveringLine", "Blade", "Impact")
 assign("WeighingCut", "Blade", "Crystal")
 assign("CinderArrow", "Flame", "Impact")
 assign("BoneShrine", "Shadow", "Blade")
+assign("ReelDrop", "Machine", "Impact")
+assign("TokenRain", "Chime", "Pop")
+assign("JackpotPunch", "Machine", "Impact")
+assign("LuckyDoors", "Chime", "Stone")
+assign("GavelFall", "Strike", "Impact")
+assign("VerdictSeal", "Pop", "Stone")
+assign("ScalesOfLaw", "Chime", "Impact")
+assign("IronDock", "Machine", "Stone")
+assign("SkySpear", "Electric", "Impact")
+assign("ChargeMarks", "Electric", "Pop")
+assign("ThunderBeast", "Electric", "Impact")
+assign("StormAnchor", "Electric", "Stone")
 assign("TwinReap CrimsonGyre", "Blade", "Wind")
 assign("VenomBloom", "Toxin", "Pop")
 assign("ReapingGuard", "Blade", "Crystal")
@@ -491,6 +624,8 @@ end
 -- Pip marks resolve by die. A merged or sold die produces an
 -- empty strike, and the later object cleanup must not repeat the sound.
 local MARKS = {
+	VerdictSeal = "VerdictSealDue",
+	ChargeMarks = "ChargeMarksDue",
 	EmberToll = "EmberTollCollect",
 	FateSpiral = "FateStrike",
 	LeechBuds = "LeechBudDue",
@@ -505,6 +640,9 @@ local TIMEOUT = {
 	BoneShrine = "BoneShrineExpire",
 }
 local HIT_BLOCK = {
+	HighRoller = true,
+	GrandMagistrate = true,
+	StormSovereign = true,
 	HighwayHag = true,
 	CrimsonAcrobat = true,
 	VoidSeer = true,
@@ -542,10 +680,15 @@ end
 
 function Cues.Rise(modelName, variant, duration, ability)
 	local model = modelByAbility[ability] or (if BOSS_THEMES[modelName] then modelName else variant)
+	if ability == "IronDock" then
+		return "RiseIronDock", 1.4 / duration
+	end
 	-- Double speed shortens the lead but preserves the ultimate's identity.
 	local def = Bosses.Abilities[ability]
 	local long = duration > 2 or (HIT_BLOCK[model] and def and def.CastAt > 2)
-	return (if long then "LongRise" else "Rise") .. tostring(model), (if long then 3.5 else 1.4) / duration
+	local culling = model == "HighRoller" or model == "GrandMagistrate" or model == "StormSovereign"
+	local length = if not long then 1.4 elseif culling then 3 else 3.5
+	return (if long then "LongRise" else "Rise") .. tostring(model), length / duration
 end
 
 return Cues

@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local FeelLogic = require(script.Parent.FeelLogic)
+local FovOffset = require(script.Parent.FovOffset)
 local FxCore = require(script.Parent.FxCore)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 
@@ -42,8 +43,6 @@ local flashFrame: Frame? = nil
 local vignetteFrames: { Frame } = {}
 local baseCf: CFrame? = nil
 local lastCf: CFrame? = nil
-local baseFov: number? = nil
-local lastFov: number? = nil
 local lastReal = os.clock() -- real time the loop last unbound
 local realNow = 0 -- accumulated real (unscaled) dt, for the flash limiter
 
@@ -171,18 +170,7 @@ local function applyCamera(cam: Camera, offset: CFrame?, fovDelta: number?)
 		end
 		lastCf, baseCf = nil, nil
 	end
-	if fovDelta then
-		if lastFov == nil or baseFov == nil or math.abs(cam.FieldOfView - lastFov) > 1e-3 then
-			baseFov = cam.FieldOfView
-		end
-		cam.FieldOfView = math.clamp((baseFov :: number) + fovDelta, 5, 120)
-		lastFov = cam.FieldOfView
-	elseif lastFov and baseFov then
-		if math.abs(cam.FieldOfView - lastFov) <= 1e-3 then
-			cam.FieldOfView = baseFov
-		end
-		lastFov, baseFov = nil, nil
-	end
+	FovOffset.Set(cam, "Punch", fovDelta)
 end
 
 -- Debris / cracks -----------------------------------------------------------------------------------------------

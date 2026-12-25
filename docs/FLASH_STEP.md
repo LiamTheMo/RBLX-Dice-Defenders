@@ -26,7 +26,7 @@ A short eased dash for the player avatar, in the lobby, world hubs and the in-ma
 - Effects Quality Low widens the FOV by 2 degrees and skips camera lag and the trail. Medium and High widen it by 4 degrees. High adds extra streaks. Screen shake is independent.
 - The body fades out under a black Highlight coat over 0.06 seconds and fades back in over 0.22 seconds. FlashVanish and FlashArrival play at the beginning and end of travel.
 - The local trail in `Effects/FlashStepFx.luau` follows the root displacement. A broken ring marks departure, tapered beams trace travel, and a ground wake appears when the starting floor is within four studs. The ring and shards reuse the registered C11 DashRing and Chip textures.
-- Steps of at least five studs leave a tilted, texture-free silhouette at 35% progress. Steps of at least nine studs add another at 68%. Held weapons are omitted. Cancellation destroys the trail immediately and Debris removes completed effects after 0.8 seconds.
+- Steps of at least five studs leave a tilted, texture-free silhouette at 35% progress. Steps of at least nine studs add another at 68%. Cancellation destroys the trail immediately and Debris removes completed effects after 0.8 seconds.
 - Each afterimage uses charcoal Neon geometry, charcoal mesh tinting and a matching Highlight fill. Its edge and fill fade with the silhouette.
 - Movement remains client-authoritative like walking. Visual effects run on the owning client.
 

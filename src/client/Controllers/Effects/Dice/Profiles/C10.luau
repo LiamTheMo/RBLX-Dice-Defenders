@@ -16,15 +16,11 @@ local function curl(side: number)
 end
 
 local function lash(s: number, dir: number)
-	return keys(
-		{
-			{ 0, { x = dir * 3, y = 2, yaw = dir * 1.2, s = s * 0.8 } },
-			{ 0.45, { x = 0, y = 0.4, yaw = dir * -0.6, s = s }, "in" },
-			{ 1, { x = dir * -2, y = -0.4, yaw = dir * -1.6 } },
-		},
-		0.08,
-		0.55
-	)
+	return keys({
+		{ 0, { x = dir * 3, y = 2, yaw = dir * 1.2, s = s * 0.8 } },
+		{ 0.45, { x = 0, y = 0.4, yaw = dir * -0.6, s = s }, "in" },
+		{ 1, { x = dir * -2, y = -0.4, yaw = dir * -1.6 } },
+	}, 0.08, 0.55)
 end
 
 return PropBuild.die({
@@ -35,20 +31,19 @@ return PropBuild.die({
 	fx = { chip = "SilkBand", star = "Star4" },
 	ability = { "sweep", "bounce", "carry", "heartstring_cast", "heartstring_sweep" },
 	beats = {
-		idle = { { "loop", "RbnLoop", hover({ y = 0.2, s = 1.02 }, { laps = 1, rock = 0.12, nod = 0.1 }) }, seconds = 6 },
+		idle = {
+			{ "loop", "RbnLoop", hover({ y = 0.2, s = 1.02 }, { laps = 1, rock = 0.12, nod = 0.1 }) },
+			seconds = 6,
+		},
 		summon = {
 			{
 				"spiral",
 				"RbnSpiral",
-				keys(
-					{
-						{ 0, { y = FLOOR, s = 0.5, sy = 0.2 } },
-						{ 0.4, { s = 0.95, sy = 1, yaw = 5 }, "back" },
-						{ 1, { yaw = 9 } },
-					},
-					0.06,
-					0.7
-				),
+				keys({
+					{ 0, { y = FLOOR, s = 0.5, sy = 0.2 } },
+					{ 0.4, { s = 0.95, sy = 1, yaw = 5 }, "back" },
+					{ 1, { yaw = 9 } },
+				}, 0.06, 0.7),
 			},
 			seconds = 0.9,
 		},
@@ -67,15 +62,11 @@ return PropBuild.die({
 			{
 				"ribbon",
 				"RbnBolt",
-				keys(
-					{
-						{ 0, { y = 5, z = 3, lean = -0.8, s = 1.1 } },
-						{ 0.4, { y = 0.4, z = 0 }, "in" },
-						{ 1, { y = 3, z = -2.5, lean = 0.7 } },
-					},
-					0.08,
-					0.6
-				),
+				keys({
+					{ 0, { y = 5, z = 3, lean = -0.8, s = 1.1 } },
+					{ 0.4, { y = 0.4, z = 0 }, "in" },
+					{ 1, { y = 3, z = -2.5, lean = 0.7 } },
+				}, 0.08, 0.6),
 			},
 			seconds = 0.4,
 		},
@@ -93,7 +84,11 @@ return PropBuild.die({
 				"right",
 				"RbnCurlR",
 				keys(
-					{ { 0, { x = -2.6, y = -0.4, s = 0.6 } }, { 0.45, { x = -0.6, s = 0.8 }, "in" }, { 1, { y = 1.6 } } },
+					{
+						{ 0, { x = -2.6, y = -0.4, s = 0.6 } },
+						{ 0.45, { x = -0.6, s = 0.8 }, "in" },
+						{ 1, { y = 1.6 } },
+					},
 					0.08,
 					0.6
 				),
@@ -105,15 +100,11 @@ return PropBuild.die({
 			{
 				"spiral",
 				"RbnSpiral",
-				keys(
-					{
-						{ 0, { y = FLOOR, s = 0.7, sy = 0.2 } },
-						{ 0.5, { s = 1.15, sy = 1.15, yaw = 5 }, "back" },
-						{ 1, { s = 1.05, yaw = 10 } },
-					},
-					0.08,
-					0.7
-				),
+				keys({
+					{ 0, { y = FLOOR, s = 0.7, sy = 0.2 } },
+					{ 0.5, { s = 1.15, sy = 1.15, yaw = 5 }, "back" },
+					{ 1, { s = 1.05, yaw = 10 } },
+				}, 0.08, 0.7),
 			},
 			seconds = 0.55,
 		},

@@ -14,7 +14,7 @@ test("every die id has an entry, and no entry is orphaned", function()
 	for id in PipAbilities.Dice do
 		expect(Dice.Types[id] ~= nil, "orphan " .. id)
 	end
-	expectEq(n, 72, "dice count")
+	expectEq(n, 77, "dice count")
 end)
 
 test("base text equals the Config description", function()

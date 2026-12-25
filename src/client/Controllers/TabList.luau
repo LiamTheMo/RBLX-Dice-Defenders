@@ -141,7 +141,9 @@ local function rebuild(animate: boolean?)
 				Size = UDim2.new(0, 104, 0.55, 0),
 			})
 			text(frame, {
-				Text = `Wave {wave or 0}{if waves then `/{waves}` else ""}`,
+				Text = if Worlds.RaidMaps[player:GetAttribute("MatchWorld")]
+					then "Raid" -- one boss fight, no waves
+					else `Wave {wave or 0}{if waves then `/{waves}` else ""}`,
 				TextSize = 16,
 				TextColor3 = Color3.fromRGB(190, 220, 255),
 				TextXAlignment = Enum.TextXAlignment.Right,
@@ -195,11 +197,12 @@ local function rescale()
 	end
 	local s = math.min(screen.X / DESIGN.X, screen.Y / DESIGN.Y)
 	if screen.Y < UiKit.PHONE_H then
-		s = math.max(s, 0.62) -- phones: a bit larger so the rows stay readable
+		s = math.max(s, 0.5) -- phones: the same floor as the lobby HUD
 	else
 		s *= SettingsLogic.get("uiScale") / 100
 	end
 	scale.Scale = math.min(s, 1.5)
+	panel.Position = UDim2.new(1, 0, 0, math.max(TOP, math.ceil(62 / scale.Scale))) -- the top bar's buttons keep their real size (58 px)
 	toggle.Visible = false -- the chevron is gone: Tab or the top bar's player button opens the list
 end
 

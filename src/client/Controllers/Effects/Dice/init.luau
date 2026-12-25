@@ -103,6 +103,8 @@ local PROFILES: { [string]: Profile } = {
 	L09 = loadProfile("L09", script.Profiles.L09),
 	L10 = loadProfile("L10", script.Profiles.L10),
 	L11 = loadProfile("L11", script.Profiles.L11),
+	L12 = loadProfile("L12", script.Profiles.L12),
+	L13 = loadProfile("L13", script.Profiles.L13),
 	M01 = loadProfile("M01", script.Profiles.M01),
 	M02 = loadProfile("M02", script.Profiles.M02),
 	M03 = loadProfile("M03", script.Profiles.M03),
@@ -111,11 +113,14 @@ local PROFILES: { [string]: Profile } = {
 	M06 = loadProfile("M06", script.Profiles.M06),
 	M07 = loadProfile("M07", script.Profiles.M07),
 	M08 = loadProfile("M08", script.Profiles.M08),
+	M09 = loadProfile("M09", script.Profiles.M09),
 	S01 = loadProfile("S01", script.Profiles.S01),
 	S02 = loadProfile("S02", script.Profiles.S02),
 	S03 = loadProfile("S03", script.Profiles.S03),
 	S04 = loadProfile("S04", script.Profiles.S04),
 	S05 = loadProfile("S05", script.Profiles.S05),
+	S06 = loadProfile("S06", script.Profiles.S06),
+	S07 = loadProfile("S07", script.Profiles.S07),
 }
 
 -- pre = before the shot (marker the caller cancels; hold layers persist until then), proc = boosted hit,

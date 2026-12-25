@@ -853,8 +853,8 @@ return function(name, palette)
 
 		function module.Spawned(e, enemies)
 			crowd = enemies or crowd
-			setAura(e, Clips.PhaseOf(e.hp, e.maxHp))
-			if Clock.Now() - e.spawnAt <= 3 then -- joined late: no entrance
+			setAura(e, Clips.PhaseOf(e.hp, e.maxHp, if e.standsSince then e.variant else nil))
+			if Clock.Now() - (e.standsSince or e.spawnAt) <= 3 then -- joined late: no entrance
 				def.Entrance(e)
 			end
 		end
@@ -864,7 +864,7 @@ return function(name, palette)
 			if not state or e.hp <= 0 then
 				return
 			end
-			local phase = Clips.PhaseOf(e.hp, e.maxHp)
+			local phase = Clips.PhaseOf(e.hp, e.maxHp, if e.standsSince then e.variant else nil)
 			if phase > state.phase then
 				setAura(e, phase)
 				after(def.PhaseAt[phase], function()

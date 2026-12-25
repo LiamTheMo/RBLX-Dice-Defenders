@@ -12,7 +12,7 @@ return {
 	E04 = entry("Hits burn 3s. Detonate burns within 10 studs every 6s. PvE merge blasts all in reach for 300% plus 35%/s burn for 3s."),
 	E05 = entry("Flail hits the front enemy, and the enemy behind it for 30%."),
 	E06 = entry("Three wind blades per attack, each at a different enemy, 100% each."),
-	E07 = entry("Every 7s pulls 5 enemies back 12% of the lane. Bosses are slowed 35% instead."),
+	E07 = entry("Every 7s pulls 5 enemies back 12% (bosses slowed 35%). Tap (45s cd): pull the front enemy back 50%, hit for 200%."),
 	E08 = entry("Hit 100%, +1 note (max 6). At 6 notes: six ghosts strike random enemies for 50%, notes reset."),
 	E09 = entry("Slow heavy punch, then a bubble hits enemies within 5 studs for 20%."),
 	E10 = entry("Two hounds bite alternately; each bite gives 4% speed for 4s, up to 3."),

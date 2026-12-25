@@ -394,12 +394,6 @@ local function skinField(inst, radius: number?)
 	end
 end
 
--- Design px that make 44 REAL px under the slot's actual scale (as Shell's close hit box does); 56 until it is laid out.
-local function touchMin(slot): number
-	local k = slot.AbsoluteSize.X / math.max(1, slot.Size.X.Offset)
-	return if k > 0.01 then math.max(56, math.ceil(44 / k)) else 56
-end
-
 -- Phone action buttons: 36 REAL px tall (owner: the 44 px ones were too tall).
 local function btnMin(slot): number
 	local k = slot.AbsoluteSize.X / math.max(1, slot.Size.X.Offset)
@@ -447,7 +441,8 @@ function Parts.Toolbar(parent)
 	}, root)
 
 	-- Category pills (the Items tab), left of the row like the Quest Log's Story / Daily tabs; the search field sits top right.
-	local tabRow = make("Frame", { Name = "Tabs", BackgroundTransparency = 1, ZIndex = root.ZIndex + 1, Visible = false }, root)
+	local tabRow =
+		make("Frame", { Name = "Tabs", BackgroundTransparency = 1, ZIndex = root.ZIndex + 1, Visible = false }, root)
 	local search = img(root, { Name = "Search", AnchorPoint = Vector2.new(1, 0) })
 	skinField(search)
 	local mag = img(search, {
@@ -651,7 +646,8 @@ function Parts.Toolbar(parent)
 			pills = {}
 			tabList = list
 			for i, def in list or {} do
-				local pill = Parts.button(tabRow, { Name = "Tab_" .. def.Id, Label = def.Label, TextSize = 22, Order = i })
+				local pill =
+					Parts.button(tabRow, { Name = "Tab_" .. def.Id, Label = def.Label, TextSize = 22, Order = i })
 				Parts.setButton(pill, { Style = "TabOff", Label = def.Label })
 				connect(conns, pill.Activated, function()
 					if def.Id ~= activeTab and onTab then
@@ -948,7 +944,12 @@ function Parts.Grid(parent)
 				lv.ZIndex = card.ZIndex + 3
 			end
 			if lv and item.Trait then
-				local traitIcon = TraitVisual.Create(card, UDim2.fromOffset(cellM / 2 + px(4), cellM / 2 + px(31)), UDim2.fromOffset(px(38), px(38)), card.ZIndex + 4)
+				local traitIcon = TraitVisual.Create(
+					card,
+					UDim2.fromOffset(cellM / 2 + px(4), cellM / 2 + px(31)),
+					UDim2.fromOffset(px(38), px(38)),
+					card.ZIndex + 4
+				)
 				TraitVisual.Set(traitIcon, item.Trait)
 			end
 			if item.Equipped then
@@ -1386,7 +1387,19 @@ function Parts.Grid(parent)
 			local veil = card:FindFirstChild("PickVeil")
 			if pickIds and not pickIds[id] then
 				if not veil then
-					veil = make("Frame", { Name = "PickVeil", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.48, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Active = false, ZIndex = card.ZIndex + 8 }, card)
+					veil = make(
+						"Frame",
+						{
+							Name = "PickVeil",
+							BackgroundColor3 = Color3.new(0, 0, 0),
+							BackgroundTransparency = 0.48,
+							BorderSizePixel = 0,
+							Size = UDim2.fromScale(1, 1),
+							Active = false,
+							ZIndex = card.ZIndex + 8,
+						},
+						card
+					)
 					make("UICorner", { CornerRadius = UDim.new(0, 12) }, veil)
 				end
 				veil.Visible = true
@@ -1411,7 +1424,9 @@ function Parts.Grid(parent)
 			end
 			for _, card in cards do
 				local veil = card:FindFirstChild("PickVeil")
-				if veil then veil.Visible = false end
+				if veil then
+					veil.Visible = false
+				end
 			end
 		end
 	end
@@ -2272,7 +2287,7 @@ function Parts.Detail(parent)
 			extraH = top + (math.ceil(#list / 2) - 1) * pitch + rowH
 		elseif model.Stepper then
 			local st = model.Stepper
-			local rowH = touchMin(parent) -- phones: every target >= 44 real px at the real scale
+			local rowH = 56
 			local r = img(extra, { Name = "Stepper", Size = UDim2.new(1, 0, 0, rowH) }, "Frame")
 			centredRow(r, 6)
 			local on = st.Enabled ~= false

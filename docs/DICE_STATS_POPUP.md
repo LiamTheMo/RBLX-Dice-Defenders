@@ -29,4 +29,4 @@ into sections in `DiceStatsLogic.build` (pure, headless-tested) and `DiceStatsPo
 3. If the loop uses a new damage factor, include it in `DiceStats.Of`'s `dmgMul`, and extend `tests/luau/dicestats.spec.luau`.
 
 ## Not covered
-Board dice taps still select / merge (unchanged); per-enemy modifiers (Hex, Weak) and per-shot rolls (crit, Jackpot, Echo) have no row.
+Board dice are only dragged; per-enemy modifiers (Hex, Weak) and per-shot rolls (crit, Jackpot, Echo) have no row.

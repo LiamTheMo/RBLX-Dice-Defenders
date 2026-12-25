@@ -1,5 +1,5 @@
 -- The BagAction rule (docs/GDD.md): sell, use, lock and unlock Items (shards included); equip and
--- unequip Cosmetics and Weapons. Pure, no yields. Each action validates fully, then makes ONE change (Sell and Use:
+-- unequip Cosmetics. Pure, no yields. Each action validates fully, then makes ONE change (Sell and Use:
 -- one Rewards.Apply bundle), so a rejection leaves the profile untouched. Prices and Use bundles come
 -- from Config/Inventory: the client sends only an action, an id and a quantity.
 local Dice = require(script.Parent.Parent.Config.Dice)
@@ -116,14 +116,6 @@ local function tablet(profile, dieId: string, qty: number): (boolean, string?)
 end
 
 local function equip(profile, id: string): (boolean, string?)
-	local weapon = Inventory.Weapons[id] -- weapons share Equip/Unequip; the Default one is always owned
-	if weapon then
-		if weapon.Default ~= true and profile.Weapons.Owned[id] ~= true then
-			return false, "NotOwned"
-		end
-		profile.Weapons.Equipped = id
-		return true, nil
-	end
 	local cosmetic = Inventory.Cosmetics[id]
 	if cosmetic == nil then
 		return false, "UnknownItem"
@@ -138,12 +130,6 @@ local function unequip(profile, id: string): (boolean, string?)
 	local equipped = profile.Cosmetics.Equipped
 	if id == "" then
 		table.clear(equipped)
-		return true, nil
-	end
-	if Inventory.Weapons[id] then
-		if profile.Weapons.Equipped == id then
-			profile.Weapons.Equipped = "" -- bare hands
-		end
 		return true, nil
 	end
 	local cosmetic = Inventory.Cosmetics[id]

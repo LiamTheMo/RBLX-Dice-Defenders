@@ -46,11 +46,12 @@ return {
 				pip = 7,
 				evo = 1,
 				on = "Cd",
-				every = 10,
-				txt = "Every {every:secs}: pull back the strongest enemy, slam it for {fx2.mul:pct}.",
+				every = 6,
+				txt = "Every {every:secs}: pull back the strongest enemy, slam it {fx2.mul:pct}, all take {fx3.mul:pct}.",
 				effects = {
 					{ fx = "Pull", to = "strong", frac = 0.4, bossMul = 0 },
-					{ fx = "Dmg", shape = "Strong", mul = 4 },
+					{ fx = "Dmg", shape = "Strong", mul = 10 },
+					{ fx = "Dmg", shape = "All", mul = 3.5 },
 				},
 			},
 			{
@@ -60,7 +61,7 @@ return {
 				on = "Nth",
 				every = 3,
 				txt = "Every {every:ord} hit: chain {fx1.count:num} enemies for {fx1.mul:pct}.",
-				effects = { { fx = "Dmg", shape = "Chain", count = 3, mul = 1.5 } },
+				effects = { { fx = "Dmg", shape = "Chain", count = 4, mul = 2.5 } },
 			},
 		},
 		capstone = {
@@ -103,10 +104,10 @@ return {
 			},
 			{
 				id = "flyingblade",
-				pip = 3,
+				pip = 7,
 				on = "Nth",
 				every = 6,
-				effects = { { fx = "Dmg", shape = "Chain", count = 3, mul = 1 } },
+				effects = { { fx = "Dmg", shape = "Chain", count = 4, mul = 1.5 } },
 			},
 			{
 				id = "oathedge",
@@ -145,6 +146,29 @@ return {
 				on = "Hit",
 				effects = { { fx = "Emp", who = "Self", add = 0.15, secs = 3 } },
 			},
+			{
+				id = "crimsonvow",
+				pip = 3,
+				txt = "Tap ({cooldown:secs} cd): oath spent, strongest takes {fx1.mul:pct} +{fx1.perMul:pct} each, weak foes fall",
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 5, boss = true },
+				effects = {
+					{ fx = "Dmg", shape = "Strong", mul = 6, perKey = "oath", perMul = 0.4, spend = "oath" },
+					{ fx = "Exec", pct = 0.1, bossPct = 0.03 },
+					{ fx = "Emp", who = "Self", add = 0.3, secs = 6, evo = 2 },
+				},
+			},
+
+			-- Evo 1: the oath blades fight on their own.
+			{
+				id = "swornblades",
+				pip = 7,
+				evo = 1,
+				on = "Nth",
+				every = 4,
+				effects = { { fx = "Dmg", shape = "Rand", count = 4, mul = 1.2 } },
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, count = 1.5 }, -- perMul is never scaled and signature rows carry final numbers
@@ -155,18 +179,6 @@ return {
 					on = "Cd",
 					every = 9,
 					effects = { { fx = "Dmg", shape = "Rand", count = 6, mul = 0.75, perKey = "oath", perMul = 0.06 } },
-				},
-				{
-					id = "crimsonvow",
-					txt = "Tap ({cooldown:secs} cd): oath spent, strongest takes {fx1.mul:pct} +{fx1.perMul:pct} each, weak foes fall",
-					on = "Tap",
-					cooldown = 45,
-					auto = { enemies = 5, boss = true },
-					effects = {
-						{ fx = "Dmg", shape = "Strong", mul = 9, perKey = "oath", perMul = 0.4, spend = "oath" },
-						{ fx = "Exec", pct = 0.1, bossPct = 0.03 },
-						{ fx = "Emp", who = "Self", add = 0.3, secs = 6, evo = 2 },
-					},
 				},
 			},
 		},
@@ -218,10 +230,10 @@ return {
 			},
 			{
 				id = "escort",
-				pip = 5,
+				pip = 7,
 				on = "Cd",
 				every = 6,
-				effects = { { fx = "Emp", who = "Mate", add = 0.15, secs = 4 } },
+				effects = { { fx = "Emp", who = "Mate", add = 0.15, secs = 5 } },
 			},
 			{ id = "hull", pip = 5, on = "Passive", dmg = 0.20, spd = 0.10 },
 			-- Evo 1 Armada, Evo 2 Descent (raise numbers only)
@@ -233,23 +245,23 @@ return {
 				effects = { { fx = "Dmg", shape = "Rand", count = 2, mul = 0.25 } },
 			},
 			{ id = "descent", pip = 7, evo = 2, on = "Hit", effects = { { fx = "Dmg", shape = "All", mul = 0.12 } } },
+			{
+				id = "abduct",
+				pip = 5,
+				txt = "Tap ({cooldown:secs} cd): freeze all {fx1.secs:secs}, cut {fx2.pct:pct} max health, hit {fx3.mul:pct}",
+				on = "Tap",
+				cooldown = 50,
+				auto = { enemies = 6, boss = true },
+				effects = {
+					{ fx = "Freeze", to = "all", secs = 2.5, bossSlow = 0.5 },
+					{ fx = "PctMax", shape = "All", pct = 0.04, bossMul = 0.5 },
+					{ fx = "Dmg", shape = "All", mul = 1.35 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25, radius = 1.25, frac = 1.5 },
-			moves = {
-				{
-					id = "abduct",
-					txt = "Tap ({cooldown:secs} cd): freeze all {fx1.secs:secs}, cut {fx2.pct:pct} max health, hit {fx3.mul:pct}",
-					on = "Tap",
-					cooldown = 50,
-					auto = { enemies = 6, boss = true },
-					effects = {
-						{ fx = "Freeze", to = "all", secs = 3, bossSlow = 0.5 },
-						{ fx = "PctMax", shape = "All", pct = 0.04, bossMul = 0.5 },
-						{ fx = "Dmg", shape = "All", mul = 2 },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -287,13 +299,13 @@ return {
 			{
 				id = "arrow",
 				txt = "Every {every:secs}: arrow {fx1.mul:pct} and burn, blast {fx3.radius:studs}",
-				pip = 5,
+				pip = 7,
 				on = "Cd",
 				every = 15,
 				effects = {
-					{ fx = "Dmg", shape = "Strong", mul = 1.5 },
-					{ fx = "Burn", to = "strong", dps = 0.4, secs = 5 },
-					{ fx = "Zone", at = "Front", radius = 10, secs = 1, dps = 0.75 },
+					{ fx = "Dmg", shape = "Strong", mul = 2.25 },
+					{ fx = "Burn", to = "strong", dps = 0.6, secs = 6 },
+					{ fx = "Zone", at = "Front", radius = 12.5, secs = 1, dps = 1.1 },
 				},
 			},
 			{
@@ -310,14 +322,14 @@ return {
 				on = "Hit",
 				effects = { { fx = "Dmg", shape = "Target", mul = 0, perKey = "fingers", perMul = 0.015 } },
 			},
-			-- Evo 1 Full Fingers: a wider volley and speed on a kill. Evo 2 King (needs the raid's Emperor's Heart): cuts on every
+			-- Evo 1 Full Fingers: a wider volley and speed on a kill. Evo 2 King (needs Raid Tokens): cuts on every
 			-- hit, a cut that splits the world, a boss opened by a fifth of its health, and a shrine that executes.
 			{
 				id = "wide",
 				pip = 7,
 				evo = 1,
 				on = "Hit",
-				effects = { { fx = "Dmg", shape = "Behind", count = 4, mul = 0.15 } },
+				effects = { { fx = "Dmg", shape = "Behind", count = 4, mul = 0.9 } },
 			},
 			{
 				id = "ten",
@@ -328,7 +340,7 @@ return {
 			},
 			{
 				id = "king",
-				txt = "Every hit: cut {fx1.pct:pct} current health",
+				txt = "Hits cut {fx1.pct:pct} health",
 				pip = 7,
 				evo = 2,
 				on = "Hit",
@@ -336,7 +348,7 @@ return {
 			},
 			{
 				id = "twin",
-				txt = "Every {every:secs}: world cut, all take {fx1.mul:pct}",
+				txt = "All take {fx1.mul:pct} every {every:secs}",
 				pip = 7,
 				evo = 2,
 				on = "Cd",
@@ -345,30 +357,30 @@ return {
 			},
 			{
 				id = "rule",
-				txt = "Boss spawns: cut {fx1.pct:pct} max health",
+				txt = "Boss spawns: -{fx1.pct:pct} max health",
 				pip = 7,
 				evo = 2,
 				on = "Spawn",
 				kinds = { Boss = true },
 				effects = { { fx = "PctMax", shape = "Target", pct = 0.15, bossMul = 1 } },
 			},
+			{
+				id = "shrine",
+				pip = 5,
+				txt = "Tap ({cooldown:secs} cd): zone {fx1.radius:studs} {fx1.secs:secs}, all lose {fx2.pct:pct} max health",
+				on = "Tap",
+				cooldown = 60,
+				auto = { enemies = 8, boss = true },
+				effects = {
+					{ fx = "Zone", at = "Front", radius = 16, secs = 6.5, dps = 0.5 },
+					{ fx = "PctMax", shape = "All", pct = 0.04, bossMul = 0.1 },
+					{ fx = "Exec", pct = 0.15, bossPct = 0.05, evo = 2 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25, radius = 1.25 },
-			moves = {
-				{
-					id = "shrine",
-					txt = "Tap ({cooldown:secs} cd): zone {fx1.radius:studs} {fx1.secs:secs}, all lose {fx2.pct:pct} max health",
-					on = "Tap",
-					cooldown = 60,
-					auto = { enemies = 8, boss = true },
-					effects = {
-						{ fx = "Zone", at = "Front", radius = 20, secs = 8, dps = 0.75 },
-						{ fx = "PctMax", shape = "All", pct = 0.04, bossMul = 0.1 },
-						{ fx = "Exec", pct = 0.15, bossPct = 0.05, evo = 2 },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 	-- S05 Soulbound (raid drop, Cursed School): a ringed swordsman and the queen bound to him. The Tap works from pip 1: the queen arrives,
@@ -432,6 +444,144 @@ return {
 						{ fx = "Dmg", shape = "All", mul = 4 },
 						{ fx = "PctMax", shape = "All", pct = 0.05, bossMul = 0.5 },
 					},
+				},
+			},
+		},
+	},
+	-- S06 Caldera (raid drop, Shibuya): a living volcano. Everything it touches burns, burning enemies take more, and the Tap drops the sky.
+	S06 = {
+		moves = {
+			{ id = "lava", pip = 1, on = "Hit", effects = { { fx = "Burn", dps = 0.25, secs = 5 } } },
+			{
+				id = "scorch",
+				txt = "Hits on a burning enemy: +{fx1.mul:pct}",
+				pip = 3,
+				on = "Hit",
+				when = { Burning = true },
+				effects = { { fx = "Dmg", shape = "Target", mul = 0.5 } },
+			},
+			{
+				id = "vents",
+				txt = "Every {every:ord} attack: vents burn the front for {fx1.dps:pct}/s, slow {fx1.slow:pct}",
+				pip = 3,
+				on = "Nth",
+				every = 5,
+				effects = { { fx = "Zone", at = "Front", radius = 10, secs = 4, dps = 0.4, slow = 0.2 } },
+			},
+			{
+				id = "beetles",
+				txt = "Every {every:ord} attack: {fx1.count} magma beetles hit for {fx1.mul:pct} and burn",
+				pip = 5,
+				on = "Nth",
+				every = 5,
+				effects = {
+					{ fx = "Dmg", shape = "Rand", count = 4, mul = 0.6 },
+					{ fx = "Burn", to = "victims", dps = 0.15, secs = 4 },
+				},
+			},
+			{ id = "overheat", pip = 5, on = "Passive", who = "All", dmg = 0.6, spd = 0.25, when = { With = "M09" } },
+			{ id = "furnace", pip = 5, on = "Passive", who = "All", dmg = 0.15 },
+			{
+				id = "eruption",
+				pip = 7,
+				evo = 1,
+				on = "Cd",
+				every = 7,
+				effects = { { fx = "Dmg", shape = "All", mul = 2.5 }, { fx = "Burn", to = "all", dps = 0.4, secs = 5 } },
+			},
+			{
+				id = "crater",
+				txt = "Every {every:secs}: cuts {fx1.pct:pct} max health, enemies take +{fx2.amount:pct} damage",
+				pip = 7,
+				evo = 2,
+				on = "Cd",
+				every = 9,
+				effects = {
+					{ fx = "PctMax", shape = "All", pct = 0.05, bossMul = 0.2 },
+					{ fx = "Weak", to = "all", amount = 0.25, secs = 6 },
+				},
+			},
+		},
+		capstone = {
+			scale = { dmg = 1.5, buff = 1.3, dur = 1.25 },
+			moves = {
+				{
+					id = "skyfall",
+					txt = "Tap ({cooldown:secs} cd): the meteor hits all for {fx1.mul:pct}, the toughest for {fx2.mul:pct} more",
+					on = "Tap",
+					cooldown = 45,
+					auto = { enemies = 6, boss = true },
+					effects = {
+						{ fx = "Dmg", shape = "All", mul = 4 },
+						{ fx = "Dmg", shape = "Strong", mul = 7 },
+						{ fx = "Burn", to = "all", dps = 0.6, secs = 6 },
+					},
+				},
+			},
+		},
+	},
+	-- S07 Patchwork (Cursed School Infinite, Seam Shifter): the die that is made of your other dice (Rules/Board.Sew). Its own moves are thread.
+	S07 = {
+		sews = { 2, 3, 4 }, -- sewn dice it carries, per evolution stage
+		moves = {
+			{ id = "seams", pip = 3, on = "Passive", per = "Sewn", max = 4, dmg = 0.25 },
+			{
+				id = "stitch",
+				txt = "Every {every:ord} hit: thread ties {fx1.count:num} enemies, {fx1.mul:pct} damage, stun {fx2.secs:secs}",
+				pip = 3,
+				on = "Nth",
+				every = 4,
+				effects = {
+					{ fx = "Dmg", shape = "Rand", count = 3, mul = 1 },
+					{ fx = "Stun", to = "victims", secs = 1 },
+				},
+			},
+			{
+				id = "unravel",
+				txt = "Tap ({cooldown:secs} cd): the floor opens: all take {fx1.mul:pct}, +{fx2.amount:pct} damage taken {fx2.secs:secs}",
+				pip = 5,
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 6, boss = true },
+				effects = {
+					{ fx = "Dmg", shape = "All", mul = 4 },
+					{ fx = "Weak", to = "all", amount = 0.25, secs = 6 },
+				},
+			},
+			{
+				id = "fist",
+				txt = "Every {every:secs}: a puppet fist hits the toughest for {fx1.mul:pct}",
+				pip = 5,
+				on = "Cd",
+				every = 9,
+				effects = { { fx = "Dmg", shape = "Strong", mul = 4 } },
+			},
+			{
+				id = "crown",
+				pip = 7,
+				evo = 1,
+				on = "Nth",
+				every = 3,
+				effects = { { fx = "Dmg", shape = "Rand", count = 4, mul = 1.2 } },
+			},
+			{
+				id = "masterpiece",
+				pip = 7,
+				evo = 2,
+				on = "Cd",
+				every = 7,
+				effects = { { fx = "Dmg", shape = "All", mul = 3 }, { fx = "Emp", who = "All", add = 0.15, secs = 6 } },
+			},
+		},
+		capstone = {
+			scale = { dmg = 1.5, buff = 1.4, dur = 1.25 },
+			moves = {
+				{
+					id = "spools",
+					txt = "Every {every:secs}: needles fence {fx1.radius:studs}, {fx1.dps:pct}/s, slow {fx1.slow:pct}, {fx1.secs:secs}",
+					on = "Cd",
+					every = 12,
+					effects = { { fx = "Zone", at = "Front", radius = 14, secs = 5, dps = 1.5, slow = 0.4 } },
 				},
 			},
 		},

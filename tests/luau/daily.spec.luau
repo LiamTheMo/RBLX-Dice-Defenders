@@ -129,8 +129,35 @@ test("noteText: streak day and tomorrow's rewards, wrapping after the last day",
 	local claimed = DailyLogic.noteText(days, { Streak = 1 }) :: string
 	expect(string.find(claimed, "Day 1 of 28 claimed", 1, true) ~= nil, "streak day")
 	expect(
-		string.find(claimed, "Tomorrow: ", 1, true) ~= nil and string.find(claimed, "Gems", 1, true) ~= nil,
+		string.find(claimed, "Next: ", 1, true) ~= nil and string.find(claimed, "Gems", 1, true) ~= nil,
 		"day 2 rewards"
 	)
 	expect(string.find(DailyLogic.noteText(days, { Streak = 28 }) :: string, "Gold", 1, true) ~= nil, "wraps to Day 1")
+	local real = DailyLogic.noteText(DailyLogic.days(Catalog.Build().Daily.Days), { Streak = 5 }) :: string
+	expect(string.find(real, "1 Mythic Shard", 1, true) ~= nil, "a shard is named: " .. real)
+end)
+
+test("tomorrowText: named only when the next day pays a Legendary die or better", function()
+	local catalog = { Daily = Catalog.Build().Daily }
+	local function line(login)
+		return DailyLogic.tomorrowText(catalog, { Login = login })
+	end
+	expectEq(line({ Streak = 0, NextDay = 1 }), "Come back tomorrow for a FREE Legendary Die!", "day 1 open")
+	expectEq(line({ Streak = 1 }), "Come back tomorrow for a FREE Legendary Die!", "day 1 claimed")
+	expectEq(line({ Streak = 6 }), "Come back tomorrow for a FREE Mythic Die!", "day 6 claimed")
+	expectEq(line({ Streak = 2 }), "Come back tomorrow for a FREE Legendary Die!", "day 3 pays one too")
+	expectEq(line({ Streak = 4 }), nil, "day 5 pays no die")
+	expectEq(DailyLogic.tomorrowText(nil, nil), nil, "nothing loaded yet")
+end)
+
+test("times: the next day at NextClaimAt, later ones 20 hours apart; counted from now while a day is open", function()
+	local p = ProfileSchema.Default()
+	Claims.Claim(p, "LOGIN", N)
+	local t = DailyLogic.times(Claims.View(p, N + 3600).Login, N + 3600)
+	expectEq(t[1], nil, "claimed")
+	expectEq(t[2], 19 * 3600, "day 2")
+	expectEq(t[3], 39 * 3600, "day 3")
+	t = DailyLogic.times(Claims.View(p, N + 2 * DAY).Login, N + 2 * DAY)
+	expectEq(t[2], nil, "open")
+	expectEq(t[3], 20 * 3600, "20 hours after day 2 is taken")
 end)

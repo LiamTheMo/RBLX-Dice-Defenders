@@ -232,33 +232,6 @@ Inventory.Cosmetics = table.freeze({
 	}),
 })
 
--- Weapons the player swings at enemies (the Bag's ITEMS > Weapons pills). Default = everyone owns it; the rest is
--- an upgrade unlock (no way to earn one yet). Attack is the verb; Effects are what a hit applies to the enemy, and
--- an effect from the same weapon never stacks (a re-hit only refreshes its timer). *tune*: Wounded's Duration.
---   Wounded = { Duration s, DamageMul }          enemy takes DamageMul x damage (multiplicative)
---   Bleed   = { Duration s, HpPctPerSec }        loses this % of its CURRENT hp each second
---   Slow    = { Duration s, Pct }                move speed reduced by Pct %
-Inventory.Weapons = table.freeze({
-	WoodenBat = table.freeze({
-		Name = "Wooden Bat",
-		Rarity = "Common",
-		Type = "Weapon (Swing)",
-		Default = true,
-		Description = "Swing it at enemies to leave them wounded, so they take more damage.",
-		Effects = table.freeze({ Wounded = table.freeze({ Duration = 10, DamageMul = 1.1 }) }),
-	}),
-	Icicle = table.freeze({
-		Name = "Icicle",
-		Rarity = "Rare",
-		Type = "Weapon (Stab)",
-		Description = "Stab enemies to make them bleed and slow them down. Obtained as an upgrade.",
-		Effects = table.freeze({
-			Bleed = table.freeze({ Duration = 10, HpPctPerSec = 0.5 }),
-			Slow = table.freeze({ Duration = 10, Pct = 10 }),
-		}),
-	}),
-})
-
 do -- evolution materials (Config/EvoMats): essence stones and die relics join the Items map
 	local merged = table.clone(Inventory.Items)
 	for id, def in EvoMats.Items do
@@ -269,7 +242,7 @@ end
 
 -- Ids share one namespace with each other and with dice (letter + two digits).
 local seen = {}
-for _, map in { Inventory.Items, Inventory.Cosmetics, Inventory.Weapons } do
+for _, map in { Inventory.Items, Inventory.Cosmetics } do
 	for id, item in map do
 		assert(string.match(id, "^[A-Za-z0-9]+$") and #id <= 16, "Inventory: bad id " .. id)
 		assert(

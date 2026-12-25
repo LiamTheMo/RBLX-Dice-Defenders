@@ -8,11 +8,13 @@
 
 local AssetService = game:GetService("AssetService")
 local ContentProvider = game:GetService("ContentProvider")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local FxCore = require(script.Parent.FxCore)
 local FxMeshes = require(script.Parent.FxMeshes)
+local LoadQueue = require(ReplicatedStorage.Shared.LoadQueue)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic) :: any
 
 export type Easing = FxCore.Easing
@@ -191,20 +193,16 @@ local function poolFor(key: string): FxCore.Pool<MeshPart>
 	return pool
 end
 
--- Load the template then pre-warm 8. Yields; runs in its own thread at load.
-local function warmKey(key: string)
-	local pool = poolFor(key)
-	if templates[key] == nil then
-		local template = buildTemplate(key)
-		if template == nil then
-			return
-		end
-		templates[key] = template
-	end
-	pool.warm(FxCore.POOL_WARM)
+local WARM_WORKERS = 12 -- there are over 500 meshes: all at once, a weak connection got none of them
+local WARM_TRIES = 6
+
+-- Load the template; its copies are made when they are first borrowed.
+local function warmKey(key: string): boolean
+	templates[key] = templates[key] or buildTemplate(key)
+	return templates[key] ~= nil
 end
 
--- Pre-warm the given mesh keys (all of FxMeshes when omitted). Called once at load.
+-- Load the given mesh keys (all of FxMeshes when omitted), a few at a time. Called once at load.
 function Fx.Warm(keys: { string }?)
 	local list = keys
 	if list == nil then
@@ -217,8 +215,8 @@ function Fx.Warm(keys: { string }?)
 		if FxMeshes[key] == nil then
 			error("Fx.Warm: unknown mesh " .. key, 2)
 		end
-		task.spawn(warmKey, key)
 	end
+	task.spawn(LoadQueue.Run, list :: { string }, WARM_WORKERS, WARM_TRIES, warmKey)
 end
 
 -- True once the mesh template of key has loaded (Fx.Part returns nil before that).

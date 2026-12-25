@@ -1,6 +1,6 @@
 # Growth plan: raids, challenges, retention, likes, spending
 
-Status 2026-12-22. Challenges and Ranger levels are live, evolution is on for everyone and the Raid is built but admins only. The sections below are the original design notes; the current rules are in `Config/Challenges`, `Config/Ranger` and `Config/Raids`. All numbers are *tune*.
+Status 2026-12-25. Challenges, Ranger levels, evolution and the Raids are open to everyone. The sections below are the original design notes; the current rules are in `Config/Challenges`, `Config/Ranger` and `Config/Raids`. All numbers are *tune*.
 
 ## Done this pass (uncommitted)
 - Evolve menu uses the Guide window size (1060x580), 7 columns, larger chips; same Shell and banner as the other menus.
@@ -19,9 +19,9 @@ Status 2026-12-22. Challenges and Ranger levels are live, evolution is on for ev
 5. Not verified: phone layouts of the Guidebook (844x390 looks fine: list and rewards panel both fit), Play menu, Evolve on phone.
 
 ## Raid mode (design; first slice built)
-- Built slice: `Config/Raids` ("Shibuya" on its own map World5, World 1 stage 3 rules at 10x HP, every boss the Hex Emperor, burning board cells, no daily limit, party of two or admin/Studio Solo),
-  `Rules/Raids`, `StartRaid` remote, `Meta.Raid`, a RAID tab in Play. State is `profile.Challenges` key `R<week>` (first clear paid).
-  First clear of the week pays tier 4+5 mats, 5 Trait Crystals, 250 gems; later clears tier 4, 2 crystals, 75 gems. Not built: 3-4 players, boss phases, tickets,
+- Built slice: `Config/Raids` ("Shibuya" on its own map World5, one long phased fight with the Hex Emperor: movable dice, marked cuts, stuns, domain clashes, burning cells (`Rules/RaidFight`), no daily limit, party of two or admin/Studio Solo),
+  `Rules/Raids`, `StartRaid` remote, `Meta.Raid`, a RAID tab in Play. State is `profile.Challenges` key `R_<raid id>` (stage cleared, no reset).
+  Two raids with three stages each; pay and drops are in [BALANCING.md](BALANCING.md). Not built: 3-4 players, tickets,
   a title, an in-run banner, cross-server start (a full server answers ServerBusy).
 - A weekly boss raid: 2-4 players, one big boss with phases, 10 minutes, shared board per player as in Co-op.
 - Reuse: `MatchService` Co-op room, party code, `Bosses`, boss ability library. New: a `Raid` mode flag in `Match.New`, a raid boss entry in `Worlds`.

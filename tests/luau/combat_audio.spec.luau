@@ -26,7 +26,7 @@ test("Every die has attack, impact, summon and merge cues, with no ambient spam"
 		end
 		count += 1
 	end
-	expectEq(count, 72)
+	expectEq(count, 77)
 end)
 
 test("All move and boss variants start on their cast or visual layer", function()
@@ -101,12 +101,18 @@ end)
 
 test("Each high-rarity capstone opens once, including automatic triggers", function()
 	local count = 0
-	local tap = { M07 = "heavenfall", L11 = "freezeframe", S05 = "purelove" }
+	local tap = { M07 = "heavenfall", L11 = "freezeframe", S05 = "purelove", S07 = "unravel" }
 	for id, def in Movesets.Dice do
 		if not string.match(id, "^[LMS]") then
 			continue
 		end
-		local lead = tap[id] or def.capstone.moves[1].id
+		-- the lead capstone, else (no capstone move left) the die's Tap, whatever pip it opens at
+		local lead = tap[id] or (def.capstone.moves[1] and def.capstone.moves[1].id)
+		for _, move in def.moves do
+			if not lead and move.on == "Tap" then
+				lead = move.id
+			end
+		end
 		local opens = 0
 		for _, step in Moves.MAP[id][lead] do
 			local cue = Cues.Dice(id, "ability", {}, { moveId = lead, markerDelayMs = step.ms })
@@ -126,7 +132,7 @@ test("Each high-rarity capstone opens once, including automatic triggers", funct
 		expect(opens >= 1, id .. " has no opening cue")
 		count += 1
 	end
-	expectEq(count, 24)
+	expectEq(count, 29)
 end)
 
 test("The dice bank starts at the real cast for all 21 moves with no repeated opening", function()
@@ -185,6 +191,115 @@ test("The dice bank starts at the real cast for all 21 moves with no repeated op
 	expect(Cues.Dice("L11", "ability", {}, { moveId = "jumpcut" }).preferred ~= "SigL11")
 	local absorb = Cues.Dice("M08", "proc", {}, { moveId = "absorb" })
 	expect(absorb.gain < 0.03 and absorb.gap >= 0.55)
+end)
+
+test("All four Shibuya dice use their own cast, proc and zone sounds", function()
+	local last = 0
+	for _, row in
+		{
+			{ "S06", "skyfall", "SigS06", 2.7 },
+			{ "M09", "closing", "SigM09", 2.1 },
+			{ "L12", "absolute", "SigL12", 2 },
+			{ "L13", "swallow", "SigL13", 2.2 },
+			{ "S06", "vents", "S06Vents", 1.2 },
+			{ "S06", "beetles", "S06Beetles", 0.7 },
+			{ "S06", "eruption", "S06Eruption", 1.3 },
+			{ "S06", "crater", "S06Crater", 1.5 },
+			{ "M09", "measure", "M09Mark", 0.4 },
+			{ "M09", "ratio", "M09Ratio", 0.6 },
+			{ "M09", "collapse", "M09Collapse", 1.2 },
+			{ "M09", "grid", "M09Grid", 1.2 },
+			{ "L12", "rocket", "L12Rocket", 0.7 },
+			{ "L12", "cannon", "L12Cannon", 1.2 },
+			{ "L12", "strings", "L12Strings", 0.9 },
+			{ "L12", "spare", "L12Spare", 0.9 },
+			{ "L13", "gnaw", "L13Gnaw", 0.4 },
+			{ "L13", "shoal", "L13Shoal", 0.8 },
+			{ "L13", "riptide", "L13Riptide", 1.3 },
+			{ "L13", "lagoon", "L13Lagoon", 1.4 },
+		}
+	do
+		local id, move, name, length = table.unpack(row)
+		local asset = Assets[name]
+		expectEq(asset.id, Assets.SigS06.id, name)
+		expectNear(asset.start - last, 0.2, 0.0001, name)
+		expectNear(asset.finish - asset.start, length, 0.0001, name)
+		last = asset.finish
+		for _, step in Moves.MAP[id][move] do
+			local cue = Cues.Dice(id, "ability", {}, { moveId = move, markerDelayMs = step.ms })
+			if (step.ms or 0) == 0 then
+				expectEq(cue.preferred, name, move)
+				expectEq(cue.onset, 0, move)
+				expectEq(cue.accent, nil, move)
+			else
+				expect(cue.preferred ~= name and cue.accent == nil, move)
+			end
+		end
+	end
+end)
+
+test("Patchwork and the six older moves use their dedicated recordings", function()
+	local expected = {
+		S07 = {
+			unravel = "SigS07",
+			stitch = "S07Stitch",
+			fist = "S07Fist",
+			crown = "S07Crown",
+			masterpiece = "S07Masterpiece",
+			spools = "S07Spools",
+		},
+		L04 = { whistle = "L04Whistle" },
+		M01 = { wail = "M01Wail" },
+		L01 = { apex = "L01Devour" },
+		R16 = { forfeit = "R16Forfeit" },
+		E11 = { reshape = "E11Reshape" },
+		E10 = { litter = "E10Litter" },
+	}
+	for id, moves in expected do
+		for move, name in moves do
+			for _, step in Moves.MAP[id][move] do
+				local cue = Cues.Dice(id, "ability", {}, { moveId = move, markerDelayMs = step.ms })
+				if (step.ms or 0) == 0 then
+					expectEq(cue.preferred, name)
+					expectEq(cue.onset, 0)
+					expectEq(Assets[name].id, Assets.SigS07.id)
+				else
+					expect(cue.preferred ~= name)
+				end
+			end
+		end
+	end
+	expectEq(Cues.Dice("S07", "merge", {}, {}).preferred, "S07Sew")
+	expectEq(Cues.Dice("S07", "summon", {}, {}).preferred, nil)
+end)
+
+test("Culling warnings, objects and pip penalties use the raid champion's bank", function()
+	for _, model in { "HighRoller", "GrandMagistrate", "StormSovereign" } do
+		local bank = Assets["BossSpawn" .. model].id
+		for _, prefix in { "BossSpawn", "BossDeath", "BossContact", "BossBlock", "BossBreak", "Rise", "LongRise" } do
+			expectEq(Assets[prefix .. model].id, bank, prefix .. model)
+		end
+		expectEq(Assets[model .. "Phase2"].id, bank)
+		for _, phase in BossKits.Kits[model].Phases do
+			for _, move in phase.Abilities do
+				local lead = Bosses.Abilities[move].CastAt
+				local name, pitch = Cues.Rise("Generic", "Generic", lead / 2, move)
+				local rise = Assets[name]
+				expectEq(rise.id, bank, move)
+				expectNear((rise.finish - rise.start) / pitch, lead / 2, 0.001, move)
+				expectEq(Assets["Cast" .. move].id, bank, move)
+				expectEq(Cues.BossObject({ Ability = move, Info = { Op = "hit" } }), "BossBlock", move)
+				expectEq(Cues.BossObject({ Ability = move, Info = { Op = "spawn" } }), nil, move)
+			end
+		end
+	end
+	expectEq(Cues.Rise("Generic", "Generic", 1.5, "IronDock"), "RiseIronDock")
+	for _, ability in { "VerdictSeal", "ChargeMarks" } do
+		local record = { Ability = ability, Info = { Op = "strike", Cells = { 1 } } }
+		expectEq(Cues.BossPenalty(record), ability .. "Due")
+		record.Info.Cells = {}
+		expectEq(Cues.BossPenalty(record), nil)
+	end
 end)
 
 test("Arbiter shares one routine learning cue and separates the two Verdict beats", function()

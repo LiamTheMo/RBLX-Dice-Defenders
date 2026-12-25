@@ -394,18 +394,22 @@ test("C13: tag every hit, scatter every 4th, scribe only on a kill of an ALREADY
 	untilHits(s3, d3, 2)
 	expectEq(fired(s3, "C13").scribe, 1, "killing a tagged enemy")
 	expect(near(speedOf(s3, d3), 0.15), "+15% attack speed")
-	-- seal on a boss spawn
-	local s4 = solo("C13", 5, 0, true)
+	-- seal on a boss spawn, from pip 7
+	local early = solo("C13", 5, 0, true)
+	local eb = addEnemy(early, "Boss", HUGE, 70)
+	Match.Fire(early, "Spawn", 1, { enemy = eb })
+	expect(eb.weak == nil, "no seal below pip 7")
+	local s4 = solo("C13", 7, 0, true)
 	local boss = addEnemy(s4, "Boss", HUGE, 70)
 	boss.ability = { phase = "idle", castAt = 0 }
 	Match.Fire(s4, "Spawn", 1, { enemy = boss })
-	expect(boss.ability.castAt >= s4.lastNow + 4 - 1e-6 and near(boss.weak.mul, 1.15), "sealed 4s and +15%")
+	expect(boss.ability.castAt >= s4.lastNow + 5 - 1e-6 and near(boss.weak.mul, 1.15), "sealed 5s and +15%")
 	-- rain
 	local s5 = solo("C13", 7, 0, true)
 	local t1, t2 = addEnemy(s5, "Grunt", HUGE, 70), addEnemy(s5, "Grunt", HUGE, 60)
 	expect(Match.TryCast(s5, "C13", 1), "rain casts")
 	expect(near(t1.weak.mul, 1.3) and near(t2.weak.mul, 1.3), "every enemy +30%")
-	expectEq(stat(s5, "C13.rain").dmg, 2 * math.floor(base * 0.5), "50% to all")
+	expectEq(stat(s5, "C13.rain").dmg, 2 * math.floor(base * 0.35 * 1.5), "35% x1.5 (capstone) to all")
 end)
 
 -- R09 Silkflip --------------------------------------------------------------------------------------------------------------------------
@@ -432,7 +436,11 @@ test("R09: whip chain, flip every 4th attack, bind every 7th, knot links three, 
 	untilHits(s2b, d2b, 7)
 	expect(not bb.frozen and bb.slowMul ~= nil, "a boss is slowed, not frozen")
 	-- knot
-	local s3, d3 = solo("R09", 5)
+	local early, de = solo("R09", 5)
+	addEnemy(early, "Grunt", HUGE, 90)
+	untilHits(early, de, 5)
+	expectEq(fired(early, "R09").knot, nil, "no knot below pip 7")
+	local s3, d3 = solo("R09", 7)
 	local k = {}
 	for i = 1, 4 do
 		k[i] = addEnemy(s3, "Grunt", HUGE, 95 - i * 10)
@@ -451,7 +459,7 @@ test("R09: whip chain, flip every 4th attack, bind every 7th, knot links three, 
 	addEnemy(s4, "Grunt", HUGE, 90)
 	addEnemy(s4, "Grunt", HUGE, 80)
 	expect(Match.TryCast(s4, "R09", 1), "ballet casts")
-	expectEq(stat(s4, "R09.ballet").dmg, 7 * math.floor(base * 1.3), "seven strikes of 130%")
+	expectEq(stat(s4, "R09.ballet").dmg, 7 * math.floor(base * 0.85 * 1.5), "seven strikes of 85% x1.5")
 end)
 
 -- R10 Maleye ----------------------------------------------------------------------------------------------------------------------------
@@ -478,7 +486,11 @@ test("R10: stacked gaze, scald on a burning enemy, steam burns the blast, grudge
 		"burn on the blast only"
 	)
 	-- grudge on an enemy that already carries a gaze curse keeps the larger store
-	local s3 = solo("R10", 5, 0, true)
+	local early = solo("R10", 5, 0, true)
+	addEnemy(early, "Grunt", HUGE, 70)
+	runFor(early, 8.3)
+	expectEq(fired(early, "R10").grudge, nil, "no grudge below pip 7")
+	local s3 = solo("R10", 7, 0, true)
 	local strong = addEnemy(s3, "Grunt", HUGE, 70)
 	strong.curse = { n = 1, amount = 0.08, at = s3.lastNow + 30, store = 0, stored = 0 }
 	runFor(s3, 8.3)
@@ -554,12 +566,16 @@ test("R12: throw pierces one, skewer three, the umbrella returns on a kill, shel
 	local a, b = addEnemy(s0, "Grunt", HUGE, 90), addEnemy(s0, "Grunt", HUGE, 80)
 	untilHits(s0, d0, 1)
 	expect(lost(a) == base and lost(b) == math.floor(base * 0.55), "100% and 55% to the next")
-	local s1, d1 = solo("R12", 3)
+	local early, de = solo("R12", 5)
+	addEnemy(early, "Grunt", HUGE, 90)
+	untilHits(early, de, 4)
+	expectEq(fired(early, "R12").skewer, nil, "no skewer below pip 7")
+	local s1, d1 = solo("R12", 7)
 	for i = 1, 5 do
 		addEnemy(s1, "Grunt", HUGE, 100 - i * 8)
 	end
 	untilHits(s1, d1, 4)
-	expectEq(stat(s1, "R12.skewer").dmg, 3 * base, "100% on 3 behind")
+	expectEq(stat(s1, "R12.skewer").dmg, 3 * math.floor(base * 1.5), "150% on 3 behind")
 	local s2, d2 = solo("R12", 3)
 	addEnemy(s2, "Grunt", base, 90)
 	addEnemy(s2, "Grunt", HUGE, 80)
@@ -621,6 +637,9 @@ test(
 		expectEq(seat.meters.E08.note, 2, "duet +2 notes")
 		local boss = addEnemy(s2, "Boss", HUGE, 70)
 		Match.Fire(s2, "Spawn", 1, { enemy = boss })
+		expectEq(seat.meters.E08.note, 2, "no encore below pip 7")
+		seat.board[5].pip = 7
+		Match.Fire(s2, "Spawn", 1, { enemy = boss })
 		expectEq(seat.meters.E08.note, 6, "encore fills the meter")
 		expectEq(seat.meters.E08.chord, 1, "and earns the chord")
 		-- finale: needs 3 notes, spends them, scales with them
@@ -630,7 +649,7 @@ test(
 		expect(ok == false and code == "NotReady", "needs 3 notes: " .. tostring(code))
 		Match.Seat(s3, 1).meters = { E08 = { note = 4 } }
 		expect(Match.TryCast(s3, "E08", 1), "finale casts with 4 notes")
-		expectEq(lost(e3), math.floor(base * (0.4 + 0.3 * 4)), "40% (a signature row is not scaled) plus 30% per note")
+		expectEq(lost(e3), math.floor(base * (0.25 * 1.5 + 0.3 * 4)), "25% x1.5 (capstone) plus 30% per note")
 		expectEq(Match.Seat(s3, 1).meters.E08.note, 0, "the notes are spent")
 		-- pip 7: nine portraits
 		local s4, d4 = solo("E08", 7)
@@ -653,7 +672,11 @@ test("E09: bubble around each punch, burst every 3rd, rush after a Brute, dent, 
 		lost(a) == base and lost(near1) == math.floor(base * 0.2) and lost(far) == 0,
 		"punch 100%, bubble 20% in 5 studs"
 	)
-	local s1, d1 = solo("E09", 3)
+	local early, de = solo("E09", 5)
+	addEnemy(early, "Grunt", HUGE, 90)
+	untilHits(early, de, 3)
+	expectEq(fired(early, "E09").burst, nil, "no burst below pip 7")
+	local s1, d1 = solo("E09", 7)
 	local p, q = addEnemy(s1, "Grunt", HUGE, 90), addEnemy(s1, "Grunt", HUGE, 84)
 	untilHits(s1, d1, 3)
 	expectEq(fired(s1, "E09").burst, 1, "burst on the 3rd punch")
@@ -674,7 +697,7 @@ test("E09: bubble around each punch, burst every 3rd, rush after a Brute, dent, 
 	local s4 = solo("E09", 7, 0, true)
 	local front = addEnemy(s4, "Grunt", HUGE, 90)
 	expect(Match.TryCast(s4, "E09", 1), "quake casts")
-	expectEq(lost(front), base * 5, "500% on the front enemy")
+	expectEq(lost(front), math.floor(base * 3.5 * 1.5), "350% x1.5 (capstone) on the front enemy")
 	expectEq(#(s4.zones or {}), 1, "and a crater")
 	expect(near(Dice.Types.E09.base * Dice.Types.E09.rate, 2912), "the Epic DPS anchor is kept")
 end)
@@ -717,10 +740,14 @@ test(
 			lost(near3) >= math.floor(base * 0.3) + math.floor(base * 0.45),
 			"the neighbour took stomp and aftershock"
 		)
-		local s4 = solo("L05", 5, 0, true)
+		local early = solo("L05", 5, 0, true)
+		local m0 = addEnemy(early, "Grunt", HUGE, 90)
+		runFor(early, 20.3)
+		expectEq(lost(m0), 0, "no muster below pip 7")
+		local s4 = solo("L05", 7, 0, true)
 		local m4 = addEnemy(s4, "Grunt", HUGE, 90)
 		runFor(s4, 20.3)
-		expectEq(lost(m4), math.floor(base * 0.4), "muster hits every enemy for 40% every 20s")
+		expectEq(lost(m4), math.floor(base * 0.6), "muster hits every enemy for 60% every 20s")
 		expect(near(Moveset.Vs(Match.Seat(s4, 1), Match.Seat(s4, 1).board[5], "Boss"), 1.25), "plating +25% vs Bosses")
 		-- Evo 1 missiles, rampage
 		local e1, de1 = solo("L05", 7, 1)
@@ -734,7 +761,10 @@ test(
 		local r = solo("L05", 7, 0, true)
 		local rg, rb = addEnemy(r, "Grunt", HUGE, 90), addEnemy(r, "Boss", HUGE, 80)
 		expect(Match.TryCast(r, "L05", 1), "rampage casts")
-		expect(rg.stunned == true and not rb.stunned and lost(rg) == 4 * base, "400% to all, the grunt is stunned")
+		expect(
+			rg.stunned == true and not rb.stunned and lost(rg) == math.floor(base * 2.65 * 1.5),
+			"265% x1.5 to all, the grunt is stunned"
+		)
 		expect(rb.weak ~= nil and near(rb.weak.mul, 1.25) and rg.weak == nil, "bosses take +25%")
 	end
 )
@@ -754,10 +784,15 @@ test("L06: echo, slip every 6s, strike every 6th hit, pact boon, evo twin and ma
 	expect(near(speedOf(s1, die1), 0.5), "slip +50%")
 	runFor(s1, 3)
 	expect(speedOf(s1, die1) < 1e-9, "for 3s")
-	local s2, d2 = solo("L06", 3)
+	local early, de = solo("L06", 5)
+	addEnemy(early, "Grunt", HUGE, 90)
+	untilHits(early, de, 6)
+	expectEq(fired(early, "L06").strike, nil, "no strike below pip 7")
+	local s2, d2 = solo("L06", 7)
 	addEnemy(s2, "Grunt", HUGE, 90)
 	untilHits(s2, d2, 6)
-	expectEq(stat(s2, "L06.strike").dmg, 2 * base, "a spirit strike of 200%")
+	local boost = 1 + Moveset.Bonus(Match.Seat(s2, 1), d2)
+	expectEq(stat(s2, "L06.strike").dmg, math.floor(math.floor(base * boost) * 3), "a spirit strike of 300%")
 	local s3 = solo("L06", 5, 0, true)
 	local o = place(s3, 9, "C01", 1, true)
 	Match.Fire(s3, "Wave", nil, nil)
@@ -769,7 +804,16 @@ test("L06: echo, slip every 6s, strike every 6th hit, pact boon, evo twin and ma
 	Match.Fire(ev, "Wave", nil, nil)
 	expect(o2.emp ~= nil and o2.emp >= 0.15, "Evo 1: the teammate row also gets +15% damage: " .. tostring(o2.emp))
 	untilHits(ev, dev, 1)
-	expectEq(stat(ev, "L06.twin").n, dev.hits, "the twin shoots once per hit (a fast evolved die can land two hits in one tick)")
+	expectEq(
+		stat(ev, "L06.twin").n,
+		dev.hits,
+		"the twin shoots once per hit (a fast evolved die can land two hits in one tick)"
+	)
+	local one = solo("L06", 1, 0, true)
+	addEnemy(one, "Grunt", HUGE, 90)
+	local od = Match.Seat(one, 1).board[5]
+	expect(Match.TryCast(one, "L06", 1), "out of body casts from pip 1")
+	expect(near(speedOf(one, od), 0.2) and near(od.emp, 0.2), "+20% damage and speed")
 	local c = solo("L06", 7, 0, true)
 	addEnemy(c, "Grunt", HUGE, 90)
 	local die = Match.Seat(c, 1).board[5]
@@ -789,12 +833,17 @@ test("M03: stacks, crit on the 12th hit, lane dash, feed, leash, fury, overdrive
 	expect(near(speedOf(s0, d0), 0.15), "three stacks of +5%: " .. speedOf(s0, d0))
 	untilHits(s0, d0, 12)
 	expect(fired(s0, "M03").peak == 1 and d0.mv.critFor ~= nil, "the 12th hit arms a crit")
-	local s1, d1 = solo("M03", 3)
+	local early, de = solo("M03", 5)
+	addEnemy(early, "Grunt", HUGE, 90)
+	untilHits(early, de, 12)
+	expectEq(fired(early, "M03").lane, nil, "no lane dash below pip 7")
+	local s1, d1 = solo("M03", 7)
 	addEnemy(s1, "Grunt", HUGE, 90)
 	local b = addEnemy(s1, "Grunt", HUGE, 40)
 	untilHits(s1, d1, 12)
-	expectEq(stat(s1, "M03.lane").dmg, 2 * base, "the dash hits all for 100%")
-	expect(lost(b) >= base, "the far enemy was hit too")
+	local boost = 1 + Moveset.Bonus(Match.Seat(s1, 1), d1)
+	expectEq(stat(s1, "M03.lane").dmg, 2 * math.floor(math.floor(base * boost) * 1.5), "the dash hits all for 150%")
+	expect(lost(b) >= math.floor(base * 1.5), "the far enemy was hit too")
 	-- feed: a kill is one more stack of the same size
 	local s2, d2 = solo("M03", 3)
 	addEnemy(s2, "Grunt", base, 90)
@@ -815,9 +864,9 @@ test("M03: stacks, crit on the 12th hit, lane dash, feed, leash, fury, overdrive
 	untilHits(s4, d4, 2)
 	local before = speedOf(s4, d4)
 	expect(Match.TryCast(s4, "M03", 1), "overdrive casts")
-	expect(near(speedOf(s4, d4), before + 0.5), "+50% on top of the stacks")
+	expect(near(speedOf(s4, d4), before + 0.33 * 1.5), "+33% x1.5 (capstone) on top of the stacks")
 	untilHits(s4, d4, 4)
-	expect(speedOf(s4, d4) >= 0.5, "and it survives the next hits")
+	expect(speedOf(s4, d4) >= 0.33 * 1.5 - 1e-9, "and it survives the next hits")
 	-- evolutions
 	local e1, de1 = solo("M03", 7, 1)
 	addEnemy(e1, "Grunt", HUGE, 90)
@@ -890,7 +939,12 @@ test("S01: tug, lift on the 12th hit, beam zone that gathers, warden, tithe, esc
 	local dmg, spd = Moveset.Bonus(seat, d3)
 	expect(near(dmg, 0.2) and near(spd, 0.1), "hull +20% / +10%")
 	runFor(s3, 6.5)
-	expect(mate.emp == 0.15, "escort +15% to the teammate row (the own board in Solo)")
+	expect(mate.emp == nil, "no escort below pip 7")
+	local es = solo("S01", 7, 0, true)
+	local em = place(es, 9, "C01", 1, true)
+	addEnemy(es, "Grunt", HUGE, 80)
+	runFor(es, 6.5)
+	expect(em.emp == 0.15, "escort +15% to the teammate row (the own board in Solo)")
 	-- evo rows
 	local e1, de1 = solo("S01", 7, 1)
 	addEnemy(e1, "Grunt", HUGE, 90)
@@ -908,7 +962,7 @@ test("S01: tug, lift on the 12th hit, beam zone that gathers, warden, tithe, esc
 	local ag, ab = addEnemy(a, "Grunt", 1e6, 90), addEnemy(a, "Boss", 1e6, 80)
 	expect(Match.TryCast(a, "S01", 1), "abduct casts")
 	expect(ag.frozen == true and not ab.frozen, "lifted and held: the grunt frozen, the boss slowed")
-	expectEq(lost(ab), 1e6 * 0.04 * 0.5 + 2 * base, "a boss loses 2% max health plus 200%")
+	expectEq(lost(ab), 1e6 * 0.04 * 0.5 + math.floor(base * 1.35 * 1.5), "a boss loses 2% max health plus 135% x1.5")
 end)
 
 -- Smoke ---------------------------------------------------------------------------------------------------------------------------------

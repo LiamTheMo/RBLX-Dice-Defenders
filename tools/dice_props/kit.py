@@ -186,6 +186,8 @@ RAMPS = [
     ("bark", "#2A1A18", "#5E4540", "#A98C7C"),
     ("cerise", "#4A0A2C", "#C21760", "#FF6AA8"), ("amethyst", "#3C0C6E", "#A02CE8", "#E9A4FF"), ("plum", "#2A0A4A", "#6E22A0", "#C070E8"), ("basalt", "#17131A", "#3A323C", "#7A6E78"),
     ("sea", "#063447", "#15879A", "#6FE3DC"), ("coral", "#7E1C33", "#DE4C68", "#FF9AA2"), ("root", "#1E141B", "#4B3542", "#8F7080"), ("clay", "#453A72", "#8E7EBE", "#CFC2EC"), ("slate", "#262A48", "#5A6392", "#A3ACD4"),
+    ("neon", "#1C8A34", "#58F25C", "#E6FFD2"),
+    ("copper", "#4A2113", "#B8622F", "#F2B07C"),
 ]
 ROW = {r[0]: i for i, r in enumerate(RAMPS)}
 SUN = V((-0.45, -0.55, 0.75)).normalized()  # painted light: upper left, towards the viewer

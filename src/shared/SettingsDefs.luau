@@ -293,6 +293,38 @@ SettingsDefs.DEFS = table.freeze({
 		max = 1,
 		step = 1,
 	},
+	{
+		id = "showGold", -- the lobby's currency row (CurrencyPicker)
+		tab = "HIDDEN",
+		kind = "toggle",
+		name = "Show Gold",
+		desc = "Show Gold in the lobby's currency row.",
+		default = true,
+	},
+	{
+		id = "showGems", -- the lobby's currency row (CurrencyPicker)
+		tab = "HIDDEN",
+		kind = "toggle",
+		name = "Show Gems",
+		desc = "Show Gems in the lobby's currency row.",
+		default = true,
+	},
+	{
+		id = "showTraitCrystals", -- the lobby's currency row (CurrencyPicker)
+		tab = "HIDDEN",
+		kind = "toggle",
+		name = "Show Trait Crystals",
+		desc = "Show Trait Crystals in the lobby's currency row.",
+		default = true,
+	},
+	{
+		id = "showRaidTokens", -- the lobby's currency row (CurrencyPicker)
+		tab = "HIDDEN",
+		kind = "toggle",
+		name = "Show Raid Tokens",
+		desc = "Show Raid Tokens in the lobby's currency row.",
+		default = true,
+	},
 }) :: { Def }
 
 local byId: { [string]: Def } = {}

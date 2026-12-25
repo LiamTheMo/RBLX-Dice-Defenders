@@ -65,15 +65,11 @@ return PropBuild.die({
 			{
 				"flash",
 				"BspFlash",
-				keys(
-					{
-						{ 0, { y = 0.8, z = -1, roll = 0.6, s = 0.2 } },
-						{ 0.3, { roll = 0, s = 1.25 }, "back" },
-						{ 1, { roll = -0.1, s = 1.1 } },
-					},
-					0.05,
-					0.55
-				),
+				keys({
+					{ 0, { y = 0.8, z = -1, roll = 0.6, s = 0.2 } },
+					{ 0.3, { roll = 0, s = 1.25 }, "back" },
+					{ 1, { roll = -0.1, s = 1.1 } },
+				}, 0.05, 0.55),
 			},
 			seconds = 0.43,
 			at = 0.1,
@@ -111,15 +107,11 @@ return PropBuild.die({
 			{
 				"halo",
 				"BspHalo",
-				keys(
-					{
-						{ 0, { y = 6, s = 0.4 } },
-						{ 0.3, { y = 3.4, yaw = 1, s = 0.95 }, "back" },
-						{ 1, { y = 3, yaw = 3 }, "line" },
-					},
-					0.08,
-					0.8
-				),
+				keys({
+					{ 0, { y = 6, s = 0.4 } },
+					{ 0.3, { y = 3.4, yaw = 1, s = 0.95 }, "back" },
+					{ 1, { y = 3, yaw = 3 }, "line" },
+				}, 0.08, 0.8),
 			},
 			{ "cracks", "BspStar", P.spread(FLOOR, 0.2, 0.9, { turn = 0.4 }) },
 			seconds = 1.15,

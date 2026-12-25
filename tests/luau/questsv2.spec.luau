@@ -273,9 +273,9 @@ test("Bump counts single events, rolls an elapsed period and ignores bad input",
 	expectEq(p.Weekly.C.Rolls, 6, "the same week keeps counting")
 end)
 
-test("dice quests: 229 quests for the 72 dice, original names, 48,500 gems in all", function()
+test("dice quests: 247 quests for the 77 dice, original names, 56,300 gems in all", function()
 	local quests, gems, claims = 0, 0, {}
-	expectEq(#DiceQuestDefs.Ids, 72, "72 dice")
+	expectEq(#DiceQuestDefs.Ids, 77, "77 dice")
 	for _, die in DiceQuestDefs.Ids do
 		local count = DiceQuestDefs.Count(die)
 		local letter = string.sub(die, 1, 1)
@@ -295,8 +295,8 @@ test("dice quests: 229 quests for the 72 dice, original names, 48,500 gems in al
 			claims[DiceQuestDefs.QuestId(die, slot)] = true
 		end
 	end
-	expectEq(quests, 229, "229 quests")
-	expectEq(gems, 48500, "48,500 gems across the roster")
+	expectEq(quests, 247, "247 quests")
+	expectEq(gems, 56300, "56,300 gems across the roster")
 	expectEq(DiceQuestDefs.Name("M04", 1), "Void Walker", "per-die names follow the design table")
 	expect(string.find(DiceQuestDefs.Desc("M04", 3), "Awaken Twin Void", 1, true) ~= nil, "showcase wording")
 	expectEq(DiceQuestDefs.Parse("DQ_C01_0"), nil, "slot 0")

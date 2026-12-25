@@ -1,6 +1,6 @@
 -- Play menu view, six pages in the shared window's content box (the Shell draws the title and the close X; page 0 is the game-mode select):
 --   STORY: world title + chips, stage nodes, Drops / Enemies cards, START + CO-OP, world carousel (one scrolling panel)
---   CHALLENGES / RAIDS / RANGER: the STORY look for the picked challenge / the weekly raid / the picked Ranger level (title, Rewards / Drops, Effects, START, bottom cards)
+--   CHALLENGES / RAIDS / RANGER: the STORY look for the picked challenge / the picked raid / the picked Ranger level (title, Rewards / Drops, Effects, START, bottom cards)
 --   1v1:    DR leaderboard | trophy road (scrolls) | your rank, DR, progress, streak, 1V1 RANKED ready button
 -- Visual only. Design px under the shell's UIScale; one layout path from the slot's Size offset (1068 x 507 at the Full tier,
 -- smaller on phones, where the lists and the right column scroll). Fixed-shape art is drawn whole at its native aspect.
@@ -26,7 +26,6 @@ local PlayLogic = require(script.Parent.PlayLogic)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local RankSprites = require(script.Parent.Parent.RankSprites)
 local RewardCell = require(script.Parent.Parent.RewardCell)
-local TextFloor = require(script.Parent.Parent.Bag.TextFloor)
 local BossPortraits = require(script.Parent.Parent.BossPortraitSprites)
 
 local Q = Draw.Q
@@ -68,14 +67,15 @@ local btnAsp = START_ASP -- phones: a chunkier pill (set per build), the slim ar
 
 local round = UiKit.round
 
-local K = 1 -- real px per design px under the shell's UIScales (set per build): text is measured at its real size
+local K = UiKit.PC_SCALE -- every screen shows the PC layout
+local hitK = 1 -- the actual real px per design px (set per build): invisible hit boxes stay 44 real px on phones
 
 local function measure(str: string, size: number): number
 	return TextService:GetTextSize(str, size * K, Enum.Font.FredokaOne, Vector2.new(1e5, 1e5)).X / K
 end
 
 local function floorSize(): number -- the 12 real px text floor, in design px
-	return math.min(math.ceil(12 / K), 14) -- capped: on a phone the text shrinks to fit rather than overflow
+	return math.ceil(12 / K)
 end
 
 local function fitSize(str: string, w: number, size: number, min: number): number
@@ -458,8 +458,7 @@ local function pill(
 	edge: Color3,
 	tint: Color3?
 )
-	-- at the phone text floor from the start: smaller words outgrow their pill or, under 8 px, are hidden with it (Bag/TextFloor)
-	local size = math.max(floorSize(), math.round(h * 0.5), math.min(math.floor(h * 0.86), math.ceil(TextFloor.PHONE_PX / K)))
+	local size = math.max(floorSize(), math.round(h * 0.5))
 	local pw = round(measure(text, size) + 24)
 	local f = make("Frame", {
 		Name = name,
@@ -625,7 +624,7 @@ local function titleBlock(M, sc: (number) -> number, o)
 		refs[p.Name] = f
 		px += w + 8
 	end
-	return y + ph + sc(6) + 8, refs
+	return if #o.Pills > 0 then y + ph + sc(6) + 8 else y + 8, refs -- no pills: no empty row
 end
 
 -- Vertical budget under the title block: the cards row (heading + one reward-cell row), a button bh tall under it, and the carousel
@@ -995,7 +994,7 @@ function View:_buildWorlds()
 	end
 	local body, z, pad, colW, tight = M.body, M.z, M.pad, M.colW, M.tight
 	btnAsp = PILL_ASP
-	local hitMin = math.min(math.ceil(44 / K), 60) -- the milestone CLAIM hit box only; nothing else uses a real-px floor this big
+	local hitMin = math.min(math.ceil(44 / hitK), 60) -- the milestone CLAIM hit box only; nothing else uses a real-px floor this big
 	-- One scale factor fits the page to the slot: the fixed budget (design px, s = 1) is 8 top + 40 title + 22 WORLD + 30 pills +
 	-- 60 nodes + 6 gaps + 106 carousel + 41 buttons; the Drops / Enemies cards (96 min, 140 max) take what is left.
 	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 72 + 6 + 22 + 41 + 106 + 6
@@ -1501,14 +1500,13 @@ function View:_repeatTiles(
 				GEMS = "Gems",
 				XP = "XP",
 				SHARDS = "Shard",
-				["BOSS DICE"] = "Dice",
 				ITEMS = "Items",
 				TRAIT = "Trait Crystal",
 				ICICLE = "Icicle",
 			}
 			local nm = Parts.text(tile, {
 				Name = "RewardName",
-				Text = NAMES[t.Label] or t.Label,
+				Text = t.Cycle and t.Cycle[1].Name or NAMES[t.Label] or t.Label, -- a boss die says which
 				TextSize = px(24),
 				AnchorPoint = Vector2.new(1, 1),
 				Position = UDim2.new(1, -px(6), 1, -px(3)),
@@ -1755,7 +1753,7 @@ function View:_buildRoad(mid, tint)
 				BackgroundTransparency = 1,
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromOffset(round(bx), by),
-				Size = UDim2.fromOffset(78, math.max(34, math.ceil(44 / K))),
+				Size = UDim2.fromOffset(78, math.max(34, math.ceil(44 / hitK))),
 				ZIndex = z + 1,
 			}, strip)
 			Parts.interact(hit)
@@ -2242,13 +2240,6 @@ end
 -- CHALLENGES page: the Story look for the picked challenge (hourly, one of today's three, or the daily chest) ---------------------------
 -- Title = the modifier, Effects = what it does, Rewards = its cells, START on the left; the carousel under it picks the challenge.
 
-local PARTY_TEXT = {
-	None = "NO PARTY: USE CO-OP",
-	Waiting = "WAITING FOR PARTNER",
-	NotReady = "PARTNER NOT READY",
-	Ready = "PARTNER READY",
-}
-
 -- The START pill under the cards, Story's size; a longer label (a lock note) widens it. Returns the button.
 local function startButton(M, S, text: string, on: boolean, name: string)
 	local bh = S.btnH
@@ -2261,6 +2252,23 @@ local function startButton(M, S, text: string, on: boolean, name: string)
 	hit.Name = name
 	setOn(on)
 	return hit
+end
+
+-- The CO-OP pill beside a challenge's or a raid's start pill: `open` opens the Co-op popup for that run.
+local function coopButton(self, M, S, name: string, open: boolean, pick: () -> ())
+	local btnH = S.btnH
+	local btnW = math.ceil(btnH * PILL_ASP)
+	local coop, setCoop = bigButton(M.body, "CO-OP", btnW, btnH, M.pad + btnW * 1.5 + 10, S.btnY, M.z + 5)
+	coop.Name = name
+	setCoop(open)
+	if open then
+		coopTag(coop, btnH)
+	end
+	coop.Activated:Connect(function()
+		if open and self._onChallengeCoop then
+			pick()
+		end
+	end)
 end
 
 -- Drops / Effects widths for the pages whose cards sit side by side: the cells set the Drops width (<= 62% of the page `pageW`; more
@@ -2387,18 +2395,8 @@ function View:_buildChallenges()
 		end
 	end)
 	if ready then
-		local btnW = math.ceil(btnH * PILL_ASP)
-		local coop, setCoop = bigButton(body, "CO-OP", btnW, btnH, pad + btnW * 1.5 + 10, S.btnY, z + 5)
-		coop.Name = "ChallengeCoop"
-		local open = data.CanCoop == true
-		setCoop(open)
-		if open then
-			coopTag(coop, btnH)
-		end
-		coop.Activated:Connect(function()
-			if open and self._onChallengeCoop then
-				self._onChallengeCoop(row.Kind, row.Index, row.World or 1) -- opens the Co-op popup
-			end
+		coopButton(self, M, S, "ChallengeCoop", data.CanCoop == true, function()
+			self._onChallengeCoop(row.Kind, row.Index, row.World or 1)
 		end)
 	end
 
@@ -2572,7 +2570,12 @@ function View:_buildRanger()
 	})
 end
 
--- RAIDS page: the same look for the weekly raid; the boss portrait stands on the right ----------------------------------------
+-- RAIDS page: the same look for the picked raid; the boss portrait stands on the right ----------------------------------------
+
+local RAID_BANNERS = { CrimsonSiege = "BannerShibuya", Culling = "BannerCulling" } -- Config/Raids Group -> PlaySprites key
+local function raidBanner(id: string?): string
+	return PlaySprites[RAID_BANNERS[id or ""] or "BannerShibuya"].Image
+end
 
 function View:_buildRaid()
 	local L = self._L
@@ -2591,27 +2594,35 @@ function View:_buildRaid()
 		})
 		return
 	end
-	local M = self:_stage(PlaySprites.BannerShibuya.Image)
+	local M = self:_stage(raidBanner(data.Id))
 	local body, z, pad = M.body, M.z, M.pad
-	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 6 + 22 + 41 + 106 + 6
+	local colsMin, fixedH = 110, 8 + 40 + 22 + 30 + 72 + 6 + 22 + 41 + 106 + 6
 	local s = math.clamp((L.h - colsMin) / fixedH, 0.6, 1)
 	local function sc(v: number): number
 		return round(v * s)
 	end
-	local y, refs = titleBlock(M, sc, {
+	local y = titleBlock(M, sc, {
 		Title = data.Name,
-		Rich = `<font color="#5AA8FF">RAID {data.Index}</font>  {data.Desc}`,
-		Plain = `RAID {data.Index}  {data.Desc}`,
-		Pills = {
-			{
-				Name = "Party",
-				Text = PARTY_TEXT[data.Party] or "",
-				Edge = if data.Party == "Ready" then YELLOW else BLUE,
-			},
-			{ Name = "Reset", Text = `WEEKLY RESET {data.WeekClock}`, Edge = GREY },
-		},
+		Rich = `<font color="#5AA8FF">STAGE {data.Level} OF {#data.Levels}</font>  {data.Desc}`,
+		Plain = `STAGE {data.Level} OF {#data.Levels}  {data.Desc}`,
+		Pills = {},
 	})
-	self._clockRaid = refs.Reset:FindFirstChild("Text")
+	local nodeRows = {}
+	for i, l in data.Levels do
+		nodeRows[i] = {
+			Id = `STAGE{l.Level}`,
+			Stage = l.Level,
+			Done = l.Done,
+			Open = not l.Locked,
+			State = if l.Index == data.Index then "Claimed" else "Claimable",
+		}
+	end
+	y = nodeStrip(M, sc, y, nodeRows, nil, function(row)
+		local index = data.Levels[row.Stage].Index
+		if index ~= data.Index and self._onRaidPick then
+			self._onRaidPick(index)
+		end
+	end)
 	local btnH = pillHeight(sc)
 	local S = stack(L, M, y, sc, btnH, 36)
 	S.btnH = btnH
@@ -2639,8 +2650,8 @@ function View:_buildRaid()
 		sc = sc,
 		hb = S.hb,
 		Heading = "DROPS",
-		Tag = if data.FirstDone then "REPEAT" else "FIRST CLEAR",
-		TagEdge = if data.FirstDone then BLUE else GOLD,
+		Tag = "EVERY CLEAR",
+		TagEdge = GOLD,
 		Chips = data.Chips,
 		Cell = S.cell,
 	})
@@ -2655,13 +2666,10 @@ function View:_buildRaid()
 		Cell = S.cell,
 		Heading = "ENEMIES & EFFECTS",
 		Icon = Sprites.Wave.Boss,
-		Text = `BOSS: {string.upper(data.BossName)}`,
+		Text = `{if string.find(data.BossName, ",") then "BOSSES" else "BOSS"}: {string.upper(data.BossName)}`,
 		Wrap = true,
 	})
-	local text = if data.Soon
-		then "COMING SOON"
-		elseif data.State == "Locked" then "LOCKED"
-		else "START"
+	local text = if data.Soon then "COMING SOON" elseif data.State == "Locked" then "LOCKED" else "SOLO"
 	local ready = data.State == "Ready"
 	local hit = startButton(M, S, text, ready, "RaidStart")
 	hit.Activated:Connect(function()
@@ -2669,20 +2677,31 @@ function View:_buildRaid()
 			self._onRaid(data.Index)
 		end
 	end)
-	-- one raid today; a list keeps the row ready for more
+	if ready then
+		coopButton(self, M, S, "RaidCoop", data.CanCoop, function()
+			self._onChallengeCoop("Raid", data.Index)
+		end)
+	end
+	local items = {}
+	for _, raid in data.List do
+		table.insert(items, {
+			Id = raid.Id,
+			Index = raid.Index,
+			Name = raid.Name,
+			Image = raidBanner(raid.Id),
+			Sub = if raid.Cleared >= raid.Of then "CLEARED" else `{raid.Cleared} OF {raid.Of} STAGES`,
+		})
+	end
 	self:_carousel(M, {
-		Items = {
-			{
-				Id = data.Index,
-				Name = data.Name,
-				Image = PlaySprites.BannerShibuya.Image,
-				Sub = if data.FirstDone then "CLEARED THIS WEEK" else "",
-			},
-		},
-		Selected = data.Index,
+		Items = items,
+		Selected = data.Id,
 		Y = S.carY,
 		H = S.carH,
-		OnPick = function() end,
+		OnPick = function(it)
+			if it.Id ~= data.Id and self._onRaidPick then
+				self._onRaidPick(it.Index)
+			end
+		end,
 	})
 end
 
@@ -2999,7 +3018,7 @@ end
 local BACK_H = 40
 function View:_buildBack()
 	local pw, ph = 104, BACK_H
-	local hw, hh = math.max(pw + 8, math.ceil(44 / K)), math.max(ph + 4, math.ceil(44 / K))
+	local hw, hh = math.max(pw + 8, math.ceil(44 / hitK)), math.max(ph + 4, math.ceil(44 / hitK))
 	local hit = make("ImageButton", {
 		Name = "Back",
 		BackgroundTransparency = 1,
@@ -3057,7 +3076,7 @@ function View:_build()
 		self._tipConn = nil
 	end
 	self._startBtn, self._setStartOn, self._duelLabel = nil, nil, nil
-	self._clockRaid, self._clockFns = nil, {}
+	self._clockFns = {}
 	-- mode pages sit under a slim BACK row (the drawn pill is BACK_H tall; its hit box is bigger and overlaps the page's empty corner)
 	local top = if page == 0 then 0 else BACK_H + 6
 	self._host = self._root
@@ -3141,10 +3160,10 @@ function View.new(slot)
 				a = a.Parent
 			end
 			local size = self._size
-			if size and size.X == w and size.Y == h and math.abs(K - k) < 1e-3 then
+			if size and size.X == w and size.Y == h and math.abs(hitK - k) < 1e-3 then
 				return
 			end
-			K = k
+			hitK = k
 			self._size = Vector2.new(w, h)
 			self:_build()
 		end)
@@ -3248,7 +3267,7 @@ function View:OnRangerWorld(cb) -- cb(world)
 	self._onRangerWorld = cb
 end
 
--- data = PlayLogic.raid (nil until the first Meta). Rebuilds only when something other than the countdown changed.
+-- data = PlayLogic.raid (nil until the first Meta). Rebuilds only when something changed.
 function View:SetRaid(data)
 	local key = if data then data.Key else ""
 	self._raid = data
@@ -3260,11 +3279,8 @@ function View:SetRaid(data)
 	end
 end
 
-function View:SetRaidClock(text: string) -- the 1 Hz countdown: rewrites the label in place
-	local l = self._clockRaid
-	if l and l.Parent and l.Text ~= text then
-		l.Text = text
-	end
+function View:OnRaidPick(cb) -- cb(index)
+	self._onRaidPick = cb
 end
 
 function View:OnRaid(cb) -- cb(index)

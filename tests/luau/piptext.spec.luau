@@ -331,9 +331,9 @@ test("progress: dice still on the placeholder rows are listed; the placeholder a
 	end
 	table.sort(onPlaceholder)
 	table.sort(real)
-	print(("  PLACEHOLDER pips (%d of 72): %s"):format(#onPlaceholder, table.concat(onPlaceholder, " ")))
+	print(("  PLACEHOLDER pips (%d of 77): %s"):format(#onPlaceholder, table.concat(onPlaceholder, " ")))
 	print(("  real entries (%d): %s"):format(#real, table.concat(real, " ")))
-	expectEq(#onPlaceholder + #real, 72, "every die is one or the other")
+	expectEq(#onPlaceholder + #real, 77, "every die is one or the other")
 	expect(#real >= 7, "C01-C05 and M04 are real")
 	for _, row in PipTiers.Rows do
 		expect(row.placeholder == true, "the mechanism stays flagged")
@@ -407,6 +407,8 @@ local SAMPLES = {
 	Life = { n = 1, cap = 1 },
 	Pip = { who = "Rand", n = 1 },
 	Spawn = { n = 2 },
+	Eat = { pip = 1, key = "devour", add = 3 },
+	Remold = {},
 	Swap = {},
 	Rotate = { n = 1 },
 	Morph = { secs = 9 },
@@ -414,7 +416,7 @@ local SAMPLES = {
 	Reset = { who = "All" },
 	Mimic = {},
 }
-local NO_NUMBER = { CritNext = true, DSwap = true, Swap = true, Wild = true, Mimic = true, Reset = true }
+local NO_NUMBER = { CritNext = true, DSwap = true, Swap = true, Remold = true, Wild = true, Mimic = true, Reset = true }
 
 test(
 	"the text vocabulary has a phrase for every effect the engine runs, each showing its numbers in at most 14 words",

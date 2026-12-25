@@ -19,9 +19,14 @@ local raidDice = {
 	{ Id = "L09", Name = "Gavel", Tag = "NEW" },
 	{ Id = "L10", Name = "Massfall", Tag = "NEW" },
 	{ Id = "L11", Name = "Framelock", Tag = "NEW" },
+	{ Id = "L12", Name = "Marionette", Tag = "NEW" },
+	{ Id = "L13", Name = "Reefmaw", Tag = "NEW" },
 	{ Id = "M07", Name = "Nullblade", Tag = "NEW" },
 	{ Id = "M08", Name = "Maelstrom", Tag = "NEW" },
+	{ Id = "M09", Name = "Sevensplit", Tag = "NEW" },
 	{ Id = "S05", Name = "Soulbound", Tag = "NEW" },
+	{ Id = "S06", Name = "Caldera", Tag = "NEW" },
+	{ Id = "S07", Name = "Patchwork", Tag = "NEW" },
 }
 local isNew = {}
 for _, d in raidDice do
@@ -71,7 +76,10 @@ local function enemySection(world, roles)
 	return { Kind = "Enemies", Title = `{world.Name} enemies`, Items = items }
 end
 local spiralEnemies = enemySection(Worlds.Info[3], { "Grunt", "Runner", "Brute" }) -- its bosses are in `bosses`
-spiralEnemies.Title, spiralEnemies.Desc = "New Spiral Town enemies", "The town's normal, fast and elite enemies have new models, and the normal ones are bigger."
+spiralEnemies.Banner = "BannerMagma"
+spiralEnemies.Title, spiralEnemies.Desc =
+	"New Spiral Town enemies",
+	"The town's normal, fast and elite enemies have new models, and the normal ones are bigger."
 -- Every boss of the worlds players can enter, for a release that changed them all (World 4 lists its own).
 local bosses = {}
 for w = 1, 3 do
@@ -88,164 +96,177 @@ return table.freeze({
 	{
 		Name = "BETA v0.03",
 		Lock = "UpdateLog03",
-		Date = "Dec 23, 2026",
+		Date = "Dec 25, 2026",
 		Title = "Cursed School",
 		Banner = "BannerSchool",
 		Sections = {
-			{ Kind = "Text", Title = "Cursed School", Desc = "A new event map. The barrier is failing: hold the school through six stages, Infinite and three Ranger levels, for the most Gold per wave of any map." },
+			{
+				Kind = "Text",
+				Title = "Cursed School",
+				Desc = "A new event map. The barrier is failing: hold the school through six stages, Infinite and three Ranger levels, for the most Gold and Gems per wave of any map.",
+			},
 			enemySection(Worlds.Info[4]),
 			{
 				Kind = "Enemies",
-				Title = "Raids",
-				Desc = "A new Co-op mode for two players. Fight through the burning streets of Shibuya, where the Hex Emperor returns every five waves, each time stronger. A die left in fire loses a pip, so merge on that cell to put it out. You have three lives, and your first clear each week pays the most.",
+				Title = "Raid: Shibuya",
+				Banner = "BannerShibuya",
+				Desc = "A new mode, alone or with a friend, any time you like. One long fight with the Hex Emperor in the burning streets of Shibuya. Drag your dice out of his red cuts, strike while he is stunned, and merge together to win each domain clash. Later the street burns too: merge on a burning cell to put it out, and watch for Cursed School bosses on the path. You have three lives.",
 				Items = { { Id = "HexEmperor", Name = "Hex Emperor", Tone = "Boss", Tag = "NEW" } },
 			},
 			{
-				Kind = "Dice",
-				Title = "Six new dice",
-				Desc = "Gavel, Massfall, Nullblade and the Secret Soulbound only drop from the Hex Emperor raid. Framelock and Maelstrom join the rolls. Soulbound can be cast from pip 1.",
-				Items = raidDice,
-			},
-			{
-				Kind = "Text",
-				Title = "Ruinshrine's second evolution",
-				Desc = "It now needs the Emperor's Heart from the raid, and it is much stronger.",
-			},
-			{
-				Kind = "Notes",
-				Title = "New reward shows",
-				Desc = "Every reward now gets its own moment on screen.",
+				Kind = "Enemies",
+				Title = "Raid: The Culling",
+				Banner = "BannerCulling",
+				Desc = "Three bosses, one after another, inside a sealed colony, alone or with a friend. Each one plays a different game with you. Every round also has a score to reach before the clock runs out: win it and pick a rule card, miss it and you lose a life.",
 				Items = {
-					"Rewards slam in one at a time, count up, then fly into your bag. Rarer ones hit harder.",
-					"CLAIM ALL in the Quests menu now pays everything in one big show.",
-					"The end-of-run screen was rebuilt, with your mode, map and stage on it.",
+					{ Id = "HighRoller", Name = "High Roller", Tone = "Boss", Tag = "NEW" },
+					{ Id = "GrandMagistrate", Name = "Grand Magistrate", Tone = "Boss", Tag = "NEW" },
+					{ Id = "StormSovereign", Name = "Storm Sovereign", Tone = "Boss", Tag = "NEW" },
 				},
 			},
 			{
 				Kind = "Notes",
-				Title = "28-day Daily rewards",
-				Desc = "The Daily calendar is now 28 days long, and you can scroll ahead to see what is coming.",
+				Title = "How to beat The Culling",
 				Items = {
-					"Every seventh day is a milestone with much bigger rewards.",
-					"A missed day only waits for you. Nothing is lost.",
+					"High Roller: drums land on your board and show pips. Put a die with the same pips on every drum. Drop a die on another one to swap them.",
+					"Grand Magistrate: obey his laws, like no merging, no summoning or emptying a row. Break one and your best die loses a pip. Break them all and you lose a life.",
+					"Storm Sovereign: he walks to your base. Link the two rods with a chain of dice to throw him back, or tap him until he is stunned.",
+					"Win a boss's game and he is stunned: your dice deal double damage.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Raid stages and drops",
+				Items = {
+					"Each raid has three stages. Clear one to open the next, harder one.",
+					"Legendary raid dice drop from the first stage, Mythics from the second and the Secret from the third.",
+					"Every clear pays Raid Tokens, Trait Crystals and Gems, as often as you like.",
+					"Shibuya pays 4, 7 or 10 Raid Tokens a clear. The Culling is harder and pays 8, 14 or 20.",
 				},
 			},
 			{
 				Kind = "Items",
-				Title = "Potions you can keep",
-				Desc = "Roll and Shard Potions now go into your Consumables and wait there until you use them. Each one adds 30 minutes.",
+				Title = "Best raid clear",
+				Desc = "Every clear of The Culling's last stage pays all of this. Its dice also drop more often than Shibuya's.",
 				Items = {
-					{ Kind = "Item", Id = "PotionRoll", Label = "Roll", Rarity = "Rare", Text = "NEW" },
-					{ Kind = "Item", Id = "PotionShard", Label = "Shard", Rarity = "Rare", Text = "NEW" },
+					{ Kind = "RaidToken", Text = "x20" },
+					{ Kind = "Gem", Text = "x150" },
+					{ Kind = "TraitCrystal", Text = "x4" },
+				},
+			},
+			{
+				Kind = "Text",
+				Title = "Raid Tokens",
+				Desc = "A new currency. Raids pay them, and the Raid Shop takes them. Ruinshrine's second evolution now needs them too, and it is much stronger.",
+			},
+			{
+				Kind = "Notes",
+				Title = "Two new shops in the Market",
+				Banner = "BannerLobby",
+				Desc = "Two stalls in the lobby Market are open.",
+				Items = {
+					"Gold Shop: spend Gold on potions, essences, shards, Trait Crystals and Gems.",
+					"Raid Shop: spend Raid Tokens on everything raid dice need to evolve, as much as you like.",
+					"It also has 10 Trait Crystals every day, and nine offers that change daily.",
+					"Everything else has a daily limit and restocks each day.",
+					"Each shop has a Deal of the Day at 25% off.",
 				},
 			},
 			{
 				Kind = "Notes",
-				Title = "Quests revamped",
-				Desc = "New quests, better rewards and more ways to earn them.",
+				Title = "Two raid bundles",
+				Desc = "New in the Shop, up to three of each.",
 				Items = {
-					"Six daily and six weekly quests, picked from a much bigger list.",
-					"Quests now cover the whole game: stages, Infinite, Challenges, Ranger, rolling, trait rerolls, upgrades, merges and summons.",
-					"Finish any four daily or weekly quests to open that day's or week's chest.",
-					"New Endless quests start again every time you claim them.",
+					"Shibuya Bundle: the Mythic die Sevensplit, Gems, Trait Crystals, Raid Tokens, Hex Embers and Spotted Wraps.",
+					"Culling Bundle: the Mythic die Nullblade, Gems, Trait Crystals, Raid Tokens, Colony Seals and Broken Chain Links.",
+				},
+			},
+			{
+				Kind = "Codes",
+				Title = "Codes",
+				Items = {
+					{
+						Code = "CHRISTMAS",
+						Rewards = {
+							{ Kind = "Coin", Text = "25000" },
+							{ Kind = "Gem", Text = "12500" },
+							{ Kind = "TraitCrystal", Text = "60" },
+							{ Kind = "RaidToken", Text = "25" },
+							{ Kind = "Item", Id = "TabletLegendary", Text = "x5" },
+							{ Kind = "Item", Id = "TabletMythic", Text = "x3" },
+							{ Kind = "Item", Id = "PotionRoll", Text = "x2" },
+							{ Kind = "Item", Id = "PotionShard", Text = "x2" },
+						},
+					},
+					{
+						Code = "RAIDS",
+						Rewards = {
+							{ Kind = "Coin", Text = "5000" },
+							{ Kind = "Gem", Text = "2500" },
+							{ Kind = "TraitCrystal", Text = "10" },
+							{ Kind = "RaidToken", Text = "50" },
+						},
+					},
+				},
+			},
+			{
+				Kind = "Dice",
+				Title = "Eleven new dice",
+				Desc = "Marionette, Reefmaw, Sevensplit and the Secret Caldera drop in the Shibuya raid. Gavel, Massfall, Nullblade and the Secret Soulbound drop in The Culling. Framelock and Maelstrom join the rolls. The Secret Patchwork drops from Seam Shifter in Cursed School Infinite: merge other dice into it and it keeps their abilities. Soulbound can be cast from pip 1.",
+				Items = raidDice,
+			},
+			{
+				Kind = "Dice",
+				Title = "New decks to build",
+				Desc = "Raid dice now power each other up. Sevensplit and Caldera boost your whole board together, and so do Gavel with Massfall and Marionette with Reefmaw. Soulbound and Nullblade boost each other. Nullblade, Massfall and Marionette hit weakened enemies harder, and Reefmaw hits burning ones harder.",
+				Items = {
+					{ Id = "S05", Name = "Soulbound", Tag = "NEW" },
+					{ Id = "M07", Name = "Nullblade", Tag = "NEW" },
+					{ Id = "S06", Name = "Caldera", Tag = "NEW" },
+					{ Id = "M09", Name = "Sevensplit", Tag = "NEW" },
+					{ Id = "L09", Name = "Gavel", Tag = "NEW" },
+					{ Id = "L10", Name = "Massfall", Tag = "NEW" },
+					{ Id = "L12", Name = "Marionette", Tag = "NEW" },
+					{ Id = "L13", Name = "Reefmaw", Tag = "NEW" },
+				},
+			},
+			{
+				Kind = "Items",
+				Title = "New evolution items",
+				Desc = "Every new die can evolve. All Shibuya dice need Hex Embers and all dice from The Culling need Colony Seals, on top of their own item. The Raid Shop sells all of these for Raid Tokens. Items of Framelock, Maelstrom and Patchwork drop from the Ranger levels of Cursed School.",
+				Items = {
+					{ Kind = "Item", Id = "HexEmber", Label = "Hex Ember", Rarity = "Epic", Text = "NEW" },
+					{ Kind = "Item", Id = "ColonySeal", Label = "Colony Seal", Rarity = "Epic", Text = "NEW" },
+					{ Kind = "Item", Id = "RelicL09", Label = "Judge's Gavel", Rarity = "Legendary", Text = "NEW" },
+					{ Kind = "Item", Id = "RelicL10", Label = "Star Core", Rarity = "Legendary", Text = "NEW" },
+					{ Kind = "Item", Id = "RelicL11", Label = "Last Film Reel", Rarity = "Legendary", Text = "NEW" },
+					{ Kind = "Item", Id = "RelicL12", Label = "Puppet Core", Rarity = "Legendary", Text = "NEW" },
+					{ Kind = "Item", Id = "RelicL13", Label = "Leviathan Tooth", Rarity = "Legendary", Text = "NEW" },
+					{ Kind = "Item", Id = "RelicM07", Label = "Broken Chain Link", Rarity = "Mythic", Text = "NEW" },
+					{ Kind = "Item", Id = "RelicM08", Label = "Spirit Orb", Rarity = "Mythic", Text = "NEW" },
+					{ Kind = "Item", Id = "RelicM09", Label = "Spotted Wrap", Rarity = "Mythic", Text = "NEW" },
+					{ Kind = "Item", Id = "RelicS05", Label = "Promise Ring", Rarity = "Secret", Text = "NEW" },
+					{ Kind = "Item", Id = "RelicS06", Label = "Molten Heartstone", Rarity = "Secret", Text = "NEW" },
+					{ Kind = "Item", Id = "RelicS07", Label = "Threadbound Needle", Rarity = "Secret", Text = "NEW" },
 				},
 			},
 			{
 				Kind = "Notes",
-				Title = "New settings menu",
-				Desc = "Rebuilt with four tabs: Gameplay, Graphics, Audio and Social.",
+				Title = "Easier to evolve",
 				Items = {
-					"Performance Mode removes map textures and heavy effects for smoother play on weaker phones.",
-					"Choose your UI size, damage numbers, health bars, shadows, screen shake and more.",
-					"Separate volumes for music, sound effects, menus and ambience.",
-					"Choose who can invite you to Co-op, and hide your profile if you like.",
-					"Auto Roll now plays the roll animation unless Skip Roll Animation is on.",
-				},
-			},
-			{
-				Kind = "Enemies",
-				Title = "New boss visuals",
-				Desc = "Every boss has new attack effects and animations.",
-				Items = bosses,
-			},
-			{
-				Kind = "Notes",
-				Title = "Boss fights",
-				Items = {
-					"Every boss uses its first ability 3 seconds after it appears.",
-					"Break the things bosses leave behind, like egg sacs, cocoons and snares, with your weapon to stop them early. Most of them hurt the boss too.",
-					"A number above each one shows how many hits it still needs.",
-				},
-			},
-			spiralEnemies,
-			{
-				Kind = "Notes",
-				Title = "New dice visuals",
-				Desc = `All {#betaDice} dice have new ability effects.`,
-				Items = {
-					"Mauler, one of your first dice, has an ability you can tap from pip 1: it smashes and stuns the three front enemies.",
-				},
-			},
-			{
-				Kind = "Notes",
-				Title = "Story, Challenges and Ranger",
-				Items = {
-					"Challenges can be played in Co-op.",
-					"The Co-op buttons show the 15% extra Gems you get for playing with a friend.",
-					"Challenges and Ranger levels are harder: their difficulty now adds to the map's own.",
-					"Rift Dungeon and Infinite Rooms are easier, so each map leads into the next.",
-					"Infinite Rooms and Spiral Town pay more Gold and Gems for every wave.",
-					"Your first win on Rift Dungeon stage 1 also gives you a random Epic die.",
-					"Stages show how many waves are left and which map you are on.",
-				},
-			},
-			{
-				Kind = "Notes",
-				Title = "Evolution",
-				Items = {
-					"Dice no longer need a level to evolve.",
-					"A die's evolution item now drops from the Ranger levels of its own map, at every level. Higher levels have better odds.",
+					"A die's evolution item now drops from every Ranger level of its own map, with better odds on higher levels.",
 					"A map's Ranger levels open once you have cleared its Story stages.",
+					"The Evolve menu lists your dice like Trait Reroll does, rarest first.",
 				},
 			},
 			{
 				Kind = "Notes",
-				Title = "Guidebook and first runs",
+				Title = "Abilities and evolutions reworked",
 				Items = {
-					"The Guidebook starts with playing a game, and no longer pushes you into the next step.",
-					"Finishing Chapter II now gives a random Legendary die, 2,000 Gems, 5,000 Gold and 20 Trait Crystals.",
-					"A finger shows new players which two dice to merge.",
-				},
-			},
-			{
-				Kind = "Notes",
-				Title = "Menus and lobby",
-				Items = {
-					"Picking a die or a Co-op partner now opens inside the menu instead of a pop-up.",
-					"On phones, the dash button sits right beside the jump button.",
-					"The player list shows where everyone is, including players in a match.",
-					"Spiral Town has its own leaderboard.",
-					"Top Waves seasons now last 30 days, with a countdown over the reward chest and much bigger placement rewards.",
-					"Dashing no longer leaves you stuck inside walls and props.",
-					"Secret dice announcements name the player who rolled them.",
-					"New icons for random dice, the Starter Pack and the Mythic Bundle.",
-				},
-			},
-			{
-				Kind = "Notes",
-				Title = "3x Speed pass",
-				Desc = "A new pass that adds a 3x button to your matches.",
-				Items = {
-					"In Co-op, you get 3x as long as your partner picks 2x or faster.",
-				},
-			},
-			{
-				Kind = "Notes",
-				Title = "Shop changes",
-				Items = {
-					"Every Gem pack costs about 75% less.",
-					"You can now buy the Mythic Bundle up to 3 times.",
-					"The Auto Roll pass now costs 99 Robux, down from 199.",
+					"Tap abilities now open at different pips, not only at 7. Some are ready from pip 1.",
+					"Evolutions hit much harder, and many add a new move.",
+					"Secret dice that drop from bosses get their own cutscene.",
+					"Sanguine now drops more often in Rift Dungeon Infinite.",
 				},
 			},
 			{
@@ -267,11 +288,157 @@ return table.freeze({
 			},
 			{
 				Kind = "Notes",
+				Title = "Weapons are gone. Tap to hit!",
+				Desc = "Fight bosses with your bare hands, with nothing to equip.",
+				Items = {
+					"Tap or click a boss and your character dashes over and punches it. Hold to keep hitting.",
+					"Fill the yellow bar under a boss's health to stun it. Your dice hit harder until it recovers.",
+					"Tap the things bosses leave behind, like egg sacs, cocoons and snares, to break them early. Most of them hurt the boss too.",
+					"A number above each one shows how many taps it still needs.",
+					"If you owned the Icicle, you get 2,500 Gems for it.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "New match screen",
+				Items = {
+					"Wave, health and MP now sit together at the top, with a new SUMMON button.",
+					"On phones and tablets the dice are bigger on every map, and nothing covers your board.",
+					"Your character stands still while you drag a die.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "28-day Daily rewards",
+				Desc = "The Daily calendar is now 28 days long, and you can scroll ahead to see what is coming.",
+				Items = {
+					"Day 2 now gives a random Legendary die.",
+					"Every seventh day is a milestone with much bigger rewards.",
+					"Your next reward opens 20 hours after the last one. A missed day only waits for you, nothing is lost.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Rewards while you are away",
+				Items = {
+					"New Away Chest: it fills with Gems and Rare Shards, even while you are offline. It is full after 12 hours.",
+					"New AFK Chamber: stay idle in the lobby for 15 minutes and you earn Gems and Gold every 5 minutes. VIP and Roblox Plus players earn more.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Quests revamped",
+				Desc = "New quests, better rewards and more ways to earn them.",
+				Items = {
+					"Six daily and six weekly quests, picked from a much bigger list.",
+					"Quests now cover the whole game: stages, Infinite, Challenges, Ranger, rolling, trait rerolls, upgrades, merges and summons.",
+					"Finish any four daily or weekly quests to open that day's or week's chest.",
+					"New Endless quests start again every time you claim them.",
+				},
+			},
+			{
+				Kind = "Items",
+				Title = "Potions you can keep",
+				Desc = "Roll and Shard Potions now go into your Consumables and wait there until you use them. Each one adds 30 minutes.",
+				Items = {
+					{ Kind = "Item", Id = "PotionRoll", Label = "Roll", Rarity = "Rare", Text = "NEW" },
+					{ Kind = "Item", Id = "PotionShard", Label = "Shard", Rarity = "Rare", Text = "NEW" },
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "New reward shows",
+				Desc = "Every reward now gets its own moment on screen.",
+				Items = {
+					"Rewards slam in one at a time, count up, then fly into your bag. Rarer ones hit harder.",
+					"CLAIM ALL in the Quests menu now pays everything in one big show.",
+					"The end-of-run screen was rebuilt, with your mode, map and stage on it.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Story, Challenges and Ranger",
+				Items = {
+					"Won a stage? Press NEXT STAGE to go straight to the next one.",
+					"Challenges can be played in Co-op.",
+					"The Co-op buttons show the 15% extra Gems you get for playing with a friend.",
+					"Challenges and Ranger levels are harder: their difficulty now adds to the map's own.",
+					"Rift Dungeon and Infinite Rooms are easier, so each map leads into the next.",
+					"Infinite Rooms and Spiral Town pay more Gold and Gems for every wave.",
+					"Your first win on Rift Dungeon stage 1 also gives you a random Epic die.",
+					"Stages show how many waves are left and which map you are on.",
+				},
+			},
+			{
+				Kind = "Enemies",
+				Title = "New boss visuals",
+				Desc = "Every boss has new attack effects and animations, and uses its first ability 3 seconds after it appears.",
+				Items = bosses,
+			},
+			spiralEnemies,
+			{
+				Kind = "Notes",
+				Title = "New dice visuals",
+				Desc = `All {#betaDice} dice have new ability effects.`,
+				Items = {
+					"Mauler, one of your first dice, has an ability you can tap from pip 1: it smashes and stuns the three front enemies.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Shop changes",
+				Items = {
+					"New 3x Speed pass: adds a 3x button to your matches. In Co-op, you get 3x as long as your partner picks 2x or faster.",
+					"Every Gem pack costs about 75% less.",
+					"You can now buy the Mythic Bundle up to 3 times.",
+					"The Auto Roll pass now costs 99 Robux, down from 199.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "New settings menu",
+				Desc = "Rebuilt with four tabs: Gameplay, Graphics, Audio and Social.",
+				Items = {
+					"Performance Mode removes map textures and heavy effects for smoother play on weaker phones.",
+					"Choose your UI size, damage numbers, health bars, shadows, screen shake and more.",
+					"Separate volumes for music, sound effects, menus and ambience.",
+					"Choose who can invite you to Co-op, and hide your profile if you like.",
+					"Auto Roll now plays the roll animation unless Skip Roll Animation is on.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Menus and lobby",
+				Items = {
+					"Picking a die or a Co-op partner now opens inside the menu instead of a pop-up.",
+					"Raid Tokens sit next to your other currencies, and the small gear there picks which ones you see.",
+					"On phones, the dash button sits right beside the jump button.",
+					"The player list shows where everyone is, including players in a match.",
+					"Spiral Town has its own leaderboard.",
+					"Top Waves seasons now last 30 days, with a countdown over the reward chest and much bigger placement rewards.",
+					"Dashing no longer leaves you stuck inside walls and props.",
+					"Secret dice announcements name the player who rolled them.",
+					"New icons for shards, random dice, the Starter Pack and the Mythic Bundle.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Guidebook and first runs",
+				Items = {
+					"The Guidebook starts with playing a game, and no longer pushes you into the next step.",
+					"Finishing Chapter II now gives a random Legendary die, 2,000 Gems, 5,000 Gold and 20 Trait Crystals.",
+					"A finger shows new players which two dice to merge.",
+				},
+			},
+			{
+				Kind = "Notes",
 				Title = "Fixes",
 				Items = {
 					"1v1 matches wait until both players have loaded in.",
 					"Matching dice no longer refuse to merge.",
 					"Enemies can no longer be held in place forever.",
+					"The camera no longer slowly zooms in during a match.",
+					"Enemies in Rift Dungeon no longer flash bright white when hit.",
 					"Sounds that sometimes did not play now do.",
 				},
 			},
@@ -283,7 +450,11 @@ return table.freeze({
 		Title = "Spiral Town",
 		Banner = "BannerMagma",
 		Sections = {
-			{ Kind = "Text", Title = "Spiral Town", Desc = "The third Story map is open. Something strange hums under the town tonight: spirits, visitors and three new bosses wait on six stages and Infinite." },
+			{
+				Kind = "Text",
+				Title = "Spiral Town",
+				Desc = "The third Story map is open. Something strange hums under the town tonight: spirits, visitors and three new bosses wait on six stages and Infinite.",
+			},
 			enemySection(Worlds.Info[3]),
 			{
 				Kind = "Notes",
@@ -302,7 +473,11 @@ return table.freeze({
 				Desc = "Joker turns into any die you drag it onto, as long as both show the same pips, and both dice stay. Growth gains a pip every 30 seconds and becomes a random die from your deck.",
 				Items = { { Id = "M05", Name = "Joker", Tag = "NEW" }, { Id = "M06", Name = "Growth", Tag = "NEW" } },
 			},
-			{ Kind = "Text", Title = "Evolution", Desc = "Evolution is here. Take a Legendary, Mythic or Secret die of any level to the Evolver, pay with Essence, its own item and Gold, and it gets a big damage and speed boost plus new abilities. Mythic and Secret dice evolve twice." },
+			{
+				Kind = "Text",
+				Title = "Evolution",
+				Desc = "Evolution is here. Take a Legendary, Mythic or Secret die of any level to the Evolver, pay with Essence, its own item and Gold, and it gets a big damage and speed boost plus new abilities. Mythic and Secret dice evolve twice.",
+			},
 			{
 				Kind = "Items",
 				Title = "Essence",
@@ -458,14 +633,26 @@ return table.freeze({
 		Title = "Infinite Rooms",
 		Banner = "BannerFrost",
 		Sections = {
-			{ Kind = "Text", Title = "Infinite Rooms", Desc = "Enter World 2 and face a new roster of enemies and bosses." },
+			{
+				Kind = "Text",
+				Title = "Infinite Rooms",
+				Desc = "Enter World 2 and face a new roster of enemies and bosses.",
+			},
 			enemySection(Worlds.Info[2]),
-			{ Kind = "Codes", Title = "Codes", Items = {
-				{ Code = "SLAYER", Rewards = {
-					{ Kind = "Coin", Text = "5000" }, { Kind = "Gem", Text = "5000" },
-					{ Kind = "TraitCrystal", Text = "25" },
-				} },
-			} },
+			{
+				Kind = "Codes",
+				Title = "Codes",
+				Items = {
+					{
+						Code = "SLAYER",
+						Rewards = {
+							{ Kind = "Coin", Text = "5000" },
+							{ Kind = "Gem", Text = "5000" },
+							{ Kind = "TraitCrystal", Text = "25" },
+						},
+					},
+				},
+			},
 		},
 	},
 	{

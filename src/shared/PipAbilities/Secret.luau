@@ -15,4 +15,8 @@ return {
 	S05 = entry(
 		"Sworn blade 100%. Tap (45s cd): the queen arrives, all dice +80% damage 10s, strongest enemy takes 800%."
 	),
+	S06 = entry("Lava bomb 100%. Every hit burns the target for 25% per second for 5s."),
+	S07 = entry(
+		"Drag any die with the same pips onto it: it is sewn in, +1 pip, and Patchwork uses its abilities (last 2 dice)."
+	),
 }

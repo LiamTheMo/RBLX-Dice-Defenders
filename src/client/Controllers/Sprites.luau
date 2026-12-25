@@ -25,6 +25,7 @@ return {
 		Guide = "rbxassetid://127901610537534",
 		Codes = "rbxassetid://84522259260042",
 		Daily = "rbxassetid://138272009659877",
+		Chest = "rbxassetid://137000332341002", -- W1_R_QuestChest.png
 	},
 	-- The lobby's top-right bar (LobbyHud): event timer, player list, update notes, settings.
 	TopBar = {
@@ -38,6 +39,7 @@ return {
 	Coin = "rbxassetid://132885018986924", -- Shared_Coin.png
 	Gem = "rbxassetid://116462057129692", -- Shared_Gem.png
 	TraitCrystal = "rbxassetid://100050969314234", -- Assets/UI/new/icons/currency/Trait Crystal.png
+	RaidToken = "rbxassetid://97211708839135", -- Assets/UI/icons/currency/Raid Token.png
 	Quest = { -- quest cards' faint art, Assets/UI/icons/quests
 		Runs = "rbxassetid://122484579867918",
 		Stages = "rbxassetid://139457041540557",
@@ -83,6 +85,12 @@ return {
 		HeartFull = "rbxassetid://81382167662841", -- Game_HeartFull.png 76x76
 		HeartEmpty = "rbxassetid://133273395255758", -- Game_HeartEmpty.png 76x76
 		UpgradeBlank = "rbxassetid://118016473787372", -- Game_UpgradeBlank.png 128x140
+		-- Match HUD v2 plates, drawn by Assets/UI/game hud/v2/draw.py (blank; text and bars are live)
+		Status = "rbxassetid://95393678862931", -- Status.png 726x88 design px
+		Boss = "rbxassetid://133285358913686", -- Boss.png 800x104 design px
+		Ribbon = "rbxassetid://71798255632756", -- Ribbon.png 400x88 px, sliced, tinted in code
+		MpCrystal = "rbxassetid://123353877438445", -- Assets/UI/icons/currency/MP Crystal.png
+		RaidRules = "rbxassetid://136319130870960", -- Assets/UI/game hud/raid2/rule_icons.png 3x3 of 256 px, in RaidRules.List order
 	},
 	-- Every die has its own icon (63). Group-owned Images uploaded 2026-12-15 from Assets/UI/icons/dice/_v2 (file -> id in docs/DICE_ICONS_V3_UPLOAD.md), all Approved.
 	-- Keys are the Display names without spaces; DieArt maps die id -> key. The earlier icon sets live in git history.
@@ -140,6 +148,11 @@ return {
 		Nullblade = "rbxassetid://84436183847808", -- M07 M07_Nullblade.png
 		Maelstrom = "rbxassetid://130341403000479", -- M08 M08_Maelstrom.png
 		Soulbound = "rbxassetid://78817919369614", -- S05 S05_Soulbound.png
+		Marionette = "rbxassetid://129182933654243", -- L12 L12_Marionette.png
+		Reefmaw = "rbxassetid://107731264111476", -- L13 L13_Reefmaw.png
+		Sevensplit = "rbxassetid://122710360932869", -- M09 M09_Sevensplit.png
+		Caldera = "rbxassetid://87685993682261", -- S06 S06_Caldera.png
+		Patchwork = "rbxassetid://137336018813752", -- S07 S07_Patchwork.png
 		Verdict = "rbxassetid://73287967181236", -- R01 W1_R_RankSeal.png
 		Bounty = "rbxassetid://137000332341002", -- R02 W1_R_QuestChest.png
 		Swarmer = "rbxassetid://110265349130487", -- R03 W1_R_HiveSoldier.png
@@ -215,6 +228,8 @@ return {
 		L09 = "Gavel",
 		L10 = "Massfall",
 		L11 = "Framelock",
+		L12 = "Marionette",
+		L13 = "Reefmaw",
 		M01 = "Dreadwing",
 		M02 = "Solstice",
 		M03 = "Hellrush",
@@ -223,6 +238,7 @@ return {
 		M06 = "Growth",
 		M07 = "Nullblade",
 		M08 = "Maelstrom",
+		M09 = "Sevensplit",
 		R01 = "Verdict",
 		R02 = "Bounty",
 		R03 = "Swarmer",
@@ -244,5 +260,7 @@ return {
 		S03 = "Revenant",
 		S04 = "Sanguine",
 		S05 = "Soulbound",
+		S06 = "Caldera",
+		S07 = "Patchwork",
 	},
 }

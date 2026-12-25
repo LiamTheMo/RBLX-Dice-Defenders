@@ -8,6 +8,7 @@ local Catalog = require(Server.Rules.Catalog)
 local Evolution = require(Server.Rules.Evolution)
 local Balance = require(Server.Config.Balance)
 local EvoMats = require(Server.Config.EvoMats)
+local Display = require(game:GetService("ReplicatedStorage").Shared.Display)
 
 local cat = Catalog.Build(0)
 
@@ -125,7 +126,7 @@ test("every EvolveDie reply code has a toast", function()
 	end
 end)
 
-test("Evolver picker: only Legendary+ dice, ready first, counts, empty state", function()
+test("Evolver picker: only Legendary+ dice, rarest first, counts, empty state", function()
 	local on = table.clone(cat.Evolution)
 	on.Enabled = true
 	local cost = cat.Evolution.Recipes.L02[1]
@@ -137,7 +138,7 @@ test("Evolver picker: only Legendary+ dice, ready first, counts, empty state", f
 	local common = { Items = itemsFor(cost), Evolution = on }
 	local out = EvolveLogic.list(entries, common)
 	expectEq(#out.Rows, 2, "commons are not listed")
-	expectEq(out.Rows[1].Id, "L02", "ready first")
+	expectEq(out.Rows[1].Id, "L02", "same rarity: by id")
 	expectEq(out.Rows[1].Chip, "Ready", "chip")
 	expectEq(out.Rows[1].MatId, "RelicL02", "the relic is the row icon")
 	expectEq(out.Rows[2].Chip, "NeedMaterials", "its own relic is missing")
@@ -147,7 +148,19 @@ test("Evolver picker: only Legendary+ dice, ready first, counts, empty state", f
 	local soon = EvolveLogic.list(entries, { Items = itemsFor(cost), Evolution = cat.Evolution })
 	expectEq(soon.Rows[1].Chip, "Ready", "the coming-soon switch does not change the chip")
 	entries[3].Evo = 1
-	expectEq(EvolveLogic.list(entries, common).Rows[2].Chip, "Maxed", "maxed sorts last")
+	expectEq(EvolveLogic.list(entries, common).Rows[1].Chip, "Maxed", "maxed keeps its place")
+	local mixed = {}
+	for _, id in { "L02", "M01", "S05", "L12", "S01", "M09" } do
+		table.insert(
+			mixed,
+			{ Id = id, Rarity = Display.Dice[id].Rarity, Level = 1, Evo = if id == "S01" then 2 else 0 }
+		)
+	end
+	local order = {}
+	for _, row in EvolveLogic.list(mixed, common).Rows do
+		table.insert(order, row.Id)
+	end
+	expectEq(table.concat(order, " "), "S01 S05 M01 M09 L02 L12", "rarest first, whatever is ready or maxed")
 	local none = EvolveLogic.list({ entries[1] }, common)
 	expect(none.Empty and #none.Rows == 0, "empty state")
 end)

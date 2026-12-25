@@ -29,6 +29,28 @@ return {
 				},
 			},
 			{ id = "line", pip = 5, on = "Passive", dmg = 0.15, who = "Row", when = { Row = true } },
+
+			{
+				id = "whistle",
+				pip = 5,
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 6, boss = true },
+				txt = "Tap ({cooldown:secs} cd): the express throws all back {fx1.frac:pct}, hits for {fx2.mul:pct}",
+				effects = {
+					{ fx = "Pull", to = "all", frac = 0.15, bossMul = 0.2 },
+					{ fx = "Dmg", shape = "All", mul = 2.5 },
+				},
+			},
+			-- Evo 1 Night Express: a second train on its own timetable, and the whole row rides along.
+			{
+				id = "express",
+				pip = 7,
+				evo = 1,
+				on = "Cd",
+				every = 6,
+				effects = { { fx = "Dmg", shape = "All", mul = 2.5 }, { fx = "Emp", who = "Row", add = 0.5, secs = 5 } },
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, count = 2, dur = 1.25 },
@@ -61,7 +83,6 @@ return {
 				effects = {
 					{ fx = "Dmg", shape = "Target", mul = 2 },
 					{ fx = "Stun", secs = 1 },
-					{ fx = "Dmg", shape = "Behind", count = 2, mul = 0.5, evo = 1 }, -- Evo 1: the dive also bites 2 enemies behind
 				},
 			},
 			{
@@ -81,7 +102,7 @@ return {
 			},
 			{
 				id = "molt",
-				pip = 3,
+				pip = 7,
 				on = "Leak",
 				cooldown = 30,
 				txt = "Life lost ({cooldown:secs} cd): restore {fx1.n:num} life, max {fx1.cap:num} per match.",
@@ -110,6 +131,21 @@ return {
 				effects = { { fx = "Dmg", shape = "Behind", count = 2, mul = 0.8 } },
 			},
 			{ id = "carapace", pip = 5, on = "Passive", dmg = 0.15, spd = 0.05 },
+
+			{
+				-- the only die that eats your dice: a one-pip die becomes devour, and once evolved a pip
+				id = "apex",
+				pip = 3,
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 5, boss = true },
+				txt = "Tap: eat a {fx1.pip:num} pip die, front takes {fx2.mul:pct} +{fx2.perMul:pct} per devour",
+				effects = {
+					{ fx = "Eat", pip = 1, key = "devour", add = 3, must = true },
+					{ fx = "Dmg", shape = "Front", mul = 5, perKey = "devour", perMul = 1, spend = "devour" },
+					{ fx = "Pip", who = "Self", n = 1, evo = 1 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25 },
@@ -120,18 +156,6 @@ return {
 					on = "Wave",
 					txt = "Wave start: {fx1.n:num} more free basic die.",
 					effects = { { fx = "Spawn", n = 1 } },
-				},
-				{
-					id = "apex",
-					on = "Tap",
-					cooldown = 45,
-					need = { key = "devour", n = 3 },
-					auto = { enemies = 5, boss = true },
-					txt = "Tap: front enemy takes {fx1.mul:pct} +{fx1.perMul:pct} per devour; self +{fx2.add:pct} damage {fx2.secs:secs}.",
-					effects = {
-						{ fx = "Dmg", shape = "Front", mul = 6, perKey = "devour", perMul = 0.8, spend = "devour" },
-						{ fx = "Emp", who = "Self", add = 0.4, secs = 8 },
-					},
 				},
 			},
 		},
@@ -151,7 +175,6 @@ return {
 				effects = {
 					{ fx = "Gather", shape = "Zone", radius = 10, frac = 0.4, maxShift = 12 },
 					{ fx = "Dmg", shape = "Zone", radius = 8, mul = 1.2, self = true },
-					{ fx = "Root", to = "front", secs = 2, evo = 1 },
 				},
 			},
 			{
@@ -212,10 +235,10 @@ return {
 			{ id = "reach", pip = 3, on = "Crit", effects = { { fx = "Pierce", count = 4, mul = 0.6 } } },
 			{
 				id = "moonmark",
-				pip = 5,
+				pip = 7,
 				on = "Cd",
 				every = 12,
-				effects = { { fx = "Weak", to = "strong", amount = 0.25, secs = 6, bossMul = 0.5 } },
+				effects = { { fx = "Weak", to = "strong", amount = 0.25, secs = 7.5, bossMul = 0.5 } },
 			},
 			{ id = "pale", pip = 5, on = "Passive", dmg = 0.2, spd = 0.1 },
 			-- Evo 1 Waning Eye: red crescents; every enemy bleeds, and the Tap finishes the weak.
@@ -224,26 +247,26 @@ return {
 				pip = 7,
 				evo = 1,
 				on = "Cd",
-				every = 10,
-				effects = { { fx = "Bleed", to = "all", dps = 0.4, secs = 4 } },
+				every = 6,
+				effects = { { fx = "Bleed", to = "all", dps = 2.2, secs = 5 } },
+			},
+			{
+				id = "eclipse",
+				pip = 5,
+				txt = "Tap ({cooldown:secs} cd): {fx1.count:num} crescents hit {fx1.mul:pct} each, +{fx2.amount:pct} damage taken",
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 6, boss = true },
+				effects = {
+					{ fx = "Dmg", shape = "Rand", count = 4, mul = 1.35 },
+					{ fx = "Weak", to = "victims", amount = 0.15, secs = 4, bossMul = 0.5 },
+					{ fx = "Exec", to = "all", pct = 0.12, bossPct = 0.03, evo = 1 },
+				},
 			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, count = 2, dur = 1.25 },
-			moves = {
-				{
-					id = "eclipse",
-					txt = "Tap ({cooldown:secs} cd): {fx1.count:num} crescents hit {fx1.mul:pct} each, +{fx2.amount:pct} damage taken",
-					on = "Tap",
-					cooldown = 45,
-					auto = { enemies = 6, boss = true },
-					effects = {
-						{ fx = "Dmg", shape = "Rand", count = 9, mul = 2 },
-						{ fx = "Weak", to = "victims", amount = 0.15, secs = 5, bossMul = 0.5 },
-						{ fx = "Exec", to = "all", pct = 0.12, bossPct = 0.03, evo = 1 },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -268,7 +291,7 @@ return {
 				pip = 3,
 				on = "Spawn",
 				kinds = { Boss = true },
-				effects = { { fx = "Slow", amount = 0.3, secs = 6 }, { fx = "Seal", secs = 4, evo = 1 } },
+				effects = { { fx = "Slow", amount = 0.3, secs = 6 } },
 			},
 			{
 				id = "aftershock",
@@ -277,7 +300,7 @@ return {
 				effects = { { fx = "Dmg", shape = "Zone", radius = 8, mul = 0.45 } },
 			},
 			-- a wave-start hit has no enemies to reach, so the muster is a 20s timer
-			{ id = "muster", pip = 5, on = "Cd", every = 20, effects = { { fx = "Dmg", shape = "All", mul = 0.4 } } },
+			{ id = "muster", pip = 7, on = "Cd", every = 20, effects = { { fx = "Dmg", shape = "All", mul = 0.6 } } },
 			{ id = "plating", pip = 5, on = "Passive", vs = { Boss = 0.25 } },
 			-- Evo 1 Armed Mech: three missiles on every hit
 			{
@@ -285,26 +308,26 @@ return {
 				pip = 7,
 				evo = 1,
 				on = "Hit",
-				effects = { { fx = "Dmg", shape = "Rand", count = 3, mul = 0.35 } },
+				effects = { { fx = "Dmg", shape = "Rand", count = 3, mul = 0.9 } },
+			},
+			{
+				id = "rampage",
+				pip = 5,
+				txt = "Tap ({cooldown:secs} cd): hit all {fx1.mul:pct}, stun {fx2.secs:secs}, bosses +{fx3.amount:pct} damage taken",
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 8, boss = true },
+				effects = {
+					{ fx = "Dmg", shape = "All", mul = 2.65 },
+					{ fx = "Stun", to = "all", secs = 1.5 },
+					{ fx = "Weak", to = "all", amount = 0.25, secs = 5, kinds = { Boss = true } },
+					{ fx = "Dmg", shape = "All", mul = 2, evo = 1 },
+				},
 			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, radius = 1.25, dur = 1.25 },
-			moves = {
-				{
-					id = "rampage",
-					txt = "Tap ({cooldown:secs} cd): hit all {fx1.mul:pct}, stun {fx2.secs:secs}, bosses +{fx3.amount:pct} damage taken",
-					on = "Tap",
-					cooldown = 45,
-					auto = { enemies = 8, boss = true },
-					effects = {
-						{ fx = "Dmg", shape = "All", mul = 4 },
-						{ fx = "Stun", to = "all", secs = 2 },
-						{ fx = "Weak", to = "all", amount = 0.25, secs = 6, kinds = { Boss = true } },
-						{ fx = "Dmg", shape = "All", mul = 3, evo = 1 },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -324,10 +347,10 @@ return {
 			{
 				id = "strike",
 				txt = "Every {every:ord} hit: strike a random enemy for {fx1.mul:pct}",
-				pip = 3,
+				pip = 7,
 				on = "Nth",
 				every = 6,
-				effects = { { fx = "Dmg", shape = "Rand", count = 1, mul = 2 } },
+				effects = { { fx = "Dmg", shape = "Rand", count = 1, mul = 3 } },
 			},
 			{
 				id = "pact",
@@ -338,30 +361,31 @@ return {
 					{ fx = "Emp", who = "Mate", add = 0.15, secs = 8, evo = 1 },
 				},
 			},
-			{ id = "calm", pip = 5, on = "Passive", dmg = 0.12 },
+			-- it haunts what is not there: every empty cell of the board makes it stronger
+			{ id = "haunt", pip = 5, on = "Passive", per = "Empty", max = 8, dmg = 0.06, spd = 0.02 },
 			{
 				id = "twin",
 				pip = 7,
 				evo = 1,
 				on = "Hit",
-				effects = { { fx = "Dmg", shape = "Strong", count = 1, mul = 0.7 } },
+				effects = { { fx = "Dmg", shape = "Strong", count = 1, mul = 1.3 } },
+			},
+			{
+				id = "outofbody",
+				pip = 1,
+				txt = "Tap ({cooldown:secs} cd): this die +{fx1.add:pct} damage and +{fx2.add:pct} speed for {fx2.secs:secs}",
+				on = "Tap",
+				cooldown = 40,
+				auto = { enemies = 5, boss = true },
+				effects = {
+					{ fx = "Emp", who = "Self", add = 0.2, secs = 6.5 },
+					{ fx = "Haste", who = "Self", add = 0.2, secs = 6.5, stacks = 1, slot = "oob" },
+				},
 			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, buff = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "outofbody",
-					txt = "Tap ({cooldown:secs} cd): this die +{fx1.add:pct} damage and +{fx2.add:pct} speed for {fx2.secs:secs}",
-					on = "Tap",
-					cooldown = 40,
-					auto = { enemies = 5, boss = true },
-					effects = {
-						{ fx = "Emp", who = "Self", add = 0.3, secs = 8 },
-						{ fx = "Haste", who = "Self", add = 0.3, secs = 8, stacks = 1, slot = "oob" },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -378,10 +402,10 @@ return {
 			},
 			{
 				id = "lattice",
-				pip = 3,
+				pip = 7,
 				on = "Nth",
 				every = 8,
-				effects = { { fx = "Freeze", secs = 1.5, bossSlow = 0.2 } },
+				effects = { { fx = "Freeze", secs = 2, bossSlow = 0.25 } },
 			},
 			{
 				id = "panic",
@@ -393,25 +417,38 @@ return {
 			},
 			{ id = "chain", pip = 5, on = "Passive", spd = 0.15 },
 			-- Evo 1: the Sealed Realm ends with a pull-back. Evo 2: it also resets every timer (Duel: silences the opponent).
+
+			{
+				id = "realm",
+				pip = 3,
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 8, boss = true },
+				effects = {
+					{ fx = "Freeze", to = "all", secs = 2.5, bossSlow = 0.4 },
+					{ fx = "Haste", who = "All", add = 0.32, secs = 3 },
+					{ fx = "Pull", to = "all", frac = 0.07, evo = 1 },
+					{ fx = "Reset", who = "All", evo = 2 },
+					{ fx = "DSilence", secs = 1.5, evo = 2 },
+				},
+				txt = "Tap ({cooldown:cd}): seal all enemies {fx1.secs:secs}, bosses {fx1.bossSlow:pct} slower, dice +{fx2.add:pct} speed",
+			},
+
+			{
+				id = "implode",
+				pip = 7,
+				evo = 1,
+				on = "Cd",
+				every = 7,
+				effects = {
+					{ fx = "Freeze", to = "all", secs = 1, bossSlow = 0.3 },
+					{ fx = "Dmg", shape = "All", mul = 2.5 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dur = 1.25, buff = 1.25, frac = 1.5 },
-			moves = {
-				{
-					id = "realm",
-					on = "Tap",
-					cooldown = 45,
-					auto = { enemies = 8, boss = true },
-					effects = {
-						{ fx = "Freeze", to = "all", secs = 3, bossSlow = 0.5 },
-						{ fx = "Haste", who = "All", add = 0.4, secs = 4 },
-						{ fx = "Pull", to = "all", frac = 0.1, evo = 1 },
-						{ fx = "Reset", who = "All", evo = 2 },
-						{ fx = "DSilence", secs = 2, evo = 2 },
-					},
-					txt = "Tap ({cooldown:cd}): seal all enemies {fx1.secs:secs}, bosses {fx1.bossSlow:pct} slower, dice +{fx2.add:pct} speed",
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -475,8 +512,8 @@ return {
 				pip = 7,
 				evo = 1,
 				on = "Nth",
-				every = 5,
-				effects = { { fx = "Dmg", shape = "Zone", radius = 8, mul = 1, self = true } },
+				every = 3,
+				effects = { { fx = "Dmg", shape = "Zone", radius = 10, mul = 2.2, self = true } },
 			},
 		},
 		capstone = {
@@ -526,33 +563,34 @@ return {
 			{
 				id = "confiscate",
 				txt = "Boss spawns: seal it {fx1.secs:secs}, +{fx2.amount:pct} damage taken for {fx2.secs:secs}",
-				pip = 5,
+				pip = 7,
 				on = "Spawn",
 				kinds = { Boss = true },
-				effects = { { fx = "Seal", secs = 6 }, { fx = "Weak", amount = 0.2, secs = 8 } },
+				effects = { { fx = "Seal", secs = 7.5 }, { fx = "Weak", amount = 0.2, secs = 10 } },
 			},
+			{ id = "gravity", pip = 5, on = "Passive", who = "All", dmg = 0.4, spd = 0.15, when = { With = "L10" } },
 			{ id = "law", pip = 5, on = "Passive", dmg = 0.1, vs = { Boss = 0.3 } },
 			{
 				id = "court",
 				pip = 7,
 				evo = 1,
 				on = "Cd",
-				every = 9,
-				effects = { { fx = "Dmg", shape = "All", mul = 2 }, { fx = "Stun", to = "victims", secs = 1.5 } },
+				every = 6,
+				effects = { { fx = "Dmg", shape = "All", mul = 4.5 }, { fx = "Stun", to = "victims", secs = 1.5 } },
+			},
+			{
+				id = "sentence",
+				pip = 5,
+				txt = "Tap ({cooldown:secs} cd): toughest takes {fx1.mul:pct}, foes under {fx2.pct:pct} health fall",
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 6, boss = true },
+				effects = { { fx = "Dmg", shape = "Strong", mul = 6 }, { fx = "Exec", pct = 0.1, bossPct = 0.02 } },
 			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "sentence",
-					txt = "Tap ({cooldown:secs} cd): toughest takes {fx1.mul:pct}, foes under {fx2.pct:pct} health fall",
-					on = "Tap",
-					cooldown = 45,
-					auto = { enemies = 6, boss = true },
-					effects = { { fx = "Dmg", shape = "Strong", mul = 9 }, { fx = "Exec", pct = 0.1, bossPct = 0.02 } },
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -581,14 +619,23 @@ return {
 				every = 4,
 				effects = { { fx = "Dmg", shape = "Chain", count = 4, mul = 0.6 } },
 			},
+			{
+				id = "crush",
+				txt = "Hits on a weakened enemy: +{fx1.mul:pct}",
+				pip = 3,
+				on = "Hit",
+				when = { Weakened = true },
+				effects = { { fx = "Dmg", shape = "Target", mul = 0.8 } },
+			},
+			{ id = "trial", pip = 5, on = "Passive", who = "All", dmg = 0.4, spd = 0.15, when = { With = "L09" } },
 			{ id = "weight", pip = 5, on = "Passive", dmg = 0.1, vs = { Brute = 0.4 } },
 			{
 				id = "horizon",
 				pip = 7,
 				evo = 1,
 				on = "Cd",
-				every = 9,
-				effects = { { fx = "Zone", at = "Front", radius = 12, secs = 4, dps = 0.8, slow = 0.35 } },
+				every = 7,
+				effects = { { fx = "Zone", at = "Front", radius = 12, secs = 5, dps = 2, slow = 0.35 } },
 			},
 		},
 		capstone = {
@@ -628,10 +675,10 @@ return {
 			},
 			{
 				id = "reel",
-				pip = 3,
+				pip = 7,
 				on = "Nth",
 				every = 4,
-				effects = { { fx = "Dmg", shape = "Chain", count = 2, mul = 0.7 } },
+				effects = { { fx = "Dmg", shape = "Chain", count = 2, mul = 1.05 } },
 			},
 			{
 				id = "sync",
@@ -641,7 +688,27 @@ return {
 				effects = { { fx = "Emp", who = "Row", add = 0.2, secs = 4 } },
 			},
 			{ id = "tempo", pip = 5, on = "Passive", spd = 0.15 },
-			{ id = "doubletake", pip = 7, evo = 1, on = "Hit", effects = { { fx = "Repeat", mul = 0.4 } } },
+			{ id = "doubletake", pip = 7, evo = 1, on = "Hit", effects = { { fx = "Repeat", mul = 1 } } },
+			{
+				id = "directorscut",
+				pip = 7,
+				evo = 1,
+				on = "Cd",
+				every = 8,
+				effects = { { fx = "Emp", who = "All", add = 0.45, secs = 6 } },
+			},
+			{
+				id = "freezeframe",
+				pip = 3,
+				txt = "Tap ({cooldown:secs} cd): freeze all {fx1.secs:secs}, hit each for {fx2.mul:pct}",
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 6, boss = true },
+				effects = {
+					{ fx = "Freeze", to = "all", secs = 2, bossSlow = 0.4 },
+					{ fx = "Dmg", shape = "All", mul = 1.65 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25 },
@@ -652,16 +719,141 @@ return {
 					every = 9,
 					effects = { { fx = "Dmg", shape = "Rand", count = 6, mul = 0.9 } },
 				},
+			},
+		},
+	},
+	-- L12 Marionette (raid drop, Shibuya): a machine puppet on strings. Shots save energy, the chest cannon spends it down the whole lane.
+	L12 = {
+		meters = { energy = { max = 15 } },
+		moves = {
+			{ id = "store", pip = 1, on = "Hit", effects = { { fx = "Charge", key = "energy", add = 1 } } },
+			{
+				id = "rocket",
+				pip = 3,
+				on = "Nth",
+				every = 4,
+				effects = { { fx = "Dmg", shape = "Strong", mul = 1.6 } },
+			},
+			{
+				id = "cannon",
+				pip = 7,
+				on = "Nth",
+				every = 12,
+				effects = { { fx = "Dmg", shape = "All", mul = 1.2, perKey = "energy", perMul = 0.06 } },
+			},
+			{
+				id = "strings",
+				txt = "Every {every:secs}: slow all {fx1.amount:pct}, +{fx2.amount:pct} damage taken {fx2.secs:secs}",
+				pip = 5,
+				on = "Cd",
+				every = 9,
+				effects = {
+					{ fx = "Slow", to = "all", amount = 0.35, secs = 3 },
+					{ fx = "Weak", to = "all", amount = 0.12, secs = 4 },
+					{ fx = "Weak", to = "all", amount = 0.3, secs = 6, evo = 1 },
+				},
+			},
+			{
+				id = "lockon",
+				txt = "Hits on a weakened enemy: +{fx1.mul:pct}",
+				pip = 3,
+				on = "Hit",
+				when = { Weakened = true },
+				effects = { { fx = "Dmg", shape = "Target", mul = 0.8 } },
+			},
+			{ id = "bait", pip = 5, on = "Passive", who = "All", dmg = 0.4, spd = 0.15, when = { With = "L13" } },
+			{ id = "machine", pip = 3, on = "Passive", dmg = 0.15, spd = 0.1 },
+			{
+				id = "spare",
+				txt = "Every {every:secs}: hit all {fx1.mul:pct}, repeat an adjacent die's last move",
+				pip = 7,
+				evo = 1,
+				on = "Cd",
+				every = 3,
+				effects = { { fx = "Dmg", shape = "All", mul = 1.8 }, { fx = "Mimic" } },
+			},
+			{
+				id = "absolute",
+				pip = 5,
+				txt = "Tap: all take {fx1.mul:pct} +{fx1.perMul:pct} per energy, stunned {fx2.secs:secs}",
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 6, boss = true },
+				effects = {
+					{ fx = "Dmg", shape = "All", mul = 1.65, perKey = "energy", perMul = 0.25, spend = "energy" },
+					{ fx = "Stun", to = "victims", secs = 1 },
+				},
+			},
+		},
+		capstone = {
+			scale = { dmg = 1.5, dur = 1.25 },
+			moves = {},
+		},
+	},
+
+	-- L13 Reefmaw (raid drop, Shibuya): a sea of teeth. Shoals bite again and again, kills make it faster, the Tap swallows the lane.
+	L13 = {
+		moves = {
+			{
+				id = "gnaw",
+				pip = 1,
+				on = "Nth",
+				every = 3,
+				effects = { { fx = "Dmg", shape = "Target", mul = 0.75 } },
+			},
+			{
+				id = "shoal",
+				pip = 3,
+				on = "Nth",
+				every = 4,
+				effects = { { fx = "Dmg", shape = "Rand", count = 4, mul = 0.7 } },
+			},
+			{
+				id = "frenzy",
+				pip = 3,
+				on = "Kill",
+				effects = { { fx = "Haste", who = "Self", add = 0.08, secs = 4, stacks = 4 } },
+			},
+			{
+				id = "riptide",
+				txt = "Every {every:secs}: pull all in, hit for {fx2.mul:pct}",
+				pip = 5,
+				on = "Cd",
+				every = 8,
+				effects = {
+					{ fx = "Gather", shape = "All", frac = 0.3, maxShift = 10 },
+					{ fx = "Dmg", shape = "All", mul = 0.8 },
+				},
+			},
+			{
+				id = "boil",
+				txt = "Hits on a burning enemy: +{fx1.mul:pct}",
+				pip = 3,
+				on = "Hit",
+				when = { Burning = true },
+				effects = { { fx = "Dmg", shape = "Target", mul = 0.8 } },
+			},
+			{ id = "decoy", pip = 5, on = "Passive", who = "All", dmg = 0.4, spd = 0.15, when = { With = "L12" } },
+			{ id = "appetite", pip = 5, on = "Passive", dmg = 0.1, spd = 0.1 },
+			{
+				id = "lagoon",
+				pip = 7,
+				evo = 1,
+				on = "Cd",
+				every = 7,
+				effects = { { fx = "Zone", at = "Front", radius = 12, secs = 5, dps = 2.6, slow = 0.3 } },
+			},
+		},
+		capstone = {
+			scale = { dmg = 1.5, radius = 1.25 },
+			moves = {
 				{
-					id = "freezeframe",
-					txt = "Tap ({cooldown:secs} cd): freeze all {fx1.secs:secs}, hit each for {fx2.mul:pct}",
+					id = "swallow",
+					txt = "Tap ({cooldown:secs} cd): all take {fx1.mul:pct}, foes under {fx2.pct:pct} health are eaten",
 					on = "Tap",
 					cooldown = 45,
 					auto = { enemies = 6, boss = true },
-					effects = {
-						{ fx = "Freeze", to = "all", secs = 2.5, bossSlow = 0.4 },
-						{ fx = "Dmg", shape = "All", mul = 2.5 },
-					},
+					effects = { { fx = "Dmg", shape = "All", mul = 3 }, { fx = "Exec", pct = 0.12, bossPct = 0.02 } },
 				},
 			},
 		},

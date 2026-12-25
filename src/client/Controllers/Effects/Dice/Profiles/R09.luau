@@ -30,15 +30,11 @@ return PropBuild.die({
 			{
 				"spiral",
 				"SlkSpiral",
-				keys(
-					{
-						{ 0, { y = FLOOR, s = 0.9, sy = 0.1 } },
-						{ 0.4, { yaw = 2, sy = 0.8 }, "back" },
-						{ 1, { yaw = 4.5, sy = 0.9 }, "line" },
-					},
-					0.06,
-					0.7
-				),
+				keys({
+					{ 0, { y = FLOOR, s = 0.9, sy = 0.1 } },
+					{ 0.4, { yaw = 2, sy = 0.8 }, "back" },
+					{ 1, { yaw = 4.5, sy = 0.9 }, "line" },
+				}, 0.06, 0.7),
 			},
 			seconds = 0.9,
 		},
@@ -52,15 +48,11 @@ return PropBuild.die({
 			{
 				"whip",
 				"SlkWhip",
-				keys(
-					{
-						{ 0, { y = 2.4, z = 2, yaw = 1.2, s = 1 } },
-						{ 0.45, { y = 0.6, z = 0, yaw = -0.2, s = 1.3 }, "in" },
-						{ 1, { yaw = -1.3, z = -1 } },
-					},
-					0.08,
-					0.62
-				),
+				keys({
+					{ 0, { y = 2.4, z = 2, yaw = 1.2, s = 1 } },
+					{ 0.45, { y = 0.6, z = 0, yaw = -0.2, s = 1.3 }, "in" },
+					{ 1, { yaw = -1.3, z = -1 } },
+				}, 0.08, 0.62),
 			},
 			{ "loops", "SlkLoops", P.spread(-0.4, 0.2, 0.55, { at = 0.35, turn = 2 }) },
 			seconds = 0.4,
@@ -69,15 +61,11 @@ return PropBuild.die({
 			{
 				"fan",
 				"SlkFanR",
-				keys(
-					{
-						{ 0, { y = 0.6, roll = 1.6, s = 0.7 } },
-						{ 0.5, { y = 2.2, roll = -0.4, s = 1.1 } },
-						{ 1, { y = 3, roll = -2.4, s = 0.9 } },
-					},
-					0.1,
-					0.65
-				),
+				keys({
+					{ 0, { y = 0.6, roll = 1.6, s = 0.7 } },
+					{ 0.5, { y = 2.2, roll = -0.4, s = 1.1 } },
+					{ 1, { y = 3, roll = -2.4, s = 0.9 } },
+				}, 0.1, 0.65),
 			},
 			seconds = 0.35,
 		},
@@ -85,15 +73,11 @@ return PropBuild.die({
 			{
 				"loops",
 				"SlkLoops",
-				keys(
-					{
-						{ 0, { y = 0.4, s = 1.1 } },
-						{ 0.4, { y = -0.3, yaw = 3, s = 0.52 }, "in" },
-						{ 1, { yaw = 4, s = 0.5 }, "line" },
-					},
-					0.08,
-					0.8
-				),
+				keys({
+					{ 0, { y = 0.4, s = 1.1 } },
+					{ 0.4, { y = -0.3, yaw = 3, s = 0.52 }, "in" },
+					{ 1, { yaw = 4, s = 0.5 }, "line" },
+				}, 0.08, 0.8),
 			},
 			{ "bow", "SlkBow", P.pop(0.4, 0.5, { at = 0.4, z = 1.8 }) },
 			seconds = 0.55,
@@ -103,16 +87,12 @@ return PropBuild.die({
 			{
 				"bow",
 				"SlkBow",
-				keys(
-					{
-						{ 0, { y = 1, z = 1.8, s = 0.2 } },
-						{ 0.3, { s = 0.85 }, "back" },
-						{ 0.75, { s = 0.8 } },
-						{ 1, { s = 1, y = 1.8 } },
-					},
-					0.06,
-					0.8
-				),
+				keys({
+					{ 0, { y = 1, z = 1.8, s = 0.2 } },
+					{ 0.3, { s = 0.85 }, "back" },
+					{ 0.75, { s = 0.8 } },
+					{ 1, { s = 1, y = 1.8 } },
+				}, 0.06, 0.8),
 			},
 			{ "loops", "SlkLoops", P.spread(-0.3, 0.4, 0.6, { turn = 2 }) },
 			seconds = 0.85,
@@ -122,15 +102,11 @@ return PropBuild.die({
 			{
 				"spiral",
 				"SlkSpiral",
-				keys(
-					{
-						{ 0, { y = FLOOR, s = 1, sy = 0.1 } },
-						{ 0.45, { yaw = 3, s = 1.15, sy = 1.05 }, "back" },
-						{ 1, { yaw = 6, s = 1.25 }, "line" },
-					},
-					0.08,
-					0.72
-				),
+				keys({
+					{ 0, { y = FLOOR, s = 1, sy = 0.1 } },
+					{ 0.45, { yaw = 3, s = 1.15, sy = 1.05 }, "back" },
+					{ 1, { yaw = 6, s = 1.25 }, "line" },
+				}, 0.08, 0.72),
 			},
 			seconds = 0.55,
 			fx = "rise",

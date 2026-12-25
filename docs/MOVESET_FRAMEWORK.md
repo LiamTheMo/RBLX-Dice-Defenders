@@ -18,7 +18,7 @@ How the engine works, in short:
 - Damage goes through `Formulas.HitDamage` (base x perks x Power Up x class x trait), then `Abilities.Amount` (board multipliers), `damage()`, then hooks `OnHit` and `OnAttack`. `NewDice/init.luau` defines the hook set: `Copy, Amount, OnHit, OnAttack, Timers, Tick, Speed, Discount, Merge, Kill`. Rule groups are added by listing a module in `GROUPS`.
 - Guardrails: slow cap 60% (boss 50%), bosses never freeze or rewind, a proc never triggers a proc, one rewind cap per enemy, aura cap.
 - Modes: Solo (1 lane), Co-op (two seats, two boards, two lanes joined past `Layout.CoopJunction`, shared lives, kills pay both), Duel (two seats, own lane, own lives, level-1 dice, no traits, no crit bonus). `seatsOf(state)` and `Match.Seat(state, i)` already let a rule touch the other seat.
-- Player input today: `Summon`, `Merge`, `Cast`, `WeaponSwing` (plus menu remotes). The client board only selects and drags dice (`BoardView`). **There is no per-die input.**
+- Player input today: `Summon`, `Merge`, `Cast`, `Tap` (on bosses and boss objects; plus menu remotes). The client board only selects and drags dice (`BoardView`). **There is no per-die input.**
 - The simulator runs the real `Match` with a fixed bot (`TrySummon`, `TryMerge` only; Power Up was removed, `search.spec.luau`; Duel bots in `Rules/Bot.luau`). Anything inside `Match` and `Rules/` is simulable for free; input that the bot does not issue (taps) needs a bot policy.
 
 ### 1.1 Existing versus needed (capability table)

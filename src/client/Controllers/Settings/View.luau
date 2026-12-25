@@ -1,6 +1,6 @@
 -- Settings menu view, in the shared menu look: a framed two-column list of cards (icon tile, name, description, and a switch, a slider
 -- or option buttons) over a footer with the reset button. Visual only: no input handling, no store writes.
--- Design px under the shell's UIScale; phones (UiKit.PHONE_H) get taller cards with bigger controls and no descriptions.
+-- Design px under the shell's UIScale; every screen shows the same cards.
 -- View.new(slot) -> :SetTab(tabId) :SetValue(id, value) :OnBuilt(cb(rows)) :Destroy()
 -- view.Rows[id] = { Hit?, Fraction?, Options? } for the active tab (same table, refilled on every build) and view.ResetButton are the
 -- controller's handles. Instances are rebuilt on tab, slot size and scale changes (one deferred build), so connect input inside an
@@ -33,7 +33,7 @@ local SWITCH = {
 	[true] = ColorSequence.new(Color3.fromRGB(122, 232, 80), Color3.fromRGB(52, 158, 40)),
 	[false] = ColorSequence.new(Color3.fromRGB(92, 92, 102), Color3.fromRGB(54, 54, 62)),
 }
-local FULL = {
+local M = {
 	cardH = 108,
 	gap = 8,
 	pad = 10,
@@ -53,26 +53,6 @@ local FULL = {
 	footer = 60,
 	resetW = 220,
 	resetH = 46,
-}
-local PHONE = {
-	cardH = 150,
-	gap = 10,
-	pad = 10,
-	tile = 112,
-	icon = 76,
-	name = 34,
-	nameCy = 34,
-	switchW = 124,
-	switchH = 58,
-	switchText = 28,
-	optionH = 76,
-	optionText = 28,
-	trackH = 26,
-	knob = 48,
-	controlCy = 102,
-	footer = 108,
-	resetW = 300,
-	resetH = 98,
 }
 
 local View = {}
@@ -127,7 +107,7 @@ end
 
 -- Controls: each returns its handles and its update(value, instant).
 
-local function drawSwitch(M, card, def, right: number)
+local function drawSwitch(card, def, right: number)
 	local w, h = M.switchW, M.switchH
 	local body = make("Frame", {
 		Name = "Switch",
@@ -162,7 +142,7 @@ local function drawSwitch(M, card, def, right: number)
 	end
 end
 
-local function drawSlider(M, card, def, left: number, right: number)
+local function drawSlider(card, def, left: number, right: number)
 	local w, r = right - left, M.knob / 2
 	local track, fill = Chrome.track(card, {
 		Name = "Track",
@@ -201,7 +181,7 @@ local function drawSlider(M, card, def, left: number, right: number)
 	end
 end
 
-local function drawOptions(M, card, def, left: number, right: number)
+local function drawOptions(card, def, left: number, right: number)
 	local n, gap = #def.options, 6
 	local w = math.floor((right - left - (n - 1) * gap) / n)
 	local buttons = {}
@@ -223,7 +203,7 @@ local function drawOptions(M, card, def, left: number, right: number)
 	end
 end
 
-local function drawCard(M, list, def, x: number, y: number, w: number)
+local function drawCard(list, def, x: number, y: number, w: number)
 	local z = list.ZIndex + 1
 	local props = {
 		Name = "Row_" .. def.id,
@@ -264,38 +244,34 @@ local function drawCard(M, list, def, x: number, y: number, w: number)
 	local textRight = right
 	if def.kind == "toggle" then
 		textRight = right - M.switchW - 12
-		handles, update = drawSwitch(M, card, def, right)
+		handles, update = drawSwitch(card, def, right)
 	elseif def.kind == "slider" then
 		textRight = right - 80
-		handles, update = drawSlider(M, card, def, left, right)
+		handles, update = drawSlider(card, def, left, right)
 	else
-		handles, update = drawOptions(M, card, def, left, right)
+		handles, update = drawOptions(card, def, left, right)
 	end
-	local alone = M.desc == nil and def.kind == "toggle" -- phones: only the name, beside the switch
 	local nameW = textRight - left
 	local size = Parts.fitSize(def.name, nameW, M.name, 15)
 	text(card, "Name", def.name, {
 		size = size,
 		x = left,
-		y = if alone then M.cardH / 2 else M.nameCy,
+		y = M.nameCy,
 		w = nameW,
-		h = if alone then M.cardH else nil, -- a name too long for one line wraps
 	})
-	if M.desc then
-		local wrap = def.kind == "toggle"
-		local descW = if wrap then nameW else right - left
-		text(card, "Desc", def.desc, {
-			size = if wrap then M.desc else Parts.fitSize(def.desc, descW, M.desc, 13),
-			x = left,
-			y = if wrap then 68 else 49,
-			w = descW,
-			h = if wrap then 44 else M.desc * 1.25,
-			color = Kit.Soft,
-			stroke = 1,
-		}).TextYAlignment = if wrap
-			then Enum.TextYAlignment.Top
-			else Enum.TextYAlignment.Center
-	end
+	local wrap = def.kind == "toggle"
+	local descW = if wrap then nameW else right - left
+	text(card, "Desc", def.desc, {
+		size = if wrap then M.desc else Parts.fitSize(def.desc, descW, M.desc, 13),
+		x = left,
+		y = if wrap then 68 else 49,
+		w = descW,
+		h = if wrap then 44 else M.desc * 1.25,
+		color = Kit.Soft,
+		stroke = 1,
+	}).TextYAlignment = if wrap
+		then Enum.TextYAlignment.Top
+		else Enum.TextYAlignment.Center
 	update(SettingsLogic.get(def.id), true)
 	if SettingsLogic.locked(def.id) then -- Performance Mode decides this one
 		local shade = make("Frame", {
@@ -312,7 +288,7 @@ local function drawCard(M, list, def, x: number, y: number, w: number)
 end
 
 function View:_build()
-	local M, W, H = self._metrics, self._w, self._h
+	local W, H = self._w, self._h
 	local root = self._root
 	local keepY = if self._resetScroll then 0 else self._list and self._list.CanvasPosition.Y or 0
 	self._resetScroll = false
@@ -347,7 +323,7 @@ function View:_build()
 	for i, def in defs do
 		local x = M.pad + (i - 1) % 2 * (cardW + M.gap)
 		local y = M.pad - inset + (i - 1) // 2 * (M.cardH + M.gap)
-		self.Rows[def.id], self._update[def.id] = drawCard(M, list, def, x, y, cardW)
+		self.Rows[def.id], self._update[def.id] = drawCard(list, def, x, y, cardW)
 	end
 	list.CanvasSize = UDim2.fromOffset(0, canvasH)
 	list.CanvasPosition = Vector2.new(0, keepY)
@@ -355,7 +331,7 @@ function View:_build()
 
 	local footCy = H - (M.footer - M.gap) / 2
 	text(root, "Saved", "Changes save by themselves.", {
-		size = M.desc or 28,
+		size = M.desc,
 		x = 6,
 		y = footCy,
 		w = W - M.resetW - 20,
@@ -408,7 +384,7 @@ function View.new(slot)
 				for _, ch in a:GetChildren() do
 					if ch:IsA("UIScale") and ch.Name ~= "Pop" then
 						k *= ch.Scale
-						if not scaleSeen[ch] then -- a phone / desktop switch may change only the scale
+						if not scaleSeen[ch] then
 							scaleSeen[ch] = true
 							table.insert(self._conns, ch:GetPropertyChangedSignal("Scale"):Connect(rebuild))
 						end
@@ -417,7 +393,6 @@ function View.new(slot)
 				a = a.Parent
 			end
 			self._w, self._h, self._k = w, h, k
-			self._metrics = if a ~= nil and UiKit.screenSize(a).Y < UiKit.PHONE_H then PHONE else FULL
 			self:_build()
 		end)
 	end

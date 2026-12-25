@@ -1,32 +1,20 @@
--- Weekly Co-op raid rules (Config/Raids). Pure, no yields. The raid, its modifier fields and its pay come from the config only: the client
--- sends just an index. State lives in profile.Challenges (Rules/Challenges sanitises and prunes it): "R<week>" = this
--- week's first clear was paid (week = Monday-start UTC week).
+-- Raid rules (Config/Raids), for one or two players, played any time. Pure, no yields. The raid, its modifier fields and its pay come from the
+-- config only: the client sends just an index. State lives in profile.Challenges (Rules/Challenges sanitises and prunes it):
+-- "R_<raid id>" = this raid stage was cleared (kept for good; it opens the next one).
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Config = require(script.Parent.Parent.Config.Raids)
 local Stages = require(script.Parent.Parent.Config.Stages)
 local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Burn = require(script.Parent.Burn)
+local RaidFight = require(script.Parent.RaidFight)
 local Rewards = require(script.Parent.Rewards)
 local Validate = require(script.Parent.Validate)
 
 local Raids = {}
 
-local DAY = 86400
-local GRACE = 3600 -- a run that began in a week may still be cleared this long after it closed
-local LIMIT = 2 ^ 31
-
-local function wholeTime(time: any): boolean
-	return Validate.IsInt(time, 0, 2 ^ 40)
-end
-
--- Unix day 0 was a Thursday, so a Monday-start week index is (day + 3) // 7 and week w opens on day 7w - 3.
-function Raids.Week(now: number): number
-	return (now // DAY + 3) // 7
-end
-
-local function weekEnd(week: number): number
-	return ((week + 1) * 7 - 3) * DAY
+local function keyOf(raid): string
+	return `R_{raid.Id}`
 end
 
 -- The index a client may ask for.
@@ -34,71 +22,62 @@ function Raids.Shape(index: any): boolean
 	return Validate.IsInt(index, 1, #Config.List)
 end
 
--- The Rewards bundle of a reward entry: { Items = { [id] = n }, TraitCrystals?, Gems? } (a fresh table: the caller may add to it).
+-- The Rewards bundle of a reward entry: { Items = { [id] = n }, TraitCrystals?, RaidTokens?, Gems? } (a fresh table: the caller may add to it).
 function Raids.Bundle(reward: any)
 	return {
 		Gems = reward.Gems,
 		TraitCrystals = reward.TraitCrystals,
+		RaidTokens = reward.RaidTokens,
 		Items = if reward.Items then table.clone(reward.Items) else nil,
 	}
 end
 
--- The raid of `index` at `now`: { Index, Id, Name, Desc, World, Map, Stage, Modifier (Match fields), Boss (variant), Week, WeekEndsAt } or nil.
-function Raids.Find(index: any, now: any)
+-- The raid of `index`: { Raid = true, Index, Id, Name, Desc, World, Map, Stage, Modifier (Match fields), Boss (variant) } or nil.
+function Raids.Find(index: any)
 	local raid = if Raids.Shape(index) then Config.List[index] else nil
-	if raid == nil or not wholeTime(now) then
+	if raid == nil then
 		return nil
 	end
-	local week = Raids.Week(now)
 	return {
+		Raid = true,
 		Index = index,
 		Id = raid.Id,
 		Name = raid.Name,
+		Level = raid.Level,
 		Desc = raid.Desc,
 		World = raid.World,
 		Map = raid.Map,
 		Stage = raid.Stage,
 		Modifier = raid.Modifier,
 		Boss = raid.Modifier.BossVariant,
-		Week = week,
-		WeekEndsAt = weekEnd(week),
 	}
 end
 
--- When the stored key ends (for the Challenges prune), or nil when it is not a well-formed raid key.
-function Raids.KeyEnd(key: string): number?
-	local week = string.match(key, "^R(%d+)$")
-	if week then
-		local n = tonumber(week) :: number
-		return if n < LIMIT / 7 then weekEnd(n) else nil
+-- True for the cleared key of a raid that exists (the Challenges prune keeps it).
+function Raids.IsKey(key: string): boolean
+	for _, raid in Config.List do
+		if key == keyOf(raid) then
+			return true
+		end
 	end
-	return nil
+	return false
 end
 
--- Needs the raid's stage open (every earlier stage of its world cleared).
+-- Needs the raid's Story stage open (every earlier stage of its world cleared) and the raid stage before it cleared.
 function Raids.Locked(profile: any, index: number): boolean
 	local raid = Config.List[index]
-	return raid == nil or not Stages.Open(profile.StagesCleared, raid.World, raid.Stage)
+	return raid == nil
+		or not Stages.Open(profile.StagesCleared, raid.World, raid.Stage)
+		or (raid.Level > 1 and (profile.Challenges or {})[keyOf(Config.List[index - 1])] ~= true)
 end
 
--- Pays one clear of the raid that began in `week`: the first clear of that week pays First, every later one Repeat.
--- Every clear also rolls each raid die once with `rng`. Returns (true, bundle paid, first) or (false, code); codes BadKey, Expired, or a Rewards.Apply code. A refusal changes nothing.
-function Raids.Claim(profile: any, index: any, week: any, now: any, rng: any): (boolean, any, boolean?)
+-- Pays one clear of the raid, the same every time, and rolls each raid die once with `rng`. Returns (true, bundle paid) or (false, code); codes BadKey or a Rewards.Apply code. A refusal changes nothing.
+function Raids.Claim(profile: any, index: any, rng: any): (boolean, any)
 	local raid = if Raids.Shape(index) then Config.List[index] else nil
-	if
-		raid == nil
-		or type(profile.Challenges) ~= "table"
-		or not wholeTime(now)
-		or not Validate.IsInt(week, 0, LIMIT / 7)
-	then
+	if raid == nil or type(profile.Challenges) ~= "table" then
 		return false, "BadKey"
 	end
-	if now >= weekEnd(week) + GRACE then
-		return false, "Expired"
-	end
-	local key = `R{week}`
-	local first = profile.Challenges[key] ~= true
-	local bundle: any = Raids.Bundle(if first then raid.First else raid.Repeat)
+	local bundle: any = Raids.Bundle(raid.Pay)
 	for _, d in raid.Dice do
 		if rng:NextNumber() < d.Chance then
 			bundle.Dice = bundle.Dice or {}
@@ -109,34 +88,40 @@ function Raids.Claim(profile: any, index: any, week: any, now: any, rng: any): (
 	if not ok then
 		return false, code
 	end
-	profile.Challenges[key] = true
-	return true, bundle, first
+	profile.Challenges[keyOf(raid)] = true
+	return true, bundle
 end
 
--- Meta.Raid for the Play menu: { Locked, Index, Name, Desc, Boss, BossName, Portrait, FirstDone, Rewards (Rewards.Lines of the next pay),
--- Dice = { { Id, Chance } } (the raid dice a clear may drop),
--- WeekEndsAt }. Everything comes from the config and the profile.
-function Raids.View(profile: any, now: number, index: number)
-	local e = Raids.Find(index, now)
-	if e == nil then
-		return nil
-	end
-	local raid = Config.List[index]
+-- Meta.Raids for the Play menu, one row per raid stage: { Locked, Index, Group, Level, Of, Name, Desc, Boss, BossName, Portrait, Done, Rewards (Rewards.Lines of its pay),
+-- Dice = { { Id, Chance } } (the raid dice a clear may drop) }.
+-- Everything comes from the config and the profile.
+function Raids.View(profile: any)
 	local done = if type(profile.Challenges) == "table" then profile.Challenges else {}
-	local firstDone = done[`R{e.Week}`] == true
-	return {
-		Locked = Raids.Locked(profile, index),
-		Index = index,
-		Name = e.Name,
-		Desc = e.Desc,
-		Boss = e.Boss,
-		BossName = Bosses.Info[e.Boss].Name,
-		Portrait = Bosses.Info[e.Boss].Portrait, -- the client's BossPortraitSprites key
-		FirstDone = firstDone,
-		Rewards = Rewards.Lines(Raids.Bundle(if firstDone then raid.Repeat else raid.First)),
-		Dice = raid.Dice,
-		WeekEndsAt = e.WeekEndsAt,
-	}
+	local rows = {}
+	for index, raid in Config.List do
+		local boss = raid.Modifier.BossVariant
+		local names = {}
+		for _, part in raid.Modifier.Fight.Bosses or { { Variant = boss } } do
+			table.insert(names, Bosses.Info[part.Variant].Name)
+		end
+		rows[index] = {
+			Locked = Raids.Locked(profile, index),
+			Index = index,
+			Id = raid.Id,
+			Group = raid.Group,
+			Level = raid.Level,
+			Of = raid.Of,
+			Name = raid.Name,
+			Desc = raid.Desc,
+			Boss = boss,
+			BossName = table.concat(names, ", "),
+			Portrait = Bosses.Info[boss].Portrait, -- the client's BossPortraitSprites key
+			Done = done[keyOf(raid)] == true,
+			Rewards = Rewards.Lines(Raids.Bundle(raid.Pay)),
+			Dice = raid.Dice,
+		}
+	end
+	return rows
 end
 
 -- Config guard (used by the spec and a sanity assert): known boss variant, sane multipliers, valid bundles, real stage.
@@ -149,8 +134,8 @@ function Raids.ValidConfig(): boolean
 			and Worlds.LayoutOf(raid.Map) == raid.Map
 			and Stages.Valid(raid.World, raid.Stage)
 			and (m.Burn == nil or Burn.Valid(m.Burn))
-			and Rewards.Valid(Raids.Bundle(raid.First))
-			and Rewards.Valid(Raids.Bundle(raid.Repeat))
+			and (m.Fight == nil or RaidFight.Valid(m.Fight))
+			and Rewards.Valid(Raids.Bundle(raid.Pay))
 		for _, d in raid.Dice do
 			ok = ok and table.find(Balance.RaidDice, d.Id) ~= nil and d.Chance > 0 and d.Chance <= 1
 		end

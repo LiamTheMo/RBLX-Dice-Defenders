@@ -42,6 +42,40 @@ local list = {
 		Grant = { Gems = 10000, Gold = 15000, TraitCrystals = 25, Items = table.freeze({ TabletLegendary = 3 }) },
 		RollPotion = 1800, -- a 30 min Roll Potion (Legendary+ luck)
 	}),
+	-- The two raid bundles: the raid's Mythic die (the only way to get one without its drop) and a third of what its evolutions ask of the raid,
+	-- so three purchases cover both: 12 of its relic (4 + 8) and 30 of the raid's material (10 + 15).
+	offer({
+		Id = "ShibuyaBundle",
+		Tab = "Featured",
+		Name = "Shibuya Bundle",
+		Currency = "Robux",
+		Price = 579, -- *tune*
+		Limit = 3,
+		ProductId = 3752339648, -- created via Open Cloud 2026-12-25
+		Grant = {
+			Gems = 25000,
+			TraitCrystals = 25,
+			RaidTokens = 100,
+			Items = table.freeze({ HexEmber = 10, RelicM09 = 4 }),
+			Dice = table.freeze({ M09 = 1 }),
+		},
+	}),
+	offer({
+		Id = "CullingBundle",
+		Tab = "Featured",
+		Name = "Culling Bundle",
+		Currency = "Robux",
+		Price = 579, -- *tune*
+		Limit = 3,
+		ProductId = 3752339679, -- created via Open Cloud 2026-12-25
+		Grant = {
+			Gems = 25000,
+			TraitCrystals = 25,
+			RaidTokens = 100,
+			Items = table.freeze({ ColonySeal = 10, RelicM07 = 4 }),
+			Dice = table.freeze({ M07 = 1 }),
+		},
+	}),
 	offer({
 		Id = "MythBundle",
 		Tab = "Featured",

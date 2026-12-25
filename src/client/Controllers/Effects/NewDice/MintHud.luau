@@ -1,7 +1,7 @@
 -- Mint (XE13) HUD garnish, kept out of the owner's Hud.luau: after the 0.15 s pop the coin flies to the MP meter
 -- (shared MpFlight, 0.5 s), the "+N MP" tag shows on arrival, the meter number lags the server credit by pop + flight
 -- (0.65 s), and three cap slots sit under the meter. Every number shown is the server's (marker Mp, snapshot MP).
--- The MP label is found by name (PlayerGui.Hud.StatusBar, the TextLabel ending in " MP") and skipped when absent.
+-- The MP label is found by name (PlayerGui.Hud.StatusBar, the TextLabel MpText) and skipped when absent.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local GuiService = game:GetService("GuiService")
@@ -34,11 +34,7 @@ local function findLabel(): TextLabel?
 	local pg = player and player:FindFirstChildOfClass("PlayerGui")
 	local hud = pg and pg:FindFirstChild("Hud")
 	local bar = hud and hud:FindFirstChild("StatusBar", true)
-	for _, child in if bar then bar:GetChildren() else {} do
-		if child:IsA("TextLabel") and string.match(child.Text, " MP$") then
-			mpLabel = child
-		end
-	end
+	mpLabel = (bar and bar:FindFirstChild("MpText")) :: TextLabel?
 	return mpLabel
 end
 

@@ -14,6 +14,7 @@ local Layout = require(ReplicatedStorage.Shared.Layout)
 local Worlds = require(ReplicatedStorage.Shared.Worlds)
 local NetClient = require(script.Parent.NetClient)
 local DiceVisuals = require(script.Parent.Dice.Visuals)
+local SewnBadge = require(script.Parent.Dice.SewnBadge)
 local EnemyRig = require(script.Parent.EnemyRig)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local PerformanceMode = require(script.Parent.PerformanceMode)
@@ -21,6 +22,9 @@ local PortalFx = require(script.Parent.Effects.PortalFx)
 local SchoolAudio = require(script.Parent.Effects.SchoolAudio)
 local LockFx = require(script.Parent.Effects.LockFx)
 local BurnFx = require(script.Parent.Effects.BurnFx)
+local CullingFx = require(script.Parent.Effects.CullingFx)
+local RaidFx = require(script.Parent.Effects.RaidFx)
+local Feedback = require(script.Parent.Effects.GameFeedbackAudio)
 local LegendaryFx = require(script.Parent.Effects.NewDice.LegendaryFx)
 local CommonsFx = require(script.Parent.Effects.NewDice.CommonsFx)
 local RareFx = require(script.Parent.Effects.NewDice.RareFx)
@@ -33,6 +37,7 @@ local WARM_BATCH = 4 -- dice whose models are warmed per frame at start
 local CELLS = Layout.COLS * Layout.ROWS
 local SELECT_COLOR = Color3.fromRGB(255, 220, 60)
 local PARTNER_COLOR = Color3.fromRGB(80, 220, 230)
+local DANGER_COLOR = Color3.fromRGB(255, 40, 60) -- a die on a cell the raid boss is about to cut
 local PARTNER_OUTLINE = Color3.new(1, 1, 1) -- distinct from every type colour
 local LIFT = 0.8
 local MIN_DIE_SCALE = 0.001
@@ -58,6 +63,10 @@ local board = {} -- latest Board from State
 local playing = false
 local selected: number? = nil
 local dragging: { from: number, input: InputObject, key: string }? = nil -- key: the die in the hand (type + pips)
+local canMove = false -- the raid boss fight: a die may be dropped on an empty cell (snapshot.CanMove)
+local canSwap = false -- The Culling: dropped on a die it cannot merge with, the two change places (snapshot.CanSwap)
+local arriving: { [number]: string } = {} -- cell -> the die (type + pips) I just sent there, so it lands without a summon effect
+local danger: { [number]: boolean } = {} -- cells of my board under a red mark
 local guiding = false -- the first-match merge hint is up: its two dice are lit
 local diceFolder: Folder
 local root: Folder, arena: Folder
@@ -104,6 +113,7 @@ local function buildWorld()
 		table.clear(portals)
 		LockFx.Clear()
 		BurnFx.Clear()
+		RaidFx.Clear()
 		arena:Destroy()
 	end
 	root = world()
@@ -129,8 +139,15 @@ local function buildWorld()
 	end
 	PerformanceMode.Watch(map)
 	map.Parent = arena
-	if source and worldId == 4 then
+	if source and worldId <= 3 then
+		SchoolAudio.BindWorld(map, worldId)
+	elseif source and worldId == 4 then
 		SchoolAudio.Bind(map)
+	elseif source and worldId == 5 then
+		SchoolAudio.BindShibuya(map)
+	elseif source and worldId == 6 then
+		SchoolAudio.BindCulling(map)
+		CullingFx.Bind(map)
 	end
 	-- The arena's own sea (a clone of the lobby's, so the match never shows the lobby water): scroll its textures
 	-- exactly like Lobby_v3.Effects.Water does. Tweens die with the cloned textures when the arena is destroyed.
@@ -223,6 +240,12 @@ local function applyDie(die, entry)
 	positionDie(die)
 	local style = Display.Dice[entry.T]
 	DiceVisuals.Apply(die.part, entry.T, entry.P, if style then style.Color else Color3.new(1, 1, 1))
+	SewnBadge.Set(die.part, entry.Sw)
+end
+
+-- A die's identity on the board: a Patchwork is another die once something new is sewn in.
+local function keyOf(entry): string
+	return entry.T .. entry.P .. (if entry.Sw then table.concat(entry.Sw) else "")
 end
 
 local function hideDie(die)
@@ -309,7 +332,19 @@ local function canMerge(a: number, b: number): boolean
 	if (jx and jx.Joker == true) ~= (jy and jy.Joker == true) then
 		return true -- a Joker copies any die of its pip, pip 7 included (Rules/Board.CheckCopy)
 	end
+	if (jx and jx.Sews) or (jy and jy.Sews) then
+		return true -- Patchwork sews in any die of its pip, pip 7 included (Rules/Board.CheckSew)
+	end
 	return x.T == y.T and x.P <= 6
+end
+
+-- Whether the die of cell a may be dropped on cell b: a merge, or in a raid a step to an empty cell or a swap.
+local function canDrop(a: number, b: number): boolean
+	local die, other = board[a], board[b]
+	if canMerge(a, b) then
+		return true
+	end
+	return a ~= b and die ~= nil and not die.L and (if other then canSwap and not other.L else canMove)
 end
 
 -- The first two cells that merge, for the first-match hint; nil while a die is held.
@@ -337,7 +372,9 @@ local function refreshPads()
 		if glow then
 			if selected == i or i == guideA or i == guideB then
 				glow.Color, glow.Transparency = SELECT_COLOR, 0.1
-			elseif selected and canMerge(selected, i) then
+			elseif
+				selected and (canMerge(selected, i) or (not board[i] and canDrop(selected, i) and not danger[i]))
+			then
 				glow.Color, glow.Transparency = PARTNER_COLOR, 0.1
 			else
 				glow.Transparency = 1
@@ -348,8 +385,11 @@ local function refreshPads()
 			local isSelected = selected == i
 			local isPartner = not isSelected and selected ~= nil and canMerge(selected, i)
 			local isGuide = i == guideA or i == guideB
-			die.highlight.Enabled = isSelected or isPartner or isGuide
-			die.highlight.OutlineColor = if isSelected or isGuide then SELECT_COLOR else PARTNER_OUTLINE
+			die.highlight.Enabled = isSelected or isPartner or isGuide or danger[i] == true
+			die.highlight.OutlineColor = if isSelected or isGuide
+				then SELECT_COLOR
+				elseif isPartner then PARTNER_OUTLINE
+				else DANGER_COLOR
 			if die.lifted ~= isSelected then
 				die.lifted = isSelected
 				positionDie(die)
@@ -474,6 +514,9 @@ local function transformed(previous, current, i: number): string?
 	if die and die.Joker and entry.T ~= before.T and entry.P == before.P then
 		return before.T
 	end
+	if entry.T == "S07" and entry.P == before.P and entry.Sw then
+		return entry.T -- a pip 7 Patchwork sewed something in
+	end
 	if before.T ~= "M06" or entry.P ~= before.P + 1 then
 		return nil
 	end
@@ -526,11 +569,18 @@ local function render(snapshot)
 	board = if playing then snapshot.Board or {} else {}
 	local still = SettingsLogic.get("reducedMotion")
 	local now = os.clock()
-	local parts = {}
+	local parts, moved = {}, {}
+	canMove, canSwap = playing and snapshot.CanMove == true, playing and snapshot.CanSwap == true
+	table.clear(danger)
+	for _, cut in playing and snapshot.Fight and snapshot.Fight.Cuts or {} do
+		for _, cell in cut.Cells do
+			danger[cell] = true
+		end
+	end
 	for i = 1, CELLS do
 		local entry = board[i]
 		local before = previous[i]
-		parts[i] = if entry then entry.T .. entry.P else "-"
+		parts[i] = if entry then keyOf(entry) else "-"
 		local die = dice[i]
 		if entry then
 			if die == nil then
@@ -539,8 +589,13 @@ local function render(snapshot)
 			end
 			if die.key ~= parts[i] then
 				die.key = parts[i]
-				local change = transformed(previous, board, i)
-				local grew = before and entry.P > before.P
+				moved[i] = arriving[i] == parts[i]
+				if moved[i] and worldId == 5 then
+					Feedback.Play("DieStep", "sfxVolume")
+				end
+				arriving[i] = nil
+				local change = not moved[i] and transformed(previous, board, i)
+				local grew = before and not moved[i] and entry.P > before.P
 				if change or grew then -- transform, or pips grew: a merge landed here
 					mergeCues(change or entry.T, Layout.CellPosition(i, seat, arenaKey), still, seat .. ":" .. i)
 				end
@@ -549,7 +604,7 @@ local function render(snapshot)
 				else
 					animations[die] = nil
 					applyDie(die, entry)
-					if not still and not before then
+					if not still and not before and not moved[i] then
 						animateDie(die, now, false)
 					end
 				end
@@ -585,7 +640,7 @@ local function render(snapshot)
 				die = makeDie(i, 3 - seat)
 				allyDice[i] = die
 			end
-			local key = entry.T .. entry.P
+			local key = keyOf(entry)
 			if die.key ~= key then
 				die.key = key
 				local change = transformed(allyBefore, allyNow, i)
@@ -619,26 +674,31 @@ local function render(snapshot)
 	LockFx.Sync("ally", theirs, function(cell)
 		return Layout.CellPosition(cell, 3 - seat, arenaKey)
 	end)
-	if playing then -- the raid's burning cells
-		local function doused(before, after)
-			return function(cell: number): boolean
-				local b, a = before[cell], after[cell]
-				return b and a and a.P > b.P or false
-			end
-		end
-		BurnFx.Sync("own", snapshot.Burn, function(cell)
-			return Layout.CellPosition(cell, seat, arenaKey)
-		end, doused(previous, board))
-		BurnFx.Sync("ally", snapshot.PartnerBurn, function(cell)
-			return Layout.CellPosition(cell, 3 - seat, arenaKey)
-		end, doused(allyBefore, allyNow))
+	if playing and worldId == 5 then
+		BurnFx.Sync(snapshot, function(owner, cell)
+			return Layout.CellPosition(cell, if owner == "own" then seat else 3 - seat, arenaKey)
+		end)
 	else
 		BurnFx.Clear()
 	end
+	if playing and snapshot.Fight then
+		CullingFx.Sync(snapshot.Fight.Score)
+	end
+	RaidFx.Sync(
+		if playing then snapshot.Fight else nil,
+		if ally then { "own", "ally" } else { "own" },
+		function(owner, cell)
+			return Layout.CellPosition(cell, if owner == "own" then seat else 3 - seat, arenaKey)
+		end
+	)
 	LegendaryFx.Sync(board, seat, arenaKey, if playing then snapshot.Wave else nil, true) -- XL07..XL11 floating accents + merge cues
 	LegendaryFx.Sync(ally, 3 - seat, arenaKey, nil, false)
 	local fx = playing and SettingsLogic.get("projectileEffects") -- unified dice holds: accents, auras, links, timers
-	DiceWiring.Board(seat, if fx then board else nil, { arena = arenaKey, wave = snapshot.Wave, own = true })
+	DiceWiring.Board(
+		seat,
+		if fx then board else nil,
+		{ arena = arenaKey, wave = snapshot.Wave, own = true, moved = moved }
+	)
 	DiceWiring.Board(3 - seat, if fx and SettingsLogic.get("partnerEffects") then ally else nil, { arena = arenaKey })
 	refreshPads()
 end
@@ -654,17 +714,27 @@ local function pointerRay(position: Vector3): Ray?
 	return camera:ViewportPointToRay(position.X + inset.X, position.Y + inset.Y)
 end
 
--- The cell under the pointer; `held` is the cell whose die is in the hand, so its box is not on the board.
-local function cellAt(position: Vector3, held: number?): number?
+-- The cell under the pointer; `held` is the cell whose die is in the hand, so its box is not on the board. `floor`: look past every die.
+local function cellAt(position: Vector3, held: number?, floor: boolean?): number?
 	local ray = pointerRay(position)
 	if ray == nil then
 		return nil
 	end
 	local standing = {}
 	for i = 1, CELLS do
-		standing[i] = i ~= held and board[i] ~= nil and board[i] ~= false
+		standing[i] = not floor and i ~= held and board[i] ~= nil and board[i] ~= false
 	end
 	return Layout.CellOnRay(ray.Origin, ray.Direction, DiceVisuals.Size(""), standing, seat, arenaKey)
+end
+
+-- Merges the die of `from` into `to`, or moves / swaps it where the raid allows that. The caller checked canDrop.
+local function send(from: number, to: number)
+	local die, other = board[from], board[to]
+	if not canMerge(from, to) then
+		arriving[to] = keyOf(die)
+		arriving[from] = if other then keyOf(other) else nil
+	end
+	task.spawn(NetClient.Request, "Merge", from, to)
 end
 
 local function endDrag(position: Vector3?)
@@ -674,8 +744,17 @@ local function endDrag(position: Vector3?)
 	end
 	dragging = nil
 	local to = position and cellAt(position, drag.from)
-	if to and canMerge(drag.from, to) then
-		task.spawn(NetClient.Request, "Merge", drag.from, to)
+	-- let go where it was picked up: nothing moves, not even to the floor behind the die
+	if position and canMove and to ~= drag.from and not (to and canMerge(drag.from, to)) then
+		local under = cellAt(position, nil, true) -- the top of the die in front covers the cell behind it: take the floor under the pointer
+		if not (to and canDrop(drag.from, to)) or (under and not board[under]) then
+			to = under
+		end
+	end
+	if to and canDrop(drag.from, to) then
+		send(drag.from, to)
+	elseif to and to ~= drag.from and board[to] and board[drag.from] then
+		Feedback.Play("MergeDenied", "sfxVolume")
 	end
 	selected = nil -- refreshPads drops the die back on its pad
 	refreshPads()
@@ -698,7 +777,7 @@ local function onInput(input: InputObject, processed: boolean)
 	local cell = cellAt(input.Position)
 	local entry = cell and board[cell]
 	if cell and entry and not entry.L then -- a die locked by a boss cannot be dragged
-		dragging = { from = cell, input = input, key = entry.T .. entry.P }
+		dragging = { from = cell, input = input, key = keyOf(entry) }
 		selected = cell -- lifts the die and lights up the dice it can merge with
 		refreshPads()
 	end
@@ -753,9 +832,14 @@ function BoardView.SetGuide(on: boolean)
 	end
 end
 
--- True while a die is being dragged (WeaponController: a press that picked up a die is not a weapon swing).
+-- True while a die is being dragged (TapController: a press that picked up a die only taps if it never moves).
 function BoardView.IsDragging(): boolean
 	return dragging ~= nil
+end
+
+-- True while a finger holds a die: CameraController keeps the touch thumbstick from walking the character with it.
+function BoardView.HeldByTouch(): boolean
+	return dragging ~= nil and dragging.input.UserInputType == Enum.UserInputType.Touch
 end
 
 function BoardView.Start()

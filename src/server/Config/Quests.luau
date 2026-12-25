@@ -113,7 +113,8 @@ local List = table.freeze({
 		Goal = 5,
 		Stat = "DiceEquipped",
 		Guide = true,
-		Reward = { Gold = 400, Gems = 100 },
+		-- the next step uses a shard: day one had no sure source of one, and 59% of players stopped there *tune*
+		Reward = { Gold = 400, Gems = 100, Items = { TabletCommon = 3 } },
 	}),
 	quest({
 		Id = "G5",

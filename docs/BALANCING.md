@@ -44,13 +44,29 @@ Pay per world (`Balance.WorldPay`, `Formulas.WorldMul`), before the Infinite mul
 | 1 | 15 | 10 | none |
 | 2 | 20 | 15 | 0.5% |
 | 3 | 25 | 20 | 0.75% |
-| 4 (event) | 30 | 20 | 0.5% |
+| 4 (event) | 30 | 25 | 0.75% |
 
-Worlds 2 to 4 also double XP and shard chances (`Balance.World2.RewardMul`) and roll 1% per wave for the Icicle weapon (once).
+Worlds 2 to 4 also double XP and shard chances (`Balance.World2.RewardMul`).
 
 Shard drops: every cleared wave rolls each shard once. Chance in percent = start at its first wave + step per wave after it, capped (`Balance.TabletDrops`): Common from wave 1 (4%, +0.2, cap 30), Rare from 5 (1, +0.1, 12), Epic from 10 (0.4, +0.05, 6), Legendary from 20 (0.15, +0.005, 3), Mythic from 50 (0.03, +0.0014, 2), Secret from 100 (0.01, +0.0005, 1). A Shard Potion multiplies them by 1.5.
 
-Boss die: a killed Crimson Knight on a cleared World 1 Infinite wave can drop Sanguine (S04, Secret): 0.01% at wave 1, +0.01% per wave after, cap 1% (`Balance.BossDieDrop`, `Balance.BossDice`).
+Boss dice: on a cleared Infinite wave a killed Crimson Knight (World 1) can drop Sanguine (S04) and a killed Seam Shifter (World 4) Patchwork (S07), both Secret: 0.025% at wave 1, +0.025% per wave after, cap 1% (`Balance.BossDieDrop`, `Balance.BossDice`).
+
+Raid stages (`Config/Raids` `Levels`): three per raid, each opened by a clear of the one before. Health is 12%, 40% and 100% of the numbers in `Fight`; The Culling also asks 50%, 75% and 100% of the points. Stage 1 of Shibuya has no visiting World 4 bosses. Every clear pays the same (no first-clear bonus), as Raid Tokens / Trait Crystals / Gems:
+
+| Stage | Shibuya | The Culling |
+| --- | --- | --- |
+| 1 | 4 / 1 / 30 | 8 / 1 / 60 |
+| 2 | 7 / 1 / 50 | 14 / 2 / 100 |
+| 3 | 10 / 2 / 75 | 20 / 4 / 150 |
+
+Chance per clear for each die. Raid dice come only from here (besides one Mythic in each raid bundle, see Shop), and their evolution items from the Raid Shop (25 / 45 / 90 Raid Tokens by rarity, no daily limit). Their evolutions also ask for the raid's own material, Hex Ember or Colony Seal (Legendary 5, Mythic 10 / 15, Secret 15 / 25; five for 10 tokens, no daily limit): about 10 / 50 / 80 tokens more for a die taken all the way:
+
+| Stage | Shibuya | The Culling |
+| --- | --- | --- |
+| 1 | Marionette, Reefmaw 3% each | Gavel, Massfall 4.5% each |
+| 2 | Sevensplit 1.2%; the Legendaries 4.5% | Nullblade 2%; the Legendaries 6.5% |
+| 3 | Caldera 1%; Sevensplit 2.5%; the Legendaries 6% | Soulbound 1.5%; Nullblade 4%; the Legendaries 9% |
 
 Stage mode (`Config/Stages`) pays per completed wave instead of the above: 0.75 x the normal Gold, Gems and XP of those waves (no Infinite multiplier, no HP term), raised by the world's own pay on repeats (table above; XP x2 in Worlds 2 to 4). The first clear pays 3 x the World 1 amount plus 3 Trait Crystals. Clear waves: World 1 10 / 15 / 20 / 25 / 30 / 30, Worlds 2 to 4 all 30. Stage runs drop no shards, dice or crystals (other than the first-clear 3).
 
@@ -62,7 +78,7 @@ A Duel pays a random amount per player (`Balance.DuelReward`): a win 25-45 XP, 1
 
 | Resource | Earned from | Used for |
 |---|---|---|
-| Gold | Run rewards, login calendar, quests, codes, Duel rewards and streaks, DR road, leaderboards, Shop | Die level-ups, evolution |
+| Gold | Run rewards, login calendar, quests, codes, Duel rewards and streaks, DR road, leaderboards, Shop | Die level-ups, evolution, the Gold Shop in the lobby Market (`Config/Market`) |
 | Gems | Run rewards, Challenges, quests, achievements, mastery, login calendar, codes, Duel, DR road, Shop | Rolls |
 | Trait Crystals | Stage and Ranger first clears, Challenges, waves in Worlds 2 to 4, login calendar, quests, codes, leaderboards, Shop | Trait rerolls (1 each) |
 | Shards | Wave drops, quests, login, DR road, Shop | One shard = one spare copy of a die of its rarity |
@@ -73,6 +89,8 @@ A Duel pays a random amount per player (`Balance.DuelReward`): a win 25-45 XP, 1
 | MP | Kills | Match only |
 
 Nothing in `Config/Inventory` has a sell price, so nothing converts into Gold.
+
+Time away (`Shared/AwayRewards`): the away chest fills over 12 hours to 150 Gems and 4 Rare Shards and opens from 1 hour on; a player idle for 15 minutes in the lobby goes to an AFK chamber (a reserved server of their own, `Services/AwayService`) and earns 5 Gems and 50 Gold every 5 minutes, +20% each for VIP and for Roblox Plus or Premium.
 
 Account level: 1 to 50, `100 x level` XP per step (`Progression.Account`). Rewards never change a profile unless the whole bundle fits (counters cap at 1,000,000,000) and never come from the client.
 
@@ -93,7 +111,9 @@ Traits: each owned die has one trait, rerolled for 1 Trait Crystal (`TraitDefs`)
 
 Roll, Standard pool: 1 roll 100 Gems, 10 rolls 1000 Gems, at most 50 rolls at once. Odds per roll: Common 58.89%, Rare 30%, Epic 10%, Legendary 1%, Mythic 0.1%, Secret 0.01%. A rarity's dice are drawn uniformly; the boss die Sanguine is never in the pool. Pity: the 1500th roll in a row without a Mythic is one. A Roll Potion (30 min) multiplies the Legendary, Mythic and Secret odds by 1.5. VIP game pass (299 Robux): every roll 10% cheaper and +10% run Gems. Auto Roll pass (99 Robux): hold a roll button to keep rolling; it plays the roll animation unless the Skip Roll Animation setting is on. Display All pass (89 Robux): five lobby follower dice instead of three. 3x Speed pass (99 Robux): the match speed vote may be 3x. The Featured banner (two Legendary, one Mythic) rotates every 30 minutes and changes no odds. Rolls are blocked for players whose Roblox policy restricts paid random items. The client sends only (pool, count); odds, prices, pity and the RNG stay on the server.
 
-Shop (`Config/Shop`): every offer is Robux (a developer product id each; one without an id shows "Not available yet"). Featured: Starter Pack 99 R$ (once: 10,000 Gems, 15,000 Gold, 25 Trait Crystals, 3 Legendary Shards, a random Legendary, a 30 min Roll Potion), Mythic Bundle 499 R$ (up to 3 per account: 25,000 Gems, 40,000 Gold, 25 Trait Crystals, 3 Mythic Shards, a random Mythic). A bundle card shows the purchases left and leaves the shop once they are used. Gems: 500 / 1k / 2.5k / 5k / 25k for 49 / 65 / 119 / 195 / 599 R$. Gold: 5k / 20k / 60k for 49 / 179 / 499 R$. Shards: 10 Common 49, 10 Rare 99, 5 Epic 149, Legendary 299, Mythic 2999, Secret 24999 R$. Boosts: Shard Potion and Roll Potion, 49 R$ each or five for 199 R$. Every potion (bought, daily or quest bonus) goes to the Bag's Consumables; USE adds 30 min to its timer. Crystals: 10 / 50 / 100 / 200 / 500 for 599 / 1999 / 2999 / 4799 / 7499 R$. Sold from the results screen: DR Restore (25 R$, gives back the DR of the last Duel loss, else 200 Gems) and Double Rewards (49 R$, grants the last run's Gold, Gems, XP, Crystals and shards again, else 490 Gems).
+Shop (`Config/Shop`): every offer is Robux (a developer product id each; one without an id shows "Not available yet"). Featured: Starter Pack 99 R$ (once: 10,000 Gems, 15,000 Gold, 25 Trait Crystals, 3 Legendary Shards, a random Legendary, a 30 min Roll Potion), Shibuya Bundle and Culling Bundle 579 R$ each (up to 3 per account: the raid's Mythic, Sevensplit or Nullblade, 25,000 Gems, 25 Trait Crystals, 100 Raid Tokens, 10 of the raid's material, 4 of the die's relic; three purchases hold what both of its evolutions ask of the raid), Mythic Bundle 499 R$ (up to 3 per account: 25,000 Gems, 40,000 Gold, 25 Trait Crystals, 3 Mythic Shards, a random Mythic). A bundle card shows the purchases left and leaves the shop once they are used. Gems: 500 / 1k / 2.5k / 5k / 25k for 49 / 65 / 119 / 195 / 599 R$. Gold: 5k / 20k / 60k for 49 / 179 / 499 R$. Shards: 10 Common 49, 10 Rare 99, 5 Epic 149, Legendary 299, Mythic 2999, Secret 24999 R$. Boosts: Shard Potion and Roll Potion, 49 R$ each or five for 199 R$. Every potion (bought, daily or quest bonus) goes to the Bag's Consumables; USE adds 30 min to its timer. Crystals: 10 / 50 / 100 / 200 / 500 for 599 / 1999 / 2999 / 4799 / 7499 R$. Sold from the results screen: DR Restore (25 R$, gives back the DR of the last Duel loss, else 200 Gems) and Double Rewards (49 R$, grants the last run's Gold, Gems, XP, Crystals and shards again, else 490 Gems).
+
+Login calendar (`Config/Daily`, 28 days, one claim every 20 hours): Day 1 pays 1,000 Gems and 1,500 Gold; each later day 100 Gems and 250 Gold more, up to 3,300 and 7,250 on Day 27. Days 2, 3 and 4 each give a random Legendary die. Days 7, 14, 21 and 28 pay 3,000 / 4,000 / 5,000 / 7,500 Gems, Trait Crystals, potions and a Mythic die (two on Day 28). About 71,000 Gems a round.
 
 Quests (`docs/QUESTS_V2.md`): Guidebook chapter I (G3, G18, G2, S1, G11, G5, G6, G9, plus the GF completion reward) and chapter II (G12-G17, G8, G10, plus GF2); 6 rotating daily quests (pool of 34, one per group, never the same pick two days running; 120 to 350 Gems each) with a Daily Chest (any 4 of 6: 400 Gems, 1,000 Gold, 3 Trait Crystals, an Epic Shard); 6 rotating weekly quests (pool of 20, 900 to 1,500 Gems each) with a Weekly Chest (any 4 of 6: 2,000 Gems, 10 Trait Crystals, a Legendary Shard, a random Epic die); 17 Endless quests that start again after every claim (150 to 500 Gems a round); about 21,000 Gems a week for every daily and weekly; 208 one-time Dice Quests (3 per die, 4 for Mythic and Secret; `Shared/DiceQuestDefs`). The old Story quests (S2, S4-S7) and fixed D1-D5 / W1-W5 are retired; the v23 migration paid any finished unclaimed Story reward once. A run counts for quests only at wave 5+ with 8+ summons and 1+ merge (12 counted runs a day, bot duels never). A daily or weekly claim has a hidden bonus roll (daily: 0.3% a Rare die, 4% a 30 min potion; weekly: 1.5% an Epic die, 12% a 60 min potion; `Quests.Bonus`). The 28-day login calendar (`Config/Daily`) pays Gold, Gems, Trait Crystals, shards or a potion on ordinary days and a milestone every 7th day: Day 7 2,000 Gems + 50 Trait Crystals + a random Mythic, Day 14 2,500 + 60 + a Mythic, Day 21 3,000 + 75 + a Mythic + 2 Legendaries, Day 28 5,000 + 100 + 2 Mythics, all with Roll and Shard Potions. A missed day never sends a player back. The first clear of World 1 Stage 1 pays one random Epic die (`Stages.FirstWin`). The wave milestones (P10 to P100, F10 to F100) are retired; achievements A1-A5 are in `Config/Achievements`; the 1v1 DR road pays every 100 DR (`Config/RankRewards`). Wave board seasons pay placement rewards (1st: 20,000 Gems, 30,000 Gold, 100 Trait Crystals, 3 Legendary Shards; tiers to rank 100; `Rules/Leaderboard`). Redeem codes are in `Config/Codes`. Daily resets at 00:00 UTC; weeks start Monday 00:00 UTC; a skewed clock never reopens a claimed period.
 

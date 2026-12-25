@@ -14,8 +14,9 @@ function Fps.new(playerGui: Instance)
 	gui.Enabled = false
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency, label.Text = 1, "-- FPS"
-	label.Position, label.Size = UDim2.fromOffset(8, 6), UDim2.fromOffset(160, 22) -- inside the core-UI safe insets: clear of the Roblox buttons
-	label.Font, label.TextSize, label.TextXAlignment = Enum.Font.FredokaOne, 18, Enum.TextXAlignment.Left
+	gui.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets -- in Roblox's own top bar, right of its buttons: under it the text ran over the HUD
+	label.Position, label.Size = UDim2.fromOffset(6, 0), UDim2.new(0, 60, 1, 0)
+	label.Font, label.TextSize, label.TextXAlignment = Enum.Font.FredokaOne, 14, Enum.TextXAlignment.Left
 	label.TextColor3, label.TextStrokeTransparency = Color3.new(1, 1, 1), 0.4
 	label.Parent = gui
 	gui.Parent = playerGui
@@ -39,7 +40,7 @@ function Fps:SetVisible(on: boolean)
 		elapsed += dt
 		if elapsed >= 0.5 then
 			self._label.Text = string.format(
-				"%d FPS  %d ms",
+				"%d FPS\n%d ms",
 				math.round(frames / elapsed),
 				math.round(Players.LocalPlayer:GetNetworkPing() * 1000)
 			)

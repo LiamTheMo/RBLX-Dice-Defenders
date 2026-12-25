@@ -8,9 +8,6 @@ return {
 	-- Menu arrows (Assets/UI/icons/menus/ArrowRight.png, ArrowsOpposite.png, cropped to their ink): white fill, dark outline. Point right; rotate for other directions.
 	-- In-match top bar (Assets/UI/icons/menus/Game_*.png): white glyphs, tinted in code.
 	GameFlag = { Image = "rbxassetid://134564302942718", Size = Vector2.new(256, 256) },
-	GamePlay = { Image = "rbxassetid://71076631497958", Size = Vector2.new(256, 256) },
-	GameFastForward = { Image = "rbxassetid://79186035450801", Size = Vector2.new(256, 256) },
-	GameFastForward3 = { Image = "rbxassetid://136562223824104", Size = Vector2.new(256, 256) },
 	-- The merge hint's hand (Assets/UI/icons/menus/Tutorial_Finger*.png). Tip = the fingertip as a fraction of the image.
 	Finger = { Image = "rbxassetid://136810569961234", Size = Vector2.new(512, 478), Tip = Vector2.new(0.163, 0.157) },
 	FingerPress = {

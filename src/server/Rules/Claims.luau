@@ -9,6 +9,7 @@
 local Achievements = require(script.Parent.Parent.Config.Achievements)
 local Daily = require(script.Parent.Parent.Config.Daily)
 local Dice = require(script.Parent.Parent.Config.Dice)
+local AwayRewards = require(game:GetService("ReplicatedStorage").Shared.AwayRewards)
 local DiceQuestDefs = require(game:GetService("ReplicatedStorage").Shared.DiceQuestDefs)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
 local RankRewards = require(script.Parent.Parent.Config.RankRewards)
@@ -107,12 +108,19 @@ local function masteryEntry(profile, die: string)
 	return if profile.Dice[die] ~= nil then profile.Mastery[die] else nil -- owned dice only
 end
 
--- Claimable once per UTC day after LastDay; each claim pays the calendar's next day (Day 1 again after the last). A missed
--- day never sends a player back.
+-- When the next calendar day opens: Daily.Every after the last claim. A save from before LastAt opens at the UTC midnight it was promised.
+function Claims.LoginOpensAt(login: any): number
+	if (login.LastAt or 0) > 0 then
+		return login.LastAt + Daily.Every
+	end
+	return if login.LastDay > 0 then (login.LastDay + 1) * DAY else 0
+end
+
+-- Each claim pays the calendar's next day (Day 1 again after the last). A missed day never sends a player back.
 local function claimLogin(profile, now: number): (boolean, string?, any?)
-	local login, today = profile.Login, Quests.Day(now)
-	if today <= login.LastDay then
-		return false, "AlreadyClaimed" -- also a clock behind LastDay or a far-future LastDay
+	local login = profile.Login
+	if now < Claims.LoginOpensAt(login) then
+		return false, "AlreadyClaimed" -- also a clock behind the last claim
 	end
 	local streak = login.Streak % #Daily.Days + 1
 	local day = Daily.Days[streak]
@@ -133,8 +141,24 @@ local function claimLogin(profile, now: number): (boolean, string?, any?)
 	if not ok then
 		return false, code
 	end
-	login.Streak, login.LastDay = streak, today
+	login.Streak, login.LastDay, login.LastAt = streak, Quests.Day(now), math.floor(now) -- LastDay: servers of an older version still read it
 	return true, nil, if day.Random then bundle else nil
+end
+
+-- Opens the away chest: pays what it holds and starts it over. Codes: NotComplete (under ChestMin), or a Rewards.Apply code.
+function Claims.Chest(profile: any, now: number): (boolean, string?)
+	if now - profile.ChestAt < AwayRewards.ChestMin then
+		return false, "NotComplete"
+	end
+	local _, gems, shards = AwayRewards.Chest(profile.ChestAt, now)
+	local ok, code = Rewards.Apply(profile, {
+		Gems = gems,
+		Items = if shards > 0 then { [AwayRewards.ChestShard] = shards } else nil,
+	})
+	if ok then
+		profile.ChestAt = math.floor(now)
+	end
+	return ok, code
 end
 
 -- Routes one ClaimQuest id. Codes: BadTime, UnknownQuest, AlreadyClaimed,
@@ -195,13 +219,14 @@ function Claims.Claim(profile: any, id: any, now: any, isAdmin: boolean?): (bool
 end
 
 -- Lobby display for the Meta push. Arrays only, read-only:
---   Login = {Streak, ClaimedToday, NextClaimAt, NextDay?}: Streak counts the days of
+--   Login = {Streak, ClaimedToday, NextClaimAt, Every, NextDay?}: Streak counts the days of
 --     the current cycle already claimed, NextDay the calendar day a claim now pays
 --   Milestones, RankRewards = {{Id, Claimed, Claimable}}, Achievements = {{Id, Progress, Claimed}}
 --   Mastery = {{Id, Level, Xp, XpGoal, Claimed = {levels}}} for owned dice, by Id
 function Claims.View(profile: any, now: number)
-	local login, today = profile.Login, Quests.Day(now)
-	local open = today > login.LastDay
+	local login = profile.Login
+	local opensAt = Claims.LoginOpensAt(login)
+	local open = now >= opensAt
 	local streak = if open then login.Streak % #Daily.Days else login.Streak
 
 	local milestones = {}
@@ -264,7 +289,8 @@ function Claims.View(profile: any, now: number)
 		Login = {
 			Streak = streak,
 			ClaimedToday = not open,
-			NextClaimAt = (math.max(today - 1, login.LastDay) + 1) * DAY,
+			NextClaimAt = opensAt,
+			Every = Daily.Every, -- each later day opens this long after the claim before it
 			NextDay = if open then streak + 1 else nil,
 		},
 		Milestones = milestones,

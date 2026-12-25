@@ -18,7 +18,7 @@ The 2026-12 revamp (evolution, pip 3/5/7 abilities, the 66-dice roster) is built
 - 1v1 ranked Duel with Dice Rating, rank-based cross-server matchmaking, bots, surrender and rewards ([DICE_RATING.md](DICE_RATING.md)). Still open from the original PvP idea: 2v2, a pressure meter to send mobs to the opponent, and ranks above Gold.
 - Two-player Co-op, the Roll and Shop menus, Quests, login calendar, achievements, mastery, redeem codes and the VIP pass.
 - Twelve bosses with their own ability kits over four worlds (`Shared/BossKits.luau`) and the Random Dice enemy HP model. The Crimson Knight can drop the Secret die Sanguine.
-- Stage mode, Challenges and Ranger levels (`Config/Stages`, `Config/Challenges`, `Config/Ranger`). Worlds 1 to 3 are open to everyone; World 4 and the weekly Raid are admins only (`Shared/FeatureLocks`).
+- Stage mode, Challenges and Ranger levels (`Config/Stages`, `Config/Challenges`, `Config/Ranger`). All four worlds and the Raids are open to everyone (`Shared/FeatureLocks`).
 - Die upgrades (copies + gold, x6 damage and account crit at the top level), Dice Traits (Trait Crystals, `Rules/Traits`), evolution, a 66-dice roster ([DICE_CATALOG.md](DICE_CATALOG.md)), the rotating Roll banner, lobby leaderboards (`Rules/Leaderboard`), admin gifts (`Config/Gifts`), the DR Restore product and a 150-step trophy road.
 
 ## Candidate order
@@ -38,7 +38,7 @@ Updates 4 to 8 are flexible; check retention and fairness before locking any of 
 
 ## Update 1: Shattered Isles
 
-Status: **Partly.** Implemented: a second world with staged clears, a world HP modifier and reward multiplier, new bosses and an Icicle weapon drop (`Config/Stages.luau`, `Balance.World2`, `Shared/Bosses.luau`), but as **Infinite Rooms** (first Frost Peaks), not floating islands. Not implemented: the Shattered Isles theme, 100 staged waves (stages clear at waves 10-30, `Config/Stages`), the Storm Shards material (`Stages.Material` has per-stage materials DkMat / FpMat, currently not paid out: `Stages.Reward` says so), the mutators, the Tempest Leviathan, and the five special dice (no Gale, Stormcall, Swap, Anchor or Tempest in `Config/Dice.luau`). World 2 stages have x5 the HP of World 1 stages, not about 1.6.
+Status: **Partly.** Implemented: a second world with staged clears, a world HP modifier and reward multiplier, new bosses (`Config/Stages.luau`, `Balance.World2`, `Shared/Bosses.luau`), but as **Infinite Rooms** (first Frost Peaks), not floating islands. Not implemented: the Shattered Isles theme, 100 staged waves (stages clear at waves 10-30, `Config/Stages`), the Storm Shards material (`Stages.Material` has per-stage materials DkMat / FpMat, currently not paid out: `Stages.Reward` says so), the mutators, the Tempest Leviathan, and the five special dice (no Gale, Stormcall, Swap, Anchor or Tempest in `Config/Dice.luau`). World 2 stages have x5 the HP of World 1 stages, not about 1.6.
 
 World 2 (floating islands, storm bridges), unlocked by clearing World 1. It needs a staged win condition first, because World 1 is endless today. Ideas: 100 staged waves with a boss every 10, a Storm Shards material, mutators (Gust speed bursts, Static arcs, Fractured Lanes with branch paths), a world HP modifier of about 1.6, and a Tempest Leviathan final boss.
 
@@ -65,7 +65,7 @@ Open ideas beyond today's Duel: 2v2 with shared team lives; a pressure meter tha
 
 ## Updates 4 to 8 in brief
 
-Status: **4 Partly:** a two-player weekly Raid is built but admins only (`Config/Raids`); no guilds. **5 Partly:** many dice were added (roster now 66), Dice Mastery levels exist (`Progression.Mastery`) but not sidegrades. **6 Partly:** World 3 and a Weekly Challenge with a mutator exist (`Config/Challenges`); no separate leaderboards. **7 Partly:** four Secret dice exist. Abductor, Ruinshrine and Revenant share 0.01% of the Roll and Sanguine drops from the Crimson Knight; no quest route or seasonal events. **8 Not implemented.**
+Status: **4 Partly:** two raids for one or two players (`Config/Raids`); no guilds. **5 Partly:** many dice were added (roster now 76), Dice Mastery levels exist (`Progression.Mastery`) but not sidegrades. **6 Partly:** World 3 and a Weekly Challenge with a mutator exist (`Config/Challenges`); no separate leaderboards. **7 Partly:** four Secret dice exist. Abductor, Ruinshrine and Revenant share 0.01% of the Roll and Sanguine drops from the Crimson Knight; no quest route or seasonal events. **8 Not implemented.**
 
 - **4 Guilds and Raids:** four-player raid boss with role-based phases, guild projects for non-combat rewards, a weekly clean-clear leaderboard.
 - **5 Starfall Ascension:** Dice Mastery sidegrades (alternate versions of a die, not flat buffs), three to five more dice, new 7-pip visual effects.

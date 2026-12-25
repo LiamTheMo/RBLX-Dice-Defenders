@@ -175,7 +175,11 @@ test("repeatTiles: Drops add cycling shard and boss-die tiles with a tip, and th
 	expectEq(tiles[5].Cycle[1].Kind, "Die", "boss die")
 	expectEq(tiles[5].Cycle[1].Text, "0.01%", "boss die chance")
 	local brow = tiles[5].Tip.Rows
-	expectEq(brow[1].Text, "Boss: 0.01% at wave 1, +0.01%/wave (1% CAP)", "boss row: any wave, then rising")
+	expectEq(
+		brow[1].Text,
+		"Twin Void: 0.01% at wave 1, +0.01%/wave (1% CAP)",
+		"the die by its name: any wave, then rising"
+	)
 	expect(string.find(brow[#brow].Text, "Co-op", 1, true) ~= nil, "co-op per-player note")
 	expect(string.find(brow[1].Text, "past wave", 1, true) == nil, "no stale gate text")
 	expectEq(tiles[4].Tip.Rows[1].Id, "TabletCommon", "tip row per shard")
@@ -206,7 +210,7 @@ end)
 
 test("repeatTiles: each world shows its own gold, gems and Trait Crystal chance", function()
 	local want =
-		{ [2] = { "20", "15", "0.5%", "60" }, [3] = { "25", "20", "0.75%", "75" }, [4] = { "30", "20", "0.5%", "90" } }
+		{ [2] = { "20", "15", "0.5%", "60" }, [3] = { "25", "20", "0.75%", "75" }, [4] = { "30", "25", "0.75%", "90" } }
 	for world, w in want do
 		local by = {}
 		for _, t in PlayLogic.repeatTiles(CATALOG, world) do
@@ -228,8 +232,8 @@ test("repeatTiles: the kinds Catalog.Repeat pays per wave, and the boss line", f
 	expectEq(bossTile.Cycle[1].Id, "S04", "the Secret Sanguine is the boss die")
 	expectEq(bossTile.Cycle[1].Rarity, "Secret", "tinted as a Secret")
 	expect(
-		string.find(bossTile.Tip.Rows[1].Text, "Crimson Knight", 1, true) ~= nil,
-		"the odds name the boss that drops it"
+		string.find(bossTile.Tip.Rows[1].Text, "Sanguine: 0.025% at wave 1", 1, true) ~= nil,
+		"the odds name the die"
 	)
 	expectEq(tiles[1].Label, "GOLD", "first")
 	expectEq(tiles[1].Text, tostring(CATALOG.Repeat.PerWave[1].Amount), "amount")
@@ -272,6 +276,7 @@ test(
 			profile.StagesCleared[`W1S{s}`] = true
 			profile.StagesCleared[`W2S{s}`] = true
 			profile.StagesCleared[`W3S{s}`] = true
+			profile.StagesCleared[`W4S{s}`] = true
 		end
 		local now = 20000 * 86400 + 600
 		local view = Challenges.View(profile, now)
@@ -422,58 +427,45 @@ test("ranger page: levels of the picked world, relic cells, notes for locked lev
 	)
 end)
 
-test("raid tab: card from Meta.Raid, party status from the snapshot, locked / ready states", function()
+test("raids page: a card per raid from Meta.Raids, co-op from the snapshot, locked / ready states", function()
 	local Raids = require(game:GetService("ServerScriptService").Server.Rules.Raids)
 	local ProfileSchema = require(game:GetService("ServerScriptService").Server.Rules.ProfileSchema)
-	local now = 20003 * 86400 + 600
 	local profile = ProfileSchema.Default()
 	profile.StagesCleared.W1S1, profile.StagesCleared.W1S2 = true, true
-	local m = { Raid = Raids.View(profile, now, 1) }
-	expectEq(PlayLogic.raid(nil, now, OPEN, 1), nil, "nothing before the first Meta")
-	expectEq(PlayLogic.raid({ Raid = {} }, now, OPEN, 1), nil, "a malformed payload")
-	local data = PlayLogic.raid(m, now, OPEN, 1)
+	local m = { Raids = Raids.View(profile) }
+	expectEq(PlayLogic.raid(nil, OPEN), nil, "nothing before the first Meta")
+	expectEq(PlayLogic.raid({ Raids = {} }, OPEN), nil, "a malformed payload")
+	local data = PlayLogic.raid(m, OPEN)
 	expectEq(data.State, "Ready", "ready")
-	expect(PlayLogic.raid(m, now, { FeatureAccess = {} }, 1).Soon, "COMING SOON without the feature")
+	expectEq(#data.List, #m.Raids / 3, "a card per raid")
+	expectEq(#data.Levels, 3, "three stages")
+	expect(data.Level == 1 and data.Levels[2].Locked, "opens on the first stage")
+	profile.Challenges = { R_CrimsonSiege1 = true }
+	local on = PlayLogic.raid({ Raids = Raids.View(profile) }, OPEN)
+	expect(on.Level == 2 and on.List[1].Index == 2 and on.List[1].Cleared == 1, "then on the next stage to clear")
+	expectEq(data.List[1].Name, "SHIBUYA", "the first card")
+	expect(PlayLogic.raid(m, { FeatureAccess = {} }).Soon, "COMING SOON without the feature")
 	expect(#data.Chips >= 2 and data.Chips[1].Text ~= nil, "reward cells")
-	expectEq(data.Party, "None", "no party")
-	expectEq(data.WeekClock, "167:50:00", "the clock counts to the next Monday, UTC")
-	local party = { Leader = 1, Members = { { UserId = 1, Name = "A" }, { UserId = 2, Name = "B", Ready = false } } }
+	local names = {}
+	for _, chip in data.Chips do
+		names[chip.Label or chip.Id or chip.Kind] = chip.Badge
+	end
+	expect(names.Reefmaw ~= nil and names["Puppet Core"] == nil, "a raid die cell says which die; no materials")
+	local ids = {}
+	for _, chip in PlayLogic.raid(m, OPEN, 3).Chips do
+		table.insert(ids, chip.Id or chip.Kind)
+	end
 	expectEq(
-		PlayLogic.raid(m, now, { Party = party, FeatureAccess = OPEN.FeatureAccess }, 1).Party,
-		"NotReady",
-		"partner not ready"
-	)
-	party.Members[2].Ready = true
-	expectEq(
-		PlayLogic.raid(m, now, { Party = party, FeatureAccess = OPEN.FeatureAccess }, 1).Party,
-		"Ready",
-		"partner ready"
+		table.concat(ids, " "),
+		"S06 M09 L12 L13 Gem TraitCrystal RaidToken",
+		"the rarest first, the sure pay last"
 	)
 	expectEq(
-		PlayLogic.raid(
-			m,
-			now,
-			{ Party = { Leader = 1, Members = { { UserId = 1, Name = "A" } } }, FeatureAccess = OPEN.FeatureAccess },
-			1
-		).Party,
-		"Waiting",
-		"alone in the party"
-	)
-	expect(
-		PlayLogic.raid(m, now, { Party = party, FeatureAccess = OPEN.FeatureAccess }, 1).Key ~= data.Key,
-		"the view key changes with the party"
-	)
-	expectEq(PlayLogic.raid(m, now + 30, OPEN, 1).Key, data.Key, "but not with the clock")
-	expectEq(
-		PlayLogic.raid(m, now, { CanSolo = false, FeatureAccess = OPEN.FeatureAccess }, 1).State,
+		PlayLogic.raid(m, { CanSolo = false, FeatureAccess = OPEN.FeatureAccess }).State,
 		"Locked",
 		"no Solo run here: locked"
 	)
-	expectEq(
-		PlayLogic.raid({ Raid = Raids.View(ProfileSchema.Default(), now, 1) }, now, OPEN, 1).State,
-		"Locked",
-		"stage 3 not open"
-	)
+	expectEq(PlayLogic.raid({ Raids = Raids.View(ProfileSchema.Default()) }, OPEN).State, "Locked", "stage 3 not open")
 end)
 
 test(
@@ -485,7 +477,7 @@ test(
 		local profile = ProfileSchema.Default()
 		profile.StagesCleared.W1S1, profile.StagesCleared.W1S2 = true, true
 		local now = 20003 * 86400 + 600
-		local m = { Raid = Raids.View(profile, now, 1), Challenges = Challenges.View(profile, now) }
+		local m = { Raids = Raids.View(profile), Challenges = Challenges.View(profile, now) }
 		local rows = PlayLogic.modes(OPEN, m, now, 1, { Rank = "Silver", Tier = 2, DR = 1234, Wins = 5, Losses = 3 })
 		local by = {}
 		for _, r in rows do

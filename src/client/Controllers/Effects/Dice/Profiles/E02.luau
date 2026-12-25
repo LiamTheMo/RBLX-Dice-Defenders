@@ -18,15 +18,11 @@ local function pillar(x: number, z: number, at: number)
 	return P.rise(-8, FLOOR, 0.9, { at = at, x = x, z = z, roll = -x * 0.03 })
 end
 local function toss(x: number, z: number, at: number)
-	return keys(
-		{
-			{ at, { x = x * 0.3, y = 0, z = z * 0.3, s = 0.5 } },
-			{ at + 0.35, { x = x, y = 2.4, z = z, yaw = 4, s = 0.75 } },
-			{ 1, { y = 0.6, yaw = 9 }, "in" },
-		},
-		0.1,
-		0.8
-	)
+	return keys({
+		{ at, { x = x * 0.3, y = 0, z = z * 0.3, s = 0.5 } },
+		{ at + 0.35, { x = x, y = 2.4, z = z, yaw = 4, s = 0.75 } },
+		{ 1, { y = 0.6, yaw = 9 }, "in" },
+	}, 0.1, 0.8)
 end
 
 return PropBuild.die({
@@ -78,15 +74,11 @@ return PropBuild.die({
 			{
 				"coin",
 				"EffCoin",
-				keys(
-					{
-						{ 0, { y = 5.5, s = 1.1 } },
-						{ 0.55, { y = 2.4, yaw = 6, s = 0.9 }, "in" },
-						{ 1, { y = 1.2, yaw = 8, s = 0.3 } },
-					},
-					0.1,
-					0.8
-				),
+				keys({
+					{ 0, { y = 5.5, s = 1.1 } },
+					{ 0.55, { y = 2.4, yaw = 6, s = 0.9 }, "in" },
+					{ 1, { y = 1.2, yaw = 8, s = 0.3 } },
+				}, 0.1, 0.8),
 			},
 			{ "halo", "EffHalo", P.pop(1.8, 0.8, { at = 0.45, z = 2.2 }) },
 			seconds = 0.64,
@@ -111,15 +103,11 @@ return PropBuild.die({
 			{
 				"mark",
 				"EffMark",
-				keys(
-					{
-						{ 0, { y = 3.4, roll = 1.6, s = 1.5 } },
-						{ 0.5, { y = 1.2, roll = 0, s = 0.9 }, "in" },
-						{ 1, { s = 1 } },
-					},
-					0.1,
-					0.7
-				),
+				keys({
+					{ 0, { y = 3.4, roll = 1.6, s = 1.5 } },
+					{ 0.5, { y = 1.2, roll = 0, s = 0.9 }, "in" },
+					{ 1, { s = 1 } },
+				}, 0.1, 0.7),
 			},
 			seconds = 0.4,
 			at = 0.4,

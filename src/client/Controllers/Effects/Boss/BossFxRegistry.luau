@@ -66,6 +66,18 @@ Registry.Abilities = table.freeze({
 	WeighingCut = "HexEmperorFx",
 	CinderArrow = "HexEmperorFx",
 	BoneShrine = "HexEmperorFx",
+	ReelDrop = "HighRollerFx",
+	TokenRain = "HighRollerFx",
+	JackpotPunch = "HighRollerFx",
+	LuckyDoors = "HighRollerFx",
+	GavelFall = "GrandMagistrateFx",
+	VerdictSeal = "GrandMagistrateFx",
+	ScalesOfLaw = "GrandMagistrateFx",
+	IronDock = "GrandMagistrateFx",
+	SkySpear = "StormSovereignFx",
+	ChargeMarks = "StormSovereignFx",
+	ThunderBeast = "StormSovereignFx",
+	StormAnchor = "StormSovereignFx",
 })
 Registry.Objects = table.freeze({
 	EggSac = "KingAntFx",
@@ -101,6 +113,15 @@ Registry.Objects = table.freeze({
 	HexSeal = "HexEmperorFx",
 	CinderCore = "HexEmperorFx",
 	BoneShrine = "HexEmperorFx",
+	GoldToken = "HighRollerFx",
+	JackpotCore = "HighRollerFx",
+	LuckyDoor = "HighRollerFx",
+	WaxSeal = "GrandMagistrateFx",
+	JudgeScale = "GrandMagistrateFx",
+	IronDock = "GrandMagistrateFx",
+	ChargeOrb = "StormSovereignFx",
+	StormCore = "StormSovereignFx",
+	StormStaff = "StormSovereignFx",
 })
 Registry.Bosses = table.freeze({
 	W1B1 = "KingAntFx",
@@ -116,6 +137,9 @@ Registry.Bosses = table.freeze({
 	W4B2 = "BriarSentinelFx",
 	W4B3 = "SeamShifterFx",
 	RB1 = "HexEmperorFx",
+	RB2 = "HighRollerFx",
+	RB3 = "GrandMagistrateFx",
+	RB4 = "StormSovereignFx",
 })
 
 local loaded: { [string]: any } = {}
@@ -221,15 +245,20 @@ local function lifecycle(hook: string, e: any, ...: any)
 	call(module(Registry.Bosses[e.look]), hook, e, ...)
 end
 
-function Registry.Spawned(e: any, enemies: any)
-	Registry.Sound(e.variant, "Spawned", e, e.rig and e.rig.model)
+-- A cinematic may already carry the recorded boss cues on its scene track.
+function Registry.Spawned(e: any, enemies: any, premixed: boolean?)
+	if not premixed then
+		Registry.Sound(e.variant, "Spawned", e, e.rig and e.rig.model)
+	end
 	lifecycle("Spawned", e, enemies)
 end
 function Registry.Hp(e: any)
 	lifecycle("Hp", e)
 end
-function Registry.Killed(e: any)
-	Registry.Sound(e.variant, "Killed", e, e.rig and e.rig.model)
+function Registry.Killed(e: any, premixed: boolean?)
+	if not premixed then
+		Registry.Sound(e.variant, "Killed", e, e.rig and e.rig.model)
+	end
 	lifecycle("Killed", e)
 end
 function Registry.Removed(e: any)

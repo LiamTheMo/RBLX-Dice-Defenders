@@ -1,6 +1,6 @@
 # Dice roster V3 (design record)
 
-The game now has 72 dice: this list plus M05 Joker, M06 Growth and the raid update of 2026-12-24 (L09 Gavel, L10 Massfall, M07 Nullblade and S05 Soulbound drop only from the raid; L11 Framelock and M08 Maelstrom are rolled; all World 4 themes). Current numbers: [DICE_CATALOG.md](DICE_CATALOG.md).
+The game now has 77 dice (S07 Patchwork, the Secret of World 4 Infinite, came on 2026-12-25): this list plus M05 Joker, M06 Growth and the raid update of 2026-12-24 (S06 Caldera, M09 Sevensplit, L12 Marionette and L13 Reefmaw drop only in the Shibuya raid; S05 Soulbound, M07 Nullblade, L09 Gavel and L10 Massfall only in The Culling; L11 Framelock and M08 Maelstrom are rolled; all World 4 themes). Current numbers: [DICE_CATALOG.md](DICE_CATALOG.md).
 
 Status: design and planning only, 2026-12-15. No code, no assets, no Studio. This file is the source of truth for ids, final names, rarities, worlds, temporary art and migration. The four world drafts (`DICE_V3_W1_SoloLeveling.md`, `DICE_V3_W2_DemonSlayer.md`, `DICE_V3_W3_Dandadan.md`, `DICE_V3_W4_JujutsuKaisen.md`) stay untouched: they remain the source for each die's ability rows and numbers, but their die NAMES and PLACEHOLDER IDS are superseded by the table in section 2. The "anime reference" column is internal only and must never reach a player string, asset name or store text.
 

@@ -6,12 +6,15 @@
 local Fx = require(script.Parent.FxLib)
 local FxMeshes = require(script.Parent.FxMeshes) :: any
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic) :: any
+local BurnAudio = require(script.Parent.BurnAudio)
 
 local BurnFx = {}
 
 type Group = {
 	owner: string,
 	cell: number,
+	id: number,
+	deadline: number?,
 	pos: Vector3,
 	ring: MeshPart?,
 	flames: { MeshPart },
@@ -30,6 +33,7 @@ local groups: { [string]: Group } = {}
 local folder: Folder? = nil
 local loop: Fx.Handle? = nil
 local clock = 0
+local initialized = false
 
 Fx.Warm({ "VolFire" })
 
@@ -119,28 +123,45 @@ local function step(dt: number): boolean
 	return next(groups) == nil
 end
 
--- owner: "own" or "ally" board; list: the snapshot's { { C = cell, H = about to hit } } or nil; doused(cell): the fire that just ended was
--- put out by a merge.
-function BurnFx.Sync(owner: string, list: { any }?, positionOf: (number) -> Vector3, doused: (number) -> boolean)
+local function syncSeat(
+	owner: string,
+	list: { any }?,
+	ended: { any }?,
+	positionOf: (string, number) -> Vector3,
+	events: { [string]: boolean }
+)
 	local now: { [number]: any } = {}
+	local results: { [number]: string } = {}
 	for _, fire in list or {} do
 		now[fire.C] = fire
 	end
+	for _, receipt in ended or {} do
+		results[receipt.Id] = receipt.Result
+	end
 	for key, group in groups do
-		if group.owner == owner and not now[group.cell] then
+		local current = now[group.cell]
+		if group.owner == owner and (not current or current.Id ~= group.id) then
 			groups[key] = nil
 			release(group)
-			puff(group.pos, if doused(group.cell) then STEAM else ASH)
+			local result = results[group.id]
+			if result == "Douse" or result == "PipLost" then
+				events["Burn" .. result] = true
+			end
+			puff(group.pos, if result == "Douse" then STEAM else ASH)
 		end
 	end
 	for cell, fire in now do
 		local key = owner .. ":" .. cell
 		local group = groups[key]
 		if group == nil then
-			local pos = positionOf(cell)
+			local pos = positionOf(owner, cell)
+			if initialized then
+				events.BurnIgnite = true
+			end
 			group = {
 				owner = owner,
 				cell = cell,
+				id = fire.Id,
 				pos = pos,
 				flames = {},
 				hot = false,
@@ -157,7 +178,18 @@ function BurnFx.Sync(owner: string, list: { any }?, positionOf: (number) -> Vect
 			groups[key] = group
 		end
 		group.hot = fire.H == true
+		group.deadline = fire.At
 	end
+end
+
+-- Commit both seats together. Repeated snapshots share their live groups.
+-- A joining player hears the ongoing fire without replaying an old ignition.
+function BurnFx.Sync(snapshot: any, positionOf: (string, number) -> Vector3)
+	local events: { [string]: boolean } = {}
+	syncSeat("own", snapshot.Burn, snapshot.BurnEnded, positionOf, events)
+	syncSeat("ally", snapshot.PartnerBurn, snapshot.PartnerBurnEnded, positionOf, events)
+	initialized = true
+	BurnAudio.Sync(groups, events)
 	if next(groups) ~= nil and (loop == nil or loop.isDone()) then
 		loop = Fx.Run(step)
 	end
@@ -165,6 +197,8 @@ end
 
 -- Match end / arena rebuild: every fire goes, no puff.
 function BurnFx.Clear()
+	initialized = false
+	BurnAudio.Clear()
 	for key, group in groups do
 		groups[key] = nil
 		release(group)

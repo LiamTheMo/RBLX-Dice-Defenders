@@ -325,11 +325,15 @@ test(
 
 test("C09: mark every 6s, peck every 3rd hit, wave buff, boss warning, flock; capstone scales the buffs", function()
 	local base = Dice.Types.C09.base
-	local s = solo("C09", 3, 0, true)
+	local early = solo("C09", 5, 0, true)
+	addEnemy(early, "Grunt", HUGE, 90)
+	runFor(early, 6.2)
+	expectEq(fired(early, "C09").mark, nil, "no mark below pip 7")
+	local s = solo("C09", 7, 0, true)
 	local weakE, strongE = addEnemy(s, "Grunt", 1e6, 90), addEnemy(s, "Grunt", HUGE, 60)
 	runFor(s, 6.2)
 	expectEq(fired(s, "C09").mark, 1, "mark at 6s")
-	expect(strongE.weak ~= nil and math.abs(strongE.weak.mul - 1.12) < 1e-9, "the toughest takes +12%")
+	expect(strongE.weak ~= nil and math.abs(strongE.weak.mul - 1.18) < 1e-9, "the toughest takes +18%")
 	expect(weakE.weak == nil, "only the toughest")
 	local p, dp = solo("C09", 3)
 	addEnemy(p, "Grunt", HUGE, 90)
@@ -364,11 +368,14 @@ test("C09: mark every 6s, peck every 3rd hit, wave buff, boss warning, flock; ca
 	end
 	expect(Match.TryCast(f, "C09", 1), "flock casts")
 	expectEq(#lastRecord(f, "C09.flock").Ids, 4, "4 crows")
-	expectEq(stat(f, "C09.flock").dmg, 4 * base, "100% each")
+	expectEq(stat(f, "C09.flock").dmg, 4 * math.floor(base * 0.65 * 1.5), "65% each, x1.5 from the capstone")
 	for _, e in f.enemies do
-		expect(e.weak ~= nil and math.abs(e.weak.mul - 1.2) < 1e-9, "every enemy +20%")
+		expect(e.weak ~= nil and math.abs(e.weak.mul - (1 + 0.13 * 1.5)) < 1e-9, "every enemy +13% x1.5")
 	end
-	expect(math.abs(Moveset.Speed(o2, f.lastNow) - 0.2) < 1e-9, "dice +20% attack speed")
+	expect(math.abs(Moveset.Speed(o2, f.lastNow) - 0.13 * 1.5) < 1e-9, "dice +13% x1.5 attack speed")
+	local f3 = solo("C09", 3, 0, true)
+	addEnemy(f3, "Grunt", HUGE, 90)
+	expect(Match.TryCast(f3, "C09", 1), "flock casts from pip 3")
 	local c = solo("C09", 7, 0, true)
 	local e = addEnemy(c, "Grunt", HUGE, 60)
 	runFor(c, 6.2)
@@ -542,7 +549,11 @@ test("R08: claw slow, bite root at 50% (not bosses, once, 5s cd), spark burn, bl
 		"a boss is bitten, never rooted"
 	)
 	-- spark
-	local s2, d2 = solo("R08", 3)
+	local s2low, d2low = solo("R08", 5)
+	addEnemy(s2low, "Grunt", HUGE, 40)
+	untilHits(s2low, d2low, 4)
+	expectEq(fired(s2low, "R08").spark, nil, "no spark below pip 7")
+	local s2, d2 = solo("R08", 7)
 	local front = addEnemy(s2, "Grunt", HUGE, 40)
 	local mate = addEnemy(s2, "Grunt", HUGE, 36)
 	untilHits(s2, d2, 4)
@@ -740,20 +751,24 @@ test("L03: splits to 2 more, fan every 4th attack, reach on crit, moonmark (boss
 	untilHits(s2, d2, 1)
 	expectEq(#lastRecord(s2, "L03.reach").Ids, 4, "a crit pierces 4")
 	-- moonmark: +25% on the toughest, half on a boss
-	local s3 = solo("L03", 5, 0, true)
+	local early = solo("L03", 5, 0, true)
+	addEnemy(early, "Grunt", HUGE, 90)
+	runFor(early, 12.2)
+	expectEq(fired(early, "L03").moonmark, nil, "no moonmark below pip 7")
+	local s3 = solo("L03", 7, 0, true)
 	local strong = addEnemy(s3, "Grunt", HUGE * 2, 90)
 	addEnemy(s3, "Grunt", HUGE, 60)
 	runFor(s3, 12.2)
 	expectEq(fired(s3, "L03").moonmark, 1, "every 12s")
 	expect(math.abs(strong.weak.mul - 1.25) < 1e-9, "+25%")
-	local s3b = solo("L03", 5, 0, true)
+	local s3b = solo("L03", 7, 0, true)
 	local bossE = addEnemy(s3b, "Boss", HUGE, 90)
 	runFor(s3b, 12.2)
 	expect(math.abs(bossE.weak.mul - 1.125) < 1e-9, "a boss takes half the mark")
 	local seat = Match.Seat(s3, 1)
 	local dmg, spd = Moveset.Bonus(seat, seat.board[5])
 	expect(math.abs(dmg - 0.2) < 1e-9 and math.abs(spd - 0.1) < 1e-9, "pale +20% / +10%")
-	-- capstone: split pierces 4 (x2), eclipse 9 crescents for 200% each marking them
+	-- capstone: split pierces 4 (x2), eclipse 8 crescents (x2) marking them
 	local s4, d4 = solo("L03", 7)
 	for i = 1, 6 do
 		addEnemy(s4, "Grunt", HUGE, 100 - i * 8)
@@ -771,21 +786,21 @@ test("L03: splits to 2 more, fan every 4th attack, reach on crit, moonmark (boss
 		addEnemy(s5, "Grunt", HUGE, 60 + i)
 	end
 	expect(Match.TryCast(s5, "L03", 1), "eclipse casts")
-	expectEq(#lastRecord(s5, "L03.eclipse").Ids, 9, "9 crescents")
+	expectEq(#lastRecord(s5, "L03.eclipse").Ids, 8, "8 crescents")
 	expect(weakling.hp > 0, "no execute below Evo 1")
 	for _, e in s5.enemies do
 		if lost(e) > 0 and e ~= weakling then
 			expect(e.weak ~= nil and math.abs(e.weak.mul - 1.15) < 1e-9, "each hit enemy is marked +15%")
 		end
 	end
-	-- Evo 1: bleeds all every 10s, the Tap finishes the weak, bosses lose 3%
+	-- Evo 1: bleeds all every 6s, the Tap finishes the weak, bosses lose 3%
 	local e1 = solo("L03", 7, 1, true)
 	local frail = addEnemy(e1, "Grunt", HUGE, 60)
 	frail.hp = HUGE * 0.11
 	local big = addEnemy(e1, "Grunt", HUGE, 70)
 	local bo = addEnemy(e1, "Boss", HUGE, 50)
-	runFor(e1, 10.2)
-	expectEq(fired(e1, "L03").crimson, 1, "crimson every 10s at Evo 1")
+	runFor(e1, 6.2)
+	expectEq(fired(e1, "L03").crimson, 1, "crimson every 6s at Evo 1")
 	expect(dotsOf(big, "crimson") == 1 and dotsOf(bo, "crimson") == 1, "every enemy bleeds")
 	local bossBefore = bo.hp
 	expect(Match.TryCast(e1, "L03", 1), "eclipse at Evo 1")
@@ -866,7 +881,11 @@ test("M02: pierce and burn, four-fold step every 3rd attack, kindle, twelve, daw
 	untilHits(s2, d2, 1)
 	expect(math.abs(Moveset.Speed(d2, s2.lastNow) - 0.08) < 1e-9, "a kill: +8% attack speed")
 	-- twelve and radiance
-	local s3, d3 = solo("M02", 5)
+	local early, de = solo("M02", 5)
+	addEnemy(early, "Grunt", HUGE, 90)
+	untilHits(early, de, 12)
+	expectEq(fired(early, "M02").twelve, nil, "no full dance below pip 7")
+	local s3, d3 = solo("M02", 7)
 	for i = 1, 3 do
 		addEnemy(s3, "Grunt", HUGE, 100 - i * 20)
 	end
@@ -874,8 +893,8 @@ test("M02: pierce and burn, four-fold step every 3rd attack, kindle, twelve, daw
 	expectEq(fired(s3, "M02").twelve, 1, "the full dance on the 12th attack")
 	expectEq(
 		stat(s3, "M02.twelve").dmg,
-		3 * math.floor(base * 1.15 * 1.2 + 1e-9),
-		"120% of the radiance-boosted hit on every enemy"
+		3 * math.floor(base * 1.15 * 1.8 + 1e-9),
+		"180% of the radiance-boosted hit on every enemy"
 	)
 	local seat = Match.Seat(s3, 1)
 	local dmg, spd = Moveset.Bonus(seat, seat.board[5])

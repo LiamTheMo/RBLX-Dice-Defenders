@@ -51,15 +51,11 @@ return PropBuild.die({
 			{
 				"pin",
 				"ScgPin",
-				keys(
-					{
-						{ 0, { y = 6, roll = 0, s = 0.3 } },
-						{ 0.2, { y = 5.2, roll = 3, s = 0.7 }, "back" },
-						{ 1, { y = 4.9, roll = 14 }, "line" },
-					},
-					0.06,
-					0.85
-				),
+				keys({
+					{ 0, { y = 6, roll = 0, s = 0.3 } },
+					{ 0.2, { y = 5.2, roll = 3, s = 0.7 }, "back" },
+					{ 1, { y = 4.9, roll = 14 }, "line" },
+				}, 0.06, 0.85),
 				{ anchor = "enemy" },
 			},
 			{
@@ -84,15 +80,11 @@ return PropBuild.die({
 			{
 				"whirl",
 				"ScgWhirl",
-				keys(
-					{
-						{ 0, { y = -1.9, s = 0.5, sy = 0.3 } },
-						{ 0.45, { yaw = 4, s = 0.75, sy = 0.95 }, "back" },
-						{ 1, { y = -1.4, yaw = 9 }, "line" },
-					},
-					0.08,
-					0.7
-				),
+				keys({
+					{ 0, { y = -1.9, s = 0.5, sy = 0.3 } },
+					{ 0.45, { yaw = 4, s = 0.75, sy = 0.95 }, "back" },
+					{ 1, { y = -1.4, yaw = 9 }, "line" },
+				}, 0.08, 0.7),
 			},
 			seconds = 0.52,
 			fx = "rise",
@@ -102,15 +94,11 @@ return PropBuild.die({
 			{
 				"scars",
 				"ScgScars",
-				keys(
-					{
-						{ 0, { y = 0.6, s = 0.3, sz = 0.3 } },
-						{ 0.3, { s = 1, sz = 1 } },
-						{ 1, { yaw = 0.12, s = 1.1 }, "line" },
-					},
-					0.06,
-					0.6
-				),
+				keys({
+					{ 0, { y = 0.6, s = 0.3, sz = 0.3 } },
+					{ 0.3, { s = 1, sz = 1 } },
+					{ 1, { yaw = 0.12, s = 1.1 }, "line" },
+				}, 0.06, 0.6),
 				GROUND,
 			},
 			{ "claws", "ScgClaws", P.swing(2, 1.3, 1, { at = 0.1 }), GROUND },
@@ -121,15 +109,11 @@ return PropBuild.die({
 			{
 				"whirl",
 				"ScgWhirl",
-				keys(
-					{
-						{ 0, { y = FLOOR, s = 0.8, sy = 0.3 } },
-						{ 0.3, { yaw = 6, s = 1.5, sy = 1.15 }, "back" },
-						{ 1, { yaw = 20, s = 1.6 }, "line" },
-					},
-					0.06,
-					0.75
-				),
+				keys({
+					{ 0, { y = FLOOR, s = 0.8, sy = 0.3 } },
+					{ 0.3, { yaw = 6, s = 1.5, sy = 1.15 }, "back" },
+					{ 1, { yaw = 20, s = 1.6 }, "line" },
+				}, 0.06, 0.75),
 			},
 			{ "swirl", "ScgRipple", P.spread(FLOOR, 0.4, 1.5, { turn = 6 }) },
 			seconds = 1.3,

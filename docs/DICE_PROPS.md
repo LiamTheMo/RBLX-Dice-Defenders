@@ -1,4 +1,4 @@
-# Dice visuals: modelled props (all 72 dice, 2026-12-24)
+# Dice visuals: modelled props (all 77 dice, 2026-12-25)
 
 Every die's idle, summon, merge, shot, hit and abilities are built from its own small textured meshes plus a few particles in
 its colours. M05 and M06 were first and keep hand-timed clips (`ClipData/M05`, `M06`); the others use the builder below.
@@ -24,6 +24,10 @@ its colours. M05 and M06 were first and keep hand-timed clips (`ClipData/M05`, `
 - The palette texture grows with `RAMPS` in `kit.py`: after adding a colour, upload `palette.png` again and set the new id in `ids.py`.
 - The bosses use the same kit ([BOSS_VFX](BOSS_VFX.md) section 2).
 - Checks: `tests/luau/dicevfx_props.spec.luau`.
+
+## Cutscenes of the drop-only Secrets
+
+`Play/RaidDropShow` plays S04, S05, S06 and S07 from data: `RaidDropData` (cast, acts, camera shots, set pieces, lamps, giant shadow) and `RaidDropSet` (places the pieces). Set pieces are the props of the dice and bosses plus the `Sho*` set (`tools/dice_props/SHO.py`). Storyboards came first, one per die. To watch one in Play: `RaidDropShow.Play("S04")` after about 45 s, when the map has loaded.
 
 ## Old looks
 

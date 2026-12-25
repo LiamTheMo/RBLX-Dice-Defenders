@@ -52,15 +52,11 @@ return PropBuild.die({
 			{
 				"dart",
 				"UmbDart",
-				keys(
-					{
-						{ 0, { y = 5.5, lean = -QUARTER, s = 1 } },
-						{ 0.4, { y = 0.6, s = 1.2 }, "in" },
-						{ 1, { y = 0, s = 1.1 } },
-					},
-					0.08,
-					0.6
-				),
+				keys({
+					{ 0, { y = 5.5, lean = -QUARTER, s = 1 } },
+					{ 0.4, { y = 0.6, s = 1.2 }, "in" },
+					{ 1, { y = 0, s = 1.1 } },
+				}, 0.08, 0.6),
 			},
 			{ "seal", "UmbSeal", P.spread(-1.4, 0.1, 0.55, { at = 0.3, turn = 1 }) },
 			seconds = 0.42,
@@ -71,15 +67,11 @@ return PropBuild.die({
 			{
 				"coil",
 				"UmbCoil",
-				keys(
-					{
-						{ 0, { y = FLOOR - 1, s = 0.7 } },
-						{ 0.5, { y = FLOOR, yaw = 3, s = 1 } },
-						{ 1, { y = 0, yaw = 5, s = 1.15 }, "line" },
-					},
-					0.1,
-					0.65
-				),
+				keys({
+					{ 0, { y = FLOOR - 1, s = 0.7 } },
+					{ 0.5, { y = FLOOR, yaw = 3, s = 1 } },
+					{ 1, { y = 0, yaw = 5, s = 1.15 }, "line" },
+				}, 0.1, 0.65),
 			},
 			seconds = 0.52,
 			fx = "rise",

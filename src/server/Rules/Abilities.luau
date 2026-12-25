@@ -294,7 +294,7 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 		fx.Nx = die.nextAt.wyrmfire
 		for _, e in lane(state, reach) do
 			local pct = if e.kind == "Boss" then ab.wyrmfire.bossPct else ab.wyrmfire.pct
-			addDot(e, "w" .. die.id, pct * e.maxHp, now + ab.wyrmfire.duration, die)
+			addDot(e, "w" .. die.id, pct * e.maxHp * (e.pctMul or 1), now + ab.wyrmfire.duration, die)
 			e.dots["w" .. die.id].burn = true
 			env.updateEnemy(state, e)
 			if #fx.Ids < 12 then

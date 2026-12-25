@@ -127,7 +127,6 @@ function QuestLog.new(parent, deps)
 	local mastery = Mastery.new(grid)
 	local detail = Detail.new(detailSlot, detailPanel)
 	local soon = Parts.comingSoon(content, content.ZIndex + 8)
-	local scaleObj = shell.Scaled:FindFirstChildOfClass("UIScale")
 	local claimable = 0 -- unclaimed-but-complete quests in the list; Claim All (n) sends them all
 
 	-- Rounded search field above the card list.
@@ -161,7 +160,6 @@ function QuestLog.new(parent, deps)
 		if W <= 0 or H <= 0 then
 			return
 		end
-		Kit.minHit = if shell.Shrunk then 44 else math.ceil(44 / math.max(0.1, scaleObj and scaleObj.Scale or 1))
 		local tabH, tabY = math.max(46, Kit.minHit), 4
 		tabHost.Position, tabHost.Size = UDim2.fromOffset(0, tabY), UDim2.fromOffset(W, tabH)
 		local top = tabY + tabH + 10
@@ -182,9 +180,6 @@ function QuestLog.new(parent, deps)
 		detailSlot.Size = UDim2.fromOffset(detailW, H - top - 4)
 	end
 	table.insert(conns, content:GetPropertyChangedSignal("Size"):Connect(layout))
-	if scaleObj then
-		table.insert(conns, scaleObj:GetPropertyChangedSignal("Scale"):Connect(layout))
-	end
 	layout()
 
 	local rows, selected = {}, nil

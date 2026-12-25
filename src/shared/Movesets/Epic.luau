@@ -34,37 +34,37 @@ return {
 			{
 				id = "beast",
 				txt = "Every {every:secs}: flame beast burns the lane, {fx2.dps:pct} damage/s",
-				pip = 5,
+				pip = 7,
 				on = "Cd",
 				every = 10,
 				effects = {
-					{ fx = "Zone", at = "Front", radius = 8, secs = 5, dps = 0.8 },
-					{ fx = "Burn", to = "all", dps = 0.4, secs = 4 },
+					{ fx = "Zone", at = "Front", radius = 10, secs = 6, dps = 1.2 },
+					{ fx = "Burn", to = "all", dps = 0.6, secs = 5 },
 				},
 			},
 			{ id = "fervor", pip = 5, on = "Passive", dmg = 0.2 },
+			{
+				id = "sky",
+				pip = 5,
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 6, boss = true },
+				effects = {
+					{ fx = "Dmg", shape = "All", mul = 2 },
+					{ fx = "Burn", to = "all", dps = 0.65, secs = 5 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25, radius = 1.25 },
-			moves = {
-				{
-					id = "sky",
-					on = "Tap",
-					cooldown = 45,
-					auto = { enemies = 6, boss = true },
-					effects = {
-						{ fx = "Dmg", shape = "All", mul = 3 },
-						{ fx = "Burn", to = "all", dps = 1, secs = 6 },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 
 	-- Shade Twin: a fallen shadow rises and fights as you. Echo hits, a shadow per summon, merge surges, then borrow a neighbour's form.
 	E01 = {
 		moves = {
-			{ id = "echo", pip = 3, on = "Hit", chance = 0.3, effects = { { fx = "Repeat", mul = 0.5 } } },
+			{ id = "echo", pip = 7, on = "Hit", chance = 0.3, effects = { { fx = "Repeat", mul = 0.75 } } },
 			{ id = "rise", pip = 3, on = "Summon", effects = { { fx = "Shadow", cap = 2, mul = 0.5 } } },
 			{
 				id = "surge",
@@ -73,18 +73,18 @@ return {
 				effects = { { fx = "Emp", who = "Self", add = 0.25, secs = 5 } },
 			},
 			{ id = "swift", pip = 5, on = "Passive", spd = 0.1 },
+			{
+				id = "extract",
+				pip = 3,
+				on = "Tap",
+				pick = "Cell",
+				cooldown = 45,
+				effects = { { fx = "Morph", secs = 13.5, adj = true } },
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.5, count = 2 },
-			moves = {
-				{
-					id = "extract",
-					on = "Tap",
-					pick = "Cell",
-					cooldown = 45,
-					effects = { { fx = "Morph", secs = 20, adj = true } },
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -103,32 +103,32 @@ return {
 			{
 				id = "well",
 				txt = "Every {every:secs}: gravity well, slow {fx1.slow:pct}, root {fx2.secs:secs}",
-				pip = 5,
+				pip = 7,
 				on = "Cd",
 				every = 10,
 				effects = {
-					{ fx = "Zone", at = "Front", radius = 7, secs = 3, dps = 0.3, slow = 0.4 },
-					{ fx = "Root", to = "front", secs = 2 },
+					{ fx = "Zone", at = "Front", radius = 7, secs = 4, dps = 0.45, slow = 0.4 },
+					{ fx = "Root", to = "front", secs = 2.5 },
 				},
 			},
 			{ id = "focus", pip = 5, on = "Passive", dmg = 0.1, spd = 0.1 },
+			{
+				id = "throw",
+				pip = 1,
+				txt = "Tap ({cooldown:secs} cd, pick target): pull back {fx1.frac:pct}, hit for {fx2.mul:pct} damage",
+				on = "Tap",
+				pick = "Enemy",
+				cooldown = 45,
+				auto = { enemies = 6, boss = true },
+				effects = {
+					{ fx = "Pull", to = "pick", frac = 0.5, bossMul = 0.2 },
+					{ fx = "Dmg", shape = "Pick", mul = 2 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25, frac = 1.5 },
-			moves = {
-				{
-					id = "throw",
-					txt = "Tap ({cooldown:secs} cd, pick target): pull back {fx1.frac:pct}, hit for {fx2.mul:pct} damage",
-					on = "Tap",
-					pick = "Enemy",
-					cooldown = 45,
-					auto = { enemies = 6, boss = true },
-					effects = {
-						{ fx = "Pull", to = "pick", frac = 0.8, bossMul = 0.2 },
-						{ fx = "Dmg", shape = "Pick", mul = 3 },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -403,27 +403,27 @@ return {
 			{
 				id = "encore",
 				txt = "Boss spawns: +{fx1.add:num} notes, filling the meter",
-				pip = 5,
+				pip = 7,
 				on = "Spawn",
 				kinds = { Boss = true },
 				effects = { { fx = "Charge", key = "note", add = 6, grant = { every = 6, key = "chord" } } },
 			},
 			{ id = "pitch", pip = 5, on = "Passive", dmg = 0.10 },
+			{
+				id = "finale",
+				pip = 5,
+				on = "Tap",
+				cooldown = 40,
+				need = { key = "note", n = 3 },
+				auto = { enemies = 6, boss = true },
+				effects = {
+					{ fx = "Dmg", shape = "All", mul = 0.25, perKey = "note", perMul = 0.3, spend = "note" },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, count = 1.5 },
-			moves = {
-				{
-					id = "finale",
-					on = "Tap",
-					cooldown = 40,
-					need = { key = "note", n = 3 },
-					auto = { enemies = 6, boss = true },
-					effects = {
-						{ fx = "Dmg", shape = "All", mul = 0.4, perKey = "note", perMul = 0.3, spend = "note" },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -434,33 +434,33 @@ return {
 			{ id = "bubble", pip = 1, on = "Hit", effects = { { fx = "Dmg", shape = "Zone", radius = 5, mul = 0.2 } } },
 			{
 				id = "burst",
-				pip = 3,
+				pip = 7,
 				on = "Nth",
 				every = 3,
 				effects = {
-					{ fx = "Dmg", shape = "Zone", radius = 8, mul = 0.7 },
-					{ fx = "Stun", to = "victims", secs = 0.8 },
+					{ fx = "Dmg", shape = "Zone", radius = 8, mul = 1.05 },
+					{ fx = "Stun", to = "victims", secs = 1 },
 				},
 			},
 			{ id = "rush", pip = 3, on = "Kill", kinds = { Brute = true }, effects = { { fx = "CritNext" } } },
 			{ id = "dent", pip = 5, on = "Hit", effects = { { fx = "Weak", amount = 0.15, secs = 4 } } },
 			{ id = "brawn", pip = 5, on = "Passive", vs = { Brute = 0.2, Boss = 0.2 } },
+			{
+				id = "quake",
+				pip = 3,
+				txt = "Tap ({cooldown:secs} cd): front enemy takes {fx1.mul:pct}, crater {fx2.radius:studs} for {fx2.secs:secs}",
+				on = "Tap",
+				cooldown = 35,
+				auto = { enemies = 5, boss = true },
+				effects = {
+					{ fx = "Dmg", shape = "Front", mul = 3.5 },
+					{ fx = "Zone", at = "Front", radius = 10, secs = 3, dps = 0.35 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "quake",
-					txt = "Tap ({cooldown:secs} cd): front enemy takes {fx1.mul:pct}, crater {fx2.radius:studs} for {fx2.secs:secs}",
-					on = "Tap",
-					cooldown = 35,
-					auto = { enemies = 5, boss = true },
-					effects = {
-						{ fx = "Dmg", shape = "Front", mul = 5 },
-						{ fx = "Zone", at = "Front", radius = 10, secs = 4, dps = 0.5 },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -493,28 +493,36 @@ return {
 			},
 			{
 				id = "nue",
-				pip = 5,
+				pip = 7,
 				on = "Cd",
 				every = 10,
 				effects = {
-					{ fx = "Dmg", shape = "Rand", count = 3, mul = 1.4 },
+					{ fx = "Dmg", shape = "Rand", count = 3, mul = 2.1 },
 					{ fx = "Stun", to = "victims", secs = 1 },
 				},
 			},
-			{ id = "pack", pip = 5, on = "Passive", dmg = 0.1, spd = 0.05 },
+			-- a pack hunts together: every other Shadowpack on the board counts, and one more joins each wave
+			{ id = "pack", pip = 5, on = "Passive", per = "Same", max = 6, dmg = 0.08, spd = 0.04 },
+			{
+				id = "litter",
+				txt = "Wave start: +{fx1.n:num} free Shadowpack",
+				pip = 5,
+				on = "Wave",
+				effects = { { fx = "Spawn", n = 1, own = true } },
+			},
+			{
+				id = "flood",
+				pip = 5,
+				txt = "Tap ({cooldown:secs} cd): flood {fx1.radius:studs}, {fx1.secs:secs}, {fx1.dps:pct}/s, slow {fx1.slow:pct}",
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 6, boss = true },
+				effects = { { fx = "Zone", at = "Front", radius = 20, secs = 4, dps = 0.65, slow = 0.4 } },
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "flood",
-					txt = "Tap ({cooldown:secs} cd): flood {fx1.radius:studs}, {fx1.secs:secs}, {fx1.dps:pct}/s, slow {fx1.slow:pct}",
-					on = "Tap",
-					cooldown = 45,
-					auto = { enemies = 6, boss = true },
-					effects = { { fx = "Zone", at = "Front", radius = 20, secs = 5, dps = 1, slow = 0.4 } },
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -543,6 +551,9 @@ return {
 				effects = { { fx = "Exec", shape = "Target", pct = 0.10, bossPct = 0.02 } },
 			},
 			{ id = "graft", pip = 5, on = "Passive", dmg = 0.10 },
+
+			-- the sculptor: it reshapes a lonely die into a match for another
+			{ id = "reshape", pip = 5, on = "Cd", every = 30, effects = { { fx = "Remold" } } },
 		},
 		capstone = {
 			scale = { dmg = 1.5, pct = 1.5, dur = 1.25 },
@@ -594,28 +605,28 @@ return {
 			},
 			{
 				id = "quake",
-				pip = 3,
+				pip = 7,
 				on = "Nth",
 				every = 6,
-				effects = { { fx = "Dmg", shape = "Zone", radius = 8, mul = 1 } },
+				effects = { { fx = "Dmg", shape = "Zone", radius = 8, mul = 1.5 } },
 			},
 			{ id = "edge", pip = 5, on = "Passive", dmg = 0.1 },
+			{
+				id = "calm",
+				pip = 3,
+				txt = "Tap ({cooldown:secs} cd): {fx1.count:num} cuts of {fx1.mul:pct} on the toughest, +{fx2.add:pct} speed {fx2.secs:secs}",
+				on = "Tap",
+				cooldown = 40,
+				auto = { enemies = 6, boss = true },
+				effects = {
+					{ fx = "Dmg", shape = "Strong", count = 5, mul = 1.35 },
+					{ fx = "Haste", who = "Self", add = 0.5, secs = 5, stacks = 1, slot = "calm" },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5 },
-			moves = {
-				{
-					id = "calm",
-					txt = "Tap ({cooldown:secs} cd): {fx1.count:num} cuts of {fx1.mul:pct} on the toughest, +{fx2.add:pct} speed {fx2.secs:secs}",
-					on = "Tap",
-					cooldown = 40,
-					auto = { enemies = 6, boss = true },
-					effects = {
-						{ fx = "Dmg", shape = "Strong", count = 5, mul = 2 },
-						{ fx = "Haste", who = "Self", add = 0.5, secs = 5, stacks = 1, slot = "calm" },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 }

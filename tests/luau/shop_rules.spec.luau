@@ -43,6 +43,8 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 	local want = {
 		Starter = { "Robux", 99 },
 		MythBundle = { "Robux", 499 },
+		ShibuyaBundle = { "Robux", 579 },
+		CullingBundle = { "Robux", 579 },
 		Gems400 = { "Robux", 49 },
 		Gems1200 = { "Robux", 65 },
 		Gems3500 = { "Robux", 119 },
@@ -72,6 +74,8 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 	local created = {
 		Starter = 3738128753,
 		MythBundle = 3738128771,
+		ShibuyaBundle = 3752339648,
+		CullingBundle = 3752339679,
 		Gems400 = 3738121902,
 		Gems1200 = 3738121987,
 		Gems3500 = 3738122006,
@@ -98,7 +102,7 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		RollPot1 = 3738129149,
 		RollPot5 = 3738129169,
 	}
-	expectEq(#ShopConfig.Offers, 27, "offer count")
+	expectEq(#ShopConfig.Offers, 29, "offer count")
 	for _, o in ShopConfig.Offers do
 		expect(want[o.Id] and o.Currency == want[o.Id][1] and o.Price == want[o.Id][2], o.Id .. " currency and price")
 		expect(#o.Id >= 1 and #o.Id <= 16 and ShopConfig.ById[o.Id] == o, o.Id .. " id")
@@ -118,6 +122,17 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 	local leg = ShopConfig.ById.MythBundle
 	expectEq(leg.Limit, 3, "Mythic Bundle: three per account")
 	expect(leg.RandomDie == "Mythic" and leg.Grant.Items.TabletMythic == 3, "Mythic bundle")
+	local EvoMats = require(Server.Config.EvoMats)
+	for id, die in { ShibuyaBundle = "M09", CullingBundle = "M07" } do -- three purchases hold what both evolutions ask of the raid
+		local o = ShopConfig.ById[id]
+		local relic, mat = 0, 0
+		for _, stage in EvoMats.Amounts.Mythic do
+			relic, mat = relic + stage.Relic, mat + stage.Raid
+		end
+		expect(o.Grant.Dice[die] == 1 and o.Limit == 3, id .. " gives its Mythic die, three times at most")
+		expect(o.Grant.Items["Relic" .. die] * 3 >= relic, id .. " relics")
+		expect(o.Grant.Items[EvoMats.RaidMats[EvoMats.RaidRelics[die]]] * 3 >= mat, id .. " raid material")
+	end
 	expect(ShopConfig.ById.RollPot5.RollPotion == 5 * ShopConfig.ById.RollPot1.RollPotion, "5 potions are 5x the time")
 end)
 
@@ -173,6 +188,23 @@ test("RandomDie: the Mythic bundle grants its shard and one Mythic die, chosen b
 		kinds += 1
 	end
 	expect(kinds > 1, "more than one Legendary can come up")
+end)
+
+test("raid bundles: each of the three purchases pays the whole card and is counted", function()
+	for id, want in
+		{ ShibuyaBundle = { "M09", "HexEmber", "RelicM09" }, CullingBundle = { "M07", "ColonySeal", "RelicM07" } }
+	do
+		local o = ShopConfig.ById[id]
+		local p = profile(0, 0)
+		local io = newIo({ true })
+		for i = 1, 3 do
+			expectEq(Shop.Process(p, o, id .. i, io), "PurchaseGranted", id)
+		end
+		expect(p.Gems == 75000 and p.TraitCrystals == 75 and p.RaidTokens == 300, id .. " currencies")
+		expect(p.Items[want[2]] == 30 and p.Items[want[3]] == 12, id .. " evolution items")
+		expect(p.Dice[want[1]] ~= nil, id .. " die")
+		expectEq(p.Purchases[id], 3, id .. " purchases counted")
+	end
 end)
 
 test("potions are paid as Bag items, one per 30 minutes, and start nothing by themselves", function()

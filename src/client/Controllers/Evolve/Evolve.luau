@@ -88,7 +88,8 @@ function Evolve.new(parent, deps)
 		for _, it in meta and meta.Items or {} do
 			items[it.Id] = it.Quantity
 		end
-		items.Gold = meta and meta.Gold -- the recipe's Gold line reads the wallet
+		items.Gold = meta and meta.Gold -- the recipe's Gold and Raid Tokens lines read the wallet
+		items.RaidTokens = meta and meta.RaidTokens
 		local entries = {}
 		for _, die in meta and meta.Dice or {} do
 			local info = Display.Dice[die.Id]
@@ -129,12 +130,6 @@ function Evolve.new(parent, deps)
 			end
 		end
 		return nil
-	end
-
-	-- real px -> design px under the menu's actual scale: a 44 real px touch floor
-	local function touchH(lo: number, hi: number): number
-		local k = root.AbsoluteSize.X / CW
-		return if k > 0.01 then math.clamp(math.ceil(44 / k), lo, hi) else lo
 	end
 
 	----------------------------------------------------------------------------------------------- main screen
@@ -435,7 +430,7 @@ function Evolve.new(parent, deps)
 		local reqs = EvolveLogic.requirements(st, names)
 		local missing = 0
 		for i, r in reqs do
-			local gold = r.Id == "Gold"
+			local gold, token = r.Id == "Gold", r.Id == "RaidTokens"
 			missing += if gold then 0 else r.Missing -- the count is materials; a short Gold cell just shows red
 			local holder = make("Frame", {
 				Name = "Req" .. i,
@@ -445,11 +440,11 @@ function Evolve.new(parent, deps)
 				ZIndex = 26,
 			}, reqBox)
 			local _, amt = RewardCell.Build(holder, {
-				Kind = if gold then "Coin" else "Item",
+				Kind = if gold then "Coin" elseif token then "RaidToken" else "Item",
 				Id = r.Id,
 				Rarity = rarities[r.Id],
 				Text = if gold then ("%dK"):format(r.Need // 1000) else ("%d/%d"):format(r.Have, r.Need),
-				Label = if gold then "Gold" else r.Name,
+				Label = if gold then "Gold" elseif token then "Raid Tokens" else r.Name,
 			}, 0, 0, REQ, 26, i)
 			amt.TextColor3 = if r.Enough then GREEN else RED
 			local hit = make("TextButton", {
@@ -460,7 +455,7 @@ function Evolve.new(parent, deps)
 				ZIndex = 40,
 			}, holder)
 			hit.Activated:Connect(function()
-				toast(("%s: %d of %d"):format(r.Name or r.Id, r.Have, r.Need))
+				toast(("%s: %d of %d"):format(if token then "Raid Tokens" else r.Name or r.Id, r.Have, r.Need))
 			end)
 		end
 		reqBox.CanvasSize = UDim2.fromOffset(28 + #reqs * REQ_STEP, 0)
@@ -470,11 +465,11 @@ function Evolve.new(parent, deps)
 		missingLabel.Text = ("%d missing"):format(missing)
 		local fromRaid = false
 		for _, r in reqs do
-			fromRaid = fromRaid or r.Id == "EmperorHeart"
+			fromRaid = fromRaid or r.Id == "RaidTokens"
 		end
 		reqNote.Text = if fromRaid
-			then "Essence drops from Challenges; the Emperor's Heart from the Raid"
-			elseif #reqs > 0 then "Essence drops from Challenges; the die's own item from Ranger levels"
+			then "Essence drops from Challenges; Raid Tokens from Raids"
+			elseif #reqs > 0 then "Essence drops from Challenges; its own item from Ranger or the Raid Shop"
 			elseif maxed then "Fully evolved"
 			elseif row then "Nothing to pay yet"
 			else "Select a die"
@@ -600,7 +595,7 @@ function Evolve.new(parent, deps)
 
 	-- The Change Die button keeps 44 real px under the menu's actual scale.
 	local function fit()
-		local bh = touchH(44, 52)
+		local bh = 44
 		changeBtn.Size = UDim2.fromOffset(190, bh)
 		Parts.setButton(changeBtn, {})
 	end
@@ -629,7 +624,6 @@ function Evolve.new(parent, deps)
 			local cell = RewardCell.Build(holder, item, 0, 0, CELL, 25, i)
 			local name = cell:FindFirstChild("RewardName")
 			if name then
-				name:SetAttribute("FloorKeep", true) -- a long die name stays on phones
 			end
 			if row.Id == selected then -- the Dice menu's selection: a thick white rounded box just outside the cell
 				local sel = make("Frame", {

@@ -380,7 +380,7 @@ test("registration: LootFeed starts the cutscene from new Loot entries and the d
 			"UnbindFromRenderStep",
 			"GuiService.MenuOpened",
 			"CameraType = r.saved.type",
-			"setControls, r, false",
+			"MoveControls.Hold, r, false",
 			"r.post",
 		}
 	do

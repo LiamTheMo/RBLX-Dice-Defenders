@@ -64,9 +64,12 @@ local function N(ctx, value: number): number
 end
 
 -- A move is on when the die has its pip row and, for an Evo move (`evo` = 1 or 2), that evolution stage. An Evo move is a permanent
--- upgrade: it is on at any pip once the die is evolved (its pip 7 row in the data is only where it is listed).
+-- upgrade: it is on at any pip once the die is evolved (its pip 7 row in the data is only where it is listed). Every evolution also
+-- opens the die's Tap one tier earlier (Data.TapPip).
 local function active(seat, die, move): boolean
-	return (move.evo ~= nil or die.pip >= move.pip) and (move.evo or 0) <= (seat.evo and seat.evo[die.type] or 0)
+	local stage = seat.evo and seat.evo[die.type] or 0
+	return (move.evo ~= nil or die.pip >= (if move.on == "Tap" then Data.TapPip(move, stage) else move.pip))
+		and (move.evo or 0) <= stage
 end
 
 -- The capstone scale that applies to `move` for `die` (a pip 7 die scales every earlier row), or nil.
@@ -109,17 +112,18 @@ function Moveset.Bonus(seat, die, now: number?, cell: number?): (number, number)
 	if seat.board then
 		cell = cell or cellOf(seat, die)
 		for src = 1, if cell then Balance.BoardCells else 0 do
-			local from = seat.board[src]
-			local sdef = if from then defOf(from.type) else nil
-			for _, p in if sdef then sdef.passives else {} do
-				if
-					active(seat, from, p)
-					and More.Applies(p.who, src, cell)
-					and (p.when == nil or More.Cond(seat, src, p.when))
-				then
-					local k = (scaleOf(sdef, from, p) or {}).buff or 1
-					dmg += (p.dmg or 0) * k
-					spd += (p.spd or 0) * k
+			for _, from in Board.Bodies(seat.board[src]) do
+				local sdef = defOf(from.type)
+				for _, p in if sdef then sdef.passives else {} do
+					if
+						active(seat, from, p)
+						and More.Applies(p.who, src, cell)
+						and (p.when == nil or More.Cond(seat, src, p.when))
+					then
+						local k = ((scaleOf(sdef, from, p) or {}).buff or 1) * More.Per(seat, src, p)
+						dmg += (p.dmg or 0) * k
+						spd += (p.spd or 0) * k
+					end
 				end
 			end
 		end
@@ -141,7 +145,7 @@ function Moveset.Vs(seat, die, kind: string, cell: number?): number
 			and active(seat, die, p)
 			and (p.when == nil or More.Cond(seat, cell or cellOf(seat, die) or 1, p.when))
 		then
-			sum += p.vs[kind] * ((scaleOf(def, die, p) or {}).buff or 1)
+			sum += p.vs[kind] * ((scaleOf(def, die, p) or {}).buff or 1) * More.Per(seat, cell or 1, p)
 		end
 	end
 	return 1 + sum
@@ -377,7 +381,7 @@ function FX.Dmg(ctx, e)
 		end
 	else -- Front / Strong / Weak / Rand: `count` hits, each on a fresh pick
 		local list = lane(ctx)
-		for _ = 1, if e.per == "pip" then ctx.die.pip else T(ctx, "count", e.count or 1) do
+		for _ = 1, if e.per == "pip" then ctx.die.pip elseif e.count then T(ctx, "count", e.count) else 1 do
 			local enemy = pickOne(ctx, shape, list)
 			if enemy == nil then
 				break
@@ -471,7 +475,9 @@ function FX.Weak(ctx, e)
 		ctx.env.updateEnemy(ctx.state, enemy)
 		if ctx.die.type == "M01" and (ctx.move.id == "wyrm" or ctx.move.id == "sovereign") then
 			More.VisualEnemy(ctx, enemy)
-		elseif (ctx.die.type == "C09" and ctx.move.id == "mark") or (ctx.die.type == "L03" and ctx.move.id == "moonmark") then
+		elseif
+			(ctx.die.type == "C09" and ctx.move.id == "mark") or (ctx.die.type == "L03" and ctx.move.id == "moonmark")
+		then
 			ctx.extra = ctx.extra or {}
 			ctx.extra.VisualIds = { enemy.id } -- the cooldown mark has no shot target or damage victims
 		end
@@ -542,11 +548,11 @@ local function mateOf(ctx)
 	return if ctx.state.partner then ctx.env.seat(ctx.state, 3 - ctx.index) else ctx.seat
 end
 
--- % of the enemy's current / max hp: base = enemy.hp or enemy.maxHp. Bosses take `bossMul` of it.
+-- % of the enemy's current / max hp: base = enemy.hp or enemy.maxHp. Bosses take `bossMul` of it; the raid boss `pctMul` of that.
 local function percent(ctx, e, ofMax: boolean)
 	local list
-	if e.shape == "Front" then
-		list = { pickOne(ctx, "Front", lane(ctx)) }
+	if e.shape == "Front" or e.shape == "Strong" then
+		list = { pickOne(ctx, e.shape, lane(ctx)) }
 	elseif e.shape == "Target" then
 		list = { ctx.target }
 	else
@@ -554,7 +560,9 @@ local function percent(ctx, e, ofMax: boolean)
 	end
 	for _, enemy in list do
 		if enemy.hp > 0 then
-			local p = T(ctx, "pct", e.pct) * (if enemy.kind == "Boss" then e.bossMul or 0.25 else 1)
+			local p = T(ctx, "pct", e.pct)
+				* (if enemy.kind == "Boss" then e.bossMul or 0.25 else 1)
+				* (enemy.pctMul or 1)
 			deal(ctx, enemy, (if ofMax then enemy.maxHp else enemy.hp) * p)
 		end
 	end
@@ -689,7 +697,12 @@ function FX.PipUp(ctx, e)
 	local cells = {}
 	for cell = 1, Balance.BoardCells do
 		local die = seat.board[cell]
-		if die and die.pip < Board.MAX_PIP and not locked(die, ctx.now) and not (seat == ctx.seat and cell == ctx.cell) then
+		if
+			die
+			and die.pip < Board.MAX_PIP
+			and not locked(die, ctx.now)
+			and not (seat == ctx.seat and cell == ctx.cell)
+		then
 			table.insert(cells, cell)
 		end
 	end
@@ -777,7 +790,9 @@ local function run(ctx, move)
 		Mv = casterType .. "." .. move.id,
 		-- Unmake can remove its only victim before the client receives the marker.
 		-- An above-threshold hit has no victim and must not show an execution.
-		ExecAt = if ctx.die.type == "E11" and move.id == "unmake" and ctx.victims[1]
+		ExecAt = if ctx.die.type == "E11"
+				and move.id == "unmake"
+				and ctx.victims[1]
 			then { { At = ctx.victims[1].dist, Seat = ctx.victims[1].seat } }
 			else nil,
 		Pp = ctx.die.pip, -- the caster's pip count (presentation only: the client picks the VFX pip tier from it)
@@ -785,7 +800,8 @@ local function run(ctx, move)
 		Tg = if ctx.target then ctx.target.id elseif ctx.enemy then ctx.enemy.id else nil,
 		-- Keep the bounty's enemy kind after its target has been removed by the killing blow.
 		Tk = if ctx.die.type == "R02" and move.id == "bounty" and ctx.target then ctx.target.kind else nil,
-		FxFrom = if ctx.target and (
+		FxFrom = if ctx.target
+				and (
 					(ctx.die.type == "C07" and move.id == "jump")
 					or (ctx.die.type == "R06" and move.id == "bloom")
 					or (ctx.die.type == "R08" and move.id == "bloodfire")
@@ -814,6 +830,7 @@ end
 -- What Rules/MovesetFx needs from this module (run and newCtx exist from here on).
 H.deal, H.lane, H.ref, H.T, H.R, H.N, H.pickOne = deal, lane, ref, T, R, N, pickOne
 H.recipients, H.rng, H.mateOf, H.mvOf, H.defOf, H.run = recipients, rngOf, mateOf, mvOf, defOf, run
+H.metersOf, H.locked = metersOf, locked
 H.bump = bump
 H.marker = function(state, index: number, owner: string, mv: string, extra: any)
 	local rec = {
@@ -945,6 +962,23 @@ end
 
 H.newCtx = newCtx
 
+-- The context of one body of a die: the die itself, or a die sewn into it (Board.Sew), which moves with its own damage, class and trait.
+local function bodyCtx(env, state, index: number, cell: number, body, now: number, reach)
+	local seat = env.seat(state, index)
+	return newCtx(
+		env,
+		state,
+		index,
+		cell,
+		body,
+		env.cfgOf(seat, body.type),
+		env.classMul(seat, body.type),
+		env.trait(seat, body.type),
+		now,
+		reach
+	)
+end
+
 -- Triggers fired by a shot that damaged `target` (Match.attack calls this once per shot, after the damage).
 function Moveset.OnShot(
 	env,
@@ -963,23 +997,26 @@ function Moveset.OnShot(
 	shot,
 	killed
 )
-	local def = defOf(die.type)
-	if def == nil then
-		return
-	end
-	local ctx
 	local seat = env.seat(state, index)
-	for _, move in def.moves do
-		local on = move.on
-		if
-			active(seat, die, move)
-			and (on == "Hit" or on == "Nth" or (on == "Crit" and critical) or (on == "Kill" and killed))
-		then
-			ctx = ctx or newCtx(env, state, index, cell, die, cfg, classMul, tr, now, reach)
-			ctx.target, ctx.amount, ctx.shot = target, amount, shot
-			ctx.overkill = math.max(0, -target.hp) -- what the killing blow wasted (Behind / over)
-			if gate(ctx, move) then
-				run(ctx, move)
+	for _, body in Board.Bodies(die) do
+		local def, ctx = defOf(body.type), nil
+		for _, move in if def then def.moves else {} do
+			local on = move.on
+			if
+				active(seat, body, move)
+				and (on == "Hit" or on == "Nth" or (on == "Crit" and critical) or (on == "Kill" and killed))
+			then
+				ctx = ctx
+					or (
+						if body == die
+							then newCtx(env, state, index, cell, die, cfg, classMul, tr, now, reach)
+							else bodyCtx(env, state, index, cell, body, now, reach)
+					)
+				ctx.target, ctx.amount, ctx.shot = target, amount, shot
+				ctx.overkill = math.max(0, -target.hp) -- what the killing blow wasted (Behind / over)
+				if gate(ctx, move) then
+					run(ctx, move)
+				end
 			end
 		end
 	end
@@ -987,18 +1024,21 @@ end
 
 -- Triggers fired once per attack, after its shots (`first` = the first shot's target, `amount` = the last shot's damage).
 function Moveset.OnAttack(env, state, index, cell, die, cfg, classMul, tr, now, reach, first, amount)
-	local def = defOf(die.type)
-	if def == nil then
-		return
-	end
-	local ctx
 	local seat = env.seat(state, index)
-	for _, move in def.moves do
-		if move.on == "Atk" and active(seat, die, move) then
-			ctx = ctx or newCtx(env, state, index, cell, die, cfg, classMul, tr, now, reach)
-			ctx.target, ctx.amount, ctx.shot = first, amount, nil
-			if gate(ctx, move) then
-				run(ctx, move)
+	for _, body in Board.Bodies(die) do
+		local def, ctx = defOf(body.type), nil
+		for _, move in if def then def.moves else {} do
+			if move.on == "Atk" and active(seat, body, move) then
+				ctx = ctx
+					or (
+						if body == die
+							then newCtx(env, state, index, cell, die, cfg, classMul, tr, now, reach)
+							else bodyCtx(env, state, index, cell, body, now, reach)
+					)
+				ctx.target, ctx.amount, ctx.shot = first, amount, nil
+				if gate(ctx, move) then
+					run(ctx, move)
+				end
 			end
 		end
 	end
@@ -1044,15 +1084,15 @@ end
 local function caster(seat, typeId: string, move, now: number)
 	local bestCell, best
 	for cell = 1, Balance.BoardCells do
-		local die = seat.board[cell]
-		if
-			die
-			and die.type == typeId
-			and active(seat, die, move)
-			and not locked(die, now)
-			and (best == nil or die.pip > best.pip)
-		then
-			bestCell, best = cell, die
+		for _, die in Board.Bodies(seat.board[cell]) do
+			if
+				die.type == typeId
+				and active(seat, die, move)
+				and not locked(die, now)
+				and (best == nil or die.pip > best.pip)
+			then
+				bestCell, best = cell, die
+			end
 		end
 	end
 	return bestCell, best
@@ -1123,6 +1163,11 @@ function Moveset.Cast(env, state, index: any, typeId: any, now: number, rawPick:
 	end
 	if move.when and not More.Cond(seat, cell, move.when) then
 		return false, "NotReady" -- a standing condition (row full...) is not met
+	end
+	for _, e in move.effects do
+		if e.fx == "Eat" and e.must and not More.Food(seat, cell, e.pip, now, locked) then
+			return false, "NotReady" -- no die small enough to give up
+		end
 	end
 	local reach = env.reach(state, index, now)
 	local ctx = newCtx(
@@ -1301,26 +1346,16 @@ local function dispatch(env, state, event: string, i: number, info: any?, now: n
 	local enemy = if info then info.enemy else nil
 	local reach
 	for cell = 1, Balance.BoardCells do
-		local die = seat.board[cell]
-		local def = if die then defOf(die.type) else nil
-		if def and hasMove(def, event) and not locked(die, now) then
-			reach = reach or env.reach(state, i, now)
-			local ctx = newCtx(
-				env,
-				state,
-				i,
-				cell,
-				die,
-				env.cfgOf(seat, die.type),
-				env.classMul(seat, die.type),
-				env.trait(seat, die.type),
-				now,
-				reach
-			)
-			ctx.target, ctx.enemy, ctx.trigCell = enemy, enemy, if info then info.cell else nil
-			for _, move in def.moves do
-				if move.on == event and (of == nil or move.of == of) and gate(ctx, move) then
-					run(ctx, move)
+		for _, die in Board.Bodies(seat.board[cell]) do
+			local def = defOf(die.type)
+			if def and hasMove(def, event) and not locked(die, now) then
+				reach = reach or env.reach(state, i, now)
+				local ctx = bodyCtx(env, state, i, cell, die, now, reach)
+				ctx.target, ctx.enemy, ctx.trigCell = enemy, enemy, if info then info.cell else nil
+				for _, move in def.moves do
+					if move.on == event and (of == nil or move.of == of) and gate(ctx, move) then
+						run(ctx, move)
+					end
 				end
 			end
 		end
@@ -1431,60 +1466,49 @@ function Moveset.Tick(env, state, now: number)
 		More.TickMorph(state, seat, now)
 		local reach
 		for cell = 1, Balance.BoardCells do
-			local die = seat.board[cell]
-			local def = if die then defOf(die.type) else nil
-			if def and not locked(die, now) and not silenced(seat, now) then
-				reach = reach or env.reach(state, index, now)
-				local ctx
-				for _, move in def.moves do
-					if (move.on == "Cd" or move.on == "Lane") and active(seat, die, move) then
-						ctx = ctx
-							or newCtx(
-								env,
-								state,
-								index,
-								cell,
-								die,
-								env.cfgOf(seat, die.type),
-								env.classMul(seat, die.type),
-								env.trait(seat, die.type),
-								now,
-								reach
-							)
-						ctx.target, ctx.amount, ctx.shot, ctx.enemy = nil, nil, nil, nil
-						if move.on == "Cd" then
-							local m = mvOf(die)
-							local at = m.at[move.id]
-							if at == nil then
-								m.at[move.id] = now + tag("cd", move.every)
-							elseif now >= at and #lane(ctx) > 0 then
-								m.at[move.id] = now + tag("cd", move.every)
-								if gate(ctx, move) then -- `when`, `chance`, `cooldown`, `armed`, `after`, `spend` are honoured
-									run(ctx, move)
+			for _, die in Board.Bodies(seat.board[cell]) do
+				local def = defOf(die.type)
+				if def and not locked(die, now) and not silenced(seat, now) then
+					reach = reach or env.reach(state, index, now)
+					local ctx
+					for _, move in def.moves do
+						if (move.on == "Cd" or move.on == "Lane") and active(seat, die, move) then
+							ctx = ctx or bodyCtx(env, state, index, cell, die, now, reach)
+							ctx.target, ctx.amount, ctx.shot, ctx.enemy = nil, nil, nil, nil
+							if move.on == "Cd" then
+								local m = mvOf(die)
+								local at = m.at[move.id]
+								if at == nil then
+									m.at[move.id] = now + tag("cd", move.every)
+								elseif now >= at and #lane(ctx) > 0 then
+									m.at[move.id] = now + tag("cd", move.every)
+									if gate(ctx, move) then -- `when`, `chance`, `cooldown`, `armed`, `after`, `spend` are honoured
+										run(ctx, move)
+									end
 								end
-							end
-						else
-							local len, key = env.pathLength(state), die.type .. "." .. move.id
-							local crosser
-							for _, e in state.enemies do -- every tick: no list, the cheap checks first
-								local fired = e.mvLane and e.mvLane[key]
-								if
-									e.hp > 0
-									and e.seat == index
-									and not fired
-									and e.dist >= move.at * len
-									and (crosser == nil or e.dist > crosser.dist)
-									and ctx.reach(e)
-								then
-									crosser = e
+							else
+								local len, key = env.pathLength(state), die.type .. "." .. move.id
+								local crosser
+								for _, e in state.enemies do -- every tick: no list, the cheap checks first
+									local fired = e.mvLane and e.mvLane[key]
+									if
+										e.hp > 0
+										and e.seat == index
+										and not fired
+										and e.dist >= move.at * len
+										and (crosser == nil or e.dist > crosser.dist)
+										and ctx.reach(e)
+									then
+										crosser = e
+									end
 								end
-							end
-							if crosser then
-								ctx.enemy = crosser
-								if gate(ctx, move) then
-									crosser.mvLane = crosser.mvLane or {}
-									crosser.mvLane[key] = true
-									run(ctx, move)
+								if crosser then
+									ctx.enemy = crosser
+									if gate(ctx, move) then
+										crosser.mvLane = crosser.mvLane or {}
+										crosser.mvLane[key] = true
+										run(ctx, move)
+									end
 								end
 							end
 						end
@@ -1528,7 +1552,7 @@ function Moveset.View(state, index: number, now: number): { any }
 				Tier = (if pip >= 3 then 1 else 0) + (if pip >= 5 then 1 else 0) + (if pip >= 7 then 1 else 0),
 				Evo = seat.evo and seat.evo[typeId] or 0,
 				Tap = move ~= nil,
-				TapPip = if move then move.pip else nil,
+				TapPip = if move then Data.TapPip(move, seat.evo and seat.evo[typeId]) else nil,
 				CdLeft = if readyAt then math.max(0, readyAt - now) else nil,
 				ReadyAt = readyAt,
 				CdTotal = if move then math.max(Data.CastGap, tag("cd", move.cooldown or 0)) else nil,
@@ -1657,6 +1681,9 @@ function Moveset.ValidateDef(typeId: string, def: any): { string }
 		if move.on == "Passive" then
 			if move.effects ~= nil or not (move.dmg or move.spd or move.vs or move.pu) then
 				bad("a Passive row has dmg / spd / vs / pu and no effects")
+			end
+			if move.per ~= nil and not (More.PER[move.per] and type(move.max) == "number") then
+				bad("per must be Same, Empty or Types and needs max")
 			end
 			if move.who ~= nil and not (WHO[move.who] and move.who ~= "Rand") then
 				bad("unknown who " .. tostring(move.who))

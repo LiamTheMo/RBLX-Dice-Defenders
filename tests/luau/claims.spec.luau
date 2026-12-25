@@ -124,7 +124,7 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 	for _ in Dice.Types do
 		dice += 1
 	end
-	expectEq(n, 1 + #QuestConfig.List + 229 + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
+	expectEq(n, 1 + #QuestConfig.List + 247 + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
 end)
 
 test("quest ids claim through the router: paid once, then AlreadyClaimed", function()
@@ -250,24 +250,78 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 	end
 	local seven = Daily.Days[7].Reward
 	expect(
-		seven.Gems == 2000 and Daily.Days[7].Random.Mythic == 1,
-		"day 7 bundle: 2,000 Gems and one random Mythic die"
+		seven.Gems == 3000 and Daily.Days[7].Random.Mythic == 1,
+		"day 7 bundle: 3,000 Gems and one random Mythic die"
 	)
 	expect(Daily.Days[7].Potions.RollPotion > 0 and Daily.Days[7].Potions.TabletPotion > 0, "day 7 potions")
 end)
 
-test("LOGIN: first claim pays Day 1, the next UTC day Day 2; the same day twice is AlreadyClaimed", function()
+test("LOGIN: first claim pays Day 1, Day 2 opens 20 hours later; sooner is AlreadyClaimed", function()
 	local p = fresh()
 	expect(Claims.Claim(p, "LOGIN", N), "first claim")
 	expect(p.Login.Streak == 1 and p.Login.LastDay == D, "day 1 recorded")
 	expectEq(p.Gold, Daily.Days[1].Reward.Gold, "day 1 Gold")
 	expectEq(p.Gems, ProfileSchema.Default().Gems + Daily.Days[1].Reward.Gems, "day 1 Gems")
 	reject(p, "LOGIN", N + 3000, "AlreadyClaimed", "same day")
-	reject(p, "LOGIN", (D + 1) * DAY - 1, "AlreadyClaimed", "last second of the day")
+	reject(p, "LOGIN", N + Daily.Every - 1, "AlreadyClaimed", "a second before it opens")
 	local gold = p.Gold
-	expect(Claims.Claim(p, "LOGIN", (D + 1) * DAY), "next day at midnight")
-	expect(p.Login.Streak == 2 and p.Login.LastDay == D + 1, "day 2 recorded")
+	local ok, _, bundle = Claims.Claim(p, "LOGIN", N + Daily.Every)
+	expect(ok, "20 hours later")
+	expect(p.Login.Streak == 2 and p.Login.LastAt == N + Daily.Every, "day 2 recorded")
 	expectEq(p.Gold, gold + Daily.Days[2].Reward.Gold, "day 2 Gold")
+	local id = next(bundle.Dice)
+	expectEq(Dice.Types[id].rarity, "Legendary", "day 2 pays a Legendary die")
+end)
+
+test("LOGIN: the 20 hours survive a save; a save from before them opens at the midnight it was promised", function()
+	local p = fresh()
+	local at = 1766700000 -- a real clock: far past the 1e9 cap of the counters
+	expect(Claims.Claim(p, "LOGIN", at), "claimed")
+	local q = ProfileSchema.Migrate(p)
+	expectEq(q.Login.LastAt, at, "LastAt kept")
+	reject(q, "LOGIN", at + Daily.Every - 1, "AlreadyClaimed", "still locked after a rejoin")
+	expect(Claims.Claim(q, "LOGIN", at + Daily.Every), "opens on time")
+
+	local old = ProfileSchema.Default()
+	old.Login = { Streak = 1, LastDay = D }
+	old = ProfileSchema.Migrate(old)
+	reject(old, "LOGIN", (D + 1) * DAY - 1, "AlreadyClaimed", "before that midnight")
+	expect(Claims.Claim(old, "LOGIN", (D + 1) * DAY), "at that midnight")
+	expectEq(old.Login.Streak, 2, "goes on with day 2")
+end)
+
+test("Chest: fills for 12 hours and stops, pays what it holds, starts over; never opened = full", function()
+	local Away = require(game:GetService("ReplicatedStorage").Shared.AwayRewards)
+	local at = 1766700000
+	local p = fresh()
+	local gems = p.Gems
+	expect(Claims.Chest(p, at), "the first one is full")
+	expectEq(p.Gems - gems, Away.ChestGems, "all Gems")
+	expectEq(p.Items[Away.ChestShard], Away.ChestShards, "all shards")
+	expectEq(ProfileSchema.Migrate(p).ChestAt, at, "saved")
+	local ok, code = Claims.Chest(p, at + Away.ChestMin - 1)
+	expect(not ok and code == "NotComplete", "too soon")
+	expect(not Claims.Chest(p, at - 5000), "clock went back")
+	expect(Claims.Chest(p, at + Away.ChestSeconds / 2), "half full")
+	expectEq(p.Gems - gems, Away.ChestGems * 1.5, "half the Gems")
+	expectEq(p.ChestAt, at + Away.ChestSeconds / 2, "started over")
+	expect(Claims.Chest(p, at + 40 * DAY), "long away")
+	expectEq(p.Gems - gems, Away.ChestGems * 2.5, "never more than full")
+	p.Gems = Economy.MAX
+	ok, code = Claims.Chest(p, at + 80 * DAY)
+	expect(not ok and code == "Overflow" and p.ChestAt == at + 40 * DAY, "a refused claim keeps the chest")
+end)
+
+test("AFK pay: VIP and Roblox Plus each add a little", function()
+	local Away = require(game:GetService("ReplicatedStorage").Shared.AwayRewards)
+	local function both(vip, plus)
+		local gems, gold = Away.Afk(vip, plus)
+		return `{gems}/{gold}`
+	end
+	expectEq(both(false, false), "5/50", "plain")
+	expectEq(both(true, false), "6/60", "VIP")
+	expectEq(both(false, true), "6/60", "Plus")
+	expectEq(both(true, true), "7/70", "both")
 end)
 
 test("LOGIN: a missed day only waits; after Day 28 comes Day 1", function()
@@ -297,7 +351,7 @@ test("LOGIN: Day 7 pays the whole chest bundle", function()
 	local gems = p.Gems
 	expect(Claims.Claim(p, "LOGIN", N), "day 7")
 	expectEq(p.Login.Streak, 7, "streak 7")
-	expectEq(p.Gems - gems, 2000, "2,000 Gems")
+	expectEq(p.Gems - gems, 3000, "3,000 Gems")
 	local mythics = 0
 	for id, d in p.Dice do
 		if Dice.Types[id].rarity == "Mythic" then
@@ -342,7 +396,7 @@ test("View.Login: Streak, ClaimedToday, NextClaimAt and NextDay; View is pure", 
 	Claims.Claim(p, "LOGIN", N)
 	v = Claims.View(p, N).Login
 	expect(v.Streak == 1 and v.ClaimedToday == true and v.NextDay == nil, "claimed today")
-	expectEq(v.NextClaimAt, (D + 1) * DAY, "next claim at the next UTC midnight")
+	expectEq(v.NextClaimAt, N + Daily.Every, "next claim 20 hours later")
 	v = Claims.View(p, N + DAY).Login
 	expect(v.Streak == 1 and v.ClaimedToday == false and v.NextDay == 2, "tomorrow pays day 2")
 	v = Claims.View(p, N + 2 * DAY).Login

@@ -10,7 +10,7 @@ return {
 		"Breath hits the front enemy and 2 behind for 50%. Hit enemies get Dread: +15% damage taken 4s (bosses +7.5%)."
 	),
 	M02 = entry("Sun slash pierces 2 more enemies for 15% and burns all it hits 5s."),
-	M03 = entry("Slash 100%. Each hit +5% attack speed, max 12 stacks. Every 12th hit: next shot crits."),
+	M03 = entry("Slash 100%. Each hit +5% attack speed, max 12. Every 12th hit: next shot crits. Tap (45s cd): +33% speed 6.5s, 7 hits of 65%."),
 	M04 = entry(
 		"Singularity: With exactly one Twin Void on your board, it deals 10× damage and attacks 2× as fast. 10% of those hits deal 20× damage."
 	),
@@ -22,4 +22,5 @@ return {
 	),
 	M07 = entry("Spear hits the strongest enemy. +40% damage to bosses."),
 	M08 = entry("Spirit stream 100%. Every kill on your lane stores a spirit, max 20: each adds 2% damage."),
+	M09 = entry("Blunt cut 100%. Every 3rd hit measures the target: +20% damage taken for 4s."),
 }

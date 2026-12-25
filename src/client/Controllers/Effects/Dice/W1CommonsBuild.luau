@@ -39,7 +39,15 @@ function W1CommonsBuild.em(
 end
 
 -- Flat ground decal (aspect = depth / width) at the effect's ground point.
-function W1CommonsBuild.decal(id: string, tex: string, tier: string, dur: number, w: number, d: number, color: string): Layer
+function W1CommonsBuild.decal(
+	id: string,
+	tex: string,
+	tier: string,
+	dur: number,
+	w: number,
+	d: number,
+	color: string
+): Layer
 	return {
 		id = id,
 		role = "DECAL",
@@ -57,7 +65,15 @@ function W1CommonsBuild.decal(id: string, tex: string, tier: string, dur: number
 end
 
 -- One short light flash (range, brightness <= 10).
-function W1CommonsBuild.light(id: string, tier: string, at: number, dur: number, range: number, bright: number, color: string): Layer
+function W1CommonsBuild.light(
+	id: string,
+	tier: string,
+	at: number,
+	dur: number,
+	range: number,
+	bright: number,
+	color: string
+): Layer
 	return {
 		id = id,
 		role = "LIGHT",
@@ -75,31 +91,61 @@ end
 
 -- Keep two emitters on the low tier. The optional motif replaces the generic
 -- plate or glow so a merge stays legible even when several dice change at once.
-function W1CommonsBuild.merge(p: string, ramp: { string }, glint: string, mote: string, ring: string?): { [string]: any }
+function W1CommonsBuild.merge(
+	p: string,
+	ramp: { string },
+	glint: string,
+	mote: string,
+	ring: string?
+): { [string]: any }
 	local em = W1CommonsBuild.em
 	return {
 		dur_ms = 350,
 		layers = {
-			em(p .. "_merge_ring", "RING", ring or "RingThin", "low", 0, 300, if ring then 5.2 else 4, ramp, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.3,
-				att_offset = { 0, if ring then -1.85 else 1.8, 0 },
-				speed = if ring then 0.01 else nil,
-				size_start = if ring then 2.8 else nil,
-				rot_speed = if ring then { 120, 120 } else nil,
-				orient = "VelocityPerpendicular",
-				emit_dir = "Top",
-				neon = true,
-			}),
-			em(p .. "_merge_sparks", "SPARKS", mote, "low", 0, 350, 0.4, { glint, ramp[1], ramp[3] }, "linearOut", "linearOut", {
-				count = 4,
-				lifetime = 0.4,
-				speed = 6,
-				drag = if ring then 4 else nil,
-				att_offset = if ring then { 0, 1.9, 0 } else nil,
-				spread = 180,
-				neon = true,
-			}),
+			em(
+				p .. "_merge_ring",
+				"RING",
+				ring or "RingThin",
+				"low",
+				0,
+				300,
+				if ring then 5.2 else 4,
+				ramp,
+				"outCubic",
+				"linearOut",
+				{
+					count = 1,
+					lifetime = 0.3,
+					att_offset = { 0, if ring then -1.85 else 1.8, 0 },
+					speed = if ring then 0.01 else nil,
+					size_start = if ring then 2.8 else nil,
+					rot_speed = if ring then { 120, 120 } else nil,
+					orient = "VelocityPerpendicular",
+					emit_dir = "Top",
+					neon = true,
+				}
+			),
+			em(
+				p .. "_merge_sparks",
+				"SPARKS",
+				mote,
+				"low",
+				0,
+				350,
+				0.4,
+				{ glint, ramp[1], ramp[3] },
+				"linearOut",
+				"linearOut",
+				{
+					count = 4,
+					lifetime = 0.4,
+					speed = 6,
+					drag = if ring then 4 else nil,
+					att_offset = if ring then { 0, 1.9, 0 } else nil,
+					spread = 180,
+					neon = true,
+				}
+			),
 		},
 	}
 end

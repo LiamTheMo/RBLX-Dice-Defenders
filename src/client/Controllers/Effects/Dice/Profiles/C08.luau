@@ -7,26 +7,18 @@ local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
 local GROUND = { anchor = "ground" }
 
 local function claws(side: number)
-	return keys(
-		{
-			{ 0, { x = side * 4, y = 0.6, roll = side * 0.5, s = 1.1 } },
-			{ 0.45, { x = side * 0.5, roll = 0, s = 1.25 }, "in" },
-			{ 1, { x = side * -1.4, roll = side * -0.4 } },
-		},
-		0.1,
-		0.65
-	)
+	return keys({
+		{ 0, { x = side * 4, y = 0.6, roll = side * 0.5, s = 1.1 } },
+		{ 0.45, { x = side * 0.5, roll = 0, s = 1.25 }, "in" },
+		{ 1, { x = side * -1.4, roll = side * -0.4 } },
+	}, 0.1, 0.65)
 end
 local function rake(s: number, dir: number)
-	return keys(
-		{
-			{ 0, { x = dir * 2.6, y = 2.2, roll = dir * 0.5, s = s * 0.8 } },
-			{ 0.45, { x = 0, y = 0.3, s = s }, "in" },
-			{ 1, { x = dir * -1.6, y = -0.8 } },
-		},
-		0.08,
-		0.55
-	)
+	return keys({
+		{ 0, { x = dir * 2.6, y = 2.2, roll = dir * 0.5, s = s * 0.8 } },
+		{ 0.45, { x = 0, y = 0.3, s = s }, "in" },
+		{ 1, { x = dir * -1.6, y = -0.8 } },
+	}, 0.08, 0.55)
 end
 
 return PropBuild.die({
@@ -90,15 +82,11 @@ return PropBuild.die({
 			{
 				"storm",
 				"FerStorm",
-				keys(
-					{
-						{ 0, { x = 1.8, y = 2.2, s = 0.8 } },
-						{ 0.4, { x = 0, y = 0.8, s = 1.1 } },
-						{ 1, { x = -1, y = 0.2, s = 1.2 }, "line" },
-					},
-					0.08,
-					0.55
-				),
+				keys({
+					{ 0, { x = 1.8, y = 2.2, s = 0.8 } },
+					{ 0.4, { x = 0, y = 0.8, s = 1.1 } },
+					{ 1, { x = -1, y = 0.2, s = 1.2 }, "line" },
+				}, 0.08, 0.55),
 			},
 			{ "cross", "FerCross", P.pop(0.4, 0.95, { at = 0.3 }) },
 			seconds = 0.45,

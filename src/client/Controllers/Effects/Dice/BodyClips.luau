@@ -59,6 +59,8 @@ local motions: { [string]: Motion } = {
 	L09 = motion(3.4, 0.9, 3, 0.07, "punch"), -- Gavel
 	L10 = motion(3.9, -1.5, 5, -0.21, "float"), -- Massfall
 	L11 = motion(2.1, 1.3, -4, 0.25, "snap"), -- Framelock
+	L12 = motion(2.6, -1.5, 5, 0.2, "snap"), -- Marionette
+	L13 = motion(3.1, 1.9, -5, -0.24, "sweep"), -- Reefmaw
 	M02 = motion(4.5, 2.3, 7, 0.14, "float"), -- Solstice
 	M03 = motion(2.35, -2, -7, 0.33, "snap"), -- Hellrush
 	M04 = motion(3, -2.3, 7, -0.22, "sweep"), -- Twin Void, one figure-eight lap
@@ -66,9 +68,12 @@ local motions: { [string]: Motion } = {
 	M06 = motion(3.8, 1.2, 4, -0.1, "float"), -- Growth
 	M07 = motion(2.75, -1.9, 6, 0.29, "snap"), -- Nullblade
 	M08 = motion(4.1, 2.1, -7, -0.16, "sweep"), -- Maelstrom
+	M09 = motion(3, 1.4, 4, 0.21, "snap"), -- Sevensplit
 	S01 = motion(4.2, 2.6, -8, -0.2, "float"), -- Abductor
 	S02 = motion(3.6, -2.4, 8, 0.24, "sweep"), -- Ruinshrine
 	S05 = motion(4.4, 2.2, -6, 0.13, "float"), -- Soulbound
+	S06 = motion(4, -2.1, 7, 0.18, "float"), -- Caldera
+	S07 = motion(3.4, 1.8, -5, -0.19, "snap"), -- Patchwork
 }
 
 local rank: { [string]: number } = { C = 1, R = 2, E = 3, L = 4, M = 5, S = 6 }

@@ -15,6 +15,7 @@ local TweenService = game:GetService("TweenService")
 local DropCutscene = require(script.Parent.Play.DropCutscene.DropCutscene)
 local Feedback = require(script.Parent.Effects.GameFeedbackAudio)
 local FlashStepLogic = require(script.Parent.FlashStepLogic)
+local FovOffset = require(script.Parent.Effects.FovOffset)
 local LoadingScreen = require(script.Parent.LoadingScreen)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local UiKit = require(script.Parent.UiKit)
@@ -46,7 +47,6 @@ local conns: { RBXScriptConnection } = {}
 local lockUntil = 0 -- os.clock() before which a new step is refused
 local step: { [string]: any }? = nil -- the running step
 local lag, lagVel, lagDir = 0, 0, Vector3.zero -- camera trail offset (studs) along lagDir
-local baseFov: number? = nil -- FOV before the step; nil when no widen is applied
 
 local function reduced(): boolean
 	return SettingsLogic.get("reducedMotion") == true
@@ -171,10 +171,10 @@ end
 local function stopCamera()
 	RunService:UnbindFromRenderStep(BIND)
 	local camera = workspace.CurrentCamera
-	if camera and baseFov then
-		camera.FieldOfView = baseFov
+	if camera then
+		FovOffset.Set(camera, "Step", nil)
 	end
-	baseFov, lag, lagVel = nil, 0, 0
+	lag, lagVel = 0, 0
 end
 
 local function cameraStep(dt: number)
@@ -193,13 +193,11 @@ local function cameraStep(dt: number)
 	if camera.CameraType == Enum.CameraType.Custom then
 		camera.CFrame += lagDir * -lag
 	end
-	if baseFov then
-		local u = if active then (s :: any).t / FlashStepLogic.DURATION else 1
-		local delta = if reduced() then FlashStepLogic.FOV_DELTA_REDUCED else FlashStepLogic.FOV_DELTA
-		-- the widen is the step's own envelope; after the step it eases down with the lag
-		local k = if active then FlashStepLogic.FovEnvelope(u) else math.clamp(lag / FlashStepLogic.LAG, 0, 1)
-		camera.FieldOfView = baseFov + delta * k
-	end
+	local u = if active then (s :: any).t / FlashStepLogic.DURATION else 1
+	local delta = if reduced() then FlashStepLogic.FOV_DELTA_REDUCED else FlashStepLogic.FOV_DELTA
+	-- the widen is the step's own envelope; after the step it eases down with the lag
+	local k = if active then FlashStepLogic.FovEnvelope(u) else math.clamp(lag / FlashStepLogic.LAG, 0, 1)
+	FovOffset.Set(camera, "Step", delta * k)
 	if not active and math.abs(lag) < 0.02 and math.abs(lagVel) < 0.05 then
 		stopCamera()
 	end
@@ -239,25 +237,22 @@ local function finish(s: { [string]: any })
 	-- the camera spring keeps running by itself until it settles
 end
 
-function FlashStepController.Step()
+-- One step of up to `distance` studs along `toward` (nil: the move input, else the facing). False when none was made.
+local function dash(toward: Vector3?, distance: number): boolean
 	if not canStep() then
-		return
+		return false
 	end
 	local character, humanoid, root = parts()
 	if not (character and humanoid and root) then
-		return
+		return false
 	end
-	local dir = FlashStepLogic.Direction(humanoid.MoveDirection, root.CFrame.LookVector)
+	local dir = toward or FlashStepLogic.Direction(humanoid.MoveDirection, root.CFrame.LookVector)
 	if dir == nil then
-		return
+		return false
 	end
-	local length = pathLength(character, root, dir, FlashStepLogic.DISTANCE)
+	local length = pathLength(character, root, dir, distance)
 	if length < 1 then
-		return -- boxed in: no step
-	end
-	local camera = workspace.CurrentCamera
-	if camera and baseFov == nil then
-		baseFov = camera.FieldOfView
+		return false -- boxed in: no step
 	end
 	lagDir = dir
 	local s = {
@@ -298,6 +293,18 @@ function FlashStepController.Step()
 			Feedback.Play("FlashArrival", "sfxVolume")
 		end
 	end)
+	return true
+end
+
+function FlashStepController.Step()
+	dash(nil, FlashStepLogic.DISTANCE)
+end
+
+-- Steps all the way to a spot on the floor (TapController).
+function FlashStepController.DashTo(goal: Vector3): boolean
+	local _, _, root = parts()
+	local way = if root then (goal - root.Position) * Vector3.new(1, 0, 1) else Vector3.zero
+	return way.Magnitude >= 1 and dash(way.Unit, way.Magnitude)
 end
 
 local function cancel()

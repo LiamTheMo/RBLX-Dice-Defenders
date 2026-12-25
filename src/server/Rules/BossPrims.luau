@@ -15,9 +15,8 @@
 --   they still expire (OnExpire), break (OnBreak, boss-targeted ops are no-ops) and keep their seals / marks / wards; the others
 --   (Cancel, Chrysalis, Parry Sword) are removed with the boss and free their dice. Summons / Heal / Haste of a kept object use
 --   ctx.dist (the object's own spot, else where the boss fell) instead of the dead boss's position.
--- Equipped-weapon hits (Rules/WeaponHit) call Prims.Hit. Replication: A records { Id = boss, Ability, Phase = "object", Info = view }.
+-- Taps (Match.Tap) call Prims.Hit. Replication: A records { Id = boss, Ability, Phase = "object", Info = view }.
 local Balance = require(script.Parent.Parent.Config.Balance)
-local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
 local Lib = require(game:GetService("ReplicatedStorage").Shared.BossAbilityLib)
 local PillarSockets = require(game:GetService("ReplicatedStorage").Shared.PillarSockets)
 
@@ -258,18 +257,15 @@ function Ops.Mark(env, state, boss, p, ctx)
 	for _, cell in cells do
 		local die = board[cell]
 		die.markAt = at
-		table.insert(
-			state.marks,
-			{
-				die = die,
-				boss = boss,
-				seat = boss.seat,
-				at = at,
-				pips = p.Pips,
-				objId = ctx.objId,
-				ability = ctx.ability,
-			}
-		)
+		table.insert(state.marks, {
+			die = die,
+			boss = boss,
+			seat = boss.seat,
+			at = at,
+			pips = p.Pips,
+			objId = ctx.objId,
+			ability = ctx.ability,
+		})
 		table.insert(ctx.cells, cell)
 	end
 	if #cells > 0 then
@@ -369,6 +365,9 @@ function Ops.Stun(env, state, boss, p, ctx)
 		return nil, { Seconds = 0 } -- a dead boss has nothing to stun
 	end
 	boss.stunned, boss.stunUntil = true, math.max(boss.stunUntil or 0, ctx.at + p.Seconds)
+	if boss.standing and boss.openMul then -- the raid boss (RaidFight) is open while he reels
+		boss.openUntil = math.max(boss.openUntil or 0, ctx.at + p.Seconds)
+	end
 	env.refreshSpeed(state, boss, ctx.at)
 	return nil, { Seconds = p.Seconds }
 end
@@ -569,14 +568,16 @@ local function runList(env, state, obj, list)
 		cells = {},
 	}
 	if boss.hp <= 0 then -- a kept object of a dead boss: its own spot, else where the boss fell (never the boss's drifting clock)
-		ctx.dist = obj.dist or obj.deadDist or math.min(env.distAt(boss, state.lastNow), MAX_ROUTE_FRACTION * env.pathLength(state))
+		ctx.dist = obj.dist
+			or obj.deadDist
+			or math.min(env.distAt(boss, state.lastNow), MAX_ROUTE_FRACTION * env.pathLength(state))
 	end
 	for _, op in list do
 		Prims.Run(env, state, boss, op, ctx)
 	end
 end
 
--- One equipped-weapon hit. The last hit breaks the object: its seal is freed and its OnBreak ops (default Cleanse) run.
+-- One tap. The last hit breaks the object: its seal is freed and its OnBreak ops (default Cleanse) run.
 -- Returns false for an unknown object.
 function Prims.Hit(env, state, id: number): boolean
 	for _, obj in state.objects or {} do
@@ -586,6 +587,7 @@ function Prims.Hit(env, state, id: number): boolean
 				emit(state, obj, "hit", nil)
 			else
 				remove(state, obj)
+				state.objectBreaks = (state.objectBreaks or 0) + 1 -- raid score rounds (Rules/RaidScore)
 				runList(env, state, obj, { { Op = "Cleanse" } })
 				runList(env, state, obj, obj.spec.OnBreak or {})
 				emit(state, obj, "break", marks(obj).Break)
@@ -722,7 +724,13 @@ local function tickMarks(env, state, now: number)
 				state,
 				m.boss.id,
 				m.ability,
-				{ Op = "strike", Cells = if cell then { cell } else {}, Pips = m.pips, Seat = m.seat, Removed = left == 0 }
+				{
+					Op = "strike",
+					Cells = if cell then { cell } else {},
+					Pips = m.pips,
+					Seat = m.seat,
+					Removed = left == 0,
+				}
 			)
 		end
 	end
@@ -762,17 +770,6 @@ function Prims.Tick(env, state, now: number)
 	end
 end
 
--- World position of an object (for the weapon hit test); needs Layout.SetWorld(state.world) around the call.
-function Prims.Position(_env, state, obj): Vector3?
-	if obj.dist then
-		return Layout.PositionAt(obj.dist, obj.seat, state.mode)
-	elseif obj.cell then
-		return Layout.CellPosition(obj.cell, obj.seat, state.mode)
-	end
-	local sockets = PillarSockets[state.mode] and PillarSockets[state.mode][obj.seat]
-	return if sockets then sockets[obj.socket] else nil
-end
-
 -- Read-only list for the State snapshot (client reconnect and HUD).
 function Prims.View(state): { any }
 	local list = {}
@@ -788,44 +785,35 @@ function Prims.EffectsView(env, state): { any }?
 	local list = {}
 	for _, m in state.marks or {} do
 		local cell = table.find(env.Seat(state, m.seat).board, m.die)
-		table.insert(
-			list,
-			{
-				Kind = "mark",
-				Seat = m.seat,
-				Cell = cell,
-				StrikeAt = m.at + state.paused,
-				Pips = m.pips,
-				ObjectId = m.objId,
-				Boss = m.boss.id,
-			}
-		)
+		table.insert(list, {
+			Kind = "mark",
+			Seat = m.seat,
+			Cell = cell,
+			StrikeAt = m.at + state.paused,
+			Pips = m.pips,
+			ObjectId = m.objId,
+			Boss = m.boss.id,
+		})
 	end
 	for _, e in state.enemies do
 		if e.regen then
-			table.insert(
-				list,
-				{
-					Kind = "regen",
-					Id = e.id,
-					Pct = e.regen.pct,
-					Until = e.regen.at + state.paused,
-					ObjectId = e.regen.objId,
-				}
-			)
+			table.insert(list, {
+				Kind = "regen",
+				Id = e.id,
+				Pct = e.regen.pct,
+				Until = e.regen.at + state.paused,
+				ObjectId = e.regen.objId,
+			})
 		end
 		if e.ward then
-			table.insert(
-				list,
-				{
-					Kind = "ward",
-					Id = e.id,
-					Mul = e.ward.mul,
-					Until = e.ward.at + state.paused,
-					ObjectId = e.ward.objId,
-					Reflect = e.ward.reflect ~= nil,
-				}
-			)
+			table.insert(list, {
+				Kind = "ward",
+				Id = e.id,
+				Mul = e.ward.mul,
+				Until = e.ward.at + state.paused,
+				ObjectId = e.ward.objId,
+				Reflect = e.ward.reflect ~= nil,
+			})
 		end
 	end
 	for index = 1, if state.partner then 2 else 1 do

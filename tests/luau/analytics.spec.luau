@@ -44,16 +44,48 @@ test("onboarding follows the new guide and emits named milestones once", functio
 	expect(not Analytics.Onboarding(player, Analytics.Onboard.RunStarted), "duplicate suppressed")
 end)
 
-test("the guide funnel uses the current Chapter I order", function()
+test("each Guidebook chapter has its own funnel in the current order (a new order needs a new funnel name)", function()
 	local config = require(Server.Config.Quests)
-	local ids = { "G3", "G18", "G2", "S1", "G11", "G5", "G6", "G9", "GF" }
-	for i, id in ids do
-		local name, step = Analytics.GuidebookStep(config.List, id)
-		expectEq(name, "GuidebookV4", "funnel")
-		expectEq(step, i, "step for " .. id)
+	local seen = 0
+	for funnel, ids in
+		{
+			GuidebookV4 = { "G3", "G18", "G2", "S1", "G11", "G5", "G6", "G9", "GF" },
+			Guidebook2V1 = { "G12", "G13", "G14", "G15", "G16", "G17", "G8", "G10", "GF2" },
+		}
+	do
+		for i, id in ids do
+			local name, step = Analytics.GuidebookStep(config.List, id)
+			expectEq(name, funnel, "funnel of " .. id)
+			expectEq(step, i, "step for " .. id)
+			seen += 1
+		end
 	end
-	local _, second = Analytics.GuidebookStep(config.List, "G8")
-	expectEq(second, nil, "chapter II is not in the funnel")
+	for _, quest in config.List do
+		seen -= if quest.Guide or quest.GuideFinal then 1 else 0
+	end
+	expectEq(seen, 0, "every guide step is in a funnel")
+	expectEq((Analytics.GuidebookStep(config.List, "DA3")), nil, "a daily quest is in none")
+end)
+
+test("the first-match funnel stops at the first hint the player has not done", function()
+	fake()
+	Analytics.FirstMatch(player, { true, true, false, false, false, true })
+	expectEq(#calls, 2, "2x speed alone does not mark the merge as done")
+	Analytics.FirstMatch(player, { true, true, true, true, false, true })
+	expectEq(#calls, 4, "only the new steps are sent")
+	expectEq(calls[4].args[4], "First Merge", "name")
+	Analytics.FirstMatch(player, { true, true, true, true, true, true })
+	expectEq(calls[6].args[3], 6, "the early speed press counts once the rest is done")
+end)
+
+test("every first-match hint the player acts on is in the funnel", function()
+	local Steps =
+		require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.OnboardingSteps).Steps
+	local acts = 0
+	for _, step in Steps do
+		acts += if step.Done then 1 else 0 -- Hearts has no Done: it is a timed note
+	end
+	expectEq(#Analytics.FirstMatchSteps, acts + 1, "one funnel step per hint, after Run Started")
 end)
 
 test("Source and Sink: enums, positive amount, ending balance, sku and fields", function()

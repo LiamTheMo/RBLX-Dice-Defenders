@@ -120,6 +120,12 @@ test("boss phase thresholds follow the kits (0.34 / 0.67 of health lost)", funct
 	expectEq(Logic.PhaseOf(66, 100), 2, "34% lost")
 	expectEq(Logic.PhaseOf(33, 100), 3, "67% lost")
 	expectEq(Logic.PhaseOf(0, 0), 1, "no max health")
+	for _, variant in { "HighRoller", "GrandMagistrate" } do
+		expectEq(Logic.PhaseOf(51, 100, variant), 1, variant)
+		expectEq(Logic.PhaseOf(50, 100, variant), 2, variant)
+		expectEq(Logic.PhaseOf(1, 100, variant), 2, variant)
+	end
+	expectEq(Logic.PhaseOf(33, 100, "StormSovereign"), 3)
 end)
 
 test("every hold / one-shot clip the director plays exists for its boss", function()

@@ -72,17 +72,13 @@ return PropBuild.die({
 			{
 				"field",
 				"RimField",
-				keys(
-					{
-						{ 0, { y = -4, s = 1, sy = 0.4 } },
-						{ 0.09, { y = 0, sy = 1.1 }, "back" },
-						{ 0.14, { sy = 1 } },
-						{ 0.88, {}, "line" },
-						{ 1, { y = -4 }, "in" },
-					},
-					0.02,
-					0.96
-				),
+				keys({
+					{ 0, { y = -4, s = 1, sy = 0.4 } },
+					{ 0.09, { y = 0, sy = 1.1 }, "back" },
+					{ 0.14, { sy = 1 } },
+					{ 0.88, {}, "line" },
+					{ 1, { y = -4 }, "in" },
+				}, 0.02, 0.96),
 				GROUND,
 			},
 			seconds = 4,
@@ -93,16 +89,12 @@ return PropBuild.die({
 			{
 				"prison",
 				"RimPrison",
-				keys(
-					{
-						{ 0, { y = -3, s = 0.8, sy = 0.3 } },
-						{ 0.2, { y = 0, sy = 1.08 }, "back" },
-						{ 0.8, { sy = 1 }, "line" },
-						{ 1, { s = 1.1 } },
-					},
-					0.05,
-					0.85
-				),
+				keys({
+					{ 0, { y = -3, s = 0.8, sy = 0.3 } },
+					{ 0.2, { y = 0, sy = 1.08 }, "back" },
+					{ 0.8, { sy = 1 }, "line" },
+					{ 1, { s = 1.1 } },
+				}, 0.05, 0.85),
 				GROUND,
 			},
 			{ "flake", "RimFlake", P.spread(0.05, 0.1, 0.6, { turn = 0.6 }), GROUND },
@@ -144,15 +136,11 @@ return PropBuild.die({
 			{
 				"flake",
 				"RimFlake",
-				keys(
-					{
-						{ 0, { y = 9, lean = 0.75, s = 0.5 } },
-						{ 0.35, { y = 6, yaw = 0.6, s = 1.5 }, "back" },
-						{ 1, { yaw = 1.6, s = 1.6 }, "line" },
-					},
-					0.1,
-					0.75
-				),
+				keys({
+					{ 0, { y = 9, lean = 0.75, s = 0.5 } },
+					{ 0.35, { y = 6, yaw = 0.6, s = 1.5 }, "back" },
+					{ 1, { yaw = 1.6, s = 1.6 }, "line" },
+				}, 0.1, 0.75),
 			},
 			{ "wave", "RimWave", P.spread(FLOOR, 0.3, 1.7, { at = 0.15, turn = 0.3 }) },
 			seconds = 1.2,
@@ -163,16 +151,12 @@ return PropBuild.die({
 			{
 				"prison",
 				"RimPrison",
-				keys(
-					{
-						{ 0, { y = -3, s = 0.9, sy = 0.3 } },
-						{ 0.18, { y = 0, sy = 1.1 }, "back" },
-						{ 0.85, { sy = 1 }, "line" },
-						{ 1, { s = 1.15 } },
-					},
-					0.05,
-					0.88
-				),
+				keys({
+					{ 0, { y = -3, s = 0.9, sy = 0.3 } },
+					{ 0.18, { y = 0, sy = 1.1 }, "back" },
+					{ 0.85, { sy = 1 }, "line" },
+					{ 1, { s = 1.15 } },
+				}, 0.05, 0.88),
 				GROUND,
 			},
 			seconds = 1.2,

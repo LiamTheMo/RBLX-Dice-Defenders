@@ -115,6 +115,31 @@ function More.Cond(seat, cell: number, when: any, target: any?, now: number?): b
 	return true
 end
 
+-- How many times a Passive row with `per` counts for the die at `cell` (1 without it), at most `max`.
+More.PER = table.freeze({ Same = true, Empty = true, Types = true, Sewn = true })
+function More.Per(seat, cell: number, p): number
+	if p.per == nil then
+		return 1
+	end
+	local board, seen, n = seat.board, {}, 0
+	if p.per == "Sewn" then
+		local sewn = board[cell].sewn
+		return math.min(if sewn then #sewn else 0, p.max)
+	end
+	for c = 1, Balance.BoardCells do
+		local die = board[c]
+		if p.per == "Empty" then
+			n += if die then 0 else 1
+		elseif die and p.per == "Same" then
+			n += if c ~= cell and die.type == board[cell].type then 1 else 0
+		elseif die and p.per == "Types" and not seen[die.type] then
+			seen[die.type] = true
+			n += 1
+		end
+	end
+	return math.min(n, p.max)
+end
+
 -- The dice an effect's `who` names: { {seat, cell, die} }. Self = the mover (the merged die for Merged), Trig = the die at the trigger's
 -- cell (a summon / merge), Nei, Row, Col, All, High / Low (extreme pip, the mover excluded), Rand (n of the others), Mate (teammate board).
 function More.Dice(ctx, H, who: string?, n: number?): { any }
@@ -315,7 +340,7 @@ function FX.Exec(ctx, e, H)
 		if enemy.hp > 0 then
 			if enemy.kind == "Boss" then
 				if e.bossPct then
-					H.deal(ctx, enemy, enemy.maxHp * e.bossPct)
+					H.deal(ctx, enemy, enemy.maxHp * e.bossPct * (enemy.pctMul or 1))
 				end
 			elseif enemy.hp <= enemy.maxHp * limit then
 				H.deal(ctx, enemy, enemy.hp)
@@ -543,7 +568,9 @@ function FX.Spawn(ctx, e, H)
 		empty[at] = empty[#empty]
 		empty[#empty] = nil
 		-- A hatch copies only the result type. No second merge, paid summon, or mirror trigger.
-		local typeId = if e.copyResult then seat.board[ctx.cell].type else seat.deck[rng:NextInteger(1, #seat.deck)]
+		local typeId = if e.copyResult or e.own
+			then seat.board[ctx.cell].type
+			else seat.deck[rng:NextInteger(1, #seat.deck)]
 		if Board.Summon(seat.board, cell, typeId, seat.nextDieId) then
 			seat.board[cell].cd = ctx.now
 			seat.nextDieId += 1
@@ -553,6 +580,65 @@ function FX.Spawn(ctx, e, H)
 	ctx.extra = ctx.extra or {}
 	ctx.extra.Cl = cells
 	ctx.state.out.dirty = true
+end
+
+-- The cell of the seat's lowest die of at most `pip` pips besides the one at `self`, or nil.
+function More.Food(seat, self: number, pip: number, now: number, locked): number?
+	local food
+	for c = 1, Balance.BoardCells do
+		local die = seat.board[c]
+		if die and c ~= self and die.pip <= pip and not locked(die, now) then
+			if food == nil or die.pip < seat.board[food].pip then
+				food = c
+			end
+		end
+	end
+	return food
+end
+
+-- Eat: removes the die More.Food names and feeds the meter `key` by `add`. With `must` a Tap is refused while there is none (Moveset.Cast).
+function FX.Eat(ctx, e, H)
+	local food = More.Food(ctx.seat, ctx.cell, e.pip, ctx.now, H.locked)
+	if food == nil then
+		return
+	end
+	ctx.seat.board[food] = false
+	if e.key then
+		local meter, max = H.metersOf(ctx.seat, ctx.die.type), H.defOf(ctx.die.type).meters[e.key].max
+		meter[e.key] = math.min(max, (meter[e.key] or 0) + e.add)
+	end
+	ctx.extra = ctx.extra or {}
+	ctx.extra.Cl = { food }
+	ctx.state.out.dirty = true
+end
+
+-- Remold: the highest die that has no partner takes the type of another die with the same pips, so the two can merge.
+function FX.Remold(ctx, _e, H)
+	local board, best, into = ctx.seat.board, nil, nil
+	for c = 1, Balance.BoardCells do
+		local die = board[c]
+		if die and c ~= ctx.cell and not H.locked(die, ctx.now) and die.pip < Board.MAX_PIP then
+			if best == nil or die.pip > board[best].pip then
+				local partner, other = false, nil
+				for d = 1, Balance.BoardCells do
+					local mate = board[d]
+					if mate and d ~= c and mate.pip == die.pip then
+						partner = partner or mate.type == die.type
+						other = other or mate.type
+					end
+				end
+				if other and not partner then
+					best, into = c, other
+				end
+			end
+		end
+	end
+	if best then
+		ctx.extra = ctx.extra or {}
+		ctx.extra.Mo = { Cell = best, From = board[best].type, To = into }
+		Board.Retype(board[best], into)
+		ctx.state.out.dirty = true
+	end
 end
 
 -- Swap: two cells of the seat trade places (a chosen pair, else this die and a random other die). A locked die never moves.
@@ -608,6 +694,10 @@ end
 -- Moveset.Tick turns it back. Merging a morphed die re-rolls its type as usual.
 function FX.Morph(ctx, e, H)
 	local die, board = ctx.die, ctx.seat.board
+	if board[ctx.cell] ~= die then
+		ctx.aborted = true -- a die sewn into another one has no body of its own to change
+		return
+	end
 	local from
 	if ctx.pick and ctx.pick.cell then
 		from = board[ctx.pick.cell]

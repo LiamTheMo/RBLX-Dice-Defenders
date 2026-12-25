@@ -40,6 +40,11 @@ local function mount(player)
 	local launch = button(gui, "ADMIN", UDim2.fromOffset(100, 42), Color3.fromRGB(240, 170, 30))
 	launch.AnchorPoint = Vector2.one
 	launch.Position = UDim2.new(1, -16, 1, -16)
+	NetClient.State:Connect(function(snapshot) -- in a match a phone's Summon button stands in that corner
+		local playing = snapshot.Phase == "Playing" -- slim, between that button and the raid's rule cards
+		launch.Size = UDim2.fromOffset(100, if playing then 32 else 42)
+		launch.Position = UDim2.new(1, -16, 1, if playing then -64 else -16)
+	end)
 	local window = make("Frame", gui, {
 		AnchorPoint = Vector2.one,
 		Position = UDim2.new(1, -16, 1, -66),

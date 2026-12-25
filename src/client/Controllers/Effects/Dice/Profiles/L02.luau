@@ -85,32 +85,24 @@ return PropBuild.die({
 			{
 				"drum",
 				"WarDrum",
-				keys(
-					{
-						{ 0, { y = 5, z = 0.6, s = 0.6 } },
-						{ 0.2, { y = 2.2, s = 0.95 }, "in" },
-						{ 0.28, { sy = 0.75 } },
-						{ 0.45, { sy = 1.06 } },
-						{ 0.55, { sy = 0.75 }, "in" },
-						{ 0.75, { sy = 1.04 } },
-						{ 1, { y = 2.5, sy = 1 } },
-					},
-					0.06,
-					0.8
-				),
+				keys({
+					{ 0, { y = 5, z = 0.6, s = 0.6 } },
+					{ 0.2, { y = 2.2, s = 0.95 }, "in" },
+					{ 0.28, { sy = 0.75 } },
+					{ 0.45, { sy = 1.06 } },
+					{ 0.55, { sy = 0.75 }, "in" },
+					{ 0.75, { sy = 1.04 } },
+					{ 1, { y = 2.5, sy = 1 } },
+				}, 0.06, 0.8),
 			},
 			{
 				"ring",
 				"WarPyre",
-				keys(
-					{
-						{ 0.15, { y = FLOOR, s = 0.5, sy = 0.25 } },
-						{ 0.6, { s = 1.15, yaw = 1.5 } },
-						{ 1, { s = 1.3, yaw = 2.2 }, "line" },
-					},
-					0.1,
-					0.55
-				),
+				keys({
+					{ 0.15, { y = FLOOR, s = 0.5, sy = 0.25 } },
+					{ 0.6, { s = 1.15, yaw = 1.5 } },
+					{ 1, { s = 1.3, yaw = 2.2 }, "line" },
+				}, 0.1, 0.55),
 			},
 			seconds = 1.2,
 			at = 0.2,
@@ -121,7 +113,11 @@ return PropBuild.die({
 			seconds = 0.8,
 			fx = "rise",
 		},
-		pyre_loop = { { "pyre", "WarPyre", hover({ y = 0.05, s = 1 }, { laps = 1 }), GROUND }, loop = true, seconds = 2 },
+		pyre_loop = {
+			{ "pyre", "WarPyre", hover({ y = 0.05, s = 1 }, { laps = 1 }), GROUND },
+			loop = true,
+			seconds = 2,
+		},
 		-- Ultimate: four tusks round a coal star, the star bursts into a hellfire flower.
 		collapse = (function()
 			local l, r = tusks(jut(3.4, -1.6, 1.25, 0, 0.05, 0.5), GROUND)

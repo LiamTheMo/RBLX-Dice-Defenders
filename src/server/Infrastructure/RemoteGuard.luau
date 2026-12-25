@@ -23,6 +23,7 @@ local Shop = require(script.Parent.Parent.Rules.Shop)
 local Teams = require(script.Parent.Parent.Rules.Teams)
 local Upgrade = require(script.Parent.Parent.Rules.Upgrade)
 local Evolution = require(script.Parent.Parent.Rules.Evolution)
+local Market = require(script.Parent.Parent.Rules.Market)
 local Mastery = require(script.Parent.Parent.Rules.Mastery)
 local Validate = require(script.Parent.Parent.Rules.Validate)
 local SettingsDefs = require(game:GetService("ReplicatedStorage").Shared.SettingsDefs)
@@ -56,7 +57,18 @@ RemoteGuard.Specs = table.freeze({
 			return speed == 1 or speed == 2 or speed == 3
 		end,
 	}),
-	WeaponSwing = table.freeze({ argc = 1 }),
+	Tap = table.freeze({ -- (kind, id): what was tapped
+		argc = 3,
+		check = function(kind, id)
+			return (kind == "Boss" or kind == "Object" or kind == "Lock") and Validate.IsInt(id, 1, RemoteGuard.MAX_SEQ)
+		end,
+	}),
+	PickRule = table.freeze({
+		argc = 2,
+		check = function(slot)
+			return slot == 1 or slot == 2 or slot == 3
+		end,
+	}),
 	Surrender = table.freeze({ argc = 1 }),
 	LeaveDuel = table.freeze({ argc = 1 }),
 	LoadingDone = table.freeze({ argc = 1 }),
@@ -66,7 +78,12 @@ RemoteGuard.Specs = table.freeze({
 			return Worlds.Valid(world) and (stage == 0 or Stages.Valid(world, stage)) -- stage 0 = Infinite mode
 		end,
 	}),
-	SetChallenge = table.freeze({ argc = 3, check = Challenges.Shape }), -- (kind, index)
+	SetChallenge = table.freeze({
+		argc = 3,
+		check = function(kind, index) -- (kind, index); kind "Raid" = a Config/Raids index
+			return if kind == "Raid" then Raids.Shape(index) else Challenges.Shape(kind, index)
+		end,
+	}),
 	StartChallenge = table.freeze({ argc = 3, check = Challenges.Shape }), -- (kind, index)
 	StartRaid = table.freeze({ argc = 2, check = Raids.Shape }), -- (index)
 	StartRanger = table.freeze({ argc = 3, check = Ranger.Shape }), -- (world, level)
@@ -90,10 +107,18 @@ RemoteGuard.Specs = table.freeze({
 	}),
 	ClaimBoardRewards = table.freeze({ argc = 1 }),
 	ClaimCommunity = table.freeze({ argc = 1 }),
+	ClaimChest = table.freeze({ argc = 1 }),
+	Afk = table.freeze({
+		argc = 2,
+		check = function(on)
+			return type(on) == "boolean"
+		end,
+	}),
 	SaveSettings = table.freeze({ argc = 2, check = SettingsDefs.Shape }),
 	BagAction = table.freeze({ argc = 4, check = Bag.Shape }),
 	Roll = table.freeze({ argc = 3, check = Roll.Shape }),
 	Buy = table.freeze({ argc = 2, check = Shop.Shape }),
+	BuyMarket = table.freeze({ argc = 3, check = Market.Shape }),
 	UpgradeDie = table.freeze({ argc = 2, check = Upgrade.Shape }),
 	EvolveDie = table.freeze({ argc = 2, check = Evolution.Shape }),
 	RaiseMastery = table.freeze({ argc = 2, check = Mastery.Shape }),

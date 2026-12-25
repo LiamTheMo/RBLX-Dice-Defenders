@@ -237,25 +237,33 @@ test(
 	end
 )
 
-test("relics: every die item drops at all three Ranger levels of its own world and nowhere else", function()
-	local Ranger = require(game:GetService("ServerScriptService").Server.Rules.Ranger)
-	local home, n = {}, 0
-	for world = 1, 4 do
-		for level = 1, 3 do
-			local drops = Ranger.Drops(world, level)
-			expect(#drops > 0, `World {world} level {level} drops something`)
-			for _, d in drops do
-				home[d.Id] = home[d.Id] or world
-				expectEq(home[d.Id], world, d.Id .. " drops in one world")
-				n += 1
+test(
+	"relics: every die item but the raid dice's drops at all three Ranger levels of its own world and nowhere else",
+	function()
+		local Ranger = require(game:GetService("ServerScriptService").Server.Rules.Ranger)
+		local home, n = {}, 0
+		for world = 1, 4 do
+			for level = 1, 3 do
+				local drops = Ranger.Drops(world, level)
+				expect(#drops > 0, `World {world} level {level} drops something`)
+				for _, d in drops do
+					home[d.Id] = home[d.Id] or world
+					expectEq(home[d.Id], world, d.Id .. " drops in one world")
+					n += 1
+				end
 			end
 		end
+		local Balance = require(game:GetService("ServerScriptService").Server.Config.Balance)
+		expectEq(n, 3 * (#EvoMats.RelicDice - #Balance.RaidDice), "all of them, at every level")
+		for _, die in EvoMats.RelicDice do
+			if EvoMats.RaidRelics[die] then
+				expectEq(home["Relic" .. die], nil, die .. " relic: the Raid Shop only")
+				continue
+			end
+			expectEq(home["Relic" .. die], Dice.Types[die].world, die .. " relic drops in the world of its die")
+		end
 	end
-	expectEq(n, 3 * #EvoMats.RelicDice, "all of them, at every level")
-	for _, die in EvoMats.RelicDice do
-		expectEq(home["Relic" .. die], Dice.Types[die].world, die .. " relic drops in the world of its die")
-	end
-end)
+)
 
 test("claim: one pay per key, rolled materials, Gems and Trait Crystals", function()
 	local p = fresh()
@@ -544,4 +552,20 @@ test("co-op: the leader's pick starts, a stale or finished one does not", functi
 	leader.Challenges[key] = true
 	expectEq(select(2, start(T, partner)), "ChallengeOver", "the leader finished it")
 	expectEq(select(2, Challenges.Pick(fresh, "Half", 1, T)), "StageLocked", "a locked leader cannot pick")
+end)
+
+test("ranger: every first clear pays more than a repeat, and more than the level before it", function()
+	local Ranger = require(game:GetService("ServerScriptService").Server.Rules.Ranger)
+	for world = 1, 4 do
+		for level = 1, 3 do
+			local first, again = Ranger.Pay(world, level, true), Ranger.Pay(world, level, false)
+			expect(first.Gems >= again.Gems * 2 - 1 and first.TraitCrystals > 0 and again.TraitCrystals == nil, "first")
+			if level > 1 then
+				expect(first.Gems > Ranger.Pay(world, level - 1, true).Gems, "level")
+			end
+			if world > 1 then
+				expect(first.Gems > Ranger.Pay(world - 1, level, true).Gems, "world")
+			end
+		end
+	end
 end)

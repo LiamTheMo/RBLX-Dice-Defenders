@@ -100,7 +100,7 @@ end
 local K = 1 -- real px per design px under the shell's UIScales (set per build)
 
 local function minText(): number
-	return math.ceil(MIN_PX / K)
+	return math.ceil(MIN_PX / UiKit.PC_SCALE)
 end
 
 -- Live text centred at (cx, cy) in a w-wide box, shrunk (>= the 12 real px floor) to fit.
@@ -179,7 +179,7 @@ View.__index = View
 
 local function compute(W: number, H: number, compact: boolean)
 	local L = { W = W, H = H, compact = compact }
-	L.touch = math.ceil(44 / K) -- smallest button height that is >= 44 real px
+	L.touch = math.ceil(44 / UiKit.PC_SCALE) -- smallest button height
 	if compact then
 		L.top, L.bottom, L.footH = 0, 0, 26
 		L.gap, L.inset = 4, 4
@@ -430,7 +430,7 @@ function View:_milestones(L)
 	local textH = math.max(minText(), round(H * 0.24))
 	local dieH = H - textH - 2 -- the room above the labels
 	local lineY = round(dieH * 0.56)
-	local pip = math.max(math.ceil(6 / K), round(H * 0.11))
+	local pip = math.max(math.ceil(6 / UiKit.PC_SCALE), round(H * 0.11))
 	local half = W / 9 -- half a label: Day 28's stays inside the row
 	local x0, x1 = pip, W - half
 	local function at(dayNo: number): number
@@ -476,12 +476,15 @@ function View:_milestones(L)
 	if reached > 1 then
 		line("Done", at(reached), GOLD, 25)
 	end
+	local goal = false -- the next milestone is found: it is lit up and says how many days away it is
 	for i = DailyLogic.WEEK, total, DailyLogic.WEEK do
 		local day = self._days[i]
 		local claimed = DailyLogic.cardState(day.Day, self._login) == "Claimed"
 		local best = DailyLogic.headline(day)
 		local colour = Parts.RarityColor[best.Id] or GOLD
 		local last = i == total
+		local aim = not claimed and not goal
+		goal = goal or aim
 		local btn = make("TextButton", {
 			Name = "Day" .. day.Day,
 			Text = "",
@@ -490,7 +493,7 @@ function View:_milestones(L)
 			Size = UDim2.fromOffset(round(2 * half), H),
 			ZIndex = 26,
 		}, rail)
-		local size = dieH * (if last then 1.12 else 0.9)
+		local size = dieH * (if last or aim then 1.12 else 0.9)
 		local cy = dieH - size / 2 -- every die stands on the same floor
 		local function light(name: string, image: string, scale: number, clear: number)
 			make("ImageLabel", {
@@ -507,7 +510,7 @@ function View:_milestones(L)
 		end
 		if not claimed then
 			light("Glow", FxCore.EMITTER_TEXTURES.FxTex_SoftGlow, 1.7, 0.45)
-			if last then
+			if last or aim then
 				light("Rays", QuestSprites.RaysBurst.Image, 1.9, 0.5)
 			end
 		end
@@ -516,6 +519,10 @@ function View:_milestones(L)
 		art.ImageColor3 = if claimed then Color3.fromRGB(95, 95, 100) else tint or Color3.new(1, 1, 1) -- darkened, not faded: the line runs behind it
 		local name = if best.Kind == "RandomDie" then best.Id else rewardName(best)
 		local sub = if claimed then "\u{2713}" else `{DailyLogic.amountText(best)} {name}`
+		local away = i - DailyLogic.focusDay(self._login)
+		if aim and away > 0 then
+			sub = `{name} ` .. if away == 1 then "TOMORROW" else `in {away} days`
+		end
 		local subColour = if claimed then DONE_GREEN else colour:Lerp(WHITE, 0.3)
 		txt(
 			btn,
@@ -707,7 +714,7 @@ function View.new(slot)
 				for _, ch in a:GetChildren() do
 					if ch:IsA("UIScale") and ch.Name ~= "Pop" then
 						k *= ch.Scale
-						if not scaleSeen[ch] then -- a later scale change (window resize) must rebuild: K sizes the hit boxes
+						if not scaleSeen[ch] then -- a later scale change (window resize) must rebuild: the scroll position is in real px
 							scaleSeen[ch] = true
 							table.insert(self._conns, ch:GetPropertyChangedSignal("Scale"):Connect(rebuild))
 						end

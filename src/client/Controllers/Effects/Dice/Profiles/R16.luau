@@ -19,16 +19,12 @@ end
 
 -- The coin falls flat and stamps the seal into the floor.
 local function stamp(from: number, s: number)
-	return keys(
-		{
-			{ 0, { y = from, lean = 0.4, s = s } },
-			{ 0.35, { y = 0.5 * s, lean = QUARTER, s = s }, "in" },
-			{ 0.5, { y = 0.9 * s } },
-			{ 1, { y = 1.6 * s, lean = QUARTER - 0.3, yaw = 1 } },
-		},
-		0.06,
-		0.7
-	)
+	return keys({
+		{ 0, { y = from, lean = 0.4, s = s } },
+		{ 0.35, { y = 0.5 * s, lean = QUARTER, s = s }, "in" },
+		{ 0.5, { y = 0.9 * s } },
+		{ 1, { y = 1.6 * s, lean = QUARTER - 0.3, yaw = 1 } },
+	}, 0.06, 0.7)
 end
 local function seal(s: number, at: number)
 	return { "seal", "VowSeal", P.spread(0.03, 0.12, s, { at = at, turn = 0.2 }), GROUND }
@@ -88,32 +84,24 @@ return PropBuild.die({
 			{
 				"scale",
 				"VowScale",
-				keys(
-					{
-						{ 0, { y = 2.6, s = 0.5 } },
-						{ 0.3, { y = 4.2, s = 1.15 }, "back" },
-						{ 0.5, { roll = 0.18 } },
-						{ 0.75, { roll = -0.14 } },
-						{ 1, { roll = 0 } },
-					},
-					0.08,
-					0.82
-				),
+				keys({
+					{ 0, { y = 2.6, s = 0.5 } },
+					{ 0.3, { y = 4.2, s = 1.15 }, "back" },
+					{ 0.5, { roll = 0.18 } },
+					{ 0.75, { roll = -0.14 } },
+					{ 1, { roll = 0 } },
+				}, 0.08, 0.82),
 			},
 			seconds = 0.65,
 		},
 		forfeit_cost = (function()
 			local l, r = P.pair("VowHalfL", "VowHalfR", function(side: number)
-				return keys(
-					{
-						{ 0, { x = 0, y = 3.6, s = 1.2 } },
-						{ 0.3, { x = 0, s = 1.3 } },
-						{ 0.45, { x = side * 0.8, roll = side * 0.3 }, "back" },
-						{ 1, { x = side * 2.4, y = 2.6, roll = side * 1.2 }, "in" },
-					},
-					0.08,
-					0.72
-				)
+				return keys({
+					{ 0, { x = 0, y = 3.6, s = 1.2 } },
+					{ 0.3, { x = 0, s = 1.3 } },
+					{ 0.45, { x = side * 0.8, roll = side * 0.3 }, "back" },
+					{ 1, { x = side * 2.4, y = 2.6, roll = side * 1.2 }, "in" },
+				}, 0.08, 0.72)
 			end)
 			return { l, r, seconds = 0.65 }
 		end)(),

@@ -23,9 +23,9 @@ local UiKit = require(script.Parent.UiKit)
 
 local RewardFx = { Sink = nil } -- Sink: the HUD whose gold / gems / XP numbers scroll as the icons land (Expect / Arrive / Finish)
 
-local SCROLLED = { Coin = true, Gem = true, Crystal = true, Xp = true }
+local SCROLLED = { Coin = true, Gem = true, Crystal = true, RaidToken = true, Xp = true }
 
-local SIZE = { Coin = 26, Gem = 28, Crystal = 30, Xp = 30, Die = 48, Item = 48, Pass = 64 }
+local SIZE = { Coin = 26, Gem = 28, Crystal = 30, RaidToken = 28, Xp = 30, Die = 48, Item = 48, Pass = 64 }
 local MARGIN = 200 -- icons scatter inside this border from every screen edge
 
 local function shown(obj: GuiObject?): boolean
@@ -72,6 +72,8 @@ local function makeIcon(kind: string, id: string?, parent: Instance)
 		img.Image = Sprites.Gem
 	elseif kind == "Crystal" then
 		img.Image = Sprites.TraitCrystal
+	elseif kind == "RaidToken" then
+		img.Image = Sprites.RaidToken
 	elseif kind == "Xp" then
 		img.Image = ResultsSprites.XpStar.Image
 	elseif kind == "Die" then

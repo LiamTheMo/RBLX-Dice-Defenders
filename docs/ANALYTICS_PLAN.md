@@ -20,6 +20,7 @@ Not instrumented (already on Roblox dashboards): joins, sessions, retention, Rob
 IAP economy event is kept because it says what was granted (sku, ending balance), which Monetization does not.
 Admin test grants (AdminService, MatchService.AdminMP/AdminReset) are NOT logged (not player economy). Exception: the admin
 GlobalGift (E11) is logged because it reaches every player's profile.
+AwayChest (the away chest claim) and AfkReward (each AFK chamber payment) are logged as TimedReward by `AwayService`.
 
 ## 1. Economy event inventory
 
@@ -80,11 +81,38 @@ Custom events (1 of 100 names): `Analytics.Event.RunWaves`, value = `match.waves
 | 2 | Run Started | each member of a starting match |
 | 3 | First Summon | first die summoned |
 | 4 | First Merge | first merge |
-| 5 | Run Finished | Coop/Solo run settled, not when a player quits mid-run; Duel does not send it |
+| 5 | Run Finished | Coop/Solo run settled by a player who has merged at least once, not when a player quits mid-run; Duel does not send it |
 | 6 | Stage 1 Cleared | World 1, Stage 1 run settled as `Cleared` |
 | 7 | Second Run Started | a Solo or Co-op run starts with one finished run on the profile |
 
-- **GuidebookV4** (`Analytics.Funnel`, `Analytics.GuidebookStep`; fired at `MatchService.luau:1364`): guide reward claims in `QuestConfig.List` order; completion (`GuideFinal`, name "Guidebook complete") is the next number. The historical `Guidebook` funnel is untouched. Session id = user id; once per player and step per server session.
+Steps 5 to 7 are only sent for a player who has merged: Roblox marks every step before a later one as done, so a player who never merged used to count as First Merge.
+
+**What the dashboard says** (read 2026-12-24, by user, New and returning; only ranges inside one numbering are comparable: up to 2026-12-21, or from 2026-12-23):
+
+| Started a run and then... | Phone | Tablet | Computer |
+|---|---|---|---|
+| 10-21 Dec: merged or finished | 65.9% (189 of 287) | 73.3% (44 of 60) | 81.6% (177 of 217) |
+| 23 Dec: cleared Stage 1 | 81% (56 of 69) | 100% (14 of 14) | 93% (79 of 85) |
+| 23 Dec: joined and started a run | 67% (69 of 103) | 74% (14 of 19) | 85% (85 of 100) |
+
+So the first-merge drop was real and worst on touch screens. Changed for it on 2026-12-24: bigger dice on phones and tablets (`CameraFit`), merging by two taps (taken out again on 2026-12-25, never published), and the thumbstick no longer walks the character while a finger holds a die. 7-day view on the dashboard mixes both numberings: "First Merge" there is wrong until 2026-12-30. Phone performance is not the cause (60 FPS, no crashes, no out-of-memory exits in the last week).
+
+- **FirstMatchV1** (`Analytics.FirstMatch`, `logFirstMatch` in `MatchService.luau`; added 2026-12-25): the first-match hints (client `OnboardingSteps`) by what the player did. Solo and Co-op, only until the first run is paid.
+
+| Step | Name | Condition |
+|---|---|---|
+| 1 | Run Started | a first run starts |
+| 2 | Summoned Twice | two dice summoned |
+| 3 | Dice Matched | two dice on the board can merge |
+| 4 | First Merge | one merge |
+| 5 | First Cast | the player pressed a cast star (automatic casts do not count) |
+| 6 | 2x Speed | the speed vote is 2x or more |
+
+A step goes out only once every step before it is done, so nobody is counted as having merged because they pressed 2x. Hearts is not a step: it is a timed note with nothing to press. A new hint order needs a new funnel name.
+
+- **GuidebookV4** (Chapter I) and **Guidebook2V1** (Chapter II, added 2026-12-25) (`Analytics.GuidebookStep`, sent from `handleClaimQuest` in `MatchService.luau`): guide reward claims in `QuestConfig.List` order; the chapter reward (`GuideFinal`, name "Guidebook complete") is the last number, 9 in both. Steps pay strictly in order and CLAIM ALL leaves them out, so the numbers never skip. The funnels `Guidebook`, `GuidebookV2`, `GuidebookV2Traits`, `GuidebookV3Traits` and `GuidebookV4Traits` on the dashboard are old orders. Session id = user id; once per player and step per server session.
+
+**Guidebook I on the dashboard** (last 7 days, read 2026-12-25, 102 players): Start a Game 102, Merge 100, Daily 84, Roll 56, Equip 56, **Use a Shard 23**, Upgrade 20, Claim a Quest 20, complete 20. The shard step lost 59% because a new player has no sure source of a shard on day one (4% a wave, or the Daily of day 2). "Equip 5 Dice" now also pays 3 Common Shards. The second drop is Daily to Roll (33%).
 - Roblox analytics events are server-only and do not appear from Studio playtests; dashboard verification requires a published place.
 
 ## 3. Dedupe and ordering
@@ -117,7 +145,7 @@ types top 20 shown, excess dropped silently.
 | Currencies | 8 (Gold, Gems, Xp, DR, Tablets, Consumables, DiceCopies, TraitCrystals) | 10 | `Analytics.Currency`, spec asserts <= 10 |
 | Transaction types | 4 in use (IAP, TimedReward, Shop, Gameplay) | 20 | `Analytics.Tx` |
 | Economy itemSku | 14 reasons + ~20 offer ids | 100 | `REASONS`, Config/Shop ids; item ids go in a field |
-| Funnels | 1 onboarding + 1 named Guidebook funnel (`GuidebookV4`) + the legacy `Guidebook` history | 10 | named in code, no registry; spec asserts `Analytics.Funnels == nil` |
+| Funnels | 1 onboarding + 3 named (`FirstMatchV1`, `GuidebookV4`, `Guidebook2V1`); the dashboard also keeps 12 old ones | 10 tabs in the docs, 14 seen | named in code, no registry; spec asserts `Analytics.Funnels == nil` |
 | Onboarding steps | 7 | 100 | `Analytics.Onboard` / `ONBOARD_NAMES` |
 | Custom event names | 1 (RunWaves) | 100 | name registry caps at 100 |
 | Custom fields per event | max 3 (strings, cut to 50 chars) | 3 | `fieldsOf` |

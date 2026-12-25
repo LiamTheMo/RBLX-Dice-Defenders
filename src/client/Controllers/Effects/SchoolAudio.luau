@@ -1,10 +1,50 @@
--- One graph per active Cursed School arena. The bed goes to the local
--- output, the shared hum goes through the map's actual entrance portals.
+-- One graph per active arena. The bed goes to the local output, the shared
+-- hum goes through the school gates or the street's metro entrances.
 local SoundService = game:GetService("SoundService")
 local Settings = require(script.Parent.Parent.Settings.SettingsLogic)
 
 local SchoolAudio = {}
-local GROUP = "SchoolPortals"
+local WORLDS = {
+	{ name = "Rift", bed = { "RiftAmbience", 135893327008811, 0.068 } },
+	{ name = "Rooms", bed = { "RoomsAmbience", 91556159104518, 0.06 } },
+	{ name = "Spiral", bed = { "SpiralAmbience", 134845816741251, 0.058 } },
+}
+local SCHOOL = {
+	name = "School",
+	group = "SchoolPortals",
+	bed = { "SchoolAmbience", 135015833153916, 0.135 },
+	hum = { "SchoolGatePortal", 82634801616157, 0.105 },
+	emitter = "SchoolGateEmitter",
+	container = "Vfx",
+	marker = "PortalSuck",
+	anchor = function(item)
+		return if item:IsA("BasePart") and item:FindFirstChild("PortalSuck") then item else nil
+	end,
+}
+local STREET = {
+	name = "Shibuya",
+	group = "ShibuyaMetro",
+	bed = { "ShibuyaAmbience", 112513745474369, 0.085 },
+	hum = { "MetroHum", 99576972887756, 0.082 },
+	emitter = "MetroEmitter",
+	container = "Props",
+	marker = "Glow_blue",
+	anchor = function(item)
+		return if item.Name == "MetroEntrance" then item:FindFirstChild("Glow_blue") else nil
+	end,
+}
+local CULLING = {
+	name = "Culling",
+	group = "CullingBarrier",
+	bed = { "CullingAmbience", 128383904418449, 0.09 },
+	hum = { "BarrierGate", 103897929585608, 0.095 },
+	emitter = "BarrierEmitter",
+	container = "Props",
+	marker = "BarrierBreach",
+	anchor = function(item)
+		return if item.Name == "BarrierBreach" then item:FindFirstChild("Body") else nil
+	end,
+}
 
 local function wire(parent, source, target)
 	local link = Instance.new("Wire")
@@ -24,20 +64,26 @@ local function loop(folder, name, id)
 	return player
 end
 
-local function start(map)
+local function start(map, config)
 	local folder = Instance.new("Folder")
-	folder.Name = "SchoolAudio"
+	folder.Name = config.name .. "Audio"
 	folder.Parent = map
-	local bed = loop(folder, "SchoolAmbience", 135015833153916)
-	local hum = loop(folder, "SchoolGatePortal", 82634801616157)
+	local bed = loop(folder, config.bed[1], config.bed[2])
+	local hum = config.hum and loop(folder, config.hum[1], config.hum[2])
+	local routeBoard, closeBoard
+	if config == STREET then
+		routeBoard, closeBoard = require(script.Parent.BurnAudio).Attach(folder)
+	end
 	local emitters, connections = {}, {}
 	local listener, output, bedLink
 	local closed = false
 
 	local function levels()
 		local volume = Settings.get("masterVolume") * Settings.get("ambienceVolume") / 10000
-		bed.Volume = volume * 0.135
-		hum.Volume = volume * 0.105 / math.max(1, #emitters)
+		bed.Volume = volume * config.bed[3]
+		if hum then
+			hum.Volume = volume * config.hum[3] / math.max(1, #emitters)
+		end
 		for _, player in { bed, hum } do
 			local audible = output and volume > 0 and (player == bed or (listener and #emitters > 0))
 			if not audible then
@@ -58,12 +104,13 @@ local function start(map)
 			emitter:Destroy()
 		end
 		table.clear(emitters)
-		local vfx = map:FindFirstChild("Vfx")
-		for _, part in if vfx then vfx:GetChildren() else {} do
-			if part:IsA("BasePart") and part:FindFirstChild("PortalSuck") then
+		local container = map:FindFirstChild(config.container)
+		for _, item in if container then container:GetChildren() else {} do
+			local part = config.anchor(item)
+			if part and part:IsA("BasePart") then
 				local emitter = Instance.new("AudioEmitter")
-				emitter.Name = "SchoolGateEmitter"
-				emitter.AudioInteractionGroup = GROUP
+				emitter.Name = config.emitter
+				emitter.AudioInteractionGroup = config.group
 				-- Overhead board cameras range from 70 to 105 studs away.
 				emitter:SetDistanceAttenuation({ [0] = 1, [24] = 1, [68] = 0.78, [106] = 0.45, [145] = 0 })
 				emitter.Parent = part
@@ -90,11 +137,14 @@ local function start(map)
 			end
 			output = device
 			bedLink = if output then wire(bed, bed, output) else nil
+			if routeBoard then
+				routeBoard(output)
+			end
 		end
-		if camera and output and not listener then
+		if hum and camera and output and not listener then
 			listener = Instance.new("AudioListener")
-			listener.Name = "SchoolListener"
-			listener.AudioInteractionGroup = GROUP
+			listener.Name = config.name .. "Listener"
+			listener.AudioInteractionGroup = config.group
 			listener.Parent = camera
 			wire(listener, listener, output)
 		end
@@ -110,26 +160,31 @@ local function start(map)
 		end
 	end
 	local function portalChanged(child)
-		if child.Name == "PortalSuck" then
+		if child.Name == config.marker then
 			task.defer(gates) -- DescendantRemoving runs before the part leaves
 		end
 	end
-	listen(map.DescendantAdded, portalChanged)
-	listen(map.DescendantRemoving, portalChanged)
-	listen(workspace:GetPropertyChangedSignal("CurrentCamera"), route)
+	if hum then
+		listen(map.DescendantAdded, portalChanged)
+		listen(map.DescendantRemoving, portalChanged)
+		listen(workspace:GetPropertyChangedSignal("CurrentCamera"), route)
+		listen(hum:GetPropertyChangedSignal("IsReady"), levels)
+		gates()
+	end
 	listen(SoundService.ChildAdded, deviceChanged)
 	listen(SoundService.ChildRemoved, deviceChanged)
 	listen(bed:GetPropertyChangedSignal("IsReady"), levels)
-	listen(hum:GetPropertyChangedSignal("IsReady"), levels)
 	local unsubscribe = Settings.onChanged(function(key)
 		if key == "masterVolume" or key == "ambienceVolume" then
 			levels()
 		end
 	end)
-	gates()
 	route()
 	return function()
 		closed = true
+		if closeBoard then
+			closeBoard()
+		end
 		unsubscribe()
 		for _, connection in connections do
 			connection:Disconnect()
@@ -146,12 +201,12 @@ end
 
 -- BoardView detaches the entire arena in the lobby and can reuse that same
 -- clone next match. Keep only its lifetime hooks while detached.
-function SchoolAudio.Bind(map)
+local function bind(map, config)
 	local stop
 	local function sync()
 		if map:IsDescendantOf(workspace) then
 			if not stop then
-				stop = start(map)
+				stop = start(map, config)
 			end
 		elseif stop then
 			stop()
@@ -166,6 +221,24 @@ function SchoolAudio.Bind(map)
 		end
 	end)
 	sync()
+end
+
+function SchoolAudio.BindWorld(map, world)
+	if WORLDS[world] then
+		bind(map, WORLDS[world])
+	end
+end
+
+function SchoolAudio.Bind(map)
+	bind(map, SCHOOL)
+end
+
+function SchoolAudio.BindShibuya(map)
+	bind(map, STREET)
+end
+
+function SchoolAudio.BindCulling(map)
+	bind(map, CULLING)
 end
 
 return SchoolAudio

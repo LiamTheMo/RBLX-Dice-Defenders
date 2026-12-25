@@ -21,7 +21,7 @@ local function fxPayload(player: Player, offer, bundle)
 	local profile = ProfileService.Get(player)
 	local payload = { Offer = offer.Id, Gift = offer.Gift, Dice = {}, DiceCount = {}, Items = {} }
 	for key, amount in bundle do
-		if key == "Gold" or key == "Gems" or key == "TraitCrystals" then
+		if key == "Gold" or key == "Gems" or key == "TraitCrystals" or key == "RaidTokens" then
 			if amount > 0 then
 				payload[key] = amount
 			end
@@ -121,6 +121,7 @@ function ShopService.Holdings(profile)
 		Gold = profile.Gold,
 		Gems = profile.Gems,
 		TraitCrystals = profile.TraitCrystals or 0,
+		RaidTokens = profile.RaidTokens or 0,
 		Items = table.clone(profile.Items),
 		Dice = dice,
 	}
@@ -133,7 +134,7 @@ end
 -- Returns false when nothing that has a reward card was gained.
 function ShopService.FireGain(player: Player, profile, before, random: { [string]: any }?, gift: string?): boolean
 	local bundle = { Dice = {}, Items = {} }
-	for _, key in { "Gold", "Gems", "TraitCrystals" } do
+	for _, key in { "Gold", "Gems", "TraitCrystals", "RaidTokens" } do
 		local gain = (profile[key] or 0) - (before[key] or 0)
 		if gain > 0 then
 			bundle[key] = gain
@@ -151,7 +152,14 @@ function ShopService.FireGain(player: Player, profile, before, random: { [string
 			bundle.Dice[id] = gain
 		end
 	end
-	if bundle.Gold or bundle.Gems or bundle.TraitCrystals or next(bundle.Items) or next(bundle.Dice) then
+	if
+		bundle.Gold
+		or bundle.Gems
+		or bundle.TraitCrystals
+		or bundle.RaidTokens
+		or next(bundle.Items)
+		or next(bundle.Dice)
+	then
 		pcall(function()
 			Net.Fire("PurchaseFx", player, fxPayload(player, { Id = "gain", Random = random, Gift = gift }, bundle))
 		end)

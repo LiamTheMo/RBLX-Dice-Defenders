@@ -37,6 +37,11 @@ local BossPortraits = {
 	BriarSentinel = { Image = "rbxassetid://74736264038503", Size = Vector2.new(512, 512) },
 	SeamShifter = { Image = "rbxassetid://93992253681980", Size = Vector2.new(512, 512) },
 	HexEmperor = { Image = "rbxassetid://140377040286587", Size = Vector2.new(512, 512) },
+	HighRoller = { Image = "rbxassetid://92994551411877", Size = Vector2.new(512, 512) },
+	GrandMagistrate = { Image = "rbxassetid://70457703364680", Size = Vector2.new(512, 512) },
+	StormSovereign = { Image = "rbxassetid://85413856611155", Size = Vector2.new(512, 512) },
+	TokenRunner = { Image = "rbxassetid://107249821142132", Size = Vector2.new(512, 512) },
+	BarrierWarden = { Image = "rbxassetid://107741736834704", Size = Vector2.new(512, 512) },
 	GoblinKing = { Image = "rbxassetid://98413462146998", Size = Vector2.new(64, 64) }, -- GoblinKing.png
 	CursedKing = { Image = "rbxassetid://71164671005746", Size = Vector2.new(64, 64) }, -- CursedKing.png
 	KingAnt = { Image = "rbxassetid://101502151264798", Size = Vector2.new(512, 512) },

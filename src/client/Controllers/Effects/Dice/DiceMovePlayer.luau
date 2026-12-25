@@ -105,7 +105,9 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 	if env.blades then
 		env.blades(rec, moveId)
 	end
-	local target = live(env, rec.Tg) or live(env, rec.Ids and rec.Ids[1]) or live(env, rec.VisualIds and rec.VisualIds[1])
+	local target = live(env, rec.Tg)
+		or live(env, rec.Ids and rec.Ids[1])
+		or live(env, rec.VisualIds and rec.VisualIds[1])
 	local others = victims(env, rec, 12)
 	-- Damage may remove a recipient before a staged one-shot lands. Capture only actual
 	-- recipients now, and use their live parts whenever they still exist.
@@ -132,7 +134,12 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 				eachSnapshots = snapshots(others)
 			elseif step.at == "visual" and not visualSnapshots then
 				visualSnapshots = snapshots(victims(env, rec, DiceMoves.EACH_HARD_MAX, true, rec.VisualIds or {}))
-			elseif target and (step.at == "tgt" or step.at == "tgtc" or step.at == "ground") and step.ms and not targetSnapshot then
+			elseif
+				target
+				and (step.at == "tgt" or step.at == "tgtc" or step.at == "ground")
+				and step.ms
+				and not targetSnapshot
+			then
 				targetSnapshot = snapshot(target)
 			end
 		end
@@ -203,7 +210,10 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 			return
 		end
 		local endpoint = part or sample.cf.Position
-		local prior = if previous and previous.part.Parent then previous.part elseif priorSample then priorSample.cf.Position else nil
+		local prior = if previous and previous.part.Parent
+			then previous.part
+			elseif priorSample then priorSample.cf.Position
+			else nil
 		local ctx = merge(base, {
 			dieKey = k .. "#" .. i,
 			cf = if part then env.world.atPart(part) else sample.cf,
@@ -219,7 +229,12 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 			end
 		elseif step.from == "tgt" and target and target.part.Parent and target.part ~= e.part then
 			ctx.from, ctx.to = target.part, endpoint
-		elseif step.from == "origin" and type(rec.FxFrom) == "table" and type(rec.FxFrom.At) == "number" and env.world.zoneCf then
+		elseif
+			step.from == "origin"
+			and type(rec.FxFrom) == "table"
+			and type(rec.FxFrom.At) == "number"
+			and env.world.zoneCf
+		then
 			local origin = env.world.zoneCf(rec.FxFrom.Seat or side, arena, rec.FxFrom.At)
 			ctx.from, ctx.to = origin.Position + Vector3.yAxis * 2, endpoint
 		elseif step.from == "chain" then
@@ -238,11 +253,24 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 		local at = step.at
 		if at == "die" then
 			local floor = if env.world.cellCf then env.world.cellCf(side, cell, arena, 0) else nil
-			play(step, merge(base, { dieKey = k, cf = dieCf, groundCf = floor }), nil, rec.Tk or (if target then target.kind else nil))
+			play(
+				step,
+				merge(base, { dieKey = k, cf = dieCf, groundCf = floor }),
+				nil,
+				rec.Tk or (if target then target.kind else nil)
+			)
 		elseif at == "tgt" or at == "tgtc" or at == "tgtonly" then
 			local tg = if at == "tgtonly" then live(env, rec.Tg) else target
 			if tg and tg.part.Parent then
-				local ctx = merge(base, { dieKey = k, cf = env.world.atPart(tg.part), groundCf = if env.world.ground then env.world.ground(tg.part) else nil, enemy = tg.part })
+				local ctx = merge(
+					base,
+					{
+						dieKey = k,
+						cf = env.world.atPart(tg.part),
+						groundCf = if env.world.ground then env.world.ground(tg.part) else nil,
+						enemy = tg.part,
+					}
+				)
 				if step.from == "die" then
 					ctx.from, ctx.to = fromDie(1), tg.part
 				elseif step.from == "tgt" then
@@ -251,7 +279,12 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 				end
 				play(step, ctx, tg.part, tg.kind)
 			elseif tg and targetSnapshot and not step.loop then
-				play(step, merge(base, { dieKey = k, cf = targetSnapshot.cf, groundCf = targetSnapshot.groundCf }), nil, tg.kind)
+				play(
+					step,
+					merge(base, { dieKey = k, cf = targetSnapshot.cf, groundCf = targetSnapshot.groundCf }),
+					nil,
+					tg.kind
+				)
 			elseif at == "tgtc" and env.world.lane then
 				local lane = env.world.lane(side, arena)
 				if lane then
@@ -296,7 +329,8 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 			else
 				local recipients = if at == "visual"
 					then victims(env, rec, cap, true, rec.VisualIds or {})
-					elseif at == "victims" then victims(env, rec, cap, true) else others
+					elseif at == "victims" then victims(env, rec, cap, true)
+					else others
 				for n, e in recipients do
 					if n > cap then
 						break
@@ -322,16 +356,24 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 				if n >= DiceMoves.EACH_MAX then
 					break
 				end
-				if type(recipient) == "number" and recipient % 1 == 0 and recipient >= 1 and recipient <= 15 and not seen[recipient]
+				if
+					type(recipient) == "number"
+					and recipient % 1 == 0
+					and recipient >= 1
+					and recipient <= 15
+					and not seen[recipient]
 					and env.world.cellCf
 				then
 					seen[recipient] = true
 					n += 1
-					play(step, merge(base, {
-						dieKey = k .. "#" .. n,
-						cf = env.world.cellCf(recipientSide, recipient, arena, size / 2),
-						groundCf = env.world.cellCf(recipientSide, recipient, arena, 0),
-					}))
+					play(
+						step,
+						merge(base, {
+							dieKey = k .. "#" .. n,
+							cf = env.world.cellCf(recipientSide, recipient, arena, size / 2),
+							groundCf = env.world.cellCf(recipientSide, recipient, arena, 0),
+						})
+					)
 				end
 			end
 			-- Stitch still grants haste when every recipient is capped or locked.
@@ -356,7 +398,10 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 					floor = CFrame.lookAt(floor.Position, floor.Position + forward)
 				end
 			end
-			play(step, merge(base, { dieKey = k, cf = cf, groundCf = floor, enemy = if target then target.part else nil }))
+			play(
+				step,
+				merge(base, { dieKey = k, cf = cf, groundCf = floor, enemy = if target then target.part else nil })
+			)
 		elseif at == "finishes" and env.world.zoneCf and type(rec.ExecAt) == "table" then
 			for i, point in ipairs(rec.ExecAt) do
 				if i > DiceMoves.EACH_MAX then
@@ -370,16 +415,29 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 			end
 		elseif at == "zone" then
 			local zone = rec.Zn
-			if type(zone) == "table" and not zone.End and type(zone.At) == "number" and zone.At == zone.At
-				and math.abs(zone.At) < math.huge and type(zone.Radius) == "number" and zone.Radius > 0
-				and zone.Radius <= 30 and env.world.zoneCf
+			if
+				type(zone) == "table"
+				and not zone.End
+				and type(zone.At) == "number"
+				and zone.At == zone.At
+				and math.abs(zone.At) < math.huge
+				and type(zone.Radius) == "number"
+				and zone.Radius > 0
+				and zone.Radius <= 30
+				and env.world.zoneCf
 			then
 				local mult = if env.mult then env.mult() else 1
 				if type(mult) ~= "number" or mult <= 0 or mult ~= mult or mult == math.huge then
 					mult = 1
 				end
 				local holdS = if step.loop then math.clamp(step.loop / mult, 0.1, 35) else nil
-				if step.loop and type(zone.Until) == "number" and zone.Until == zone.Until and zone.Until < math.huge and env.now then
+				if
+					step.loop
+					and type(zone.Until) == "number"
+					and zone.Until == zone.Until
+					and zone.Until < math.huge
+					and env.now
+				then
 					holdS = (zone.Until - env.now()) / mult
 					if holdS <= 0 then
 						return -- already expired when a late marker arrives
@@ -388,14 +446,42 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 				end
 				local zoneSeat = if zone.Seat == 1 or zone.Seat == 2 then zone.Seat else side
 				local cf = env.world.zoneCf(zoneSeat, arena, zone.At)
-				local zoneId = if type(zone.Id) == "number" and zone.Id >= 1 and zone.Id % 1 == 0 and zone.Id < math.huge then zone.Id else nil
-				play(step, merge(base, { dieKey = k, cf = cf, groundCf = cf, dieSize = 4 * zone.Radius / 6, zoneId = zoneId, holdS = holdS }))
+				local zoneId = if type(zone.Id) == "number"
+						and zone.Id >= 1
+						and zone.Id % 1 == 0
+						and zone.Id < math.huge
+					then zone.Id
+					else nil
+				play(
+					step,
+					merge(
+						base,
+						{
+							dieKey = k,
+							cf = cf,
+							groundCf = cf,
+							dieSize = 4 * zone.Radius / 6,
+							zoneId = zoneId,
+							holdS = holdS,
+						}
+					)
+				)
 			end
 		elseif at == "origin" then
 			local origin = rec.FxFrom
 			local cf
-			if type(origin) == "table" and type(origin.At) == "number" and origin.At == origin.At and math.abs(origin.At) < math.huge and env.world.zoneCf then
-				cf = env.world.zoneCf(if origin.Seat == 1 or origin.Seat == 2 then origin.Seat else side, arena, origin.At)
+			if
+				type(origin) == "table"
+				and type(origin.At) == "number"
+				and origin.At == origin.At
+				and math.abs(origin.At) < math.huge
+				and env.world.zoneCf
+			then
+				cf = env.world.zoneCf(
+					if origin.Seat == 1 or origin.Seat == 2 then origin.Seat else side,
+					arena,
+					origin.At
+				)
 			else
 				local trigger = live(env, rec.Tg)
 				if trigger and env.world.ground then

@@ -40,6 +40,13 @@ CURRENCY["Trait Crystals"] = { -- yellow / pink / orange, as the hotbar counter
 		Rim = { Color3.fromRGB(255, 70, 150), Color3.fromRGB(255, 232, 110) },
 	},
 }
+CURRENCY["Raid Tokens"] = { -- as RewardCell's
+	Glow = Color3.fromRGB(255, 60, 60),
+	P = {
+		Fill = { Color3.fromRGB(58, 8, 16), Color3.fromRGB(140, 22, 26) },
+		Rim = { Color3.fromRGB(150, 30, 34), Color3.fromRGB(255, 176, 80) },
+	},
+}
 local UiKit = require(script.Parent.Parent.UiKit)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 
@@ -70,6 +77,8 @@ local Q = QuestSprites
 local ART = { -- product art per ShopLogic ART key
 	HeroArt = ShopSprites.HeroArt,
 	MythArt = ShopSprites.MythArt,
+	ShibuyaArt = ShopSprites.ShibuyaArt,
+	CullingArt = ShopSprites.CullingArt,
 	VipPass = ShopSprites.VipPass,
 	AutoRollPass = ShopSprites.AutoRollPass,
 	DisplayAllPass = ShopSprites.DisplayAllPass,
@@ -116,6 +125,7 @@ local BULLET = {
 	RollPotion = BagSprites.PotionRoll,
 	Chest = Q.IconChest,
 	Crystal = Sprites.TraitCrystal,
+	RaidToken = Sprites.RaidToken,
 }
 local SPARKS = { -- x / y in art half sizes from its centre, box
 	{ Q.Sparkle1, -0.85, -0.6, 20 },
@@ -124,7 +134,7 @@ local SPARKS = { -- x / y in art half sizes from its centre, box
 	{ Q.Sparkle4, 0.9, 0.5, 14 },
 }
 
-local K = 1 -- real px per design px of the current build
+local K = UiKit.PC_SCALE
 
 local round = UiKit.round
 
@@ -323,8 +333,9 @@ local function bulletIcon(parent, b, cx: number, cy: number, z: number, bw: numb
 	if b.Icon == "Crystal" then -- the star fills less of its square than a coin or gem: draw it larger
 		bw, bh = bw * 1.15, bh * 1.15
 	end
-	if b.ArtKey and ART[b.ArtKey] then
-		return pic(parent, ART[b.ArtKey], cx, cy, bw, bh, z, "BulletIcon") -- the shard's own icon
+	local own = b.ArtKey and (ART[b.ArtKey] or BagSprites["Mat" .. b.ArtKey]) -- a shard's or an evolution item's own icon
+	if own then
+		return pic(parent, own, cx, cy, bw, bh, z, "BulletIcon")
 	elseif b.RandomRarity and BagSprites["RandomDie" .. b.RandomRarity] then
 		return pic(parent, BagSprites["RandomDie" .. b.RandomRarity], cx, cy, bw, bh, z, "BulletIcon")
 	elseif b.Icon == "Dice3" then
@@ -383,7 +394,7 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 	for _, d in { iconW * 1.1, iconW * 0.85 } do
 		glow(self._canvas, glowKey(item.Art, "GlowLegendary"), ox, oy, d, 25)
 	end
-	if item.Art == "HeroArt" or item.Art == "MythArt" then
+	if string.sub(item.Art, -3) == "Art" then -- a bundle's own picture
 		pic(self._canvas, ART[item.Art], ox, oy, iconW - 8, iconW - 8, 26, "Art")
 	elseif ART[item.Extra] then -- a bundle: the random die centred, its shards tucked close around it
 		for _, o in { { -88, -26 }, { -78, 46 }, { 88, 20 } } do
@@ -781,8 +792,7 @@ end
 
 -- One layout for every size: the slot's width scales the x positions (fx), heights and text sizes stay; price buttons grow to 44 real px.
 function View:_build()
-	local slot, k = self._slot, self._k
-	K = k
+	local slot, k = self._slot, K
 	local W, H = slot.Size.X.Offset, slot.Size.Y.Offset
 	if W <= 0 or H <= 0 or not self._canvas.Parent then
 		return
@@ -816,7 +826,7 @@ function View:_build()
 	L.rowW = math.min(ROW_W, W - 10 - reserve)
 	L.fx = L.rowW / ROW_W
 	L.x0 = if reserve > 0 then 5 else math.floor((W - L.rowW) / 2)
-	L.btnH = math.max(BTN_H, math.ceil(44 / k)) -- >= 44 real px
+	L.btnH = math.max(BTN_H, math.ceil(44 / k)) -- >= 44 real px on a PC
 	L.heroBtnH = math.max(54, L.btnH)
 	L.heroBw = math.floor(211 * L.fx)
 	-- phones: a shorter bundle card (the cells are squares), but never so short that the price row overlaps the cells
@@ -962,7 +972,7 @@ end
 
 function View.new(slot, shell)
 	local self = setmetatable({}, View)
-	self._conns, self._connsBuild, self._sections, self._slot, self._k = {}, {}, {}, slot, 1
+	self._conns, self._connsBuild, self._sections, self._slot = {}, {}, {}, slot
 	self._shell = shell
 	local scroll = make("ScrollingFrame", {
 		Name = "ShopScroll",
@@ -985,7 +995,6 @@ function View.new(slot, shell)
 	self._scroll, self._canvas = scroll, canvas
 	self._bar = Parts.scrollBar(slot, scroll, scroll.ZIndex + 8)
 	local pending = false
-	local scaleSeen = {}
 	local function rebuild()
 		if pending then
 			return
@@ -996,21 +1005,6 @@ function View.new(slot, shell)
 			if not scroll.Parent then
 				return
 			end
-			local k = 1
-			local a = slot
-			while a and a.Name ~= "Root" do -- real px per design px: every UIScale above the slot except the open animation's Pop
-				for _, ch in a:GetChildren() do
-					if ch:IsA("UIScale") and ch.Name ~= "Pop" then
-						k *= ch.Scale
-						if not scaleSeen[ch] then -- a later scale change (window resize) must rebuild: k sizes the hit boxes
-							scaleSeen[ch] = true
-							table.insert(self._conns, ch:GetPropertyChangedSignal("Scale"):Connect(rebuild))
-						end
-					end
-				end
-				a = a.Parent
-			end
-			self._k = math.max(k, 0.01)
 			self:_build()
 		end)
 	end

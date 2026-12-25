@@ -83,7 +83,11 @@ test("pip rows are generated, carry numbers, and pip 7 has a capstone", function
 			expect(rows[tier] and string.find(rows[tier], "%d"), id .. "." .. tier .. " shows a number")
 			expect(wordsOf(rows[tier]) <= 30, id .. "." .. tier .. " is within 30 words: " .. rows[tier])
 		end
-		expect(def.capstone and #def.capstone.moves >= 1, id .. " has a capstone move")
+		local top = false -- pip 7 is the scale plus a pip 7 row (a capstone move or a move authored there)
+		for _, move in def.moves do
+			top = top or (move.pip == 7 and move.evo == nil)
+		end
+		expect(def.capstone ~= nil and def.capstone.scale ~= nil and top, id .. " has a capstone move")
 		print(id, rows.pip3, "|", rows.pip5, "|", rows.pip7)
 	end
 end)
@@ -166,9 +170,14 @@ test("event rows fire: Kill, Summon, Merge, PU, Lane", function()
 	expect(fired(state5, "E07.rescue") > 0, "E07.rescue when the lead enemy nears the end")
 end)
 
-test("the Tap capstones cast at pip 7, not below", function()
+test("the Taps cast from their own pip, not below", function()
 	for id, mid in { E04 = "sky", E07 = "throw", E11 = "remold" } do
-		for _, pip in { 5, 7 } do
+		local tapPip = 0
+		for _, move in Data.Dice[id].moves do
+			tapPip = if move.id == mid then move.pip else tapPip
+		end
+		expectEq(tapPip, ({ E04 = 5, E07 = 1, E11 = 7 })[id], id .. "." .. mid .. " pip")
+		for _, pip in { math.max(1, tapPip - 1), tapPip, 7 } do
 			local state = newState()
 			place(state, 5, id, pip)
 			local foe = addEnemy(state, "Grunt", 1e9, 20)
@@ -178,7 +187,7 @@ test("the Tap capstones cast at pip 7, not below", function()
 			seat.mp = 1e6
 			state.lastNow += 3
 			local ok = Match.TryCast(state, id, 1, if id == "E07" or id == "E11" then { enemy = foe.id } else nil)
-			expectEq(ok, pip == 7, id .. "." .. mid .. " cast at pip " .. pip)
+			expectEq(ok, pip >= tapPip, id .. "." .. mid .. " cast at pip " .. pip)
 			if ok then
 				expect(fired(state, id .. "." .. mid) > 0, id .. "." .. mid .. " marked")
 			end

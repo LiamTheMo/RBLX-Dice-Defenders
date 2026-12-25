@@ -28,7 +28,7 @@ test("PropMotion.hover: an orbit closes on itself", function()
 	expect(math.abs(math.sqrt(a.x ^ 2 + a.z ^ 2) - 3) < 1e-6, "on the circle")
 end)
 
-local COUNT = { C = 20, R = 16, E = 12, L = 11, M = 8, S = 5 }
+local COUNT = { C = 20, R = 16, E = 12, L = 13, M = 9, S = 7 }
 local usedMesh = {}
 for class, count in COUNT do
 	for n = 1, count do
@@ -134,10 +134,10 @@ for class, count in COUNT do
 	end
 end
 
-test("every uploaded prop mesh is used by a die or a boss", function()
+test("every uploaded prop mesh is used by a die, a boss or a drop cutscene", function()
 	local bosses = ""
 	for path, source in __sources do
-		if path:find("/Effects/Boss/", 1, true) then
+		if path:find("/Effects/Boss/", 1, true) or path:find("RaidDropData", 1, true) then
 			bosses ..= source
 		end
 	end

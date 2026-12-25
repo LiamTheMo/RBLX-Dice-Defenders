@@ -21,6 +21,7 @@ Analytics.Currency = table.freeze({
 	Tablets = "Tablets", -- every TabletX item; CustomField01 = item id
 	Consumables = "Consumables", -- GoldPouch and any other non-shard item; CustomField01 = item id
 	DiceCopies = "DiceCopies", -- sum of (1 + Copies) over owned dice: rolls gain it, level-ups spend it
+	RaidTokens = "RaidTokens", -- Profile.RaidTokens: raid clears gain it, a raid evolution spends it
 	TraitCrystals = "TraitCrystals", -- Profile.TraitCrystals: run drops and shop gain it, the Trait Reroll spends it
 })
 
@@ -39,6 +40,8 @@ local REASONS = {
 	DuelPayout = "Gameplay", -- DuelSettle.Run: DR delta, Gold, Xp, Gems
 	QuestClaim = "Gameplay", -- Claims: daily/weekly quest, achievement, mastery
 	MilestoneClaim = "Gameplay", -- Claims: play milestones
+	AwayChest = "TimedReward", -- Claims.Chest: the lobby chest that fills while away
+	AfkReward = "TimedReward", -- Services/AwayService: the AFK chamber's payments
 	LoginClaim = "TimedReward", -- Claims: daily login streak reward
 	CodeRedeem = "Gameplay", -- Rules/Redeem promo code
 	RollBuy = "Shop", -- Rules/Roll.Buy: Gems -> dice
@@ -303,11 +306,11 @@ end
 -- The tracked balances of a profile, taken BEFORE a rule runs: { Gold, Gems, Xp, DR, DiceCopies, TraitCrystals, Items = {[id]=n} }.
 -- Cheap (one pass over Items and Dice); safe on a malformed profile (missing parts count as 0).
 function Analytics.Snap(profile: any)
-	local snap = { Gold = 0, Gems = 0, Xp = 0, DR = 0, DiceCopies = 0, TraitCrystals = 0, Items = {} }
+	local snap = { Gold = 0, Gems = 0, Xp = 0, DR = 0, DiceCopies = 0, TraitCrystals = 0, RaidTokens = 0, Items = {} }
 	if type(profile) ~= "table" then
 		return snap
 	end
-	for _, key in { "Gold", "Gems", "Xp", "TraitCrystals" } do
+	for _, key in { "Gold", "Gems", "Xp", "TraitCrystals", "RaidTokens" } do
 		if type(profile[key]) == "number" then
 			snap[key] = profile[key]
 		end
@@ -368,7 +371,7 @@ function Analytics.Settle(player: any, profile: any, before: any, reason: string
 	local base = opts or {}
 	local currencyOpts = table.clone(base) -- caller fields are CustomField01/02 only; 03 is the item id on item rows
 	currencyOpts.fields = if base.fields then { base.fields[1], base.fields[2] } else nil
-	for _, currency in { "Gold", "Gems", "Xp", "DR", "DiceCopies", "TraitCrystals" } do
+	for _, currency in { "Gold", "Gems", "Xp", "DR", "DiceCopies", "TraitCrystals", "RaidTokens" } do
 		flow(currency, now[currency] - before[currency], now[currency], currencyOpts)
 	end
 	local totals = { Tablets = 0, Consumables = 0 }
@@ -461,23 +464,20 @@ function Analytics.Onboarding(player: any, step: number): boolean
 	return send(player, "funnel", "LogOnboardingFunnelStepEvent", step, name)
 end
 
--- Step numbers are stable within one funnel name: a new Chapter I order needs a new name.
-function Analytics.GuidebookStep(quests, id: string): (string, number?)
-	local funnel = "GuidebookV4"
-	local step = 0
+-- One funnel per Guidebook chapter. Step numbers are stable within one funnel name: a new order in a chapter needs a new name.
+local GUIDEBOOKS = { "GuidebookV4", "Guidebook2V1" }
+function Analytics.GuidebookStep(quests, id: string): (string?, number?)
+	local steps = {} -- [chapter] = steps so far
 	for _, quest in quests do
-		if (quest.Chapter or 1) ~= 1 then
-			continue -- Guidebook II steps are not in the funnel
-		elseif quest.Guide then
-			step += 1
+		if quest.Guide or quest.GuideFinal then
+			local chapter = quest.Chapter or 1
+			steps[chapter] = (steps[chapter] or 0) + 1
 			if quest.Id == id then
-				return funnel, step
+				return GUIDEBOOKS[chapter], steps[chapter]
 			end
-		elseif quest.GuideFinal and quest.Id == id then
-			return funnel, step + 1
 		end
 	end
-	return funnel, nil
+	return nil, nil
 end
 
 -- A step of a named funnel (at most 9 besides onboarding), once per player and step; the session id is the user id, so a
@@ -487,6 +487,21 @@ function Analytics.Funnel(player: any, funnel: string, step: number, stepName: s
 		return false
 	end
 	return send(player, "funnel", "LogFunnelStepEvent", funnel, tostring(player.UserId), step, stepName)
+end
+
+-- The first match, by what the player did for each hint (client OnboardingSteps). Hearts is not here: it is a timed note with nothing to
+-- press. 2x Speed is last because it is optional, and Roblox counts every step before a sent one as done.
+Analytics.FirstMatchSteps =
+	table.freeze({ "Run Started", "Summoned Twice", "Dice Matched", "First Merge", "First Cast", "2x Speed" })
+
+-- `done` = one boolean per step; sends the steps from the first on until one is missing (each goes out once, see Funnel).
+function Analytics.FirstMatch(player: any, done: { boolean })
+	for step, name in Analytics.FirstMatchSteps do
+		if not done[step] then
+			return
+		end
+		Analytics.Funnel(player, "FirstMatchV1", step, name)
+	end
 end
 
 return Analytics

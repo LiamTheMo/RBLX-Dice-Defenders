@@ -26,6 +26,7 @@ local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local BossAbilities = require(script.Parent.BossAbilities)
 local BossPrims = require(script.Parent.BossPrims)
 local Burn = require(script.Parent.Burn)
+local RaidFight = require(script.Parent.RaidFight)
 local Quests = require(script.Parent.Quests)
 local Abilities = require(script.Parent.Abilities)
 local StatusStamps = require(script.Parent.StatusStamps)
@@ -38,9 +39,11 @@ local moveEnv: any -- Rules/Moveset's view of Match; assigned above attack() onc
 
 local RESULTS = { Lost = true, Aborted = true, Error = true, Duel = true, Cleared = true } -- Cleared: a stage run reached its clear wave
 -- Every die of the 62-die roster draws a projectile on its shots (Commons always did; the old per-id list covered every other rarity).
-local FEATURED_VFX = setmetatable({}, { __index = function(_, id)
-	return Dice.Types[id] ~= nil
-end })
+local FEATURED_VFX = setmetatable({}, {
+	__index = function(_, id)
+		return Dice.Types[id] ~= nil
+	end,
+})
 
 local function newOut()
 	return { S = {}, H = {}, R = {}, F = {}, A = {}, Hidx = {}, dirty = false }
@@ -104,9 +107,9 @@ end
 
 -- The enemy look (Worlds variant id) of the next spawn slot of `kind`: a pure function of (world, kind, runId, slot counter), so
 -- it never touches the match rng. Every lane of a slot shares it (a Duel's lanes get the same sequence). `ability` = a boss's variant.
-local function takeLook(state, kind: string, ability: string?): string?
+local function takeLook(state, kind: string, ability: string?, world: number?): string?
 	state.lookSeq = (state.lookSeq or 0) + 1
-	return Worlds.Look(state.world, kind, ability, state.runId, state.lookSeq)
+	return Worlds.Look(world or state.world, kind, ability, state.runId, state.lookSeq)
 end
 
 function Match.New(
@@ -196,6 +199,7 @@ function Match.ClassMul(seat, typeId: string): number
 	return Progression.DamageMul(Dice.Types[typeId].rarity, seat.levels[typeId] or 1)
 		* (1 + (trait and trait.Dmg or 0) + (Match.MpStats(seat, trait)))
 		* (1 + (seat.mastery[typeId] or 0))
+		* (1 + (seat.ruleDmg or 0)) -- raid rule cards (Rules/RaidScore)
 end
 
 -- Fortune's MP bank (seat.mpBank, see convertMp): the damage and attack speed it gives a die with `trait`.
@@ -368,7 +372,13 @@ function Match.SetMastery(state, index: number?, damage: any): boolean
 	end
 	local seat = Match.Seat(state, index)
 	for typeId, fraction in damage do
-		if type(typeId) == "string" and Dice.Types[typeId] and type(fraction) == "number" and fraction >= 0 and fraction < 1 then
+		if
+			type(typeId) == "string"
+			and Dice.Types[typeId]
+			and type(fraction) == "number"
+			and fraction >= 0
+			and fraction < 1
+		then
 			seat.mastery[typeId] = fraction
 		end
 	end
@@ -456,6 +466,11 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	if not seat then
 		return false, "WrongPhase"
 	end
+	local mod = modifierOf(state)
+	if mod and mod.Fight and Board.Move(seat.board, from, to) then -- the raid's boss fight: a die may step to an empty cell
+		state.out.dirty = true
+		return true, nil
+	end
 	local joker, copied = Board.CheckCopy(seat.board, from, to)
 	if joker and copied then -- not a merge: no pip, no merge count, no on-merge abilities; both dice stay
 		Board.Retype(seat.board[joker], seat.board[copied].type)
@@ -463,12 +478,31 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 		state.out.dirty = true
 		return true, nil
 	end
+	if Board.CheckSew(seat.board, from, to) then -- Patchwork: like a merge, but it keeps its type and carries the other die's abilities
+		local pip = seat.board[from].pip
+		if mod and mod.MaxMergePip and pip >= mod.MaxMergePip then
+			return false, "IllegalMerge"
+		end
+		local id = if Dice.Types[seat.board[to].type].sews then seat.board[to].type else seat.board[from].type
+		Board.Sew(seat.board, from, to, MovesetData.Dice[id].sews[1 + (seat.evo and seat.evo[id] or 0)])
+		Burn.Douse(seat, to, state.lastNow)
+		if pip < Board.MAX_PIP then
+			recordPip(seat, seat.board[to])
+		end
+		seat.merges = (seat.merges or 0) + 1
+		Moveset.Fire(moveEnv, state, "MergeA", index or 1, { cell = to })
+		state.out.dirty = true
+		return true, nil
+	end
 	local legal, code = Board.CheckMerge(seat.board, from, to)
 	if not legal then
+		if mod and mod.Fight and mod.Fight.Swap and Board.Swap(seat.board, from, to) then
+			state.out.dirty = true
+			return true, nil
+		end
 		return false, code
 	end
 	local board = seat.board
-	local mod = modifierOf(state)
 	if mod and mod.MaxMergePip and board[from].pip >= mod.MaxMergePip then
 		return false, "IllegalMerge" -- challenge modifier: no merging above this pip
 	end
@@ -534,15 +568,15 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	return true, nil
 end
 
--- Growth (Dice.Types[id].sprout): `every` match seconds after it appears it gains a pip and becomes a random die of the seat's deck
+-- Growth (Movesets M06.sprout, seconds per evolution stage): that long after it appears it gains a pip and becomes a random die of the seat's deck
 -- (Growth included, which starts a new timer). Not a merge. It waits while a boss locks it and stops at the top pip.
 local function grow(state, seat, now: number)
 	for _, die in seat.board do
-		local cfg = if die then Dice.Types[die.type].sprout else nil
+		local cfg = if die and MovesetData.Dice[die.type] then MovesetData.Dice[die.type].sprout else nil
 		if not cfg or die.pip >= Board.MAX_PIP then
 			continue
 		end
-		die.growAt = die.growAt or now + cfg.every
+		die.growAt = die.growAt or now + cfg[1 + (seat.evo and seat.evo[die.type] or 0)]
 		if now >= die.growAt and not die.lockedBy then
 			Board.Retype(die, seat.deck[state.rng:NextInteger(1, #seat.deck)])
 			die.pip += 1
@@ -616,7 +650,8 @@ local function takeBossVariant(state): string
 	state.bossCount += 1
 	state.bossByWave[state.wave] = variant -- the loot roll reads which boss a wave had
 	local mod = modifierOf(state)
-	state.nextBossVariant = (mod and mod.BossVariant) or Bosses.Roll(state.runId, state.bossCount + 1, variant, state.world)
+	state.nextBossVariant = (mod and mod.BossVariant)
+		or Bosses.Roll(state.runId, state.bossCount + 1, variant, state.world)
 	return variant
 end
 
@@ -628,7 +663,9 @@ local function rollSeatDrop(state, seat: number, variant: string): boolean
 		state.bossDropByWave[state.wave] = seats
 	end
 	if seats[seat] == nil then
-		seats[seat] = if (Worlds.Hard(state.world) and state.mode ~= "Duel") or state.stage then false else (Quests.BossDieDrop(state.wave, variant) or false) -- World 2: no boss dice
+		seats[seat] = if state.stage
+			then false
+			else (Quests.BossDieDrop(state.wave, variant, if state.mode == "Duel" then 1 else state.world) or false)
 	end
 	return seats[seat] ~= false
 end
@@ -897,6 +934,17 @@ end
 
 local HOLD_SPEED = 1e-4 -- Speed of a held enemy: ~0 (the client reproduces dist = speed x (now - spawnAt), so a true 0 would lose the position)
 
+-- Taps that break this boss the next time.
+local function breakNeed(state, enemy): number
+	local tap = Balance.Tap
+	return tap.BreakTaps * tap.BreakGrow ^ (enemy.breaks or 0) * (if state.mode == "Duel" then 1 else state.playerCount)
+end
+
+-- His break bar, 0 to 1; nil while it is empty.
+function Match.BreakShare(state, enemy): number?
+	return if enemy.brk then enemy.brk / breakNeed(state, enemy) else nil
+end
+
 -- held: tell the client to stand the enemy still where it is now (the cutscene pause).
 local function updateEnemy(state, enemy, held: boolean?)
 	local out = state.out
@@ -904,17 +952,20 @@ local function updateEnemy(state, enemy, held: boolean?)
 	if held then
 		spawnAt = state.lastNow + state.paused - math.max(0, enemy.speed * (state.lastNow - enemy.spawnAt)) / HOLD_SPEED
 	end
+	local speed = if held then HOLD_SPEED else enemy.speed
+	if enemy.standing then -- the raid boss: only RaidFight ever moves him (enemy.stride)
+		speed = if held or (enemy.stride or 0) == 0 then HOLD_SPEED else enemy.stride
+		spawnAt = state.lastNow + state.paused - enemy.standing / speed
+	end
 	-- Over: how far the shots counted so far overshoot 0 hp, so the client can tell which landing is the lethal one.
 	local record = {
 		Id = enemy.id,
 		Hp = math.max(0, enemy.hp),
 		Over = if enemy.hp < 0 then -enemy.hp else nil,
-		Speed = if held then HOLD_SPEED else enemy.speed,
+		Speed = speed,
 		SpawnAt = spawnAt,
-		-- weapon statuses: the clock each ends at (client icon strip; nil when not active)
-		Wd = if enemy.wk then enemy.wk.at + state.paused else nil,
-		Bd = if enemy.bleed then enemy.bleed.at + state.paused else nil,
-		Ws = if enemy.wkSlowAt then enemy.wkSlowAt + state.paused else nil,
+		Wd = if enemy.wk then enemy.wk.at + state.paused else nil, -- broken by taps: the clock his extra damage ends at
+		Bk = Match.BreakShare(state, enemy),
 	}
 	for field, t in StatusStamps.Build(enemy, state.lastNow, state.paused) do -- dice statuses: only the active ones
 		record[field] = t
@@ -930,7 +981,7 @@ end
 
 local function damage(state, enemy, amount: number)
 	local wk = enemy.wk
-	if wk and state.lastNow < wk.at then -- Wounded (weapon): takes more damage from every source
+	if wk and state.lastNow < wk.at then -- broken by taps (Match.Tap): takes more damage from every source
 		amount *= wk.mul -- not rounded: small DoT chunks must still scale (the client ceils hp)
 	end
 	local weak = enemy.weak
@@ -951,6 +1002,9 @@ local function damage(state, enemy, amount: number)
 			end
 		end
 		state.linking = nil
+	end
+	if enemy.openUntil and state.lastNow < enemy.openUntil then -- the raid boss after his attack (RaidFight)
+		amount *= enemy.openMul
 	end
 	local ward = enemy.ward
 	if ward and state.lastNow < ward.at then -- Ward (boss ability): takes Mul x damage; the absorbed total feeds the parry reflect (BossPrims.Tick)
@@ -1003,10 +1057,13 @@ end
 -- One speed from every modifier: base x slow, or HOLD_SPEED while a boss ability keeps it still.
 -- baseSpeed exists only while a modifier is active, so a hand-set enemy.speed is never shadowed.
 local function refreshSpeed(state, enemy, now: number)
-	if enemy.slowMul or enemy.wkSlow or enemy.held or enemy.frozen or enemy.stunned or enemy.rush then
+	if enemy.standing then
+		return
+	end
+	if enemy.slowMul or enemy.held or enemy.frozen or enemy.stunned or enemy.rush then
 		local base = enemy.baseSpeed or enemy.speed
 		enemy.baseSpeed = base
-		local slow = (enemy.slowMul or 1) * (enemy.wkSlow or 1) * (enemy.rush or 1) -- the weapon slow is its own field: it never fights the dice slow; rush = Duel speed pressure
+		local slow = (enemy.slowMul or 1) * (enemy.rush or 1) -- rush = Duel speed pressure
 		setSpeed(state, enemy, if enemy.held or enemy.frozen or enemy.stunned then HOLD_SPEED else base * slow, now)
 	else
 		setSpeed(state, enemy, enemy.baseSpeed or enemy.speed, now)
@@ -1073,28 +1130,8 @@ local function portalSummon(state, boss, at: number, cfg)
 	return portal
 end
 
--- One equipped-weapon hit on a goblin portal (either co-op player's hits count; like PillarHit, the weapon feature that
--- calls this is not built yet). The last hit breaks it: it stops spawning. Returns false for an unknown portal.
--- A weapon hit on one enemy: Wounded / Bleed / Slow from Inventory.Weapons.Effects. Re-hits refresh the timer, never stack.
--- Bosses take Slow at half strength. `seatIndex` credits the bleed damage to that seat. now = sim clock (state.lastNow).
-function Match.ApplyWeaponEffect(state, enemy, effects, now: number, seatIndex: number?)
-	local wounded, bleed, slow = effects.Wounded, effects.Bleed, effects.Slow
-	if wounded then
-		enemy.wk = { at = now + wounded.Duration, mul = wounded.DamageMul }
-	end
-	if bleed then
-		local carry = if enemy.bleed then enemy.bleed.carry else 0
-		enemy.bleed = { at = now + bleed.Duration, pct = bleed.HpPctPerSec, carry = carry, seat = seatIndex }
-	end
-	if slow then
-		local strength = slow.Pct / 100 * (if enemy.kind == "Boss" then 0.5 else 1)
-		enemy.wkSlow, enemy.wkSlowAt = math.clamp(1 - strength, 0.05, 1), now + slow.Duration
-		refreshSpeed(state, enemy, now)
-	end
-	updateEnemy(state, enemy)
-	state.out.dirty = true
-end
-
+-- One hit on a goblin portal. The last hit breaks it: it stops spawning. Returns false for an unknown portal. Only the unassigned
+-- RiftWarden kit opens portals: no tap reaches them.
 function Match.PortalHit(state, portalId: number): boolean
 	for i, portal in state.portals or {} do
 		if portal.id == portalId then
@@ -1158,8 +1195,8 @@ local function spawnPending(state, now: number)
 		if state.mode == "Duel" then
 			speed *= duelSpeedMul(state.wave)
 		end
-		local hp = math.max(1, math.floor(summonHp(state) * (p.hpMul or 1) + 0.5))
-		local look = takeLook(state, p.kind, nil)
+		local hp = p.hp or math.max(1, math.floor(summonHp(state) * (p.hpMul or 1) + 0.5)) -- p.hp: a raid curse (RaidFight)
+		local look = p.look or takeLook(state, p.kind, p.variant, p.lookWorld)
 		local enemy = {
 			id = state.nextEnemyId,
 			kind = p.kind,
@@ -1171,12 +1208,16 @@ local function spawnPending(state, now: number)
 			summoned = true, -- not part of the wave: the wave ends and the next one starts without it
 			dist = p.dist,
 			seat = p.seat,
+			ability = if p.variant -- a boss visiting the raid (RaidFight)
+				then BossAbilities.New(p.variant, p.at, abilitySeed(state), p.lookWorld)
+				else nil,
 		}
 		state.nextEnemyId += 1
 		table.insert(state.enemies, enemy)
 		table.insert(state.out.S, {
 			Id = enemy.id,
 			Kind = enemy.kind,
+			Variant = p.variant,
 			Look = look,
 			SpawnAt = enemy.spawnAt + state.paused,
 			Speed = speed,
@@ -1211,8 +1252,7 @@ local function hammerLock(state, boss, rng, cfg): { number }
 	return cells
 end
 
--- One equipped-weapon hit on a boss-locked die (`seatIndex` 1 or 2 is whose board; like PortalHit the weapon feature that
--- calls this is not built yet). The LockHits-th hit breaks the lock and the die fires again. Returns false for a die that
+-- One tap on a boss-locked die (`seatIndex` 1 or 2 is whose board). The LockHits-th hit breaks the lock and the die fires again. Returns false for a die that
 -- is absent or not boss-locked.
 function Match.LockHit(state, seatIndex: number?, cell: number): boolean
 	local die = Match.Seat(state, seatIndex).board[cell]
@@ -1324,7 +1364,7 @@ local function whiteoutPillars(state, boss, rng, cfg)
 	return pillar, cells
 end
 
--- One equipped-weapon hit on a pillar (either co-op player's hits count; the weapon feature that calls this is not built yet).
+-- One hit on a pillar (either co-op player's hits count). Only the unassigned DrumDemon kit raises pillars: no tap reaches them.
 -- The tenth hit breaks it and frees its dice. Returns false for an unknown pillar.
 function Match.PillarHit(state, pillarId: number): boolean
 	for _, seat in { state, state.partner } do
@@ -1463,11 +1503,23 @@ local function bossEvent(state, boss, event)
 	if phase == "windup" then
 		boss.held = true
 		refreshSpeed(state, boss, event.At)
-		event.Info = { Lead = ability.CastAt, Clip = ability.ClipSeconds, Mk = ability.Marks.Windup, Phase = boss.ability.phaseIndex }
+		event.Info = {
+			Lead = ability.CastAt,
+			Clip = ability.ClipSeconds,
+			Mk = ability.Marks.Windup,
+			Phase = boss.ability.phaseIndex,
+			Seat = if boss.standing then boss.seat else nil, -- the raid boss turns to one board or the other
+		}
 		local spec = ability.Object
 		if spec and spec.Mode == "Cancel" then
 			local rng = Random.new(boss.ability.seed + boss.ability.casts * 7 + 1)
-			local obj = BossPrims.Spawn(primEnv, state, boss, ability, { rng = rng, at = event.At, castAt = event.CastAt, cells = {} })
+			local obj = BossPrims.Spawn(
+				primEnv,
+				state,
+				boss,
+				ability,
+				{ rng = rng, at = event.At, castAt = event.CastAt, cells = {} }
+			)
 			event.Info.ObjectId = if obj then obj.id else nil
 		end
 	elseif phase == "resume" then
@@ -1476,7 +1528,11 @@ local function bossEvent(state, boss, event)
 	elseif phase == "cast" then
 		local spec = ability.Object
 		local ctx = { rng = castRng(state, boss), at = event.At, ability = ability.Id, cells = {} }
-		if spec and spec.Mode == "Cancel" and BossPrims.TakeChannel(state, boss.id, ability.Id) == nil then
+		local broken = spec
+			and spec.Mode == "Cancel"
+			and not event.Landed -- a second board's copy: the first one took the object already
+			and BossPrims.TakeChannel(state, boss.id, ability.Id) == nil
+		if broken then
 			event.Info = { Cancelled = true, Mk = ability.Marks.Cancel } -- the object was broken in time: nothing lands
 		else
 			if spec and spec.Mode == "Persist" then
@@ -1485,6 +1541,7 @@ local function bossEvent(state, boss, event)
 			event.Target, event.Info = runOps(state, boss, ability.Ops, ctx)
 			event.Info = event.Info or {}
 			event.Info.Mk = ability.Marks.Cast
+			event.Info.Seat = if boss.standing then boss.seat else nil
 			if spec and spec.Mode == "Persist" then
 				local obj = BossPrims.Spawn(primEnv, state, boss, ability, ctx)
 				event.Info.ObjectId = if obj then obj.id else nil
@@ -1503,14 +1560,73 @@ local function bossEvent(state, boss, event)
 	end
 end
 
--- One equipped-weapon hit on a boss object (Rules/WeaponHit); false for an unknown id.
+-- One hit on a boss object; false for an unknown id.
 function Match.ObjectHit(state, objectId: number): boolean
 	return BossPrims.Hit(primEnv, state, objectId)
 end
 
--- World position of a boss object (WeaponHit; Layout's world must be set).
-function Match.ObjectPosition(state, obj): Vector3?
-	return BossPrims.Position(primEnv, state, obj)
+local function tapBoss(state, boss, seat)
+	local tap, now = Balance.Tap, state.lastNow
+	seat.taps = (seat.taps or 0) + 1
+	damage(state, boss, boss.maxHp * (if boss.standing then tap.RaidPct else tap.BossPct))
+	boss.hp = math.max(1, boss.hp) -- the dice land the kill
+	if now >= (boss.breakRest or 0) then -- the bar rests while he reels from the last break
+		boss.brk = (boss.brk or 0) + 1 + (seat.ruleTap or 0)
+		if boss.brk >= breakNeed(state, boss) then
+			boss.brk, boss.breaks, boss.breakRest = nil, (boss.breaks or 0) + 1, now + tap.StunSeconds
+			if boss.standing then
+				RaidFight.Open(state, modifierOf(state).Fight, now, tap.StunSeconds)
+			else
+				boss.wk = { at = now + tap.StunSeconds, mul = tap.StunMul }
+				BossPrims.Ops.Stun(primEnv, state, boss, { Seconds = tap.StunSeconds }, { at = now })
+				table.insert(state.out.A, {
+					Id = boss.id,
+					Ability = "Break",
+					Phase = "state",
+					At = now + state.paused,
+					Info = { Op = "open", Seconds = tap.StunSeconds },
+				})
+			end
+		end
+	end
+	updateEnemy(state, boss)
+	state.out.dirty = true
+end
+
+-- One tap of the player in seat `index` (remote Tap): a boss, a boss object or a boss-locked die. In a Duel only on the own lane.
+function Match.Tap(state, index: number, kind: string, id: number): (boolean, string?)
+	if state.phase ~= "Playing" then
+		return false, "NoLiveMatch"
+	end
+	local own = if state.mode == "Duel" then index else nil
+	local hit, now = nil, state.lastNow
+	state.tapAt = state.tapAt or {}
+	if now - (state.tapAt[index] or -math.huge) < Balance.Tap.Cooldown * 0.8 then -- 0.8: network jitter
+		return false, "Cooldown"
+	end
+	if kind == "Lock" then
+		local seat = (id - 1) // Balance.BoardCells + 1
+		hit = seat <= (if state.partner then 2 else 1)
+			and (own or seat) == seat
+			and Match.LockHit(state, seat, (id - 1) % Balance.BoardCells + 1)
+	else
+		for _, target in (if kind == "Boss" then state.enemies else state.objects) or {} do
+			if target.id == id and (own or target.seat) == target.seat then
+				if kind == "Object" then
+					hit = Match.ObjectHit(state, id)
+				elseif target.kind == "Boss" and target.hp > 0 then
+					tapBoss(state, target, Match.Seat(state, index))
+					hit = true
+				end
+				break
+			end
+		end
+	end
+	if not hit then
+		return false, "Gone"
+	end
+	state.tapAt[index] = now
+	return true, nil
 end
 
 -- Running boss effects (marks, regeneration, wards, slowed dice) for the State snapshot.
@@ -1651,6 +1767,15 @@ moveEnv = {
 	trait = Match.Trait,
 }
 
+-- Where a target stands in the queue: the furthest along the lane first. The raid boss comes last while anything else walks, but first
+-- while he is open.
+local function rank(enemy, now: number): number
+	if enemy.standing then
+		return if enemy.openUntil and now < enemy.openUntil then math.huge else -1
+	end
+	return enemy.dist
+end
+
 local function attack(state, seat, index: number, now: number)
 	local enemies = state.enemies
 	local auras = Match.Auras(seat)
@@ -1682,6 +1807,7 @@ local function attack(state, seat, index: number, now: number)
 					+ Moveset.Speed(die, now)
 					+ bonusSpd
 					+ select(2, Match.MpStats(seat, tr))
+					+ (seat.ruleSpd or 0)
 			)
 			local twinshot = die.type == "C04"
 			local showProjectile = cfg.rarity == "Common" or FEATURED_VFX[die.type]
@@ -1694,7 +1820,11 @@ local function attack(state, seat, index: number, now: number)
 						alive += 1
 						if
 							first == nil
-							or (if cfg.targeting == "Strongest" then enemy.hp > first.hp else enemy.dist > first.dist)
+							or (
+								if cfg.targeting == "Strongest"
+									then enemy.hp > first.hp
+									else rank(enemy, now) > rank(first, now)
+							)
 						then
 							first = enemy
 						end
@@ -1789,10 +1919,12 @@ local function attack(state, seat, index: number, now: number)
 					local hpBefore = target.hp
 					damage(state, target, amount)
 					local hpDamage = hpBefore - target.hp
-					seat.damageDealt = (seat.damageDealt or 0) + math.min(amount, math.max(0, hpBefore)) -- no overkill
+					seat.damageDealt = (seat.damageDealt or 0)
+						+ math.min(if target.openMul then hpDamage else amount, math.max(0, hpBefore)) -- no overkill
 					local killed = target.hp <= 0 and not target.lastHit
 					if killed then
-						target.lastHit = { seat = index, cell = cell, ab = ab, tr = tr, amount = amount, die = die.type } -- kill attribution (Rules/NewDice); the trait pays Siphon / Pyre
+						target.lastHit =
+							{ seat = index, cell = cell, ab = ab, tr = tr, amount = amount, die = die.type } -- kill attribution (Rules/NewDice); the trait pays Siphon / Pyre
 					end
 					if tr and tr.Hex then
 						target.hexUntil, target.hexPct = now + tr.Hex.Secs, tr.Hex.Pct
@@ -1823,7 +1955,7 @@ local function attack(state, seat, index: number, now: number)
 							then true
 							else nil,
 						Critical = if critical then true else nil,
-						Damage = amount, -- floating damage number (display only)
+						Damage = if target.openMul then math.floor(hpDamage + 0.5) else amount, -- floating damage number (display only); an open raid boss shows the raised hit
 						-- The bar restores the actual airborne HP loss, including weakness and shields.
 						HpDamage = if hpDamage ~= amount then hpDamage else nil,
 						ProcFlat = if shot == 1 and flat > 0 then flat else nil, -- client info: the flat proc bonus in Damage
@@ -1870,6 +2002,66 @@ local function attack(state, seat, index: number, now: number)
 	end
 end
 
+-- A raid boss takes the field: both seats can reach him, he stands where the lanes meet above the boards.
+local function standBoss(state, cfg, now: number, variant: string, hp: number)
+	local dist = if state.partner then Layout.CoopJunction + 1 else cfg.SoloDist
+	local boss = {
+		id = state.nextEnemyId,
+		kind = "Boss",
+		hp = hp,
+		maxHp = hp,
+		speed = HOLD_SPEED,
+		spawnAt = now - dist / HOLD_SPEED,
+		bornAt = now,
+		dist = dist,
+		standing = dist,
+		variant = variant,
+		pctMul = cfg.PctMul,
+		unstoppable = true, -- no freeze, no rewind
+		holdMark = math.huge,
+		seat = 1,
+		ability = BossAbilities.New(variant, now, abilitySeed(state), state.world),
+	}
+	state.nextEnemyId += 1
+	table.insert(state.enemies, boss)
+	table.insert(state.out.S, {
+		Id = boss.id,
+		Kind = "Boss",
+		Variant = variant,
+		Look = takeLook(state, "Boss", variant),
+		SpawnAt = boss.spawnAt + state.paused,
+		BornAt = now + state.paused, -- he stands: SpawnAt only encodes where
+		Speed = HOLD_SPEED,
+		MaxHp = hp,
+		Hp = hp,
+		Seat = 1,
+		PlayerCount = state.playerCount,
+		Arena = state.mode,
+	})
+	return boss
+end
+
+local fightEnv = { -- what Rules/RaidFight needs from Match (it cannot require Match back)
+	event = bossEvent,
+	finish = Match.Finish,
+	stand = standBoss,
+	update = updateEnemy,
+	pathLength = pathLengthOf,
+	fire = function(state, event: string)
+		Moveset.Fire(moveEnv, state, event, nil, nil)
+	end,
+}
+
+-- The raid's boss fight instead of waves (Config/Raids Modifier.Fight). The wave list stays empty, so the "wave" ends, and the run is
+-- cleared, when the last boss dies.
+local function startFight(state, cfg, now: number)
+	state.wave, state.queue, state.qi, state.waveState = 1, {}, 1, "Active"
+	state.waveStartAt, state.bossAt = now, nil
+	local boss = standBoss(state, cfg, now, takeBossVariant(state), RaidFight.Hp(cfg, state.playerCount))
+	Moveset.Fire(moveEnv, state, "Wave", nil, nil)
+	RaidFight.Start(state, cfg, boss, now)
+end
+
 -- Advances the match to `now`. Order: wave advance, spawn, move + breach, dice
 -- attacks, deaths + kill MP, wave clear.
 function Match.Step(state, now: number)
@@ -1891,8 +2083,13 @@ function Match.Step(state, now: number)
 	now = state.lastNow + dt
 	state.lastNow = now
 
+	local run = modifierOf(state)
 	if state.waveState == "Prep" and now >= state.nextWaveAt then
-		startWave(state)
+		if run and run.Fight then
+			startFight(state, run.Fight, now)
+		else
+			startWave(state)
+		end
 	end
 	if state.waveState == "Active" then
 		spawn(state, now)
@@ -1908,7 +2105,7 @@ function Match.Step(state, now: number)
 	local survivors, leaks = {}, {}
 	local duel = state.mode == "Duel"
 	for _, enemy in state.enemies do
-		if enemy.ability then
+		if enemy.ability and not enemy.standing then -- the raid boss casts on RaidFight's clock
 			for _, event in BossAbilities.Tick(enemy.ability, now, bossProgress(state, enemy, now)) do
 				bossEvent(state, enemy, event)
 			end
@@ -1916,11 +2113,6 @@ function Match.Step(state, now: number)
 		if enemy.slowUntil and now >= enemy.slowUntil then
 			local at = enemy.slowUntil
 			enemy.slowUntil, enemy.slowMul = nil, nil
-			refreshSpeed(state, enemy, at)
-		end
-		if enemy.wkSlowAt and now >= enemy.wkSlowAt then
-			local at = enemy.wkSlowAt
-			enemy.wkSlowAt, enemy.wkSlow = nil, nil
 			refreshSpeed(state, enemy, at)
 		end
 		if enemy.wk and now >= enemy.wk.at then
@@ -1954,6 +2146,10 @@ function Match.Step(state, now: number)
 			enemy.rush, enemy.rushUntil = nil, nil
 			refreshSpeed(state, enemy, at)
 		end
+		if enemy.standing then
+			enemy.standing = math.max(0, enemy.standing + (enemy.stride or 0) * dt)
+			enemy.speed, enemy.spawnAt = HOLD_SPEED, now - enemy.standing / HOLD_SPEED
+		end
 		enemy.dist = math.max(0, enemy.speed * (now - enemy.spawnAt))
 		if enemy.holdMark == nil or enemy.dist >= enemy.holdMark then
 			enemy.holdStep = if enemy.unstoppable then enemy.holdStep * 2 else enemy.holdStep or Balance.HoldStep
@@ -1985,9 +2181,14 @@ function Match.Step(state, now: number)
 	state.enemies = survivors
 	releaseLocks(state)
 	BossPrims.Tick(primEnv, state, now)
-	local run = modifierOf(state)
 	if run and run.Burn then
 		Burn.Tick(state, run.Burn, now)
+	end
+	if state.fight and state.waveState == "Active" then
+		RaidFight.Tick(fightEnv, state, run.Fight, now, Stages.ClearWave(state.world, state.stage))
+		if state.phase ~= "Playing" then
+			return -- his timer ran out
+		end
 	end
 	for _, enemy in leaks do -- a life was lost on that lane (Moveset Leak moves)
 		Moveset.Fire(moveEnv, state, "Leak", enemy.seat, { enemy = enemy })
@@ -2025,28 +2226,6 @@ function Match.Step(state, now: number)
 
 	Abilities.Tick(abilityEnv, state, now, dt)
 
-	-- Weapon Bleed: % of CURRENT hp per second through damage() (whole points, the fraction carries); a bleed kill pays like any kill.
-	for _, enemy in survivors do
-		local bleed = enemy.bleed
-		if bleed then
-			if now >= bleed.at then
-				enemy.bleed = nil
-			elseif enemy.hp > 0 then
-				bleed.carry += enemy.hp * bleed.pct / 100 * dt
-				local whole = math.floor(bleed.carry)
-				if whole > 0 then
-					bleed.carry -= whole
-					local before = enemy.hp
-					damage(state, enemy, whole)
-					local seat = if bleed.seat then Match.Seat(state, bleed.seat) else nil
-					if seat then
-						seat.damageDealt = (seat.damageDealt or 0) + math.min(before - enemy.hp, math.max(0, before))
-					end
-				end
-			end
-		end
-	end
-
 	-- Deaths + kill MP.
 	local alive = {}
 	local poisoned, deathRec = {}, {} -- deathRec: the Kill record of a poisoned enemy, for the spread info
@@ -2055,6 +2234,9 @@ function Match.Step(state, now: number)
 			table.insert(state.out.R, { Id = enemy.id, Why = "Kill", Arena = state.mode, Seat = enemy.seat })
 			state.out.dirty = true
 		elseif enemy.hp <= 0 then
+			if state.fight then
+				RaidFight.Kill(state, run.Fight, enemy.kind)
+			end
 			local gain = if enemy.summoned then 0 else Formulas.KillMp(enemy.kind, state.wave) -- Goblin portal spawns pay no MP
 			if duel and not enemy.summoned then
 				-- Owner spec: regular kill = min(110, 10 x wave) SP, a boss 2x that (max 220).
@@ -2158,7 +2340,11 @@ function Match.Step(state, now: number)
 		and state.qi > #state.queue
 		and waveAlive == 0
 		and (state.mode ~= "Duel" or state.bossSpawned)
+		and not (state.fight and RaidFight.More(state, run.Fight))
 	then
+		if state.fight then -- the raid boss is dead: the whole run counts
+			state.wave = Stages.ClearWave(state.world, state.stage)
+		end
 		state.wavesCompleted = state.wave
 		state.out.dirty = true
 		Moveset.Fire(moveEnv, state, "Clear", nil, nil)

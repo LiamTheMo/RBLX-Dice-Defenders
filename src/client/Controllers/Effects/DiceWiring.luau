@@ -742,7 +742,9 @@ function Wiring.Shot(rec, g): boolean
 		launchCf = if typeof(anchor) == "Instance" and anchor:IsA("BasePart")
 			then anchor.CFrame
 			else launchCf * CFrame.new(0, -g.dieSize / 2 - Wiring.MUZZLE_UP, 0)
-		local tip = if rec.Lane == -1 and profile.secondMuzzleOffset then profile.secondMuzzleOffset else profile.muzzleOffset
+		local tip = if rec.Lane == -1 and profile.secondMuzzleOffset
+			then profile.secondMuzzleOffset
+			else profile.muzzleOffset
 		travelFrom = launchCf:PointToWorldSpace(Vector3.new(tip[1], tip[2], tip[3]) * (g.dieSize / 4))
 		if DiceMoves.TOP_FRAME[id] then
 			launchCf *= CFrame.new(0, g.dieSize / 2, 0)
@@ -1060,7 +1062,9 @@ local function moveEnv()
 			muzzle = function(id, i)
 				local profile = H().Get(id)
 				if profile then
-					return if i % 2 == 0 and profile.secondMuzzleOffset then profile.secondMuzzleOffset else profile.muzzleOffset
+					return if i % 2 == 0 and profile.secondMuzzleOffset
+						then profile.secondMuzzleOffset
+						else profile.muzzleOffset
 				end
 				return nil
 			end,
@@ -2762,23 +2766,19 @@ local function mintBadges(side: number, board, arena)
 			mintRank[k] = nil
 		elseif not (holds[k] and holds[k].e13badge and holds[k].e13badge.n == index) and mayHold(k) then
 			holdStart(k, "e13badge", function()
-				return play(
-					"XE13",
-					"proc",
-					{
-						cf = topCf(side, cell, arena, "XE13"),
-						dieSize = sizeOf("XE13"),
-						abilityIndex = index,
-						holdS = 35,
-					}
-				)
+				return play("XE13", "proc", {
+					cf = topCf(side, cell, arena, "XE13"),
+					dieSize = sizeOf("XE13"),
+					abilityIndex = index,
+					holdS = 35,
+				})
 			end, index)
 		end
 	end
 end
 
 -- Board snapshot (BoardView): holds follow the dice standing on a board; board nil clears that side.
--- g = { arena, wave?, own? }
+-- g = { arena, wave?, own?, moved? = cells whose die only stepped there (no summon effect) }
 function Wiring.Board(side: number, board, g)
 	if not Wiring.Ready() then
 		return
@@ -2796,7 +2796,16 @@ function Wiring.Board(side: number, board, g)
 			dropKey(k)
 			bossLock[k] = nil
 			if id then
-				boardAdd(k, side, cell, arena, id, entry, forged and seen[cell] == nil, seenBoard[side] ~= nil)
+				boardAdd(
+					k,
+					side,
+					cell,
+					arena,
+					id,
+					entry,
+					forged and seen[cell] == nil,
+					seenBoard[side] ~= nil and not (g.moved and g.moved[cell])
+				)
 			end
 		end
 		if id and seen[cell] == id then
@@ -2806,7 +2815,7 @@ function Wiring.Board(side: number, board, g)
 			idle.Remove(k, "empty")
 		end
 		nextSeen[cell] = id
-		-- The weapon hits left on a boss lock (server LH), as a number above the die like the World 2 pillar counter.
+		-- The taps left on a boss lock (server LH), as a number above the die like the World 2 pillar counter.
 		HitCounter.Set(
 			"lock" .. k,
 			if id and entry.LH then topCf(side, cell, arena, id, 1.4) else nil,

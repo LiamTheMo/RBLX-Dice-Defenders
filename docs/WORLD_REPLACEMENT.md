@@ -9,7 +9,7 @@ Dice Kingdom and Frost Peaks are replaced by four anime-homage worlds. Names are
 | 1 | RiftDungeon | Rift Dungeon | Dice Kingdom | own | always open |
 | 2 | MoonlitMountain | Infinite Rooms | Frost Peaks | own | all 6 stages of world 1 + `FeatureLocks.World2` |
 | 3 | SpiralTown | Spiral Town | new | own map (`Maps.World3`) | all 6 stages of world 2 + `FeatureLocks.World3` |
-| 4 | CursedSchool | Cursed School (EVENT) | new | own map (`Maps.World4`) | only `FeatureLocks.World4` (`Locked = true` by default = admins only; set `false` to open the event) |
+| 4 | CursedSchool | Cursed School (EVENT) | new | own map (`Maps.World4`) | only `FeatureLocks.World4` (open since 2026-12-25; `Locked = true` = admins only, ends the event) |
 
 Each world has a display name, short intro line, palette (primary, secondary, accent), icon key, 6 stages (unchanged: `Config/Stages`, clear waves 10/15/20/25/30/30 in World 1 and 30 in the others, each stage opens after the previous) and 5 materials. Worlds 2-4 use the old World 2 rules (`Balance.World2`: x10 HP, x2 XP and shard chances, Trait Crystals, no boss dice; gold and gems per world in `Balance.WorldPay`) via `Worlds.Hard`; worlds 3-4 numbers are placeholders, nothing was tuned. The Icicle weapon drop and the Frost boss FX still belong to the hard worlds / layout world 2 (Frost-named internals were left alone).
 

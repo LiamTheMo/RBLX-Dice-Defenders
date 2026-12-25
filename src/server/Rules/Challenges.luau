@@ -1,8 +1,8 @@
 -- Challenge rules (Config/Challenges): one Half-hourly, three Daily and one Weekly. Pure, no yields. The set of the window is a pure function
 -- of the clock, so every player and every server sees the same one and the client never names a modifier, a map or a drop: it only sends
 -- (kind, index) and the server derives the rest. Keys: "M<half hour>" (time // 1800), "D<day>_<1..3>" (day = time // 86400, UTC),
--- "K<week>" (Monday-start UTC week, Rules/Raids.Week). profile.Challenges = { [key] = true } holds a paid key: one pay per key. The weekly
--- raid keeps its "R<week>" (first clear paid) key in the same table (Rules/Raids.KeyEnd), pruned alike.
+-- "K<week>" (Monday-start UTC week). profile.Challenges = { [key] = true } holds a paid key: one pay per key. The raids
+-- keep their "R_<id>" (stage cleared) keys in the same table (Rules/Raids.IsKey), for good.
 local Config = require(script.Parent.Parent.Config.Challenges)
 local EvoMats = require(script.Parent.Parent.Config.EvoMats)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
@@ -93,6 +93,11 @@ local function half(n: number)
 	return entry("Half", 1, stream(n * 7 + 3), `M{n}`, n * HALF, (n + 1) * HALF)
 end
 
+-- Unix day 0 was a Thursday, so a Monday-start week index is (day + 3) // 7.
+local function weekOf(now: number): number
+	return (now // DAY + 3) // 7
+end
+
 local function daily(day: number, index: number)
 	-- its own seed per slot: each of the day's three picks its own map and essence; the three modifiers always differ
 	local modifier = shuffled(Config.Order, stream(day * 7 + 3))[index]
@@ -121,7 +126,7 @@ function Challenges.Find(kind: any, index: any, time: any)
 	if kind == "Half" then
 		return half(time // HALF)
 	elseif kind == "Weekly" then
-		return weekly(Raids.Week(time))
+		return weekly(weekOf(time))
 	end
 	return daily(time // DAY, index)
 end
@@ -131,9 +136,8 @@ function Challenges.Resolve(key: any)
 	if type(key) ~= "string" or #key > 20 then
 		return nil
 	end
-	local raidEnd = Raids.KeyEnd(key) -- "R<week>": the raid's weekly key shares this table and its prune rule
-	if raidEnd then
-		return { Key = key, Kind = "Raid", EndsAt = raidEnd }
+	if Raids.IsKey(key) then -- a raid's cleared key shares this table and never ends
+		return { Key = key, Kind = "Raid", EndsAt = math.huge }
 	end
 	local n = tonumber(string.match(key, "^M(%d+)$") or "")
 	if n then
@@ -301,7 +305,7 @@ function Challenges.View(profile: any, now: number, admin: boolean?)
 	return {
 		Half = row(half(now // HALF)),
 		Daily = days,
-		Weekly = row(weekly(Raids.Week(now))),
+		Weekly = row(weekly(weekOf(now))),
 	}
 end
 

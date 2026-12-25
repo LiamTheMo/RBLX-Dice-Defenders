@@ -19,15 +19,11 @@ local function feather(phase: number)
 	return hover({ y = 1, lean = -1.1, s = 0.62 }, { orbit = 3.6, laps = 1, bob = 0.35, beats = 2, phase = phase })
 end
 local function dive(x: number, at: number)
-	return keys(
-		{
-			{ at, { x = x, y = 5, z = 3.5, lean = -0.9, s = 0.8 } },
-			{ at + 0.4, { x = 0, y = 0.4, z = 0, s = 1 }, "in" },
-			{ 1, { x = -x * 0.3, y = -0.4, z = -1 } },
-		},
-		0.08,
-		0.6
-	)
+	return keys({
+		{ at, { x = x, y = 5, z = 3.5, lean = -0.9, s = 0.8 } },
+		{ at + 0.4, { x = 0, y = 0.4, z = 0, s = 1 }, "in" },
+		{ 1, { x = -x * 0.3, y = -0.4, z = -1 } },
+	}, 0.08, 0.6)
 end
 
 return PropBuild.die({
@@ -48,15 +44,11 @@ return PropBuild.die({
 			{
 				"whirl",
 				"CorWhirl",
-				keys(
-					{
-						{ 0, { y = FLOOR, s = 0.3 } },
-						{ 0.4, { s = 1.05, yaw = 5 }, "back" },
-						{ 1, { y = -0.8, s = 1.15, yaw = 9 } },
-					},
-					0.06,
-					0.65
-				),
+				keys({
+					{ 0, { y = FLOOR, s = 0.3 } },
+					{ 0.4, { s = 1.05, yaw = 5 }, "back" },
+					{ 1, { y = -0.8, s = 1.15, yaw = 9 } },
+				}, 0.06, 0.65),
 			},
 			seconds = 0.9,
 		},
@@ -84,28 +76,20 @@ return PropBuild.die({
 			{
 				"left",
 				"CorWingL",
-				keys(
-					{
-						{ 0, { x = 1.6, y = 1, s = 0.6, roll = -0.5 } },
-						{ 0.4, { s = 1, roll = 0.2 }, "back" },
-						{ 1, { roll = 0 } },
-					},
-					0.08,
-					0.7
-				),
+				keys({
+					{ 0, { x = 1.6, y = 1, s = 0.6, roll = -0.5 } },
+					{ 0.4, { s = 1, roll = 0.2 }, "back" },
+					{ 1, { roll = 0 } },
+				}, 0.08, 0.7),
 			},
 			{
 				"right",
 				"CorWingR",
-				keys(
-					{
-						{ 0, { x = -1.6, y = 1, s = 0.6, roll = 0.5 } },
-						{ 0.4, { s = 1, roll = -0.2 }, "back" },
-						{ 1, { roll = 0 } },
-					},
-					0.08,
-					0.7
-				),
+				keys({
+					{ 0, { x = -1.6, y = 1, s = 0.6, roll = 0.5 } },
+					{ 0.4, { s = 1, roll = -0.2 }, "back" },
+					{ 1, { roll = 0 } },
+				}, 0.08, 0.7),
 			},
 			seconds = 0.55,
 			fx = "none",
@@ -116,15 +100,11 @@ return PropBuild.die({
 			{
 				"whirl",
 				"CorWhirl",
-				keys(
-					{
-						{ 0, { y = FLOOR, s = 0.4 } },
-						{ 0.5, { y = -0.6, s = 1.25, yaw = 5 }, "back" },
-						{ 1, { y = 1.5, s = 1.1, yaw = 10 } },
-					},
-					0.08,
-					0.7
-				),
+				keys({
+					{ 0, { y = FLOOR, s = 0.4 } },
+					{ 0.5, { y = -0.6, s = 1.25, yaw = 5 }, "back" },
+					{ 1, { y = 1.5, s = 1.1, yaw = 10 } },
+				}, 0.08, 0.7),
 			},
 			seconds = 0.55,
 		},

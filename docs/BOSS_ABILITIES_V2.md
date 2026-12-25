@@ -9,18 +9,18 @@ Status 2026-12-15: server rules, data, specs and placeholder client visuals are 
 - **Casts.** Each ability has its own telegraph: `CastAt` (the boss stops walking this long before the effect) and `ClipSeconds` (total hold). Ordinary abilities hold 1.8 to 2.3 s; abilities with a *cancel object* hold 3 to 4.8 s so a player can run to it.
 - **Effect primitives (ops).** An ability is an ordered list of ops: `Portal Lock Shuffle Shield Pillar Dive` (the six migrated) and `Summon Heal Haste ShieldAura Silence Swap Stun BossHit Sp Cleanse` (new, `Rules/BossPrims`). `Silence` = a die cannot fire for N seconds (the timed lock the board already draws). `Shuffle Mode = "Down"` is a pure pip knock-down. **Every pip knock-down (Mark strikes, Shuffle Down) goes through `BossPrims.LowerPips`: a die above 1 pip loses the pips (never below 1), a die already at 1 pip is removed from the board** (cell empty; the strike / shuffle record says so: `Removed = true` on a Mark strike, `Pips = 0` in a Shuffle result). No op deals life damage to a player or drains MP; Silence, Slow and Swap never remove a die.
 - **Duel rules.** Boss effects hit the board and lane of the boss's own seat only (the lane's owner), identical on both lanes, so there is no cross-lane griefing and no use of the opponent pressure meter (`MovesetDuel.Allow`, 5.3 of MOVESET_FRAMEWORK). Extra Duel caps: silence and object lifetimes x0.7, at most 6 boss-silenced dice per seat at once. In Co-op each seat's boss hits that seat; rewards (`Sp`) go to both players; either player's swing breaks an object.
-- **Co-op / Solo** are otherwise identical; a weapon swing (`Rules/WeaponHit`) breaks objects in reach.
+- **Co-op / Solo** are otherwise identical; a player tap (`Match.Tap`) breaks the object it lands on.
 
 ## 2. Breakable objects (what the player runs to)
 
-The weapon hit test (the mechanic of the Goblin King portal, Hammer Lock and Whiteout Pillar) now also hits generic **boss objects** (`state.objects`, `BossPrims`). Two modes, three anchors:
+The tap (the mechanic of the Goblin King portal, Hammer Lock and Whiteout Pillar) now also hits generic **boss objects** (`state.objects`, `BossPrims`). Two modes, three anchors:
 
 | Mode | When it spawns | Break it and | Leave it and |
 |---|---|---|---|
 | `Cancel` | at the windup | the ability is **cancelled** (A record `Info.Cancelled`) and `OnBreak` rewards run | it is consumed at the cast and the ability lands |
 | `Persist` | at the cast | the sealed dice are freed at once, `OnBreak` rewards run | it expires after `Seconds`, the seal lapses and `OnExpire` penalties run |
 
-Anchors: `Route` (on the lane, 4.5 studs ahead of the boss; players reach it from the board edge with the usual boss-target slack), `Cell` (on a sealed die), `Socket` (one of the 3 courtyard pavers per seat, shared with the Whiteout Pillars, so the player must leave the board to reach it). Hit counts use the equipped weapon hit (same as portals): 3 to 5 hits. A dead or breached boss removes its objects silently and frees its dice (no penalty).
+Anchors: `Route` (on the lane, 4.5 studs ahead of the boss; the character dashes to the board edge next to it), `Cell` (on a sealed die), `Socket` (one of the 3 courtyard pavers per seat, shared with the Whiteout Pillars). One tap is one hit: 3 to 5 hits. A dead or breached boss removes its objects silently and frees its dice (no penalty).
 
 | Kind (placeholder shape) | Used by | Hits | Mode / anchor | Reward when broken | Penalty if not |
 |---|---|---|---|---|---|
@@ -91,7 +91,7 @@ VFX beats (Mv-style keys): `B.PortalSummon.windup` dark ring + coins (legacy), `
 Kit: 3 s, 16 s (13 s in phase 3).
 | Ability | Phase | Telegraph | Does | Hits |
 |---|---|---|---|---|
-| HammerLock (Frost Lock, migrated) | 1, 2, 3 | 1.0 / 1.8 s | locks 3 unlocked dice (max 6 per boss); 3 weapon hits break one | board |
+| HammerLock (Frost Lock, migrated) | 1, 2, 3 | 1.0 / 1.8 s | locks 3 unlocked dice (max 6 per boss); 3 taps break one | board |
 | FrostSeal | 2, 3 | 1.2 / 2.0 s | seals the 4 highest-pip dice for 10 s; IceCrystal on the first one (Persist) | board |
 | IceShards | 2, 3 | 1.0 / 1.8 s | 3 dice lose 1 pip (a die at 1 pip is removed) | board |
 | WinterGuard | 3 | 1.0 / 1.8 s | lane within 16 studs shielded (40% HP) and healed 5% | lane |
@@ -174,7 +174,7 @@ Beats: `B.RibbonBind.cast` crimson sashes wrap 3 dice, `.break` sashes fall; `B.
 ### 4.2 Drum Demon - drum rooms
 | Ability | Phase | Telegraph | Does | Hits |
 |---|---|---|---|---|
-| WhiteoutPillars (Drum Totems, migrated) | 1-3 | 1.0 / 1.8 s | a totem on a paver marks 3 dice (they shoot random targets); 10 weapon hits break it | board |
+| WhiteoutPillars (Drum Totems, migrated) | 1-3 | 1.0 / 1.8 s | a totem on a paver marks 3 dice (they shoot random targets); 10 taps break it | board |
 | DrumRoll | 2, 3 | 3.0 / 3.8 s | lane x1.5 speed for 5 s. Object DrumSkin (cancel, Socket, 4 hits) | lane |
 | OffBeat | 2, 3 | 1.0 / 1.8 s | 4 dice change by 1 pip (up or down) | board |
 | ThunderBeat | 3 | 1.0 / 1.8 s | silences the 3 highest-pip dice for 4 s | board |

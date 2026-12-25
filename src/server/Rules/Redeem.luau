@@ -23,7 +23,7 @@ end
 
 -- Redeems `text` once per player. Codes: Invalid (unknown or not started yet),
 -- Expired, AlreadyRedeemed, or a Rewards.Apply code (Overflow); a rejection changes
--- nothing. The bundle {Gold, Gems?, Items?}, then the flag, with no yield between. `codes`
+-- nothing. The bundle {Gold, Gems?, TraitCrystals?, RaidTokens?, Items?}, then the flag, with no yield between. `codes`
 -- overrides the catalog (specs only).
 local function grant(profile: any, entry: any, now: number): (boolean, string?)
 	if entry == nil or (entry.StartsAt ~= nil and now < entry.StartsAt) then
@@ -35,10 +35,13 @@ local function grant(profile: any, entry: any, now: number): (boolean, string?)
 	if profile.Redeemed[entry.Id] then
 		return false, "AlreadyRedeemed"
 	end
-	local ok, code = Rewards.Apply(
-		profile,
-		{ Gold = entry.Gold, Gems = entry.Gems, TraitCrystals = entry.TraitCrystals, Items = entry.Items }
-	)
+	local ok, code = Rewards.Apply(profile, {
+		Gold = entry.Gold,
+		Gems = entry.Gems,
+		TraitCrystals = entry.TraitCrystals,
+		RaidTokens = entry.RaidTokens,
+		Items = entry.Items,
+	})
 	if not ok then
 		return false, code
 	end

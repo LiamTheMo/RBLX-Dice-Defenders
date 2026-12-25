@@ -48,6 +48,49 @@ test("fire: a die that stays loses one pip, then the fire is out; a die at 1 pip
 	expectEq(s.board[cell], false, "a die at 1 pip burns up")
 end)
 
+test("burn deadlines include pauses, reset on replacement and report genuine losses only", function()
+	local s = fake()
+	Burn.Tick(s, CFG, 0)
+	local _, cell = fires(s)
+	local id = Burn.View(s)[1].Id
+	s.board[cell] = { id = 1, pip = 2 }
+	Burn.Tick(s, CFG, 1)
+	s.paused, s.pauseStart, s.pauseUntil = 5, 12, 15
+	Burn.Tick(s, CFG, 7)
+	local fire = Burn.View(s, s)[1]
+	expectEq(fire.Id, id)
+	expectEq(fire.At, 19)
+	s.board[cell] = { id = 2, pip = 1 }
+	Burn.Tick(s, CFG, 8)
+	expectEq(Burn.View(s, s)[1].At, nil)
+	s.waveState = "Prep"
+	s.lastNow = 18
+	Burn.Tick(s, CFG, 18)
+	local list, ended = Burn.View(s, s)
+	expectEq(list, nil)
+	expectEq(ended[1].Id, id)
+	expectEq(ended[1].Result, "PipLost")
+	local _, empty = Burn.View(s.partner, s)
+	expectEq(empty, nil)
+	s.lastNow = 19.1
+	local _, old = Burn.View(s, s)
+	expectEq(old, nil)
+end)
+
+test("a douse names the exact retired fire and never reclassifies an empty cell", function()
+	local s = fake()
+	Burn.Tick(s, CFG, 0)
+	local fire = Burn.View(s)[1]
+	s.lastNow = 1
+	Burn.Douse(s, fire.C, s.lastNow)
+	Burn.Douse(s, fire.C, s.lastNow)
+	local list, ended = Burn.View(s, s)
+	expectEq(list, nil)
+	expectEq(#ended, 1)
+	expectEq(ended[1].Id, fire.Id)
+	expectEq(ended[1].Result, "Douse")
+end)
+
 test("fire: only in waves from From on, never more than Max, faster while the shrine stands", function()
 	local s = fake()
 	s.wave = 1
@@ -86,11 +129,15 @@ test("match: a merge on the burning cell puts it out; the raid burns, an ordinar
 	local function run(raid: boolean): boolean
 		local s = Match.New(7, Random.new(3), 0, Dice.Deck, Dice.Deck)
 		if raid then
+			s.stage = Config.List[1].Stage
 			Match.SetModifier(s, mod)
 		end
 		s.lives = 1e6
 		for t = 1, 1200 do
 			Match.Step(s, t * 0.25)
+			if s.fight then -- the street burns once the boss has lost a third of his health
+				s.enemies[1].hp = s.enemies[1].maxHp * 0.6
+			end
 			if Burn.View(s) then
 				return true
 			end

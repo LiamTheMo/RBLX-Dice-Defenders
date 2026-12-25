@@ -7,19 +7,18 @@ local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
 local GROUND = { anchor = "ground" }
 
 local function spear(x: number, z: number, at: number)
-	return keys(
-		{
-			{ at, { x = x * 1.8, y = 9, z = z - 1.5, roll = x * 0.12, s = 1 } },
-			{ at + 0.35, { x = x, y = 0, z = z, roll = 0 }, "in" },
-			{ 1, { y = -0.4 } },
-		},
-		0.08,
-		0.7
-	)
+	return keys({
+		{ at, { x = x * 1.8, y = 9, z = z - 1.5, roll = x * 0.12, s = 1 } },
+		{ at + 0.35, { x = x, y = 0, z = z, roll = 0 }, "in" },
+		{ 1, { y = -0.4 } },
+	}, 0.08, 0.7)
 end
 local function launch(x: number, at: number)
 	return keys(
-		{ { at, { x = x * 0.5, y = 1, z = 0, roll = math.pi, s = 0.7 } }, { 1, { x = x * 1.6, y = 12, s = 1.1 }, "in" } },
+		{
+			{ at, { x = x * 0.5, y = 1, z = 0, roll = math.pi, s = 0.7 } },
+			{ 1, { x = x * 1.6, y = 12, s = 1.1 }, "in" },
+		},
 		0.15,
 		0.7
 	)
@@ -91,15 +90,11 @@ return PropBuild.die({
 			{
 				"ring",
 				"ArdRing",
-				keys(
-					{
-						{ 0, { y = 0.05, s = 0.5 } },
-						{ 0.9, { yaw = 9, s = 1.05 }, "line" },
-						{ 1, { yaw = 10, s = 1.15 } },
-					},
-					0.05,
-					0.95
-				),
+				keys({
+					{ 0, { y = 0.05, s = 0.5 } },
+					{ 0.9, { yaw = 9, s = 1.05 }, "line" },
+					{ 1, { yaw = 10, s = 1.15 } },
+				}, 0.05, 0.95),
 				GROUND,
 			},
 			seconds = 5.4,
@@ -109,17 +104,13 @@ return PropBuild.die({
 			{
 				"pool",
 				"ArdPool",
-				keys(
-					{
-						{ 0, { y = 0.02, s = 0.2, sy = 0.4 } },
-						{ 0.08, { s = 1.02, sy = 1.1 }, "back" },
-						{ 0.5, { yaw = 0.25, sy = 0.92 }, "line" },
-						{ 0.9, { yaw = 0.45, sy = 1.08 }, "line" },
-						{ 1, { s = 0.7, sy = 0.2 } },
-					},
-					0.02,
-					0.94
-				),
+				keys({
+					{ 0, { y = 0.02, s = 0.2, sy = 0.4 } },
+					{ 0.08, { s = 1.02, sy = 1.1 }, "back" },
+					{ 0.5, { yaw = 0.25, sy = 0.92 }, "line" },
+					{ 0.9, { yaw = 0.45, sy = 1.08 }, "line" },
+					{ 1, { s = 0.7, sy = 0.2 } },
+				}, 0.02, 0.94),
 				GROUND,
 			},
 			seconds = 4,
@@ -130,15 +121,11 @@ return PropBuild.die({
 			{
 				"spiral",
 				"ArdSpiral",
-				keys(
-					{
-						{ 0, { y = -1.8, s = 1.2, sy = 0.3 } },
-						{ 0.5, { yaw = 3, s = 1.1, sy = 1 } },
-						{ 1, { yaw = 5, s = 0.9 }, "line" },
-					},
-					0.1,
-					0.65
-				),
+				keys({
+					{ 0, { y = -1.8, s = 1.2, sy = 0.3 } },
+					{ 0.5, { yaw = 3, s = 1.1, sy = 1 } },
+					{ 1, { yaw = 5, s = 0.9 }, "line" },
+				}, 0.1, 0.65),
 			},
 			seconds = 0.48,
 			fx = "rise",
@@ -147,16 +134,12 @@ return PropBuild.die({
 			{
 				"pool",
 				"ArdPool",
-				keys(
-					{
-						{ 0, { y = 0.02, s = 0.25, sy = 0.4 } },
-						{ 0.08, { s = 1.1, sy = 1.2 }, "back" },
-						{ 0.9, { yaw = -0.4, sy = 1 }, "line" },
-						{ 1, { s = 0.8, sy = 0.2 } },
-					},
-					0.02,
-					0.94
-				),
+				keys({
+					{ 0, { y = 0.02, s = 0.25, sy = 0.4 } },
+					{ 0.08, { s = 1.1, sy = 1.2 }, "back" },
+					{ 0.9, { yaw = -0.4, sy = 1 }, "line" },
+					{ 1, { s = 0.8, sy = 0.2 } },
+				}, 0.02, 0.94),
 				GROUND,
 			},
 			seconds = 4,
@@ -167,15 +150,11 @@ return PropBuild.die({
 			{
 				"crest",
 				"ArdCrest",
-				keys(
-					{
-						{ 0, { y = FLOOR, z = 2, s = 0.8 } },
-						{ 0.2, { z = 0, s = 1.35 } },
-						{ 1, { z = -20, s = 1.5 }, "line" },
-					},
-					0.08,
-					0.82
-				),
+				keys({
+					{ 0, { y = FLOOR, z = 2, s = 0.8 } },
+					{ 0.2, { z = 0, s = 1.35 } },
+					{ 1, { z = -20, s = 1.5 }, "line" },
+				}, 0.08, 0.82),
 			},
 			kind = "lane",
 			seconds = 0.68,

@@ -156,22 +156,24 @@ return PropBuild.die({
 					{ 1, { y = 2.4 } },
 				})
 			end)
-			return { l, r, { "rubble", "GigRubble", P.spread(FLOOR, 0.4, 1, { turn = 0.4 }) }, seconds = 1.1, fx = "rise" }
+			return {
+				l,
+				r,
+				{ "rubble", "GigRubble", P.spread(FLOOR, 0.4, 1, { turn = 0.4 }) },
+				seconds = 1.1,
+				fx = "rise",
+			}
 		end)(),
 		missiles = {
 			{
 				"rocket",
 				"GigRocket",
-				keys(
-					{
-						{ 0, { x = 3.4, y = 9.5, lean = -TURN, roll = -0.35, s = 1.1 } },
-						{ 0.5, { x = 0, y = 1, roll = 0 }, "in" },
-						{ 0.55, { s = 0.1 } },
-						{ 1, {} },
-					},
-					0.08,
-					0.55
-				),
+				keys({
+					{ 0, { x = 3.4, y = 9.5, lean = -TURN, roll = -0.35, s = 1.1 } },
+					{ 0.5, { x = 0, y = 1, roll = 0 }, "in" },
+					{ 0.55, { s = 0.1 } },
+					{ 1, {} },
+				}, 0.08, 0.55),
 			},
 			{ "rubble", "GigRubble", P.spread(-1, 0.1, 0.6, { at = 0.48 }) },
 			seconds = 0.8,

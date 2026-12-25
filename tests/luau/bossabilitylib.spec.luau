@@ -13,7 +13,6 @@ local Bosses = require(Shared.Bosses)
 local Kits = require(Shared.BossKits)
 local Lib = require(Shared.BossAbilityLib)
 local Worlds = require(Shared.Worlds)
-local WeaponHit = require(Server.Rules.WeaponHit)
 
 local DT = 0.05
 
@@ -272,8 +271,6 @@ test(
 		expectEq(obj.hits, 4, "hits")
 		expect(table.find(sealed, obj.cell) ~= nil, "it stands on a sealed die")
 		expectEq(#Match.ObjectsView(state), 1, "in the snapshot list")
-		local pos = Match.ObjectPosition(state, obj)
-		expect(typeof(pos) == "Vector3", "has a world position")
 		local hpBefore = boss.hp
 		for _ = 1, 3 do
 			expect(Match.ObjectHit(state, obj.id), "hit")
@@ -490,18 +487,15 @@ test("determinism: the same run, boss and cast number pick the same dice (Silenc
 	expect(#cells() > 0, "something was silenced")
 end)
 
-test("weapon swings break boss objects in reach (and only those)", function()
+test("taps break a boss object; an unknown one is gone", function()
 	local state = setup("CourtJester", "WarBanner")
 	run(state, 0.1)
 	local obj = state.objects[1]
-	Layout.SetWorld(1)
-	local pos = Match.ObjectPosition(state, obj)
-	local weapon = { Reach = 6, ArcDeg = 120 }
-	local far = WeaponHit.Resolve(state, 1, weapon, {}, { X = pos.X + 60, Z = pos.Z + 60 }, { X = 1, Z = 0 })
-	expectEq(far.Objects, 0, "out of reach")
-	local near = WeaponHit.Resolve(state, 1, weapon, {}, { X = pos.X - 3, Z = pos.Z }, { X = 1, Z = 0 })
-	expectEq(near.Objects, 1, "in reach")
-	expectEq(obj.hits, 2, "one hit counted")
+	local hits = obj.hits
+	expectEq(select(2, Match.Tap(state, 1, "Object", obj.id + 99)), "Gone", "unknown id")
+	expect(Match.Tap(state, 1, "Object", obj.id), "a tap counts")
+	expectEq(select(2, Match.Tap(state, 1, "Object", obj.id)), "Cooldown", "not twice at once")
+	expectEq(obj.hits, hits - 1, "one hit counted")
 end)
 
 -- World 1 rework: the new mechanics (Regen, Ward, Consume, Slow, Mark, Slash) and the three kits built on them -------------------------
@@ -1068,6 +1062,15 @@ test(
 			WeighingCut = true,
 			CinderArrow = false,
 			BoneShrine = true,
+			TokenRain = true,
+			JackpotPunch = false,
+			LuckyDoors = true,
+			VerdictSeal = true,
+			ScalesOfLaw = false,
+			IronDock = true,
+			ChargeMarks = true,
+			ThunderBeast = false,
+			StormAnchor = true,
 			Chrysalis = false,
 			ParryStance = false,
 			GateBulwark = false,

@@ -156,8 +156,12 @@ function BossClipLogic.EventTime(clip: Clip, eventName: string): number?
 end
 
 -- Boss phase 1..3 from health (the kit thresholds in Shared/BossKits: 0 / 0.34 / 0.67 of the health lost).
-function BossClipLogic.PhaseOf(hp: number, maxHp: number): number
+function BossClipLogic.PhaseOf(hp: number, maxHp: number, variant: string?): number
 	local lost = if maxHp > 0 then 1 - hp / maxHp else 0
+	-- The first two Culling champions have a single transition at half health.
+	if variant == "HighRoller" or variant == "GrandMagistrate" then
+		return if lost >= 0.5 then 2 else 1
+	end
 	return if lost >= 0.67 - 1e-9 then 3 elseif lost >= 0.34 - 1e-9 then 2 else 1
 end
 

@@ -132,8 +132,6 @@ local ICON = {
 	ThornDice = "CosLeafyDie",
 	SproutCap = "CosCrown",
 	FireflyTrail = "CosOrbitRing",
-	WoodenBat = "WeaponWoodenBat",
-	Icicle = "WeaponIcicle",
 }
 function BagLogic.iconFor(id: string, fallback: string?, sprites): string?
 	local key = ICON[id] or "Mat" .. id -- evolution materials are keyed by their own id

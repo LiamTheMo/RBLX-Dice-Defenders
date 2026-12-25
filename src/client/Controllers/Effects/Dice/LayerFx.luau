@@ -11,6 +11,7 @@
 --           MAX_LABELS live
 --   screen  ONE shared ColorCorrection tint (<= MAX_TINT blend) + camera FOV nudge, one at a time, restored on release
 
+local FovOffset = require(script.Parent.Parent.FovOffset)
 local FxCore = require(script.Parent.Parent.FxCore)
 
 local LayerFx = {}
@@ -318,23 +319,19 @@ function LayerFx.screen(layer: { [string]: any }, _ctx: any, _k: number, reduced
 	for i, key in layer.nudge do
 		nudgeKeys[i] = { t = key[1], v = key[2] }
 	end
-	local applied = 0
 	tint.Enabled = true
 	return {
 		step = function(ms: number): boolean
 			tint.TintColor = Color3.new(1, 1, 1):Lerp(layer.color, math.min(FxCore.sample(tintKeys, ms), 0.25))
 			if camera and camera.Parent ~= nil then
-				local delta = FxCore.sample(nudgeKeys, ms)
-				camera.FieldOfView += delta - applied -- additive: other camera code is never overwritten
-				applied = delta
+				FovOffset.Set(camera, "Dice", FxCore.sample(nudgeKeys, ms))
 			end
 			return ms >= layer.dur
 		end,
 		release = function()
 			if camera and camera.Parent ~= nil then
-				camera.FieldOfView -= applied
+				FovOffset.Set(camera, "Dice", nil)
 			end
-			applied = 0
 			tint.TintColor = Color3.new(1, 1, 1)
 			tint.Enabled = false
 			screenActive = false

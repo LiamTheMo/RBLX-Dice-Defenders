@@ -5,7 +5,7 @@ Look only: nothing here decides a drop, a damage number or a reward. The job rec
 
 ## 1. Drop cutscene (M03 Cursed King, M04 Court Jester, M05 Goblin King)
 
-**Cannot play today:** those three boss Mythics are retired. The only boss die is S04 Sanguine, which has no cutscene and is not in `DropCutscene.IDS`.
+**Cannot play today:** those three boss Mythics are retired. The boss dice are S04 Sanguine and S07 Patchwork; their cutscenes (and those of the raid Secrets S05 and S06) are in `Play/RaidDropShow`, not in `DropCutscene.IDS`.
 
 Plays when a boss wave's drop is one of the three boss Mythics (`Shared/DropCutscene.IDS`). Total 9.0 s (it used to be 5.0 s).
 
@@ -51,8 +51,8 @@ Current intent: M03 big, fairly solid King; M04 no boss ghost; M05 visible boss 
   `low = skip` layers.
 
 ### Special-drop roll (spawn time)
-`Match.spawn` rolls the boss die drop per seat at spawn (`Quests.BossDieDrop`: flat 0.1% up to wave 51, rising after), stores it in
-`state.bossDropByWave[wave][seat]`, and `rollLoot` pays that stored result to that seat's player only. `Quests.BossDieDrop(wave, variant)` uses `Balance.BossDieDrop` (`StartPct` 0.1, rising `PerWavePct` 0.01 per wave after `From` 51, capped at `MaxPct` 1) and `Balance.BossDice` (CursedKing M03, CourtJester M04, GoblinKing M05). World 2 and stage runs never roll a boss die (`Match.luau:536`). The seat's spawn record
+`Match.spawn` rolls the boss die drop per seat at spawn (`Quests.BossDieDrop`: 0.025% at wave 1, rising), stores it in
+`state.bossDropByWave[wave][seat]`, and `rollLoot` pays that stored result to that seat's player only. `Quests.BossDieDrop(wave, variant)` uses `Balance.BossDieDrop` (`StartPct` 0.025, rising `PerWavePct` 0.025 per wave after `From` 1, capped at `MaxPct` 1) and `Balance.BossDice` (World 1 CourtJester S04, World 4 IceDragon S07). Worlds 2 and 3 and stage runs never roll a boss die. The seat's spawn record
 carries `Special = true` when its drop will come, so that boss spawns with its special aura. A boss that breaches clears its seat's
 drop. Duel never rolls.
 
@@ -82,6 +82,9 @@ its module. A look can stand in for another variant per world, so go by the modu
 | 4 | Briar Sentinel | BriarSentinelFx | BRI |
 | 4 | Seam Shifter | SeamShifterFx | SEA |
 | Raid | Hex Emperor | HexEmperorFx | HEX |
+| Raid 2 | High Roller | HighRollerFx | ROL |
+| Raid 2 | Grand Magistrate | GrandMagistrateFx | JUD |
+| Raid 2 | Storm Sovereign | StormSovereignFx | STO |
 
 - Each module says at the top of every section what the ability shows. Shared helpers: `BossFxKit.luau`.
 - Mockups: `Assets/Models/Enemies/_v2/_boss_vfx_mockups/`.

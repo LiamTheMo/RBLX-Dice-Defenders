@@ -14,30 +14,31 @@ local ICON_STUDS, CAPTION_STUDS = 9, 2.6 -- world size: the hologram shrinks wit
 local PINS = { -- Fade = studs from the player: fully faded at the first, fully shown at the second
 	Roll = { Color = Color3.fromRGB(175, 95, 255), Fade = { 45, 75 } },
 	Play = { Color = Color3.fromRGB(70, 150, 255), Fade = { 50, 80 } },
-	-- Areas of the map that stream in and out, so their places are written down (move them with the map). At = the pin; Stand = where a
+	-- Areas of the map that stream in and out, so their places are written down (move them with the map). At = the pin, 16 studs
+	-- over the ground in front like the Play one (owner: eye level, never over a roof); Stand = where a
 	-- click puts the player, facing the area (every one of them faces -Z).
 	Upgrades = {
 		Color = Color3.fromRGB(40, 230, 190),
 		Fade = { 30, 55 },
-		At = Vector3.new(-77, 45, 42), -- between the Trait altar and the Evolution shrine
+		At = Vector3.new(-77, 37.4, 42), -- between the Trait altar and the Evolution shrine
 		Stand = Vector3.new(-77, 21.4, 24),
 	},
 	Challenges = {
 		Color = Color3.fromRGB(255, 95, 200),
 		Fade = { 35, 60 },
-		At = Vector3.new(-90, 49, -46), -- over the hall's roof, clear of its screens
+		At = Vector3.new(-90, 32, -46), -- over the screens: gone before they can be read
 		Stand = Vector3.new(-90, 16, -64),
 	},
 	Market = {
 		Color = Color3.fromRGB(255, 190, 50),
 		Fade = { 35, 60 },
-		At = Vector3.new(86, 44, -45),
+		At = Vector3.new(86, 32, -45),
 		Stand = Vector3.new(86, 16, -66),
 	},
 	Raids = {
 		Color = Color3.fromRGB(255, 60, 60),
-		Fade = { 65, 90 },
-		At = Vector3.new(112, 76, 62), -- over the roof: a red pin is lost against the red portal
+		Fade = { 50, 80 },
+		At = Vector3.new(112, 37.4, 51), -- on the portal's face, like the Play one
 		Stand = Vector3.new(112, 21.4, 27),
 	},
 }

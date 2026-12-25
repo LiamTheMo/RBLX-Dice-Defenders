@@ -324,7 +324,10 @@ test("R03: core second ant, brood on a kill, gnaw every 5th hit, frenzy on a sum
 	expect(math.abs(Moveset.Speed(d3, s3.lastNow) - 0.25) < 1e-9, "frenzy: +25%")
 	expect(Moveset.Speed(d3, s3.lastNow + 5) == 0, "it ends after 4s")
 	local _, spd = Moveset.Bonus(Match.Seat(s3, 1), d3)
-	expect(math.abs(spd - 0.12) < 1e-9, "chitin: +12% attack speed")
+	expectEq(spd, 0, "chitin counts other Swarmers only")
+	place(s3, 9, "R03", 1, true)
+	local _, spd2 = Moveset.Bonus(Match.Seat(s3, 1), d3)
+	expect(math.abs(spd2 - 0.06) < 1e-9, "chitin: +6% attack speed per other Swarmer")
 	-- colony: 8 ants every 10s, and the capstone scales the pip 3 rows (+50% targets)
 	local s4, d4 = solo("R03", 7, 0, true)
 	for i = 1, 4 do
@@ -533,8 +536,12 @@ test("L01: strongest target, dive and stun (not bosses), devour, molt, free dice
 	runFor(s2, 1.3)
 	expectEq(Match.Seat(s2, 1).meters.L01.devour, 10, "capped at 10")
 
-	-- molt: a life back on a leak (30s cooldown), at most 2 per match
-	local s3 = solo("L01", 3, 0, true)
+	-- molt: a life back on a leak (30s cooldown), at most 2 per match, from pip 7
+	local s3low = solo("L01", 5, 0, true)
+	s3low.lives = 1
+	Match.Fire(s3low, "Leak", 1, { enemy = corpse(s3low, "Grunt", 10) })
+	expectEq(s3low.lives, 1, "no molt below pip 7")
+	local s3 = solo("L01", 7, 0, true)
 	s3.lives = 1
 	Match.Fire(s3, "Leak", 1, { enemy = corpse(s3, "Grunt", 10) })
 	expectEq(s3.lives, 2, "restored 1")
@@ -548,7 +555,7 @@ test("L01: strongest target, dive and stun (not bosses), devour, molt, free dice
 	s3.lives = 1
 	Match.Fire(s3, "Leak", 1, { enemy = corpse(s3, "Grunt", 10) })
 	expectEq(s3.lives, 1, "the cap of 2 per match holds")
-	local s3b = solo("L01", 3, 0, true)
+	local s3b = solo("L01", 7, 0, true)
 	Match.Fire(s3b, "Leak", 1, { enemy = corpse(s3b, "Grunt", 10) })
 	expectEq(s3b.lives, Balance.StartLives, "never above the starting lives")
 
@@ -587,27 +594,31 @@ test("L01: strongest target, dive and stun (not bosses), devour, molt, free dice
 	untilHits(s5, d5, 3)
 	expectEq(fired(s5, "L01").wingslash, 1, "wingslash on the 3rd hit")
 
-	-- apex: needs 3 devour, 600% + 80% per devour on the front enemy, spends the meter, +40% damage for 8s
+	-- apex (Tap from pip 3): eats a one-pip die for 3 devour, then 500% + 100% per devour on the front enemy and spends the meter
+	local low = solo("L01", 2, 0, true)
+	addEnemy(low, "Grunt", HUGE, 90)
+	place(low, 9, "C01", 1, true)
+	expectEq(select(2, Match.TryCast(low, "L01", 1)), "NotCastable", "no apex below pip 3")
 	local s6 = solo("L01", 7, 0, true)
 	local front = addEnemy(s6, "Grunt", HUGE, 90)
 	addEnemy(s6, "Grunt", HUGE, 50)
 	Match.Seat(s6, 1).meters = { L01 = { devour = 2 } }
 	local ok, code = Match.TryCast(s6, "L01", 1)
-	expect(not ok and code == "NotReady", "needs 3 devour")
-	Match.Seat(s6, 1).meters.L01.devour = 5
+	expect(not ok and code == "NotReady", "nothing to eat")
+	place(s6, 9, "C01", 1, true)
 	expect(Match.TryCast(s6, "L01", 1), "apex casts")
-	expectEq(lost(front), math.floor(base * (6 + 0.8 * 5)), "600% + 80% per devour")
+	expectEq(lost(front), math.floor(base * (5 * 1.5 + 1 * 5)), "500% x 1.5 (capstone) + 100% per devour")
 	expectEq(Match.Seat(s6, 1).meters.L01.devour, 0, "the meter is spent")
-	expect(Match.Seat(s6, 1).board[5].emp == 0.4, "this die +40% damage")
+	expect(not Match.Seat(s6, 1).board[9], "the die was eaten")
 	local s6b = solo("L01", 7, 0, true)
 	local bossFront = addEnemy(s6b, "Boss", HUGE, 90)
-	Match.Seat(s6b, 1).meters = { L01 = { devour = 3 } }
+	place(s6b, 9, "C01", 1, true)
 	expect(Match.TryCast(s6b, "L01", 1) and lost(bossFront) > 0, "a lone boss takes the apex")
 end)
 
 -- L02 Warchant -----------------------------------------------------------------------------------------------------------------------
 
-test("L02: splash, crush, chant, pyre, collapse (boss only does not crash), Evo 1 root", function()
+test("L02: splash, crush, chant, pyre, collapse (boss only does not crash), Evo 1 lane burn", function()
 	local base = Dice.Types.L02.base
 	-- blast: the target takes 100%, enemies within 8 studs 30%, others nothing
 	local s0, d0 = solo("L02", 1)
@@ -655,14 +666,15 @@ test("L02: splash, crush, chant, pyre, collapse (boss only does not crash), Evo 
 	local only = addEnemy(s4b, "Boss", HUGE, 70)
 	expect(Match.TryCast(s4b, "L02", 1) and lost(only) > 0, "a lone boss takes the collapse, no crash")
 
-	-- Evo 1: the 6th hit also roots the front enemy
-	local function rooted(evo: number)
-		local s, d = solo("L02", 7, evo)
-		local e = addEnemy(s, "Grunt", HUGE, 90)
-		untilHits(s, d, 6)
-		return e.rooted == true
+	-- Evo 1: the pyre also burns the whole lane
+	local function lane(evo: number)
+		local s = solo("L02", 5, evo, true)
+		addEnemy(s, "Grunt", HUGE, 90)
+		local back = addEnemy(s, "Grunt", HUGE, 20)
+		runFor(s, 12.2)
+		return back.dots ~= nil
 	end
-	expect(rooted(1) and not rooted(0), "crush roots only at Evo 1")
+	expect(lane(1) and not lane(0), "the lane burns only at Evo 1")
 end)
 
 -- M01 Dreadwing ----------------------------------------------------------------------------------------------------------------------
@@ -739,8 +751,16 @@ test("M01: breath and Dread, contagion on a Dread kill, terror, roar, Evo 1 and 
 	expect(math.abs(far.weak.mul - 1.3) < 1e-9 and math.abs(bo.weak.mul - 1.15) < 1e-9, "all weakened, boss half")
 	expect(lost(far) > 0 and lost(bo) > 0 and fr.weak ~= nil, "everyone is hit")
 
-	-- evolution: Dread rises to 20% (Evo 1) and 25% (Evo 2) on every Dread enemy, bosses halved
-	for evo, want in { [0] = 1.15, [1] = 1.2, [2] = 1.25 } do
+	-- evolution: Dread rises with the wyrm (Evo 1) and sovereign (Evo 2) rows on every Dread enemy, bosses halved
+	local function dread(id: string): number
+		for _, move in Data.Dice.M01.moves do
+			if move.id == id then
+				return 1 + move.effects[1].amount
+			end
+		end
+		return 0
+	end
+	for evo, want in { [0] = 1.15, [1] = dread("wyrm"), [2] = dread("sovereign") } do
 		local s, d = solo("M01", 7, evo)
 		local g = addEnemy(s, "Grunt", HUGE, 90)
 		local rear = addEnemy(s, "Boss", HUGE, 80)
@@ -901,13 +921,16 @@ test("S03: drain, rise, reckon, dominion, cower, muster and march, evolutions", 
 	Match.Fire(s5b, "KillA", 1, { enemy = corpse(s5b, "Grunt", 10) })
 	expect(ok and lost(lone) > 0, "a lone boss takes the surge hit")
 
-	-- evolutions: Evo 1 seizes the strongest every 10s, Evo 2 chains bolts and Muster freezes the lane
+	-- evolutions: Evo 1 seizes the strongest every 6s, Evo 2 chains bolts and Muster freezes the lane
 	local s6 = solo("S03", 7, 1, true)
-	local weakest = addEnemy(s6, "Grunt", 1000, 60)
+	local weakest = addEnemy(s6, "Grunt", HUGE / 2, 60)
 	local strongest = addEnemy(s6, "Grunt", HUGE, 50)
-	runFor(s6, 10.3)
-	expectEq(fired(s6, "S03").seize, 1, "seize at 10s")
-	expect(lost(strongest) > 0 and lost(weakest) == 0, "the strongest enemy is slammed")
+	runFor(s6, 6.3)
+	expectEq(fired(s6, "S03").seize, 1, "seize at 6s")
+	expect(
+		lost(weakest) > 0 and math.abs(lost(strongest) / lost(weakest) - 13.5 / 3.5) < 0.01,
+		"the strongest enemy is slammed for 1000% on top of the 350% on all"
+	)
 	local s7, d7 = solo("S03", 7, 2)
 	for i = 1, 5 do
 		addEnemy(s7, "Grunt", HUGE, 100 - i * 10)
@@ -1018,6 +1041,11 @@ test(
 						seat.meters[id][move.need.key] = def.meters[move.need.key].max
 					end
 					seat.castAt, seat.castGap = {}, 0
+					for _, e in move.effects do
+						if e.fx == "Eat" then
+							place(state, 15, "C01", e.pip) -- something to eat
+						end
+					end
 					expect(Match.TryCast(state, id, 1), id .. "." .. move.id .. " casts")
 				end
 			end

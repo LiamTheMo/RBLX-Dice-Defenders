@@ -31,7 +31,6 @@ local TINT = { -- rim colour per shard rarity
 	Gems = Color3.fromRGB(190, 110, 255),
 	Gold = Color3.fromRGB(255, 210, 80),
 	TraitCrystals = Color3.fromRGB(255, 120, 60),
-	Icicle = Color3.fromRGB(90, 175, 255), -- the Rare weapon
 }
 
 local LootFeed = {}
@@ -56,7 +55,6 @@ local function addPill(id: string, count: number)
 		elseif id == "Gold" then { Image = Sprites.Coin }
 		elseif id == "TraitCrystals" then { Image = Sprites.TraitCrystal }
 		elseif BagSprites["Mat" .. id] then BagSprites["Mat" .. id]
-		elseif BagSprites["Weapon" .. id] then BagSprites["Weapon" .. id]
 		else { Image = Sprites.Dice[Sprites.DieArt[id] or ""] or Sprites.Icon.Roll } -- a boss Mythic die
 	local holder = make("Frame", { -- keeps the stack's slot while the pill inside slides
 		Name = id,

@@ -134,6 +134,7 @@ function Play.new(parent, deps)
 			stageSel[selectedWorld()] or PlayLogic.defaultStage(NetClient.Last, selectedWorld())
 		)
 	end
+	local raidIndex: number? = nil -- the Raids page's raid (nil = the first)
 	local rangerWorld: number? = nil -- the Ranger page's map (nil = the first open one)
 	local shown -- the State fields the last render drew
 	local function render()
@@ -156,7 +157,7 @@ function Play.new(parent, deps)
 		view:SetRoad(PlayLogic.rankRoad(catalog, NetClient.LastMeta, dr, pending))
 		view:SetChallenges(PlayLogic.challenges(NetClient.LastMeta, os.time(), snap))
 		view:SetRanger(PlayLogic.ranger(NetClient.LastMeta, snap, rangerWorld))
-		view:SetRaid(PlayLogic.raid(NetClient.LastMeta, os.time(), snap, LocalPlayer.UserId))
+		view:SetRaid(PlayLogic.raid(NetClient.LastMeta, snap, raidIndex))
 		view:SetModes(
 			PlayLogic.modes(snap, NetClient.LastMeta, os.time(), LocalPlayer.UserId, RatingLogic.rating(rating))
 		)
@@ -251,7 +252,11 @@ function Play.new(parent, deps)
 		rangerWorld = world
 		render()
 	end)
-	view:OnRaid(function(index) -- the server checks the party and the stage
+	view:OnRaidPick(function(index)
+		raidIndex = index
+		render()
+	end)
+	view:OnRaid(function(index) -- the server checks the stage
 		if busy then
 			return
 		end
@@ -290,7 +295,7 @@ function Play.new(parent, deps)
 		task.spawn(chooseWorld) -- the pair's run uses this pick
 		coop:Open()
 	end)
-	view:OnChallengeCoop(function(kind, index, world)
+	view:OnChallengeCoop(function(kind, index, world) -- also a raid (kind "Raid")
 		if busy then
 			return
 		end
@@ -330,11 +335,6 @@ function Play.new(parent, deps)
 				local data = PlayLogic.challenges(NetClient.LastMeta, os.time(), snap)
 				if data then
 					view:SetChallengeClock(data.Clocks)
-				end
-			elseif alive and shell:IsOpen() and view:GetPage() == 4 then
-				local data = PlayLogic.raid(NetClient.LastMeta, os.time(), snap, LocalPlayer.UserId)
-				if data then
-					view:SetRaidClock(`WEEKLY RESET {data.WeekClock}`)
 				end
 			end
 		end

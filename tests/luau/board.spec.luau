@@ -195,3 +195,14 @@ test("start MP is exactly four summons, then NoMP before any kill", function()
 	local ok, code = Match.TrySummon(state)
 	expect(not ok and code == "NoMP", "fifth summon refused")
 end)
+
+test("HasMerge: two dice of one kind and pip merge, others do not", function()
+	local board = {}
+	Board.Summon(board, 2, "C03", 1)
+	Board.Summon(board, 9, "C01", 2)
+	expect(not Board.HasMerge(board), "no match")
+	Board.Summon(board, 15, "C03", 3)
+	expect(Board.HasMerge(board), "a match")
+	board[15].pip = 2
+	expect(not Board.HasMerge(board), "other pips")
+end)

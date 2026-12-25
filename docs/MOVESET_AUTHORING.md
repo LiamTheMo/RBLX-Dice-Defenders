@@ -12,6 +12,8 @@ For authors writing the pip rows of a die. [MOVESET_FRAMEWORK.md](MOVESET_FRAMEW
 | 7 | `pip7` | The CAPSTONE (`capstone` block): every earlier number scaled by a multiplier, plus one signature move (a Tap ultimate, or an automatic one). |
 | Evo | `evo1`, `evo2` | Legendary, Mythic and Secret only (`evo = 1 | 2` moves or effects). Evo 2 only for Mythic and Secret (`PipTiers.SecondEvo`). |
 
+The table is the default, not a rule. A `Tap` row may sit at any pip (1, 3, 5 or 7); such a die has `capstone.moves = {}` and its Tap is its signature. Effects used by only a few dice: `per = "Sewn" | "Same" | "Empty" | "Types"` (a passive that counts something, up to `max`), `Eat` (removes one of your dice for a key), `Remold` (turns a lonely die into a match), `Spawn` with `own = true` (a copy of itself), `sprout` (Growth's timer) and `sews` (Patchwork).
+
 Rows stack: a die at pip 7 runs every row up to pip 7. A move's damage never triggers another move (no procs from procs).
 
 ## 2. Files (one file per rarity: authors never edit the same file)

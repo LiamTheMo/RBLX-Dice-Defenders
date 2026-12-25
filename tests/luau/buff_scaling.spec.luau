@@ -128,8 +128,9 @@ for _, pip in { 1, 7 } do
 		function()
 			local d0, n0, s0 = sim({ id = "L04", pip = pip, evo = 0 })
 			local d1, n1, s1 = sim({ id = "L04", pip = pip, evo = 1 })
-			local b0, sp0 = Moveset.Bonus(s0, s0.board[5], s0.lastNow, 5)
-			local b1, sp1 = Moveset.Bonus(s1, s1.board[5], s1.lastNow, 5)
+			-- read past every running buff (L04's Night Express empowers its row): only the stat rows are compared
+			local b0, sp0 = Moveset.Bonus(s0, s0.board[5], s0.lastNow + 1000, 5)
+			local b1, sp1 = Moveset.Bonus(s1, s1.board[5], s1.lastNow + 1000, 5)
 			near(b1 - b0, EVO[1].dmg, 1e-9, "damage row")
 			near(sp1 - sp0, EVO[1].spd, 1e-9, "speed row")
 			expect(d1 >= math.floor(d0 * (1 + b1) / (1 + b0)) - 1, ("hit %d -> %d"):format(d0, d1))
@@ -411,8 +412,12 @@ test("a die's own Passive dmg / spd numbers are applied as written, scaled by th
 					ok = false
 				end
 				if m.pip <= 7 then
-					sumP7[1] += (m.dmg or 0) * (if m.pip < 7 then k7 else 1)
-					sumP7[2] += (m.spd or 0) * (if m.pip < 7 then k7 else 1)
+					local k = (if m.pip < 7 then k7 else 1)
+					if m.per then -- this die stands alone: no twin, every other cell empty, one type
+						k *= math.min(m.max, ({ Same = 0, Sewn = 0, Empty = Balance.BoardCells - 1, Types = 1 })[m.per])
+					end
+					sumP7[1] += (m.dmg or 0) * k
+					sumP7[2] += (m.spd or 0) * k
 				end
 			end
 		end

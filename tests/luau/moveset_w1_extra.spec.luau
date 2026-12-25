@@ -383,13 +383,17 @@ test("S04 core and oath: the slash pierces 2 for 40%, kills fill the oath up to 
 end)
 
 test("S04 flyingblade, oathedge, vigil: chain every 6th hit, +4% damage per oath, passive +10% / +5%", function()
-	local s, d = solo("S04", 3)
-	for i = 1, 4 do
+	local s, d = solo("S04", 7)
+	for i = 1, 6 do
 		addEnemy(s, "Grunt", HUGE, 100 - i * 10)
 	end
 	untilHits(s, d, 6)
 	expectEq(fired(s, "S04").flyingblade, 1, "6th hit")
-	expectEq(#lastRecord(s, "S04.flyingblade").Ids, 3, "chains 3 enemies")
+	expectEq(#lastRecord(s, "S04.flyingblade").Ids, 4, "chains 4 enemies")
+	local low, ld = solo("S04", 5)
+	addEnemy(low, "Grunt", HUGE, 90)
+	untilHits(low, ld, 6)
+	expectEq(fired(low, "S04").flyingblade, nil, "no flying blade below pip 7")
 	local function edge(oath: number)
 		local st, dd = solo("S04", 5)
 		Match.Seat(st, 1).meters = { S04 = { oath = oath } }

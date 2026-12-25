@@ -46,6 +46,14 @@ function Ranger.Find(world: any, level: any)
 	}
 end
 
+-- The Gold / Gems / XP of a clear after `waves` (nil = all of them): the world's own Story stage 6 pay x RewardMul; the first clear pays FirstMul
+-- times that plus its Trait Crystals.
+function Ranger.Pay(world: number, level: number, first: boolean, waves: number?): any
+	local pay = Stages.Reward(world, Config.Stage, false, Config.RewardMul[level] * (if first then Config.FirstMul else 1), waves)
+	pay.TraitCrystals = if first then Config.FirstTraitCrystals[level] else nil
+	return pay
+end
+
 -- One roll of the level's relics: { [relic id] = 1 } for each that hit. `rng` is a Random (tests pass a seeded one).
 function Ranger.Roll(world: number, level: number, rng: any): { [string]: number }
 	local items = {}
@@ -58,7 +66,7 @@ function Ranger.Roll(world: number, level: number, rng: any): { [string]: number
 end
 
 -- Meta payload: { [world] = { { Level, Locked, Cleared, HpMul, RewardMul, Pay = { { Kind, Amount } }, Drops = { { Id, Name, Chance } } } } }.
--- Pay = what a clear pays now (MatchService.stageSpec): the first clear pays the Story's first-clear bonus plus FirstTraitCrystals.
+-- Pay = what a clear pays now (MatchService.stageSpec): see Ranger.Pay.
 function Ranger.View(profile: any)
 	local cleared = profile.StagesCleared
 	local worlds = {}
@@ -70,15 +78,13 @@ function Ranger.View(profile: any)
 				table.insert(drops, { Id = d.Id, Name = Inventory.Items[d.Id].Name, Chance = d.Chance })
 			end
 			local done = type(cleared) == "table" and cleared[Config.Flag(world, level)] == true
-			local pay = Stages.Reward(world, Config.Stage, not done, Config.RewardMul[level])
-			pay.TraitCrystals = if done then nil else Config.FirstTraitCrystals[level]
 			table.insert(list, {
 				Level = level,
 				Locked = not Ranger.Open(cleared, world, level),
 				Cleared = done,
 				HpMul = Config.HpMul[level],
 				RewardMul = Config.RewardMul[level],
-				Pay = Rewards.Lines(pay),
+				Pay = Rewards.Lines(Ranger.Pay(world, level, not done)),
 				Drops = drops,
 			})
 		end

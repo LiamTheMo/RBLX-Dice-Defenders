@@ -1,11 +1,11 @@
 -- What gaining something looks like, wherever it came from: a claim, a code, a purchase (the server's PurchaseFx event) or a
 -- finished run (Results). In order,
---   1. the roll cutscene, if a random die was drawn (all the way through to the "YOU ROLLED" popup),
+--   1. the roll cutscene, if a random die was drawn (all the way through to the "YOU ROLLED" popup), or the boss cutscene of a raid's Secret,
 --   2. every other reward alone on the screen, one after another (RewardReveal),
 --   3. the reward icons flying into the HUD (coins / gems into their pills, dice and items into the Bag button).
 -- Shows queue, so two never overlap. In a match only the icons fly: nothing may cover the board.
 -- PurchaseFlow.start({ closeMenus = () -> (), hideUi = (hidden) -> (), target = (kind: "Coin"|"Gem"|"Crystal"|"Xp"|"Pass"|"Bag") -> GuiObject? })
--- PurchaseFlow.Show(groups, { roll = { Results }?, gift = string?, onDone = () -> ()? })   groups = RewardRevealLogic groups; onDone when the icons take off
+-- PurchaseFlow.Show(groups, { roll = { Results }?, drop = die id?, gift = string?, onDone = () -> ()? })   groups = RewardRevealLogic groups; onDone when the icons take off
 --   gift = the notice line of an admin gift: its show is headed ADMIN GIFT, in a match the line is a banner
 -- PurchaseFlow.IsBusy() -> boolean
 
@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 
 local LoadingScreen = require(script.Parent.LoadingScreen)
 local NetClient = require(script.Parent.NetClient)
+local RaidDropShow = require(script.Parent.Play.RaidDropShow)
 local RewardFx = require(script.Parent.RewardFx)
 local RewardReveal = require(script.Parent.RewardReveal)
 local RewardRevealLogic = require(script.Parent.RewardRevealLogic)
@@ -44,7 +45,7 @@ end
 -- The PurchaseFx payload as reward groups.
 local function groupsOf(payload)
 	local groups = {}
-	for key, kind in { Gold = "Coin", Gems = "Gem", TraitCrystals = "Crystal", Xp = "Xp" } do
+	for key, kind in { Gold = "Coin", Gems = "Gem", TraitCrystals = "Crystal", RaidTokens = "RaidToken", Xp = "Xp" } do
 		if payload[key] then
 			table.insert(groups, { Kind = kind, Amount = payload[key] })
 		end
@@ -144,6 +145,10 @@ local function play(show, done)
 	if show.roll and #show.roll.Results > 0 and not inMatch() then
 		deps.closeMenus()
 		playRoll(show.roll, reveal)
+	elseif show.drop and not inMatch() then
+		deps.closeMenus()
+		RaidDropShow.Play(show.drop) -- yields
+		reveal()
 	else
 		reveal()
 	end
@@ -178,10 +183,13 @@ local function pump()
 end
 
 function PurchaseFlow.Show(groups: { any }, opts: any?)
-	table.insert(
-		queue,
-		{ groups = groups, roll = opts and opts.roll, gift = opts and opts.gift, onDone = opts and opts.onDone }
-	)
+	table.insert(queue, {
+		groups = groups,
+		roll = opts and opts.roll,
+		drop = opts and opts.drop,
+		gift = opts and opts.gift,
+		onDone = opts and opts.onDone,
+	})
 	pump()
 end
 

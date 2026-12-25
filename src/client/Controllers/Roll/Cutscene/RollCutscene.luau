@@ -35,7 +35,9 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 
 local Data = require(script.Parent.RollCutsceneData)
+local FovOffset = require(script.Parent.Parent.Parent.Effects.FovOffset)
 local Logic = require(script.Parent.RollCutsceneLogic)
+local MoveControls = require(script.Parent.Parent.Parent.MoveControls)
 local RollFx = require(script.Parent.RollFx)
 local RollOrbit = require(script.Parent.RollOrbit)
 local RollCutsceneSounds = require(script.Parent.RollCutsceneSounds)
@@ -56,7 +58,6 @@ local PRE_CUES = { { 0, "Windup", 1.0, 0.8 } }
 local BLACK, WHITE = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
 
 local run = nil -- the active run, nil when idle
-local controlsOff = 0 -- counter so overlapping or aborted runs never leave controls off
 
 -- Helpers ----------------------------------------------------------------------------------------------------------
 
@@ -361,30 +362,6 @@ local function setCoreGui(r, hidden)
 	end
 end
 
-local function setControls(r, off)
-	if off == (r.controls ~= nil) then
-		return
-	end
-	if off then
-		local ps = Players.LocalPlayer:FindFirstChild("PlayerScripts")
-		local module = ps and ps:FindFirstChild("PlayerModule")
-		if module == nil then
-			return
-		end
-		local controls = require(module):GetControls()
-		r.controls = controls
-		controlsOff += 1
-		controls:Disable()
-	else
-		local controls = r.controls
-		r.controls = nil
-		controlsOff = math.max(controlsOff - 1, 0)
-		if controlsOff == 0 then
-			controls:Enable()
-		end
-	end
-end
-
 -- Puts the world back (camera, controls, CoreGui, game UI, rig, Lighting, fx). Idempotent; each step isolated.
 local function restore(r)
 	if r.restored then
@@ -406,7 +383,7 @@ local function restore(r)
 			cam.FieldOfView = r.saved.fov
 		end)
 	end
-	try(setControls, r, false)
+	try(MoveControls.Hold, r, false)
 	try(setCoreGui, r, false)
 	if r.opts.hideUi and r.uiHidden then
 		r.uiHidden = false
@@ -692,13 +669,13 @@ function RollCutscene.Start(opts)
 			return
 		end
 		local cam = workspace.CurrentCamera
-		r.saved = { type = cam.CameraType, subject = cam.CameraSubject, cframe = cam.CFrame, fov = cam.FieldOfView }
+		r.saved = { type = cam.CameraType, subject = cam.CameraSubject, cframe = cam.CFrame, fov = FovOffset.Base(cam) }
 		buildRig(r, station())
 		local look = r.L:VectorToObjectSpace(cam.CFrame.LookVector)
 		local camPos = r.L:PointToObjectSpace(cam.CFrame.Position)
 		r.playerL = { pos = vec(camPos / r.S), aim = vec(camPos / r.S + look * 40), fov = cam.FieldOfView }
 		cam.CameraType = Enum.CameraType.Scriptable
-		setControls(r, true)
+		MoveControls.Hold(r, true)
 		try(setCoreGui, r, true)
 		if opts.hideUi then
 			r.uiHidden = true

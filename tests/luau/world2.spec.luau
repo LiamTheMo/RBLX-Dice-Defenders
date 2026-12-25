@@ -71,7 +71,7 @@ end
 test("World 2 routes: default 1, clamp, endpoints, constant Y, monotonic, World 1 untouched", function()
 	expect(Layout.World() == 1, "default")
 	local w1 = snapshotRoutes()
-	for _, bad in { 0, 6, -1, 1.5, 0 / 0 } do -- 5 is the raid street
+	for _, bad in { 0, 7, -1, 1.5, 0 / 0 } do -- 5 is the raid street
 		Layout.SetWorld(bad)
 		expect(Layout.World() == 1, "clamp " .. tostring(bad))
 	end
@@ -126,7 +126,7 @@ local ProfileSchema = require(Server.Rules.ProfileSchema)
 local DAY = 86400
 
 test("a plain wave pays the owner's numbers in every world", function()
-	local want = { { 15, 10, 0 }, { 20, 15, 0.5 }, { 25, 20, 0.75 }, { 30, 20, 0.5 } } -- gold, gems, crystal %
+	local want = { { 15, 10, 0 }, { 20, 15, 0.5 }, { 25, 20, 0.75 }, { 30, 25, 0.75 } } -- gold, gems, crystal %
 	for world, w in want do
 		local mul = Formulas.WorldMul(world)
 		expectEq(math.floor(Formulas.WaveGold(1) * mul.Gold), w[1], "gold, world " .. world)
@@ -180,7 +180,11 @@ test("World 2 Infinite enemies have the world's own HP", function()
 		end
 	end
 	expect(#a.queue > 0 and #b.queue > 0, "both waves queued")
-	expectEq(b.queue[1].hp, math.floor(a.queue[1].hp * Balance.WorldHpMul[2] / Balance.WorldHpMul[1] + 0.5), "slot 1 HP x4")
+	expectEq(
+		b.queue[1].hp,
+		math.floor(a.queue[1].hp * Balance.WorldHpMul[2] / Balance.WorldHpMul[1] + 0.5),
+		"slot 1 HP x4"
+	)
 end)
 
 for world, mapX in { [2] = Layout.W2_MAP_X, [3] = Layout.W3_MAP_X, [4] = Layout.W4_MAP_X } do

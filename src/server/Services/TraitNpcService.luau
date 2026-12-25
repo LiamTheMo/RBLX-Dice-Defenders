@@ -8,7 +8,7 @@ local EvolverDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("S
 local REWARDS_NAME = "RewardsNpc" -- the client adds its hologram (TraitNpc)
 local REWARDS_SPOT = Vector3.new(-29, 0, -54) -- on the plaza across from the update pedestal, facing the bridge (-Z)
 -- Lobby props that open a menu when a player walks up. Each gets an invisible stand (a Model named Name with a HumanoidRootPart,
--- so the client finds it like the Rewards NPC); Radius = studs around it that count as "there", read by the client.
+-- so the client finds it like the Rewards NPC); Out = studs in front of the prop's middle; Radius = studs around it that count as "there", read by the client.
 local STANDS = {
 	{
 		Name = "TraitNpc",
@@ -34,6 +34,24 @@ local STANDS = {
 		Prompt = "BoardPrompt",
 		Object = "Leaderboard",
 		Action = "Season Rewards",
+	},
+	{
+		Name = "GoldMarketNpc",
+		Prop = "MerchantB",
+		Out = 16,
+		Radius = 7,
+		Prompt = "GoldMarketPrompt",
+		Object = "Gold Market",
+		Action = "Shop",
+	},
+	{
+		Name = "RaidMarketNpc",
+		Prop = "MerchantC",
+		Out = 10,
+		Radius = 6,
+		Prompt = "RaidMarketPrompt",
+		Object = "Raid Shop",
+		Action = "Shop",
 	},
 }
 
@@ -103,7 +121,8 @@ local function addStand(map: Instance, def)
 		warn("[TraitNpcService] no " .. def.Prop .. " in the lobby")
 		return
 	end
-	local at = prop:GetPivot().Position + Vector3.yAxis * 3 -- the prop's pivot is on the floor
+	local pivot = prop:GetPivot()
+	local at = pivot.Position + Vector3.yAxis * 3 + pivot.LookVector * (def.Out or 0) -- the prop's pivot is on the floor
 	local root = Instance.new("Part")
 	root.Name = "HumanoidRootPart"
 	root.Anchored, root.CanCollide, root.CanQuery, root.CanTouch = true, false, false, false

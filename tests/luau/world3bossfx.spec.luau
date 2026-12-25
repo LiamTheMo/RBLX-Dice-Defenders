@@ -259,6 +259,9 @@ local DRAWN = {
 	BriarSentinel = "BriarSentinelFx",
 	SeamShifter = "SeamShifterFx",
 	HexEmperor = "HexEmperorFx",
+	HighRoller = "HighRollerFx",
+	GrandMagistrate = "GrandMagistrateFx",
+	StormSovereign = "StormSovereignFx",
 }
 for kit in BOSSES do
 	DRAWN[kit] = kit .. "Fx"

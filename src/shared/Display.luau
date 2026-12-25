@@ -64,6 +64,8 @@ Display.Dice = table.freeze({
 	L09 = table.freeze({ Name = "Gavel", Rarity = "Legendary", Color = Color3.fromHex("#D9A441"), World = 4 }),
 	L10 = table.freeze({ Name = "Massfall", Rarity = "Legendary", Color = Color3.fromHex("#FF7AB6"), World = 4 }),
 	L11 = table.freeze({ Name = "Framelock", Rarity = "Legendary", Color = Color3.fromHex("#4FC3F7"), World = 4 }),
+	L12 = table.freeze({ Name = "Marionette", Rarity = "Legendary", Color = Color3.fromHex("#5FE3B0"), World = 4 }),
+	L13 = table.freeze({ Name = "Reefmaw", Rarity = "Legendary", Color = Color3.fromHex("#2BC4C4"), World = 4 }),
 	M01 = table.freeze({ Name = "Dreadwing", Rarity = "Mythic", Color = Color3.fromHex("#F26B1D"), World = 1 }),
 	M02 = table.freeze({ Name = "Solstice", Rarity = "Mythic", Color = Color3.fromHex("#FFB300"), World = 2 }),
 	M03 = table.freeze({ Name = "Hellrush", Rarity = "Mythic", Color = Color3.fromHex("#FF3B30"), World = 3 }),
@@ -78,11 +80,20 @@ Display.Dice = table.freeze({
 	M06 = table.freeze({ Name = "Growth", Rarity = "Mythic", Color = Color3.fromHex("#4FD16A"), World = 3 }),
 	M07 = table.freeze({ Name = "Nullblade", Rarity = "Mythic", Color = Color3.fromHex("#2FBF8F"), World = 4 }),
 	M08 = table.freeze({ Name = "Maelstrom", Rarity = "Mythic", Color = Color3.fromHex("#5A3FC0"), World = 4 }),
+	M09 = table.freeze({ Name = "Sevensplit", Rarity = "Mythic", Color = Color3.fromHex("#F2C14E"), World = 4 }),
 	S01 = table.freeze({ Name = "Abductor", Rarity = "Secret", Color = Color3.fromHex("#7CFFB2"), World = 3 }),
 	S02 = table.freeze({ Name = "Ruinshrine", Rarity = "Secret", Color = Color3.fromHex("#B01E1E"), World = 4 }),
 	S03 = table.freeze({ Name = "Revenant", Rarity = "Secret", Color = Color3.fromHex("#7A3FE4"), World = 1 }),
 	S04 = table.freeze({ Name = "Sanguine", Rarity = "Secret", Color = Color3.fromHex("#8A1C2B"), World = 1 }),
 	S05 = table.freeze({ Name = "Soulbound", Rarity = "Secret", Color = Color3.fromHex("#F2E9FF"), World = 4 }),
+	S06 = table.freeze({ Name = "Caldera", Rarity = "Secret", Color = Color3.fromHex("#FF6A1F"), World = 4 }),
+	S07 = table.freeze({
+		Name = "Patchwork",
+		Rarity = "Secret",
+		Color = Color3.fromHex("#FF4FA3"),
+		World = 4,
+		Sews = true, -- the board view lets it pair with any die of its pip
+	}),
 })
 
 -- Catalogue dice with no server config yet: shown as "Not available yet".
@@ -103,6 +114,12 @@ Display.Enemies = table.freeze({
 	AvalancheKing = table.freeze({ Name = Bosses.Info.AvalancheKing.Name, Color = Bosses.Info.AvalancheKing.Color }),
 	BlizzardShaman = table.freeze({ Name = Bosses.Info.BlizzardShaman.Name, Color = Bosses.Info.BlizzardShaman.Color }),
 	HexEmperor = table.freeze({ Name = Bosses.Info.HexEmperor.Name, Color = Bosses.Info.HexEmperor.Color }),
+	HighRoller = table.freeze({ Name = Bosses.Info.HighRoller.Name, Color = Bosses.Info.HighRoller.Color }),
+	GrandMagistrate = table.freeze({
+		Name = Bosses.Info.GrandMagistrate.Name,
+		Color = Bosses.Info.GrandMagistrate.Color,
+	}),
+	StormSovereign = table.freeze({ Name = Bosses.Info.StormSovereign.Name, Color = Bosses.Info.StormSovereign.Color }),
 	IceDragon = table.freeze({ Name = Bosses.Info.IceDragon.Name, Color = Bosses.Info.IceDragon.Color }),
 })
 

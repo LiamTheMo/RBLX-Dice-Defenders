@@ -86,6 +86,11 @@ return {
 		Size = Vector2.new(1942, 809),
 		Ink = Rect.new(0, 0, 1942, 809),
 	},
+	BannerCulling = {
+		Image = "rbxassetid://93949275911511", -- Assets/UI/icons/menus/raid_culling.png (the second raid)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
 	BannerShibuya = {
 		Image = "rbxassetid://122632907006050", -- Assets/UI/icons/menus/raid_shibuya.png (the raid)
 		Size = Vector2.new(1942, 809),

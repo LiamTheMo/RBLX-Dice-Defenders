@@ -21,27 +21,27 @@ return {
 			},
 			{
 				id = "patch",
-				pip = 5,
+				pip = 7,
 				on = "Cd",
 				every = 10,
-				effects = { { fx = "Zone", at = "Front", radius = 12, secs = 5, dps = 0.3, slow = 0.4 } },
+				effects = { { fx = "Zone", at = "Front", radius = 12, secs = 6, dps = 0.45, slow = 0.4 } },
 			},
 			{ id = "chill", pip = 5, on = "Passive", dmg = 0.15, vs = { Boss = 0.2 } },
+			{
+				id = "fog",
+				pip = 5,
+				on = "Tap",
+				cooldown = 40,
+				auto = { enemies = 6, boss = true },
+				effects = {
+					{ fx = "Freeze", to = "all", secs = 2, bossSlow = 0.4 },
+					{ fx = "Weak", to = "all", amount = 0.25, secs = 5 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "fog",
-					on = "Tap",
-					cooldown = 40,
-					auto = { enemies = 6, boss = true },
-					effects = {
-						{ fx = "Freeze", to = "all", secs = 2.5, bossSlow = 0.4 },
-						{ fx = "Weak", to = "all", amount = 0.25, secs = 6 },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 	-- Gate Hound: three heads, three targets. The triple bite and its bleed, a lock-jaw root on a crit, a boss glare, a pack frenzy; the capstone adds fangs and a hell bite.
@@ -162,23 +162,23 @@ return {
 			{ id = "graded", pip = 5, on = "Passive", dmg = 0.1, vs = { Brute = 0.3, Boss = 0.3 } },
 			{
 				id = "exam",
-				pip = 5,
+				pip = 7,
 				on = "Spawn",
 				kinds = { Boss = true },
-				effects = { { fx = "Weak", amount = 0.2, secs = 10 } },
+				effects = { { fx = "Weak", amount = 0.2, secs = 12.5 } },
+			},
+			{
+				id = "judgement",
+				pip = 5,
+				on = "Tap",
+				cooldown = 30,
+				auto = { enemies = 5, boss = true },
+				effects = { { fx = "Exec", pct = 0.15, bossPct = 0.04 } },
 			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "judgement",
-					on = "Tap",
-					cooldown = 30,
-					auto = { enemies = 5, boss = true },
-					effects = { { fx = "Exec", pct = 0.15, bossPct = 0.04 } },
-				},
-			},
+			moves = {},
 		},
 	},
 	-- Loot Pouch: pays MP in small steps, makes summons free, makes Power Ups cheaper and shares the spoils with the teammate.
@@ -192,18 +192,26 @@ return {
 			},
 			{
 				id = "bounty",
-				pip = 3,
+				pip = 5,
 				on = "Kill",
 				kinds = { Brute = true, Boss = true },
 				effects = { { fx = "MP", cost = 1 } },
 			},
-			{ id = "haggle", pip = 5, on = "Passive", dmg = 0.1, pu = 0.15 },
+			{ id = "haggle", pip = 5, on = "Passive", dmg = 0.1, spd = 0.1 },
 			{
 				id = "freebie",
 				pip = 5,
 				on = "KillA",
 				every = 10,
 				effects = { { fx = "Free", n = 1 } },
+			},
+			{
+				id = "jackpot",
+				pip = 3,
+				on = "Tap",
+				cooldown = 60,
+				auto = { enemies = 4, boss = true },
+				effects = { { fx = "Free", n = 3 } },
 			},
 		},
 		capstone = {
@@ -218,13 +226,6 @@ return {
 						{ fx = "MP", cost = 2 },
 						{ fx = "MP", cost = 1, mate = true },
 					},
-				},
-				{
-					id = "jackpot",
-					on = "Tap",
-					cooldown = 50,
-					auto = { enemies = 4, boss = true },
-					effects = { { fx = "Free", n = 3 } },
 				},
 			},
 		},
@@ -264,7 +265,8 @@ return {
 				txt = "On summon: +{fx1.add:pct} attack speed for {fx1.secs:secs}.",
 				effects = { { fx = "Haste", who = "Self", add = 0.25, secs = 4, stacks = 1 } },
 			},
-			{ id = "chitin", pip = 5, on = "Passive", spd = 0.12 },
+			-- the hive: every other Swarmer on the board makes this one faster
+			{ id = "chitin", pip = 5, on = "Passive", per = "Same", max = 6, spd = 0.06 },
 		},
 		capstone = {
 			scale = { dmg = 1.5, count = 1.5, dur = 1.25 },
@@ -341,12 +343,12 @@ return {
 			},
 			{
 				id = "spark",
-				pip = 3,
+				pip = 7,
 				on = "Nth",
 				every = 4,
 				effects = {
-					{ fx = "Dmg", shape = "Zone", radius = 6, mul = 0.5, self = true },
-					{ fx = "Burn", to = "victims", dps = 0.5, secs = 3 },
+					{ fx = "Dmg", shape = "Zone", radius = 6, mul = 0.75, self = true },
+					{ fx = "Burn", to = "victims", dps = 0.75, secs = 4 },
 				},
 			},
 			{
@@ -362,21 +364,21 @@ return {
 			},
 			{ id = "nap", pip = 5, on = "Clear", effects = { { fx = "Emp", who = "Self", add = 0.2, secs = 40 } } },
 			{ id = "calm", pip = 5, on = "Passive", dmg = 0.12 },
+			{
+				id = "rage",
+				pip = 3,
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 6, boss = true },
+				effects = {
+					{ fx = "Emp", who = "Self", add = 0.5, secs = 8 },
+					{ fx = "Burn", to = "all", dps = 0.25, secs = 8 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "rage",
-					on = "Tap",
-					cooldown = 45,
-					auto = { enemies = 6, boss = true },
-					effects = {
-						{ fx = "Emp", who = "Self", add = 0.5, secs = 10 },
-						{ fx = "Burn", to = "all", dps = 0.4, secs = 10 },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -401,24 +403,24 @@ return {
 			},
 			{
 				id = "knot",
-				pip = 5,
+				pip = 7,
 				on = "Nth",
 				every = 5,
-				effects = { { fx = "Link", count = 3, share = 0.3, secs = 4 } },
+				effects = { { fx = "Link", count = 3, share = 0.45, secs = 5 } },
 			},
 			{ id = "agile", pip = 5, on = "Passive", spd = 0.12 },
+			{
+				id = "ballet",
+				pip = 5,
+				on = "Tap",
+				cooldown = 30,
+				auto = { enemies = 5, boss = true },
+				effects = { { fx = "Dmg", shape = "Rand", count = 7, mul = 0.85 } },
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25, share = 1.5 },
-			moves = {
-				{
-					id = "ballet",
-					on = "Tap",
-					cooldown = 30,
-					auto = { enemies = 5, boss = true },
-					effects = { { fx = "Dmg", shape = "Rand", count = 7, mul = 1.3 } },
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -446,28 +448,28 @@ return {
 			},
 			{
 				id = "grudge",
-				pip = 5,
+				pip = 7,
 				on = "Cd",
 				every = 8,
-				effects = { { fx = "Curse", to = "strong", amount = 0.15, secs = 5, stacks = 1, store = 0.5 } },
+				effects = { { fx = "Curse", to = "strong", amount = 0.15, secs = 6, stacks = 1, store = 0.5 } },
 			},
 			{ id = "spite", pip = 5, on = "Passive", dmg = 0.12 },
+			{
+				id = "omen",
+				pip = 5,
+				txt = "Tap ({cooldown:secs} cd): curse the toughest +{fx1.amount:pct} {fx1.secs:secs}, hit {fx2.mul:pct}",
+				on = "Tap",
+				cooldown = 40,
+				auto = { enemies = 5, boss = true },
+				effects = {
+					{ fx = "Curse", to = "strong", amount = 0.5, secs = 5, stacks = 1, store = 0.4 },
+					{ fx = "Dmg", shape = "Strong", mul = 2 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "omen",
-					txt = "Tap ({cooldown:secs} cd): curse the toughest +{fx1.amount:pct} {fx1.secs:secs}, hit {fx2.mul:pct}",
-					on = "Tap",
-					cooldown = 40,
-					auto = { enemies = 5, boss = true },
-					effects = {
-						{ fx = "Curse", to = "strong", amount = 0.5, secs = 6, stacks = 1, store = 0.4 },
-						{ fx = "Dmg", shape = "Strong", mul = 3 },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -531,10 +533,10 @@ return {
 			},
 			{
 				id = "skewer",
-				pip = 3,
+				pip = 7,
 				on = "Nth",
 				every = 4,
-				effects = { { fx = "Dmg", shape = "Behind", count = 3, mul = 1.0 } },
+				effects = { { fx = "Dmg", shape = "Behind", count = 3, mul = 1.5 } },
 			},
 			{ id = "return", pip = 3, on = "Kill", effects = { { fx = "Dmg", shape = "Rand", count = 1, mul = 0.7 } } },
 			{
@@ -546,22 +548,22 @@ return {
 			},
 			{ id = "canopy", pip = 5, on = "Passive", who = "Nei", dmg = 0.08 },
 			{ id = "brolly", pip = 5, on = "Passive", vs = { Brute = 0.15 } },
+			{
+				id = "ghosts",
+				pip = 3,
+				txt = "Tap ({cooldown:secs} cd): {fx1.count:num} hits of {fx1.mul:pct}, then rain {fx2.radius:studs} {fx2.secs:secs}",
+				on = "Tap",
+				cooldown = 40,
+				auto = { enemies = 5, boss = true },
+				effects = {
+					{ fx = "Dmg", shape = "Front", count = 5, mul = 0.8 },
+					{ fx = "Zone", at = "Front", radius = 10, secs = 4, dps = 0.35, slow = 0.25 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "ghosts",
-					txt = "Tap ({cooldown:secs} cd): {fx1.count:num} hits of {fx1.mul:pct}, then rain {fx2.radius:studs} {fx2.secs:secs}",
-					on = "Tap",
-					cooldown = 40,
-					auto = { enemies = 5, boss = true },
-					effects = {
-						{ fx = "Dmg", shape = "Front", count = 5, mul = 1.2 },
-						{ fx = "Zone", at = "Front", radius = 10, secs = 5, dps = 0.5, slow = 0.25 },
-					},
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -707,24 +709,28 @@ return {
 			{ id = "partner", pip = 5, on = "Passive", who = "Nei", dmg = 0.1 },
 			{
 				id = "slam",
-				pip = 5,
+				pip = 7,
 				on = "Nth",
 				every = 6,
-				effects = { { fx = "Dmg", shape = "Chain", count = 2, mul = 1 } },
+				effects = { { fx = "Dmg", shape = "Chain", count = 2, mul = 1.5 } },
+			},
+			{
+				id = "encore",
+				pip = 1,
+				on = "Tap",
+				cooldown = 45,
+				auto = { enemies = 5, boss = true },
+				txt = "Tap ({cooldown:secs} cd): swap with a random die, neighbours +{fx2.add:pct} damage {fx2.secs:secs}",
+				effects = {
+					{ fx = "Swap" },
+					{ fx = "Emp", who = "Nei", add = 0.35, secs = 6 },
+					{ fx = "Emp", who = "Self", add = 0.35, secs = 6 },
+				},
 			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, buff = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "encore",
-					txt = "Tap ({cooldown:secs} cd, pick two dice): swap them, both +{fx2.add:pct} damage {fx2.secs:secs}",
-					on = "Tap",
-					cooldown = 45,
-					pick = "Cells",
-					effects = { { fx = "Swap" }, { fx = "Emp", who = "Trig", add = 0.5, secs = 6 } },
-				},
-			},
+			moves = {},
 		},
 	},
 
@@ -745,28 +751,35 @@ return {
 			},
 			{
 				id = "tithe",
-				pip = 5,
+				pip = 7,
 				on = "Wave",
 				txt = "Wave start: pay a summon of MP, all dice +{fx2.add:pct} damage {fx2.secs:secs}",
 				effects = {
 					{ fx = "MP", cost = -1 },
-					{ fx = "Emp", who = "All", add = 0.2, secs = 30 },
-					{ fx = "Emp", who = "Mate", add = 0.1, secs = 30 },
+					{ fx = "Emp", who = "All", add = 0.3, secs = 30 },
+					{ fx = "Emp", who = "Mate", add = 0.15, secs = 30 },
 				},
 			},
 			{ id = "ledger", pip = 5, on = "Passive", dmg = 0.1 },
+
+			{
+				-- the vow: a die of yours is the price
+				id = "forfeit",
+				pip = 5,
+				on = "Tap",
+				cooldown = 40,
+				auto = { enemies = 6, boss = true },
+				txt = "Tap ({cooldown:secs} cd): give up a weak die, all +{fx2.add:pct} {fx2.secs:secs}, strongest takes {fx3.mul:pct}",
+				effects = {
+					{ fx = "Eat", pip = 2, must = true },
+					{ fx = "Emp", who = "All", add = 0.4, secs = 12 },
+					{ fx = "Dmg", shape = "Strong", mul = 6 },
+				},
+			},
 		},
 		capstone = {
 			scale = { dmg = 1.5, buff = 1.5 },
-			moves = {
-				{
-					id = "forfeit",
-					on = "Tap",
-					cooldown = 40,
-					txt = "Tap ({cooldown:cd}): pay two summons of MP, the strongest takes {fx2.mul:pct}",
-					effects = { { fx = "MP", cost = -2 }, { fx = "Dmg", shape = "Strong", mul = 9 } },
-				},
-			},
+			moves = {},
 		},
 	},
 }

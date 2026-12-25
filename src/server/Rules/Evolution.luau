@@ -33,6 +33,11 @@ function Evolution.Cost(id: any, stage: number)
 	return EvoMats.Cost(id, Dice.Types[id].rarity, stage)
 end
 
+-- Raid Tokens are a balance of the profile itself, every other line an item.
+local function purse(profile: any, id: string): any
+	return if id == "RaidTokens" then profile else profile.Items
+end
+
 local function have(items: any, id: string): number
 	local n = if type(items) == "table" then items[id] else nil
 	return if Validate.IsInt(n, 1, Economy.MAX) then n else 0
@@ -67,7 +72,7 @@ function Evolution.Evolve(profile: any, id: any): (boolean, string?)
 	end
 	local cost = Evolution.Cost(id, stage)
 	for _, line in cost do
-		if have(profile.Items, line.Id) < line.Amount then
+		if have(purse(profile, line.Id), line.Id) < line.Amount then
 			return false, "NoMaterials" -- nothing is spent unless every line is held
 		end
 	end
@@ -77,8 +82,9 @@ function Evolution.Evolve(profile: any, id: any): (boolean, string?)
 	end
 	profile.Gold = gold
 	for _, line in cost do
-		local left = have(profile.Items, line.Id) - line.Amount
-		profile.Items[line.Id] = if left > 0 then left else nil
+		local from = purse(profile, line.Id)
+		local left = have(from, line.Id) - line.Amount
+		from[line.Id] = if left > 0 then left elseif from == profile then 0 else nil
 	end
 	entry.Evo = stage
 	return true, nil

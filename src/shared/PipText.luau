@@ -374,7 +374,17 @@ function E.Pip(e, _v)
 	return ("%s gains +%s pip"):format(WHO[e.who or "Self"] or e.who, PipText.num(e.n or 1))
 end
 function E.Spawn(e, _v)
+	if e.own then
+		return ("%s of its own joins the board"):format(PipText.count(e.n or 1, "free copy", "free copies"))
+	end
 	return ("spawn %s free basic"):format(PipText.count(e.n or 1, "die", "dice"))
+end
+function E.Eat(e, _v)
+	local s = ("eat a die of up to %s"):format(PipText.count(e.pip or 1, "pip"))
+	return if e.key then ("%s, +%s %s"):format(s, PipText.num(e.add or 1), e.key) else s
+end
+function E.Remold(_e, _v)
+	return "reshape a die to match another"
 end
 function E.Swap(_e, _v)
 	return "swap two dice"
@@ -509,6 +519,10 @@ local function passive(move, _tags): string
 	if move.pu then
 		table.insert(parts, ("Power Ups cost %s less"):format(PipText.pct(move.pu)))
 	end
+	if move.per then
+		local each = { Same = "other copy of it", Empty = "empty cell", Types = "different die", Sewn = "sewn die" }
+		return ("%s per %s, max %s"):format(table.concat(parts, ", "), each[move.per], PipText.num(move.max))
+	end
 	local who = if move.who and move.who ~= "Self" then (" for " .. (WHO[move.who] or move.who)) else ""
 	local s = table.concat(parts, ", ") .. who
 	if move.when then
@@ -595,6 +609,12 @@ function PipText.scale(scale: any): string
 	return "All earlier effects: " .. table.concat(parts, ", ")
 end
 
+-- What an evolution does to a Tap that is not there from the first pip: it opens a tier earlier (Movesets.TapPip).
+local function unlock(move, stage: number): string?
+	local from, to = math.max(1, move.pip - 2 * (stage - 1)), math.max(1, move.pip - 2 * stage)
+	return if to < from then ("Tap opens at %s"):format(PipText.count(to, "pip")) else nil
+end
+
 local TIER_OF = { [3] = "pip3", [5] = "pip5", [7] = "pip7" }
 
 -- Rows of a die entry: { pip3, pip5, pip7, evo1, evo2 } (missing = nil). A tier joins the lines of its moves (list order); pip7 starts
@@ -608,6 +628,12 @@ function PipText.tiers(def: any, tags: any): { [string]: string }
 	if def.capstone and def.capstone.scale then
 		add("pip7", PipText.scale(def.capstone.scale))
 	end
+	for stage = 1, if def.sprout then 2 else 0 do
+		add("evo" .. stage, ("Grows every %s"):format(PipText.secs(def.sprout[stage + 1])))
+	end
+	for stage = 1, if def.sews then 2 else 0 do
+		add("evo" .. stage, ("Keeps %d sewn dice"):format(def.sews[stage + 1]))
+	end
 	for _, move in def.moves do
 		if move.evo then
 			add("evo" .. move.evo, PipText.line(move, tags))
@@ -615,6 +641,12 @@ function PipText.tiers(def: any, tags: any): { [string]: string }
 			local key = TIER_OF[move.pip]
 			if key then
 				add(key, PipText.line(move, tags))
+			end
+			for stage = 1, if move.on == "Tap" then 2 else 0 do
+				local s = unlock(move, stage)
+				if s then
+					add("evo" .. stage, s)
+				end
 			end
 			for stage = 1, 2 do
 				for _, e in move.effects or {} do

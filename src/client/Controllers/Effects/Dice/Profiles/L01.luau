@@ -22,15 +22,11 @@ local function bite(y: number, s: number, open: number)
 end
 -- Point down the shot; turns round its own axis.
 local function drill(s: number, spin: number)
-	return keys(
-		{
-			{ 0, { lean = math.pi / 2, s = s * 0.6 } },
-			{ 0.2, { s = s, yaw = spin * 0.2 } },
-			{ 1, { yaw = spin }, "line" },
-		},
-		0.05,
-		0.999
-	)
+	return keys({
+		{ 0, { lean = math.pi / 2, s = s * 0.6 } },
+		{ 0.2, { s = s, yaw = spin * 0.2 } },
+		{ 1, { yaw = spin }, "line" },
+	}, 0.05, 0.999)
 end
 local function bury(tip: number, s: number, from: number)
 	return keys({
@@ -131,16 +127,12 @@ return PropBuild.die({
 			{
 				"shell",
 				"CrpShell",
-				keys(
-					{
-						{ 0, { s = 2.1, yaw = -1.4 } },
-						{ 0.45, { s = 1.22, yaw = 0 }, "in" },
-						{ 0.6, { s = 1.28 } },
-						{ 1, { s = 2.3 }, "in" },
-					},
-					0.25,
-					0.65
-				),
+				keys({
+					{ 0, { s = 2.1, yaw = -1.4 } },
+					{ 0.45, { s = 1.22, yaw = 0 }, "in" },
+					{ 0.6, { s = 1.28 } },
+					{ 1, { s = 2.3 }, "in" },
+				}, 0.25, 0.65),
 			},
 			{ "crown", "CrpCrown", P.spread(FLOOR, 0.7, 1.3, { at = 0.45, turn = 0.6 }) },
 			seconds = 0.9,
@@ -196,15 +188,11 @@ return PropBuild.die({
 			{
 				"jaw",
 				"CrpMandL",
-				keys(
-					{
-						{ 0, { x = -2.4, y = 2.2, z = -0.8, roll = -1.1, s = 0.7 } },
-						{ 0.5, { x = 0.4, y = 0.6, roll = 0.5, s = 0.95 } },
-						{ 1, { x = 1.2, y = 0.2, roll = 0.8 }, "line" },
-					},
-					0.08,
-					0.5
-				),
+				keys({
+					{ 0, { x = -2.4, y = 2.2, z = -0.8, roll = -1.1, s = 0.7 } },
+					{ 0.5, { x = 0.4, y = 0.6, roll = 0.5, s = 0.95 } },
+					{ 1, { x = 1.2, y = 0.2, roll = 0.8 }, "line" },
+				}, 0.08, 0.5),
 			},
 			seconds = 0.5,
 		},

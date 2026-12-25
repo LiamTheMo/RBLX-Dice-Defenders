@@ -354,28 +354,6 @@ test("stepQty: 1..owned, MAX picks owned, never above the server's 1e6 cap", fun
 	expectEq(BagLogic.stepQty(1, "max", 5e6), 1e6, "MAX never above 1e6")
 end)
 
-test("items Weapons pill: lists only the owned Catalog weapons; EQUIP / UNEQUIP follow Meta.Weapon", function()
-	local items = Tabs[1]
-	local rows = items.GetItems(nil, Catalog.Build(), nil, "Weapons")
-	expectEq(#rows, 1, "only the default bat is owned")
-	expectEq(rows[1].Id, "WoodenBat", "the default weapon")
-	local owned =
-		items.GetItems({ WeaponsOwned = { Icicle = true }, Weapon = "Icicle" }, Catalog.Build(), nil, "Weapons")
-	expectEq(#owned, 2, "bat and an owned icicle")
-	local byId = {}
-	for _, r in owned do
-		byId[r.Id] = r
-	end
-	expect(byId.Icicle.Equipped and not byId.WoodenBat.Equipped, "Meta.Weapon marks the equipped one")
-	expectEq(byId.Icicle.Rarity, "Rare", "icicle rarity")
-	local d = items.Detail(byId.Icicle)
-	expectEq(#d.Buttons, 2, "EQUIP and UNEQUIP")
-	expect(d.Buttons[1].Id == "Equip" and not d.Buttons[1].Enabled, "already equipped")
-	expect(d.Buttons[2].Id == "Unequip" and d.Buttons[2].Enabled, "unequip live")
-	expectEq(d.Stats[1].Label, "Bleed", "effect rows shown")
-	expectEq(#items.GetItems(nil, nil, nil, "Weapons"), 0, "no Catalog yet: empty")
-end)
-
 test("items detail: USE / SELL states, the Catalog price and the header by kind", function()
 	local items = Tabs[1]
 	local frag = {

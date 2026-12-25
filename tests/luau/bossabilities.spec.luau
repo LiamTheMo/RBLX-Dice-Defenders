@@ -560,7 +560,7 @@ test("HammerLock: locks 3 distinct unlocked dice recording the boss; they neithe
 	expect(others > 0, "unlocked dice still fire")
 end)
 
-test("HammerLock: 3 weapon hits break one lock; the die fires again and the others stay locked", function()
+test("HammerLock: 3 taps break one lock; the die fires again and the others stay locked", function()
 	local state, boss = lockMatch(10)
 	run(state, FIRST + DT)
 	local locked = lockedCells(state)

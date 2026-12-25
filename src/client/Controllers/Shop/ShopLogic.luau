@@ -28,6 +28,8 @@ export type Section = { Kind: string, Heading: string, Items: { any }? }
 local ART = {
 	Starter = "HeroArt",
 	MythBundle = "MythArt",
+	ShibuyaBundle = "ShibuyaArt",
+	CullingBundle = "CullingArt",
 	Gems400 = "Gem",
 	Gems1200 = "BundleGemGroup",
 	Gems3500 = "BundleGemPouch",
@@ -52,7 +54,12 @@ local ART = {
 	TabPot5 = "TabletPotion",
 	RollPot5 = "RollPotion",
 }
-local HEROES = { Starter = "STARTER PACK", MythBundle = "MYTHIC BUNDLE" } -- offers shown as a big bullet-list card
+local HEROES = { -- offers shown as a big bullet-list card
+	Starter = "STARTER PACK",
+	ShibuyaBundle = "SHIBUYA BUNDLE",
+	CullingBundle = "CULLING BUNDLE",
+	MythBundle = "MYTHIC BUNDLE",
+}
 -- Card sections in shop order after the Starter hero: Tab -> heading.
 local TABS = {
 	{ "Featured", "OFFERS" },
@@ -63,8 +70,17 @@ local TABS = {
 	{ "Boosts", "BOOSTS" },
 }
 -- Hero bullet icon per Rewards.Lines Kind (View BULLET keys).
-local BULLET_ICON =
-	{ Gems = "Gem", Gold = "Coin", Die = "Dice3", Xp = "Potion", Item = "Chest", TraitCrystals = "Crystal" }
+local BULLET_ICON = {
+	Gems = "Gem",
+	Gold = "Coin",
+	Die = "Dice3",
+	Xp = "Potion",
+	Item = "Chest",
+	TraitCrystals = "Crystal",
+	RaidTokens = "RaidToken",
+}
+local CURRENCY_NAME =
+	{ Gems = "Gems", Gold = "Gold", Xp = "XP", TraitCrystals = "Trait Crystals", RaidTokens = "Raid Tokens" }
 -- A bought one-time offer reads "Purchased"; "Owned" is only for a game pass (the VIP card).
 local LABEL = { Owned = "Purchased", Unavailable = "Not available yet", Region = "Not in your region" }
 
@@ -225,8 +241,12 @@ local function rarityOf(catalog: any, line: any): string
 				return entry.Rarity or "Common"
 			end
 		end
-	elseif line.Kind == "Item" and string.sub(tostring(line.Id), 1, 6) == "Tablet" then
-		return string.sub(tostring(line.Id), 7)
+	elseif line.Kind == "Item" then
+		for _, entry in catalog.Items or {} do
+			if entry.Id == line.Id then
+				return entry.Rarity or "Rare"
+			end
+		end
 	elseif line.Kind == "Gems" then
 		return "Epic"
 	elseif line.Kind == "Gold" then
@@ -242,12 +262,9 @@ local function bullets(catalog: any, offer: any): { any }
 	for _, line in offer.Rewards do
 		local amount = ShopLogic.short(line.Amount)
 		local text
-		if line.Kind == "Gold" or line.Kind == "Gems" then
-			text = `{amount} {line.Kind}`
-		elseif line.Kind == "Xp" then
-			text = `{amount} XP`
-		elseif line.Kind == "TraitCrystals" then
-			text = `{amount} Trait Crystals`
+		local currency = CURRENCY_NAME[line.Kind]
+		if currency then
+			text = `{amount} {currency}`
 		elseif line.Kind == "Die" then
 			text = `{amount} {nameOf(catalog, line)} Die`
 		else
@@ -257,27 +274,18 @@ local function bullets(catalog: any, offer: any): { any }
 			end
 			text = `{amount} {name}`
 		end
-		local cellName = if line.Kind == "Gold" or line.Kind == "Gems"
-			then line.Kind
-			elseif line.Kind == "Xp" then "XP"
-			elseif line.Kind == "TraitCrystals" then "Trait Crystals"
-			else nameOf(catalog, line)
+		local cellName = currency or nameOf(catalog, line)
 		if line.Kind == "Item" and string.sub(tostring(line.Id), 1, 6) == "Tablet" then
 			cellName = `{string.sub(tostring(line.Id), 7)} Shard`
 		end
 		table.insert(out, {
 			Icon = BULLET_ICON[line.Kind] or "Chest",
 			Text = text,
-			Qty = if line.Kind == "Gold"
-					or line.Kind == "Gems"
-					or line.Kind == "Xp"
-					or line.Kind == "TraitCrystals"
-				then amount
-				else `{amount}x`,
+			Qty = if currency then amount else `{amount}x`,
 			Name = cellName,
 			Rarity = rarityOf(catalog, line),
 			DieId = if line.Kind == "Die" then line.Id else nil,
-			ArtKey = if line.Kind == "Item" and string.sub(tostring(line.Id), 1, 6) == "Tablet" then line.Id else nil,
+			ArtKey = if line.Kind == "Item" then line.Id else nil,
 		})
 	end
 	if offer.RollPotion then
@@ -376,6 +384,8 @@ local function bundleTag(offer: any, data: any): string?
 			worth += line.Amount * unitRobux(data, line.Kind)
 		elseif line.Kind == "Item" and type(line.Id) == "string" and string.sub(line.Id, 1, 6) == "Tablet" then
 			worth += line.Amount * tabletRobux(data, string.sub(line.Id, 7))
+		elseif line.Kind == "Die" then -- as a random die of its rarity
+			worth += line.Amount * tabletRobux(data, rarityOf(data.Catalog, line))
 		end
 	end
 	if offer.RandomDie then

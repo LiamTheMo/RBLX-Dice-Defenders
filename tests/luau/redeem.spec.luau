@@ -183,7 +183,7 @@ test("limiter: the 50th failure of a session flags abuse exactly once", function
 end)
 
 test("shipped catalog: the launch code BETA first; every code is well formed", function()
-	expectEq(#Codes.List, 8, "BETA, RELEASE, LEVELING, SLAYER, 10CCU, LOBBYREVAMP, SPIRAL and the Rewards NPC gift")
+	expectEq(#Codes.List, 10, "nine typeable codes and the Rewards NPC gift")
 	local beta = Codes.ByCode.BETA
 	expect(beta ~= nil and beta.Id == "beta", "BETA -> beta")
 	expectEq(beta.Gold, 1500, "1500 Gold")
@@ -202,7 +202,20 @@ test("shipped catalog: the launch code BETA first; every code is well formed", f
 	-- Every Id ever shipped: append here, never remove. A deleted entry would drop its
 	-- saved flags on load, and re-adding the Id would pay everyone again.
 	-- "traits" and "frost" were retired in the overhaul (their saved flags drop on load; do not re-add them).
-	for _, id in { "beta", "release", "leveling", "slayer", "10ccu", "lobbyrevamp", "spiral", "community" } do
+	for _, id in
+		{
+			"beta",
+			"release",
+			"leveling",
+			"slayer",
+			"10ccu",
+			"lobbyrevamp",
+			"spiral",
+			"raidlaunch",
+			"christmas2026",
+			"community",
+		}
+	do
 		expect(Codes.ById[id] ~= nil, "shipped id still in the catalog: " .. id)
 	end
 end)
@@ -210,7 +223,7 @@ end)
 test("the Update Log shows every typeable code with exactly what the server pays", function()
 	local Log =
 		require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.UpdateLog.UpdateLogData)
-	local FIELD = { Coin = "Gold", Gem = "Gems", TraitCrystal = "TraitCrystals" }
+	local FIELD = { Coin = "Gold", Gem = "Gems", TraitCrystal = "TraitCrystals", RaidToken = "RaidTokens" }
 	local shown = 0
 	for _, release in Log do
 		for _, section in release.Sections do
@@ -251,8 +264,9 @@ test("no module under src/shared or src/client holds a code or a code table", fu
 				-- RELEASE is the public Guidebook code: the walkthrough types it into the Codes box for the player
 				local guideCode = entry.Code == "RELEASE"
 					and string.find(path, "Guide/WalkthroughLogic", 1, true) ~= nil
-				-- SPIRAL is also in the world name SPIRAL TOWN
-				local worldName = entry.Code == "SPIRAL" and string.find(path, "Play/PlayLogic", 1, true) ~= nil
+				-- SPIRAL is also in the world name SPIRAL TOWN, RAIDS is also the game mode's name
+				local worldName = (entry.Code == "SPIRAL" and string.find(path, "Play/PlayLogic", 1, true) ~= nil)
+					or (entry.Code == "RAIDS" and string.find(path, "Controllers/Play/", 1, true) ~= nil)
 				expect(
 					display or guideCode or worldName or not string.find(source, entry.Code, 1, true),
 					path .. " contains " .. entry.Code
@@ -290,6 +304,23 @@ test("Claim pays through Rewards.Apply: Gold and optional Gems land whole or not
 	end
 	local source = __sources["ServerScriptService/Server/Rules/Redeem"]
 	expect(not string.find(source, "TryChange", 1, true), "Redeem pays only through Rewards.Apply")
+end)
+
+test("RAIDS pays Raid Tokens; CHRISTMAS pays more Gold, Gems and crystals than any other code", function()
+	local p = ProfileSchema.Default()
+	expect(Redeem.Claim(p, "raids", 0), "RAIDS")
+	expectEq(p.RaidTokens, 50, "tokens")
+	local best = Codes.ByCode.CHRISTMAS
+	for _, entry in Codes.List do
+		for _, field in { "Gold", "Gems", "TraitCrystals" } do
+			expect(entry == best or (entry[field] or 0) < best[field], `{entry.Code} {field}`)
+		end
+	end
+	expect(Redeem.Claim(p, "Christmas", 0), "CHRISTMAS")
+	expectEq(p.RaidTokens, 75, "tokens on top")
+	for id, n in best.Items do
+		expectEq(p.Items[id], n, id)
+	end
 end)
 
 test("the Rewards NPC gift is never typeable: only ClaimId pays it, once", function()

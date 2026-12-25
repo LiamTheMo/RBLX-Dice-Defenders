@@ -190,15 +190,11 @@ end
 
 -- Projectile: opens at once and rolls `spin` rad on the way.
 function PropMotion.shot(s: number, spin: number?, o: any?): Motion
-	return PropMotion.keys(
-		{
-			{ 0, with({ s = s * 0.7 }, o) },
-			{ 0.2, { s = s, roll = (spin or 0) * 0.2 } },
-			{ 1, { roll = spin or 0 }, "line" },
-		},
-		0.05,
-		0.999
-	)
+	return PropMotion.keys({
+		{ 0, with({ s = s * 0.7 }, o) },
+		{ 0.2, { s = s, roll = (spin or 0) * 0.2 } },
+		{ 1, { roll = spin or 0 }, "line" },
+	}, 0.05, 0.999)
 end
 
 -- Endless idle around `pose`: bob (studs), laps (whole yaw turns per clip), turn / rock / nod (yaw / roll / lean swing, rad), beats

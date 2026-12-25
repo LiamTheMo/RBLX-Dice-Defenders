@@ -1,6 +1,6 @@
 # Dice catalog
 
-72 dice, generated 2026-12-22 and extended 2026-12-24 (L09-L11, M07, M08, S05) from `src/server/Config/Dice.luau` (the source of truth; `Dice.Types`). The table shows level-1 numbers and the pip 1-2 text. What a die gains at pips 3, 5 and 7 and when evolved is in `src/shared/Movesets/<Rarity>.luau`, and the game writes the player text from that data (`src/shared/PipText.luau`). The older 43-dice roster is in [_archive](_archive/DICE_CATALOG_43_DICE.md).
+77 dice, generated 2026-12-22 and extended 2026-12-25 (L09-L13, M07-M09, S05-S07) from `src/server/Config/Dice.luau` (the source of truth; `Dice.Types`). The table shows level-1 numbers and the pip 1-2 text. What a die gains at pips 3, 5 and 7 and when evolved is in `src/shared/Movesets/<Rarity>.luau`, and the game writes the player text from that data (`src/shared/PipText.luau`). The older 43-dice roster is in [_archive](_archive/DICE_CATALOG_43_DICE.md).
 
 ## Rules in code
 
@@ -77,7 +77,7 @@
 | E11 | Soulmold | 2800 | 1 | 1.00 | 2800 | Every 4th hit deals 3% of the enemy's current health (a quarter of that on bosses). |
 | E12 | Black Spark | 2000 | 1 | 1.00 | 2000 | Hits have a 20% chance of a flash for +200% damage. |
 
-## Legendary (11)
+## Legendary (13)
 
 | Id | Name | Base | Shots | Attacks/s | DPS per pip | Pips 1-2 |
 |---|---|---:|---:|---:|---:|---|
@@ -92,8 +92,10 @@
 | L09 | Gavel | 21000 | 1 | 0.90 | 18900 | Gavel 100%. Every 5th hit: a verdict stuns 1s (not bosses), +12% damage taken for 4s. |
 | L10 | Massfall | 22000 | 1 | 0.85 | 18700 | Falling star: the target takes 100%, enemies within 8 studs take 35%. |
 | L11 | Framelock | 18000 | 1 | 1.20 | 21600 | Fast strikes 100%. Every 6th hit freezes the target 0.8s. Bosses are slowed 20% instead. |
+| L12 | Marionette | 20000 | 1 | 1.00 | 20000 | Palm shot 100%. Every hit saves 1 energy, max 15: the cannon spends it. |
+| L13 | Reefmaw | 19000 | 1 | 1.10 | 20900 | Biting fish 100%. Every 3rd attack the target is bitten again for 75%. |
 
-## Mythic (8)
+## Mythic (9)
 
 | Id | Name | Base | Shots | Attacks/s | DPS per pip | Pips 1-2 |
 |---|---|---:|---:|---:|---:|---|
@@ -105,8 +107,9 @@
 | M06 | Growth | 24000 | 1 | 1.00 | 24000 | Every 30s: +1 pip and it turns into a random die from your deck, even another Growth. Stops at pip 7. |
 | M07 | Nullblade | 30000 | 1 | 1.00 | 30000 | Spear hits the strongest enemy. +40% damage to bosses. |
 | M08 | Maelstrom | 27000 | 1 | 1.00 | 27000 | Spirit stream 100%. Every kill on your lane stores a spirit, max 20: each adds 2% damage. |
+| M09 | Sevensplit | 28000 | 1 | 1.05 | 29400 | Blunt cut 100%. Every 3rd hit measures the target: +20% damage taken for 4s. |
 
-## Secret (5)
+## Secret (6)
 
 | Id | Name | Base | Shots | Attacks/s | DPS per pip | Pips 1-2 |
 |---|---|---:|---:|---:|---:|---|
@@ -115,3 +118,4 @@
 | S03 | Revenant | 45000 | 1 | 1.00 | 45000 | Shadow bolt. Every 15th hit: 10% current health from all enemies (bosses 2.5%). |
 | S04 | Sanguine | 45000 | 1 | 1.00 | 45000 | Slash hits the front enemy and pierces 2 more for 40%. |
 | S05 | Soulbound | 46000 | 1 | 1.00 | 46000 | Sworn blade 100%. Tap (45s cd): the queen arrives, all dice +80% damage 10s, strongest enemy takes 800%. |
+| S06 | Caldera | 44000 | 1 | 1.00 | 44000 | Lava bomb 100%. Every hit burns the target for 25% per second for 5s. |

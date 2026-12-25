@@ -49,10 +49,7 @@ test(
 				expect(PipText.words(PipText.line(move, Data.Tags)) <= 14, id .. "." .. move.id .. " is over 14 words")
 				expect(digits(PipText.line(move, Data.Tags)), id .. "." .. move.id .. " shows no number")
 			end
-			expect(
-				def.capstone ~= nil and #def.capstone.moves >= 1 and def.capstone.scale ~= nil,
-				id .. " has a capstone"
-			)
+			expect(def.capstone ~= nil and def.capstone.scale ~= nil, id .. " has a capstone")
 			expect(string.find(e.pip7, "All earlier effects", 1, true) ~= nil, id .. " pip7 starts with the scale")
 			local tiers = { [3] = 0, [5] = 0, [7] = 0 }
 			for _, move in def.moves do
@@ -198,16 +195,19 @@ test("bosses: R05 fog never freezes a boss but slows it; R01 judgement takes onl
 	expect(b2.hp < HUGE and b2.hp > HUGE * 0.9, "the boss loses a small share only: " .. tostring(b2.hp / HUGE))
 end)
 
-test("passives: R02 haggle cheapens Power Ups only from pip 5", function()
+test("passives: R02 haggle quickens the die only from pip 5 (no Power Up discount any more)", function()
 	local state = Match.New(1, Random.new(11), 0, { "R02", "C01", "C02", "C03", "C04" }, Dice.Deck)
 	local seat = Match.Seat(state, 1)
 	local d = put(state, 1, "R02", 3)
-	expectEq(Moveset.Discount(seat), 0, "no discount at pip 3")
+	local function spd(): number
+		return select(2, Moveset.Bonus(seat, d, 0))
+	end
+	expectEq(spd(), 0, "nothing at pip 3")
 	d.pip = 5
-	expect(Moveset.Discount(seat) > 0, "a discount at pip 5")
-	local before = Moveset.Discount(seat)
+	expect(math.abs(spd() - 0.1) < 1e-9, "+10% attack speed at pip 5")
 	d.pip = 7
-	expect(Moveset.Discount(seat) >= before, "pip 7 buff scale does not shrink it")
+	expect(spd() >= 0.1 - 1e-9, "pip 7 buff scale does not shrink it")
+	expectEq(Moveset.Discount(seat), 0, "no discount")
 end)
 
 test("class scaling: R01 and R02 now have entries that equal the base at the start class and grow", function()

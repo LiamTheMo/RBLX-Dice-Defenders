@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Assets = require(ReplicatedStorage.Shared.DiceAssets)
 local BodyTextures = require(ReplicatedStorage.Shared.DiceBodyTextures)
 local DiceOverhaul = require(ReplicatedStorage.Shared.DiceOverhaul)
+local LoadQueue = require(ReplicatedStorage.Shared.LoadQueue)
 
 local DiceModelService = {}
 
@@ -23,7 +24,7 @@ local NEON_SUFFIX = {
 	Glow = true,
 	OrnGlow = true, -- ornament glow parts: Neon on Epic+ only (the Common/Rare exclusion below keeps them dull)
 }
-local BATCH = 12
+local WORKERS = 12
 
 -- Only these body meshes have the verified top-plate UVs. Tiers 2, 3 and 6
 -- each have two pip layouts. Keep authored textures on future replacement meshes.
@@ -78,27 +79,22 @@ function DiceModelService.Paint(model: Model, typeId: string, colours: { [string
 end
 
 -- name: "<typeId>_<tier>" or "<typeId>_orn" (the overhaul's floating ornament); colours: part suffix -> hex
-local function loadOne(folder: Folder, typeId: string, name: string, colours: { [string]: string }?, assetId: number)
-	local attempt = 0
-	while true do -- a die must never stay modelless: keep retrying with a capped back-off
-		attempt += 1
-		local ok, container = pcall(InsertService.LoadAsset, InsertService, assetId)
-		if ok then
-			local model = container:FindFirstChildOfClass("Model")
-			if model then
-				model.Name = name
-				DiceModelService.Paint(model, typeId, colours)
-				model.Parent = folder
-				container:Destroy()
-				return
-			end
-			container:Destroy()
-		end
-		if attempt == 4 then
-			warn(("[DiceModelService] still cannot load %s (asset %d)"):format(name, assetId))
-		end
-		task.wait(math.min(attempt * 2, 30))
+local function loadOne(
+	folder: Folder,
+	typeId: string,
+	name: string,
+	colours: { [string]: string }?,
+	assetId: number
+): boolean
+	local container = InsertService:LoadAsset(assetId) -- throws when Roblox cannot serve it: LoadQueue tries again
+	local model = container:FindFirstChildOfClass("Model")
+	if model then
+		model.Name = name
+		DiceModelService.Paint(model, typeId, colours)
+		model.Parent = folder
 	end
+	container:Destroy()
+	return model ~= nil
 end
 
 function DiceModelService.Init()
@@ -122,19 +118,13 @@ function DiceModelService.Init()
 		return if a[2] ~= b[2] then a[2] < b[2] else a[1] < b[1] -- low tiers first: they are what a fresh match shows
 	end)
 	task.spawn(function()
-		for first = 1, #jobs, BATCH do
-			local pending = 0
-			for i = first, math.min(first + BATCH - 1, #jobs) do
-				pending += 1
-				task.spawn(function()
-					loadOne(folder, jobs[i][1], jobs[i][4], jobs[i][5], jobs[i][3])
-					pending -= 1
-				end)
+		-- a die must never stay modelless: no limit on the tries
+		LoadQueue.Run(jobs, WORKERS, math.huge, function(job, attempt)
+			if attempt == 4 then
+				warn(("[DiceModelService] still cannot load %s (asset %d)"):format(job[4], job[3]))
 			end
-			while pending > 0 do
-				task.wait()
-			end
-		end
+			return loadOne(folder, job[1], job[4], job[5], job[3])
+		end)
 		folder:SetAttribute("Ready", true)
 	end)
 end

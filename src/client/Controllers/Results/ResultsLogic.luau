@@ -12,6 +12,7 @@
 --   Headline: string?,                        Summary: "STAGE CLEARED!" | "STAGE FAILED" | "RUN OVER" | "RUN ABORTED" ...
 --   Place: string?,                           Summary: "Story - Rift Dungeon - Stage 3 - Co-op" (what is unknown is left out)
 --   Failed: boolean,                          a lost stage or 1v1 (Infinite always ends in a loss: not a failure)
+--   BossLeft: string?,                        the raid boss's health left (instead of Wave)
 --   Wave: string?,                            "12", or "12/30" on a stage (Summary only)
 --   RunTime: string?,                         "24:18" via RatingLogic.clock; nil when DurationSec missing
 --   Kills: string?,                           "1,285"; nil when missing
@@ -28,6 +29,8 @@
 --   Self: { Name: string?, UserId: number?, Winner: boolean }   Winner = own DuelResult.Outcome == "Win" (Duel only); false on a draw
 --   Opponent: { Name, UserId: number?, DRText: string?, Winner: boolean, Silhouette: boolean }?   Duel only; Silhouette
 --             when no UserId (bot or id missing); Winner = own Outcome == "Loss"; false on a draw
+--   Next: { World, Stage }?                   the stage a cleared Solo Story stage just opened: the NEXT STAGE button
+--   Tomorrow: string?                         "Come back tomorrow for a FREE Legendary Die!" while the next Daily day pays a die
 --   Restore: { Text = "RESTORE +25 DR", Price, ProductId }?   paid DR restore button, see ResultsLogic.restore (4th arg: catalog)
 --   Draw: boolean,                           DuelResult.Outcome == "Draw": neither side is Winner (Kind stays Defeat)
 --   Duel: {
@@ -42,6 +45,10 @@
 
 local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
+local DailyLogic = require(script.Parent.Parent.Daily.DailyLogic)
+local RaidDropData = require(script.Parent.Parent.Play.RaidDropData)
+local PlayLogic = require(script.Parent.Parent.Play.PlayLogic)
+local RANK = require(script.Parent.Parent.RewardRevealLogic).RANK
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local Worlds = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Worlds"))
 
@@ -66,7 +73,7 @@ local function placeOf(snap: any): string
 	local parts = {
 		if type(snap.RunKind) == "string" then snap.RunKind else "",
 		Worlds.PlaceName(snap.Map or snap.World) or "",
-		if type(snap.Stage) == "number" then `Stage {snap.Stage}` else "",
+		if type(snap.Stage) == "number" and not snap.Fight then `Stage {snap.Stage}` else "",
 		if snap.Mode == "Coop" then "Co-op" else "Solo",
 	}
 	for i = #parts, 1, -1 do
@@ -127,9 +134,10 @@ end
 
 local TILE_GROUP = { Coins = "Coin", Gems = "Gem", Xp = "Xp" }
 
--- View.Tiles -> the reward show's groups (RewardRevealLogic) and, when a die was drawn at the clear, its RollResult shape.
-function ResultsLogic.rewards(tiles: { any }?): ({ any }, any?)
-	local groups, rolled = {}, {}
+-- View.Tiles -> the reward show's groups (RewardRevealLogic), the RollResult shape of a die drawn at the clear, and a raid's Secret
+-- drop that has its own cutscene.
+function ResultsLogic.rewards(tiles: { any }?): ({ any }, any?, string?)
+	local groups, rolled, drop = {}, {}, nil
 	for _, t in tiles or {} do
 		local kind = TILE_GROUP[t.Kind]
 			or (
@@ -137,23 +145,65 @@ function ResultsLogic.rewards(tiles: { any }?): ({ any }, any?)
 					then "Die"
 					elseif t.Item then "Item"
 					elseif t.Cell == "TraitCrystal" then "Crystal"
-					elseif t.Cell == "Weapon" then "Weapon"
+					elseif t.Cell == "RaidToken" or t.Cell == "Weapon" then t.Cell
 					else nil
 			)
 		if kind and t.Count > 0 then
 			table.insert(groups, {
 				Kind = kind,
-				Id = if t.Kind == "Drop" and kind ~= "Crystal" then t.DieId or t.ArtKey else nil,
+				Id = if t.Kind == "Drop"
+						and kind ~= "Crystal"
+						and kind ~= "RaidToken"
+					then t.DieId or t.ArtKey
+					else nil,
 				Amount = t.Count,
 				Name = if kind == "Item" or kind == "Weapon" then t.Name else nil,
 				Rarity = t.Rarity,
 			})
 			if t.Roll and Display.Dice[t.DieId] then
 				table.insert(rolled, { Id = t.DieId, Rarity = Display.Dice[t.DieId].Rarity })
+			elseif RaidDropData.Shows[t.DieId] then
+				drop = t.DieId
 			end
 		end
 	end
-	return groups, if #rolled > 0 then { Results = rolled } else nil
+	return groups, if #rolled > 0 then { Results = rolled } else nil, drop
+end
+
+-- The stage a won Solo Story stage leads to, or nil (Co-op starts through its READY buttons; the last stage opens Infinite instead).
+function ResultsLogic.next(snap: any): { World: number, Stage: number }?
+	if
+		snap.Result ~= "Cleared"
+		or snap.RunKind ~= "Story"
+		or snap.Mode == "Coop"
+		or type(snap.World) ~= "number"
+		or type(snap.Stage) ~= "number"
+		or snap.Stage >= PlayLogic.STAGE_COUNT
+	then
+		return nil
+	end
+	return { World = snap.World, Stage = snap.Stage + 1 }
+end
+
+-- The deck with `id` in place of its lowest-rarity die, or nil when the deck is not full, has it already or holds nothing weaker.
+function ResultsLogic.deckWith(deck: { string }?, id: string): { string }?
+	local rank = RANK[Display.Dice[id] and Display.Dice[id].Rarity] or 0
+	local at, low = nil, rank
+	for i, own in deck or {} do
+		if own == id then
+			return nil
+		end
+		local r = RANK[Display.Dice[own] and Display.Dice[own].Rarity] or 0
+		if r < low then
+			at, low = i, r
+		end
+	end
+	if not at then
+		return nil
+	end
+	local out = table.clone(deck :: { string })
+	out[at :: number] = id
+	return out
 end
 
 function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
@@ -176,10 +226,17 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
 		ModeText = MODE_TEXT[mode],
 		Title = if d == nil then "SUMMARY" elseif win then "VICTORY" elseif d.Outcome == "Draw" then "DRAW" else "DEFEAT",
 		Headline = if d == nil
-			then HEADLINE[snap.Result] or (if snap.StageWaves then "STAGE FAILED" else "RUN OVER")
+				and snap.Fight
+				and HEADLINE[snap.Result] == nil
+			then "RAID FAILED"
+			elseif d == nil and snap.Fight and snap.Result == "Cleared" then "RAID CLEARED!"
+			elseif d == nil then HEADLINE[snap.Result] or (if snap.StageWaves then "STAGE FAILED" else "RUN OVER")
 			else nil,
 		Place = if d == nil then placeOf(snap) else nil,
-		Failed = outcome == "Loss" or (outcome == "Lost" and snap.StageWaves ~= nil),
+		Failed = outcome == "Loss" or (outcome == "Lost" and (snap.StageWaves ~= nil or snap.Fight ~= nil)),
+		BossLeft = if d == nil and snap.Fight
+			then `{math.ceil((snap.Fight.AllLeft or snap.Fight.Left) * 100)}%`
+			else nil, -- a raid has no waves
 		Wave = if d == nil and type(snap.Wave) == "number"
 			then ResultsLogic.commas(snap.Wave) .. (if snap.StageWaves then `/{snap.StageWaves}` else "")
 			else nil,
@@ -202,6 +259,7 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
 	amount("Gems", snap.RewardGems)
 	amount("Xp", snap.RewardXp)
 	if type(snap.Drops) == "table" then
+		local first = #tiles + 1
 		for _, drop in snap.Drops do
 			if type(drop) == "table" and (type(drop.Name) == "string" or type(drop.Id) == "string") then
 				local known = Display.Dice[drop.Id or ""]
@@ -212,7 +270,7 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
 					Name = name,
 					Rarity = if type(drop.Rarity) == "string" then drop.Rarity else nil,
 					Item = drop.Item == true or nil, -- a shard / item (not a die)
-					Cell = if type(drop.Cell) == "string" then drop.Cell else nil, -- "TraitCrystal" / "Weapon": its own RewardCell kind
+					Cell = if type(drop.Cell) == "string" then drop.Cell else nil, -- "TraitCrystal" / "RaidToken" / "Weapon": its own RewardCell kind
 					Count = if type(drop.Count) == "number" then drop.Count else 1,
 					Roll = drop.Roll == true or nil, -- drawn at the clear: CONTINUE plays the roll cutscene for it
 					DieId = if type(drop.Id) == "string" and drop.Item ~= true and not drop.Cell then drop.Id else nil,
@@ -223,8 +281,22 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
 				})
 			end
 		end
+		-- the cells pop in one by one, the rarest last: crystals and tokens, then dice and items by rarity
+		local rank, at = {}, {}
+		for i, t in tiles do
+			local known = Display.Dice[t.DieId or ""]
+			rank[t] = if i < first then -1 else RANK[t.Rarity or (known and known.Rarity)] or 0
+			at[t] = i
+		end
+		table.sort(tiles, function(a, b)
+			return if rank[a] ~= rank[b] then rank[a] < rank[b] else at[a] < at[b]
+		end)
 	end
 	view.Tiles = tiles
+	if d == nil then
+		view.Next = ResultsLogic.next(snap)
+		view.Tomorrow = DailyLogic.tomorrowText(catalog, meta)
+	end
 	view.Restore = ResultsLogic.restore(snap, meta, catalog) or ResultsLogic.double(snap, meta, catalog) -- one paid button beside CONTINUE
 	local m = if type(meta) == "table" then meta else nil
 	if

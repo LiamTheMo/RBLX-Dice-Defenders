@@ -44,15 +44,11 @@ return PropBuild.die({
 			{
 				"crystal",
 				"ManCrystal",
-				keys(
-					{
-						{ 0, { y = 8, s = 1, yaw = 0 } },
-						{ 0.35, { y = 3.6, yaw = 3 }, "in" },
-						{ 1, { y = 4, s = 0.75, yaw = 7 } },
-					},
-					0.08,
-					0.75
-				),
+				keys({
+					{ 0, { y = 8, s = 1, yaw = 0 } },
+					{ 0.35, { y = 3.6, yaw = 3 }, "in" },
+					{ 1, { y = 4, s = 0.75, yaw = 7 } },
+				}, 0.08, 0.75),
 			},
 			{ "burst", "ManBurst", P.rise(FLOOR - 2, FLOOR, 1.35, { at = 0.3 }) },
 			seconds = 0.9,
@@ -67,15 +63,11 @@ return PropBuild.die({
 			{
 				"crystal",
 				"ManCrystal",
-				keys(
-					{
-						{ 0, { y = 3, s = 0.4 } },
-						{ 0.6, { y = 4.2, s = 1.15, yaw = 6 }, "back" },
-						{ 1, { y = 5.6, s = 0.7, yaw = 9 }, "in" },
-					},
-					0.08,
-					0.8
-				),
+				keys({
+					{ 0, { y = 3, s = 0.4 } },
+					{ 0.6, { y = 4.2, s = 1.15, yaw = 6 }, "back" },
+					{ 1, { y = 5.6, s = 0.7, yaw = 9 }, "in" },
+				}, 0.08, 0.8),
 			},
 			seconds = 0.56,
 			fx = "pull",
@@ -93,15 +85,11 @@ return PropBuild.die({
 			{
 				"crystal",
 				"ManCrystal",
-				keys(
-					{
-						{ 0, { y = 4, s = 1 } },
-						{ 0.5, { y = 3, s = 1.5, yaw = 4 }, "back" },
-						{ 1, { y = 0, s = 0.5, yaw = 7 }, "in" },
-					},
-					0.08,
-					0.8
-				),
+				keys({
+					{ 0, { y = 4, s = 1 } },
+					{ 0.5, { y = 3, s = 1.5, yaw = 4 }, "back" },
+					{ 1, { y = 0, s = 0.5, yaw = 7 }, "in" },
+				}, 0.08, 0.8),
 			},
 			seconds = 0.3,
 			fx = "pull",

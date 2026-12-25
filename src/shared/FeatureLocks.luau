@@ -5,11 +5,11 @@ local FeatureLocks = {}
 FeatureLocks.Definitions = table.freeze({
 	World2 = table.freeze({ Locked = false }), -- Infinite Rooms is available after clearing World 1.
 	World3 = table.freeze({ Locked = false }), -- Spiral Town is available after clearing World 2.
-	World4 = table.freeze({ Locked = true }), -- Cursed School, the EVENT world: admins only until the event opens (set Locked = false)
+	World4 = table.freeze({ Locked = false }), -- Cursed School, the EVENT world: open to everyone, no world to clear first (Locked = true ends the event)
 	TraitReroll = table.freeze({ Locked = false }),
 	Challenges = table.freeze({ Locked = false }), -- Half-hourly / Daily / Weekly challenges
-	Raids = table.freeze({ Locked = true }), -- the weekly Raid: COMING SOON, admins only until release
-	UpdateLog03 = table.freeze({ Locked = true }), -- the v0.03 entry of the Update Log: admins only until that update is out
+	Raids = table.freeze({ Locked = false }), -- the Raids (Shibuya, The Culling)
+	UpdateLog03 = table.freeze({ Locked = false }), -- the v0.03 entry of the Update Log
 	Ranger = table.freeze({ Locked = false }), -- Ranger levels (die relics for evolutions)
 })
 

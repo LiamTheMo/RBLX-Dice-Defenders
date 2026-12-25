@@ -1,5 +1,5 @@
 -- Quest Log widgets, all code-drawn (plan D1) with colours sampled from Assets/UI/new/quests menu/*.png. Design px under the shell's UIScale.
--- Kit.minHit = design px that make 44 real px (QuestLog sets it on every layout); controls pad their hit boxes with it.
+-- Kit.minHit = design px that make 44 real px on a PC; controls pad their hit boxes with it.
 -- Kit.card(parent, props, o) -> button, setSelected(on)   clickable strip: hover / pressed fill, gold selected rim, gamepad focus rim
 -- Kit.bar(parent, props, color, textSize) -> { Frame, Set(pct, text, color?) }   progress bar (track + gradient fill + centred text)
 -- Kit.scrollbar(root, scroll, z) -> { Track, Layout(h, w, rightInset, top?) }   dark track + purple thumb, driven by the scroll
@@ -16,7 +16,7 @@ local make = UiKit.make
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 
 local Kit = {
-	minHit = 44,
+	minHit = math.ceil(44 / UiKit.PC_SCALE),
 	SectionColor = { -- a quest's category word
 		Daily = Color3.fromRGB(90, 200, 255),
 		Weekly = Color3.fromRGB(255, 170, 60),

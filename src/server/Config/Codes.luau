@@ -8,6 +8,7 @@
 --   Gold      Gold granted once per player.
 --   Gems      optional Gems granted with it (one Rules/Rewards bundle).
 --   TraitCrystals optional Trait Crystals (the Trait Master's reroll currency) in the same bundle.
+--   RaidTokens optional Raid Tokens (the Raid Shop's currency) in the same bundle.
 --   Items     optional { [itemId] = count } of Config/Inventory items (shards ...) in the same bundle.
 --   Community true = not typeable: paid only by RedeemService.ClaimCommunity (the Rewards NPC), for group members.
 --   StartsAt  optional os.time() seconds (UTC): before it the code reads as Invalid.
@@ -55,7 +56,7 @@ local List = table.freeze({
 		Gems = 7500,
 		TraitCrystals = 40,
 		Items = table.freeze({ TabletLegendary = 3, TabletMythic = 2 }),
-	}), -- 10 players online: the best code, more of everything than any other
+	}), -- 10 players online: only CHRISTMAS pays more
 	code({
 		Id = "lobbyrevamp",
 		Code = "LOBBYREVAMP",
@@ -72,6 +73,23 @@ local List = table.freeze({
 		Items = table.freeze({ TabletLegendary = 2, TabletMythic = 1 }),
 	}), -- world 3 code.
 	code({
+		Id = "raidlaunch",
+		Code = "RAIDS",
+		Gold = 5000,
+		Gems = 2500,
+		TraitCrystals = 10,
+		RaidTokens = 50,
+	}), -- the raids: 50 tokens buy two Legendary evolution items in the Raid Shop
+	code({
+		Id = "christmas2026",
+		Code = "CHRISTMAS",
+		Gold = 25000,
+		Gems = 12500,
+		TraitCrystals = 60,
+		RaidTokens = 25,
+		Items = table.freeze({ TabletLegendary = 5, TabletMythic = 3, PotionRoll = 2, PotionShard = 2 }),
+	}), -- the holiday gift: the best code, more than 10CCU
+	code({
 		Id = "community",
 		Code = "COMMUNITY_REWARD",
 		Gold = 1500,
@@ -87,6 +105,7 @@ local FIELDS = {
 	Gold = "number",
 	Gems = "number",
 	TraitCrystals = "number",
+	RaidTokens = "number",
 	Community = "boolean",
 	Items = "table",
 	StartsAt = "number",

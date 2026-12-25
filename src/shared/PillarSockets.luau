@@ -1,5 +1,5 @@
 --!strict
--- Standing spots for boss pillars (shared so the server weapon hit test can read them).
+-- Standing spots for boss pillars (shared so server and client agree on them).
 -- Effects fit a radius of 2 studs in Solo and Coop, 1.8 / 1.8 / 1.1 in Duel.
 local Layout = require(script.Parent.Layout)
 
@@ -40,9 +40,9 @@ local W4 = table.freeze({
 	Coop = W1.Coop,
 	Duel = W3.Duel,
 })
-local SETS = { W1, W1, W3, W4 }
+local SETS = { W1, W1, W3, W4, W4, W4 } -- 5, 6 = the raid maps, built on the same yard
 
--- Indexed by mode; follows Layout.World() (the server sets it around a weapon hit, the client per run).
+-- Indexed by mode; follows Layout.World() (the client sets it per run).
 return setmetatable({}, {
 	__index = function(_, mode)
 		return (SETS[Layout.World()] or W1)[mode]

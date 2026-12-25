@@ -17,6 +17,7 @@ local QuestLogic = require(script.Parent.QuestLog.QuestLogic)
 local Play = require(script.Parent.Play.Play)
 local InviteToast = require(script.Parent.Play.InviteToast)
 local Roll = require(script.Parent.Roll.Roll)
+local ChestMenu = require(script.Parent.ChestMenu)
 local Daily = require(script.Parent.Daily.Daily)
 local DailyLogic = require(script.Parent.Daily.DailyLogic)
 local Shop = require(script.Parent.Shop.Shop)
@@ -24,6 +25,7 @@ local Settings = require(script.Parent.Settings.Settings)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local Codes = require(script.Parent.Codes.Codes)
 local BoardRewards = require(script.Parent.BoardRewards.BoardRewards)
+local Market = require(script.Parent.Market.Market)
 local Community = require(script.Parent.Community.Community)
 local Evolve = require(script.Parent.Evolve.Evolve)
 local EvolverDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("EvolverDefs"))
@@ -37,6 +39,7 @@ local Profile = require(script.Parent.Profile.Profile)
 local Guide = require(script.Parent.Guide.Guide)
 local Walkthrough = require(script.Parent.Guide.Walkthrough)
 local Results = require(script.Parent.Results.Results)
+local ResultsLogic = require(script.Parent.Results.ResultsLogic)
 local RatingLogic = require(script.Parent.RatingLogic)
 local PurchaseFlow = require(script.Parent.PurchaseFlow)
 local LevelUpFx = require(script.Parent.LevelUpFx)
@@ -77,7 +80,6 @@ local TOASTS = {
 	PartnerDeck = "Both players need five equipped dice to play Co-op.",
 	FinishStarterRolls = "Finish your starter rolls first.",
 	NeedPartner = "Join the same server as your partner to play co-op.",
-	RaidNeedParty = "A raid needs a party of two. Make a party first.",
 	PartnerNotReady = "Your partner must press READY first.",
 	PartnerLocked = "Your partner has not cleared the earlier stages yet.",
 	UnknownDie = "Unknown die",
@@ -119,6 +121,7 @@ local MENUS = {
 	{ Name = "Roll", Key = "Roll" },
 	{ Name = "Shop", Key = "Shop" },
 	{ Name = "Daily", Key = "Daily" },
+	{ Name = "Chest", Key = "Chest" }, -- the away chest
 	{ Name = "Settings", Key = "Settings" },
 	{ Name = "Codes", Key = "Codes" },
 	{ Name = "Profile", Key = "Profile" },
@@ -130,6 +133,8 @@ local MENUS = {
 	{ Name = "Refund", Key = "Refund" }, -- the revamp refund claim popup (auto-opens on join while Meta.Refund is pending)
 	{ Name = "StarterOffer", Key = "StarterOffer" }, -- once, when Guidebook chapter I is finished
 	{ Name = "BoardRewards", Key = "BoardRewards" }, -- the Leaderboard NPC: last season's Top Waves reward
+	{ Name = "GoldMarket", Key = "GoldMarket" }, -- the market's pink stall
+	{ Name = "RaidMarket", Key = "RaidMarket" }, -- the market's front stall: Raid Tokens
 	{ Name = "UpdateLog", Key = "UpdateLog" }, -- the top bar's Update button
 }
 
@@ -221,6 +226,8 @@ local function fxTarget(kind: string): GuiObject?
 		return hud.GemLabel.Parent
 	elseif kind == "Crystal" then
 		return hud.CrystalLabel.Parent
+	elseif kind == "RaidToken" then
+		return hud.TokenLabel.Parent
 	elseif kind == "Xp" then
 		return hud.XpBar
 	elseif kind == "Pass" then -- its shop card says OWNED
@@ -287,6 +294,24 @@ local function leadOn()
 	end)
 end
 
+-- NEXT STAGE on the results window: a new player's free Epic goes into the deck, then the stage they just opened starts. The
+-- Guidebook's lead-on waits for the next CONTINUE (or shows now if the run could not start).
+local startingNext = false -- the Daily menu does not slip in while the requests are out
+local function playNext(next: { World: number, Stage: number }, won: string?)
+	startingNext = true
+	task.spawn(function()
+		local deck = won and ResultsLogic.deckWith(NetClient.LastMeta and NetClient.LastMeta.Deck, won)
+		if deck and NetClient.Request("EquipDeck", deck) then
+			toast("Your new Epic die is equipped!")
+		end
+		local ok = NetClient.Request("SetWorld", next.World, next.Stage) and NetClient.Request("Start")
+		startingNext = false
+		if not ok then
+			leadOn()
+		end
+	end)
+end
+
 local function renderState(snap)
 	local phase = snap.Phase
 	local active = phase == "Lobby" or phase == "Ended"
@@ -327,6 +352,7 @@ local function renderMeta()
 	if meta then
 		ui.LobbyHud:SetGems(meta.Gems)
 		ui.LobbyHud:SetTraitCrystals(meta.TraitCrystals or 0)
+		ui.LobbyHud:SetRaidTokens(meta.RaidTokens or 0)
 		ui.LobbyHud:SetGemBonus(meta.GemBonus)
 		local unbought = true
 		for _, p in meta.Purchases or {} do
@@ -339,6 +365,7 @@ local function renderMeta()
 		ui.LobbyHud:SetQuestBadge(QuestLogic.claimableCount(meta.Quests, meta.DiceQuests))
 		local dailyReady = DailyLogic.claimState(meta.Login) == "Ready"
 		ui.LobbyHud:SetDailyBadge(dailyReady)
+		ui.LobbyHud:SetChestBadge(ChestMenu.Full(meta))
 		-- NetClient.Last carries RunsPlayed: unknown yet means wait for the next Meta push
 		if type(meta.Settings) == "table" and not updateShown and ui.UpdateLog and NetClient.Last then
 			updateShown = true
@@ -417,9 +444,7 @@ local function build()
 	end)
 	ui.Hud = ui.LobbyHud.Hud
 	RewardFx.Sink = ui.LobbyHud -- gold / gems / XP numbers scroll as the reward icons land
-	LevelUpFx.Cue = function()
-		UiSounds.RewardCue("Collect", "Xp")
-	end
+	LevelUpFx.Cue = UiSounds.LevelUp
 	-- Sibling of Hud (so Hud.Visible never hides it); Toast lives on the gui and stays above.
 	ui.Bag = Bag.new(ui.Root, {
 		hud = ui.LobbyHud,
@@ -445,6 +470,7 @@ local function build()
 	})
 	ui.Shop = Shop.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Daily = Daily.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Chest = ChestMenu.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Settings = Settings.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Codes = Codes.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Trait = Trait.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
@@ -462,6 +488,8 @@ local function build()
 	ui.Refund = Refund.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.StarterOffer = StarterOffer.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.BoardRewards = BoardRewards.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.GoldMarket = Market.new(ui.Root, { hud = ui.LobbyHud, toast = toast, shop = "Gold" })
+	ui.RaidMarket = Market.new(ui.Root, { hud = ui.LobbyHud, toast = toast, shop = "Raid" })
 	ui.Profile = Profile.new(ui.Root, { hud = ui.LobbyHud })
 	ui.PlayerCard = PlayerCard.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.UpdateLog = UpdateLog.new(ui.Root, { hud = ui.LobbyHud })
@@ -507,6 +535,7 @@ local function build()
 		hud = ui.LobbyHud,
 		show = PurchaseFlow.Show,
 		onContinue = leadOn,
+		onNext = playNext,
 	})
 	table.insert(
 		connections,
@@ -535,7 +564,7 @@ local function build()
 	outline(ui.Toast)
 end
 
--- Walk-up triggers: the Roll station's radius opens Roll, stepping into the castle arch (PlayPortal) opens Play.
+-- Walk-up triggers: the Roll station's radius opens Roll, stepping into the castle arch (PlayPortal) opens Play, the raid portal its Raids page.
 -- A trigger re-arms only after the player leaves it (menus never pop open again while standing still).
 local ROLL_RADIUS, ROLL_LEAVE = 29, 33 -- studs around the RollingStation (XZ): halfway up its stairs (foot at ~40, top at ~19); the Roll hologram teleports inside it (LobbyBeacons STAND_ROLL)
 local PORTAL_BOX = Vector3.new(17, 27, 8) -- half extents in the arch face's space: width, height, depth
@@ -572,13 +601,38 @@ local WALK_UPS = {
 			Lobby.OpenBoardRewards()
 		end,
 	},
+	{
+		Zone = "GoldMarket",
+		Name = "GoldMarketNpc",
+		Open = function()
+			Lobby.OpenMarket("GoldMarket")
+		end,
+	},
+	{
+		Zone = "RaidMarket",
+		Name = "RaidMarketNpc",
+		Open = function()
+			Lobby.OpenMarket("RaidMarket")
+		end,
+	},
 }
-local zoneArmed =
-	{ Roll = true, Play = true, Trait = true, Community = true, Board = true, Evolve = true, Challenges = true }
+local zoneArmed = {
+	Roll = true,
+	Play = true,
+	Trait = true,
+	Community = true,
+	Board = true,
+	Evolve = true,
+	Challenges = true,
+	Raids = true,
+	GoldMarket = true,
+	RaidMarket = true,
+}
+local VEIL_REACH = 4 -- studs in front of the raid portal
 local ZONE_STEP = 0.1 -- the walk-up checks run ~10 Hz
 local zoneAcc = 0
 -- Scene lookups cached; re-resolved when the instance is gone from the workspace.
-local zonePois, zoneStation, zoneHolo, zoneFace
+local zonePois, zoneStation, zoneHolo, zoneFace, zoneVeil
 local walkRoots = {} -- walk-up spot name -> its root part
 local function alive(inst: Instance?): boolean
 	return inst ~= nil and inst:IsDescendantOf(workspace)
@@ -594,15 +648,17 @@ local function watchZones(dt: number)
 	end
 	local phase = NetClient.Last and NetClient.Last.Phase
 	if phase ~= "Lobby" and phase ~= "Ended" then
+		UiSounds.MarketAmbience(math.huge)
 		zoneArmed.Roll, zoneArmed.Play, zoneArmed.Trait, zoneArmed.Community, zoneArmed.Board, zoneArmed.Evolve =
 			true, true, true, true, true, true -- in a match the player is far from every zone
-		zoneArmed.Challenges = true
+		zoneArmed.Challenges, zoneArmed.Raids, zoneArmed.GoldMarket, zoneArmed.RaidMarket = true, true, true, true
 		return
 	end
 	local runs = NetClient.Last.RunsPlayed or 0
 	newcomer = newcomer or runs == 0
 	if
 		(dailyPending or not playShown)
+		and not startingNext
 		and not anyMenuOpen()
 		and not ui.Results:IsOpen()
 		and not ui.Walkthrough:IsRunning()
@@ -630,8 +686,17 @@ local function watchZones(dt: number)
 	end
 	local pois = zonePois
 	if not (pois and root and ui and ui.Roll) then
+		UiSounds.MarketAmbience(math.huge)
 		return
 	end
+	local nearest = math.huge
+	for _, name in { "GoldMarketNpc", "RaidMarketNpc" } do
+		local at = walkRoots[name]
+		if alive(at) then
+			nearest = math.min(nearest, (at.Position - root.Position).Magnitude)
+		end
+	end
+	UiSounds.MarketAmbience(nearest)
 	local idle = not anyMenuOpen() and not ui.Results:IsOpen()
 	local heading = ui.Walkthrough and ui.Walkthrough.Walking -- the guide's arrows lead here: spots they cross stay shut
 	local function free(zone: string): boolean
@@ -703,6 +768,21 @@ local function watchZones(dt: number)
 		elseif zoneArmed.Play and free("Play") then
 			zoneArmed.Play = false
 			showPanel("Play")
+			return
+		end
+	end
+	if not alive(zoneVeil) then
+		local map = (pois.Parent :: Instance):FindFirstChild("Map")
+		zoneVeil = map and map:FindFirstChild("RaidVeil")
+	end
+	local veil = zoneVeil
+	if veil and veil:IsA("BasePart") then -- walking up to the raid portal opens the raids
+		local l = veil.CFrame:PointToObjectSpace(root.Position)
+		if math.abs(l.X) > veil.Size.X / 2 or math.abs(l.Y) > veil.Size.Y / 2 + 4 or math.abs(l.Z) > VEIL_REACH then
+			zoneArmed.Raids = true
+		elseif zoneArmed.Raids and free("Raids") then
+			zoneArmed.Raids = false
+			showPanel("Play", "Raids")
 		end
 	end
 end
@@ -786,7 +866,15 @@ function Lobby.OpenBoardRewards()
 	end
 end
 
+-- A market stall: "GoldMarket" | "RaidMarket" (lobby only).
+function Lobby.OpenMarket(name: string)
+	if ui and lobbyActive and not ui[name]:IsOpen() then
+		showPanel(name)
+	end
+end
+
 function Lobby.Destroy()
+	UiSounds.MarketAmbience(math.huge)
 	for _, connection in connections do
 		connection:Disconnect()
 	end
@@ -808,6 +896,9 @@ function Lobby.Destroy()
 	end
 	if ui and ui.Daily then
 		ui.Daily:Destroy()
+	end
+	if ui and ui.Chest then
+		ui.Chest:Destroy()
 	end
 	if ui and ui.Settings then
 		ui.Settings:Destroy()

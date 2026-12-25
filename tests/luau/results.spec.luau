@@ -289,11 +289,7 @@ test("double: Double Rewards button decision (Solo / Co-op only, needs Meta.Doub
 	local d = ResultsLogic.double(solo, { DoubleRun = true }, cat)
 	expect(d ~= nil and d.Text == "2x REWARDS" and d.Price == 49 and d.ProductId == 123, "solo")
 	expect(ResultsLogic.double({ Phase = "Ended", Mode = "Coop" }, { DoubleRun = true }, cat) ~= nil, "coop")
-	expectEq(
-		ResultsLogic.view(solo, { DoubleRun = true }, nil, cat).Restore.Text,
-		"2x REWARDS",
-		"the view carries it"
-	)
+	expectEq(ResultsLogic.view(solo, { DoubleRun = true }, nil, cat).Restore.Text, "2x REWARDS", "the view carries it")
 	expectEq(ResultsLogic.double(solo, { DoubleRun = false }, cat), nil, "nothing to double")
 	expectEq(ResultsLogic.double(solo, nil, cat), nil, "no meta")
 	expectEq(ResultsLogic.double(solo, { DoubleRun = true }, nil), nil, "no catalog")
@@ -338,6 +334,36 @@ test("rewards: tiles become the reward show's groups; a die drawn at the clear r
 	expectEq(by.Die.Id, "E01", "the die flies too")
 	expectEq(roll.Results[1].Rarity, "Epic", "roll cutscene")
 	expectEq(#ResultsLogic.rewards(nil), 0, "no tiles")
+	local raid = ResultsLogic.view({
+		Phase = "Ended",
+		Mode = "Solo",
+		Result = "Cleared",
+		Drops = { { Id = "S06", Count = 1 }, { Id = "L12", Count = 1 } },
+	})
+	local cards, rolls, drop = ResultsLogic.rewards(raid.Tiles)
+	expectEq(#cards, 2, "a raid's dice are cards like every other reward")
+	expectEq(rolls, nil, "and are not rolled")
+	expectEq(drop, "S06", "its Secret has its own cutscene")
+end)
+
+test("tiles: raid drops go up in rarity after the counters", function()
+	local v = ResultsLogic.view({
+		Phase = "Ended",
+		Mode = "Solo",
+		Result = "Cleared",
+		RewardGems = 75,
+		Drops = {
+			{ Id = "L12", Count = 1 },
+			{ Id = "RaidTokens", Count = 10, Cell = "RaidToken" },
+			{ Id = "RelicM09", Name = "Relic", Rarity = "Mythic", Count = 1, Item = true },
+			{ Id = "S06", Count = 1 },
+		},
+	})
+	local ids = {}
+	for _, t in v.Tiles do
+		table.insert(ids, t.ArtKey or t.Kind)
+	end
+	expectEq(table.concat(ids, " "), "Gems RaidTokens L12 RelicM09 S06", "rarest last")
 end)
 
 test("summary: a stage names its outcome, waves, mode and map", function()
@@ -351,4 +377,38 @@ test("summary: a stage names its outcome, waves, mode and map", function()
 	snap.Result = "Cleared"
 	expectEq(ResultsLogic.view(snap).Headline, "STAGE CLEARED!", "cleared")
 	expectEq(ResultsLogic.view({ Phase = "Ended", DuelResult = { Outcome = "Draw" } }).Title, "DRAW", "draw")
+end)
+
+test("next: only a won Solo Story stage with a stage after it offers NEXT STAGE", function()
+	local function next(change)
+		local snap = {
+			Phase = "Ended",
+			Mode = "Solo",
+			Result = "Cleared",
+			RunKind = "Story",
+			World = 1,
+			Stage = 1,
+			StageWaves = 10,
+		}
+		for key, value in change do
+			snap[key] = value
+		end
+		return ResultsLogic.view(snap).Next
+	end
+	local v = next({})
+	expect(v ~= nil and v.World == 1 and v.Stage == 2, "stage 1 leads to stage 2")
+	expectEq(next({ Result = "Lost" }), nil, "lost")
+	expectEq(next({ Mode = "Coop" }), nil, "Co-op")
+	expectEq(next({ RunKind = "Ranger" }), nil, "Ranger")
+	expectEq(next({ Stage = 6 }), nil, "the last stage")
+end)
+
+test("deckWith: the won die takes the weakest slot, and never a stronger one", function()
+	local deck = { "C01", "R01", "C02", "C03", "C04" }
+	local out = ResultsLogic.deckWith(deck, "E01") :: { string }
+	expectEq(table.concat(out, " "), "E01 R01 C02 C03 C04", "a Common makes room")
+	expectEq(deck[1], "C01", "the deck itself is untouched")
+	expectEq(ResultsLogic.deckWith({ "E01", "C01" }, "E01"), nil, "already equipped")
+	expectEq(ResultsLogic.deckWith({ "L01", "E02" }, "E01"), nil, "nothing weaker")
+	expectEq(ResultsLogic.deckWith(nil, "E01"), nil, "no deck yet")
 end)

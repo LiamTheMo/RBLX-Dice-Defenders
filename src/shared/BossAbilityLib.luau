@@ -8,7 +8,7 @@
 --   Ops             effect primitives run IN ORDER at the cast (Rules/BossPrims.Ops + the legacy ops in Match): { Op = "Silence", ... }
 --   Object          optional breakable object (docs 3.2): Kind, Mode ("Cancel" = spawns at the windup, breaking it before the cast
 --                   cancels the whole ability; "Persist" = spawns at the cast, the Ops' seal lasts until it is broken or expires),
---                   Anchor (Route / Cell / Socket), Hits (equipped-weapon hits), Seconds (Persist life), OnBreak / OnExpire (op lists),
+--                   Anchor (Route / Cell / Socket), Hits (player taps), Seconds (Persist life), OnBreak / OnExpire (op lists),
 --                   KeepAfterBossDeath (optional bool; default = Persist and not boss-only: see A() and docs/BOSS_ABILITY_AUTHORING.md)
 --   Marks           VFX beat keys ("B.<id>.<beat>"): Windup, Cast, Cancel; objects add Object (spawn), Break, Expire
 --   Color           placeholder VFX colour; Hits = what it touches (doc only): Lane (enemies), Board (dice), Boss (self)
@@ -94,7 +94,7 @@ A("PortalSummon", "Gate", "Rift Gate", {
 			SummonGrunts = 3,
 			SummonFast = 1, -- the fast one comes out in the middle; spawns are spaced like a regular wave (Formulas.SpawnInterval)
 			PortalAhead = 4.5, -- studs ahead of the boss along the route where the portal opens
-			PortalHits = 3, -- equipped-weapon hits to break the portal; until then it keeps spawning
+			PortalHits = 3, -- player taps to break the portal; until then it keeps spawning
 			RunnerEvery = 3,
 			SummonHpGrowth = 0.10,
 			MaxRouteFraction = 0.95,
@@ -830,6 +830,164 @@ A("BoneShrine", "Hex", "Bone Shrine", {
 		Seconds = 10,
 		OnBreak = { { Op = "Cleanse" }, { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.05 } },
 		OnExpire = { { Op = "Haste", Mul = 1.3, Seconds = 6, Radius = 60 } },
+	},
+})
+
+-- ===== Raid "The Culling": High Roller, Grand Magistrate, Storm Sovereign. The first ability of each is the cut of Rules/RaidFight =====
+A("ReelDrop", "Reel", "Reel Drop", {
+	Hits = "Board",
+	Color = "#7CFF5A",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Slash", Line = "Col", Seconds = 5 } },
+})
+A("TokenRain", "Reel", "Token Rain", {
+	Hits = "Board",
+	Color = "#FFC02E",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Silence", Dice = 3, Seconds = 8, Pick = "Random", Seal = true } },
+	Object = {
+		Kind = "GoldToken",
+		Mode = "Persist",
+		Anchor = "Cell",
+		Hits = 3,
+		Seconds = 8,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("JackpotPunch", "Reel", "Jackpot Punch", {
+	Hits = "Board",
+	Color = "#7CFF5A",
+	CastAt = 3.0,
+	ClipSeconds = 3.8,
+	Ops = { { Op = "Shuffle", Dice = 3, Change = 2 }, { Op = "Slow", Dice = 4, Mul = 0.4, Seconds = 6 } },
+	Object = {
+		Kind = "JackpotCore",
+		Mode = "Cancel",
+		Anchor = "Socket",
+		Hits = 5,
+		OnBreak = { { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.04 } },
+	},
+})
+A("LuckyDoors", "Reel", "Lucky Doors", {
+	Hits = "Board",
+	Color = "#8A3FD0",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = { { Op = "Slash", Line = "Row", Seconds = 8, Seal = true } },
+	Object = {
+		Kind = "LuckyDoor",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 5,
+		Seconds = 8,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("GavelFall", "Court", "Gavel Fall", {
+	Hits = "Board",
+	Color = "#FFC24A",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Silence", Dice = 3, Seconds = 5, Pick = "Random" } },
+})
+A("VerdictSeal", "Court", "Verdict Seal", {
+	Hits = "Board",
+	Color = "#B3202E",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Mark", Dice = 3, Delay = 6, Pips = 1, Pick = "Top" } },
+	Object = {
+		Kind = "WaxSeal",
+		Mode = "Persist",
+		Anchor = "Cell",
+		Hits = 4,
+		Seconds = 6,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("ScalesOfLaw", "Court", "Scales of Law", {
+	Hits = "Board",
+	Color = "#FFD27A",
+	CastAt = 3.0,
+	ClipSeconds = 3.8,
+	Ops = { { Op = "Shuffle", Dice = 4, Change = 1 }, { Op = "Silence", Dice = 2, Seconds = 5, Pick = "Top" } },
+	Object = {
+		Kind = "JudgeScale",
+		Mode = "Cancel",
+		Anchor = "Socket",
+		Hits = 5,
+		OnBreak = { { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.04 } },
+	},
+})
+A("IronDock", "Court", "Iron Dock", {
+	Hits = "Board",
+	Color = "#4A4458",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = { { Op = "Silence", Dice = 4, Seconds = 9, Pick = "Random", Seal = true } },
+	Object = {
+		Kind = "IronDock",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 6,
+		Seconds = 9,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("SkySpear", "Storm", "Sky Spear", {
+	Hits = "Board",
+	Color = "#40E4F5",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Slash", Line = "Col", Seconds = 5 } },
+})
+A("ChargeMarks", "Storm", "Charge Marks", {
+	Hits = "Board",
+	Color = "#40E4F5",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Mark", Dice = 3, Delay = 6, Pips = 1, Pick = "Top" } },
+	Object = {
+		Kind = "ChargeOrb",
+		Mode = "Persist",
+		Anchor = "Cell",
+		Hits = 3,
+		Seconds = 6,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("ThunderBeast", "Storm", "Thunder Beast", {
+	Hits = "Board",
+	Color = "#7CF0FF",
+	CastAt = 3.0,
+	ClipSeconds = 3.8,
+	Ops = { { Op = "Slash", Line = "Row", Seconds = 6 }, { Op = "Slow", Dice = 2, Mul = 0.4, Seconds = 6 } },
+	Object = {
+		Kind = "StormCore",
+		Mode = "Cancel",
+		Anchor = "Socket",
+		Hits = 5,
+		OnBreak = { { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.04 } },
+	},
+})
+A("StormAnchor", "Storm", "Storm Anchor", {
+	Hits = "Board",
+	Color = "#C98A2E",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = {
+		{ Op = "Slow", Dice = 5, Mul = 0.5, Seconds = 10, Seal = true },
+		{ Op = "Silence", Dice = 2, Seconds = 10, Pick = "Top", Seal = true },
+	},
+	Object = {
+		Kind = "StormStaff",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 6,
+		Seconds = 10,
+		OnBreak = { { Op = "Cleanse" }, { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.04 } },
 	},
 })
 

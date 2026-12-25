@@ -7,6 +7,7 @@
 
 local BossClips = require(script.Parent.BossClips)
 local BossClipLogic = require(script.Parent.BossClipLogic)
+local Feedback = require(script.Parent.Effects.GameFeedbackAudio)
 local BossFxRegistry = require(script.Parent.Effects.Boss.BossFxRegistry)
 local MatchClock = require(script.Parent.MatchClock)
 
@@ -53,8 +54,9 @@ function Director.Spawned(e: any)
 	if modelOf(e) == nil then
 		return
 	end
-	states[e] = { phase = BossClipLogic.PhaseOf(e.hp, e.maxHp), hold = nil, holdUntil = 0, dead = false }
-	if MatchClock.Now() - e.spawnAt < ENTRANCE_WINDOW then
+	local phase = BossClipLogic.PhaseOf(e.hp, e.maxHp, if e.standsSince then e.variant else nil)
+	states[e] = { phase = phase, hold = nil, holdUntil = 0, dead = false }
+	if MatchClock.Now() - (e.standsSince or e.spawnAt) < ENTRANCE_WINDOW then
 		play(e, "Entrance")
 	end
 end
@@ -65,12 +67,16 @@ function Director.Hp(e: any)
 	if st == nil or st.dead or type(e.hp) ~= "number" or type(e.maxHp) ~= "number" then
 		return
 	end
-	local phase = BossClipLogic.PhaseOf(e.hp, e.maxHp)
+	local phase = BossClipLogic.PhaseOf(e.hp, e.maxHp, if e.standsSince then e.variant else nil)
 	if phase > st.phase then
 		st.phase = phase
 		local hook = `Phase{phase}`
 		if e.hp > 0 and play(e, hook) then
-			BossFxRegistry.Sound(e.variant, hook, e, modelOf(e))
+			if e.standsSince and e.variant == "HexEmperor" then
+				Feedback.Play("PhaseUp", "sfxVolume")
+			else
+				BossFxRegistry.Sound(e.variant, hook, e, modelOf(e))
+			end
 		end
 	end
 end
@@ -109,7 +115,9 @@ function Director.State(record: any, enemies: any)
 	if e == nil or states[e] == nil or type(info) ~= "table" then
 		return
 	end
-	if record.Ability == "ParryStance" then
+	if info.Op == "open" then -- he reels: broken by taps (server Match.Tap), or the raid boss after his last slash (Rules/RaidFight)
+		setHold(e, { Clip = "Stagger", Secs = (tonumber(info.Seconds) or 0) / MatchClock.Mult() })
+	elseif record.Ability == "ParryStance" then
 		if info.Op == "reflect" and not states[e].dead then
 			play(e, "ParryRecoil")
 		elseif info.Op == "ward_end" then

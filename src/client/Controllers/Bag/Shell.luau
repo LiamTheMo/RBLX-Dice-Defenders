@@ -16,7 +16,6 @@ local NetClient = require(script.Parent.Parent.NetClient)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parts)
 local PhoneBox = require(script.Parent.PhoneBox)
-local TextFloor = require(script.Parent.TextFloor)
 local Chrome = require(script.Parent.Chrome)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 local Shared = require(script.Parent.Parent.SharedSprites)
@@ -299,22 +298,25 @@ function Shell.new(parent, deps)
 		local phone = size.Y < UiKit.PHONE_H
 		-- Phones show the desktop layout shrunk to fit (no Compact tier, no minimum scale), for every menu.
 		local shrink = phone
-		self.Shrunk = shrink
 		local availW = size.X - 2 * (ins.leftReal + if phone then 8 else 6)
 		local vpad = if phone then 0 else 4 -- the window box may reach the bag row: its bottom margin is transparent
 		local availH = (ins.bottomTopReal - 10 + vpad) * (if phone then 0.86 else 1) -- region [4, bottomTop - 6 + vpad]; phone menus stay shorter, centred
 		local full = if deps.window then setmetatable(deps.window, { __index = TIER.Full }) else TIER.Full -- deps.window: { W, H } of a smaller menu
-		-- Phones: the window (and its close X / ribbon overhang) sits below Roblox's top band, scaled to the rest; a small menu (Codes) stays <= 0.7
+		-- Phones: the window (and its close X / ribbon overhang) sits below Roblox's top band, scaled to the rest; a small menu
+		-- (Codes) takes the big menus' scale, as on a PC
 		local pbs, ptop
 		if phone then
+			local bandY, bottomY = (ins.topReal or 0) + PhoneBox.TOP_PAD, ins.bottomTopReal - 8
 			pbs, ptop = PhoneBox.fit(
 				availW,
-				(ins.topReal or 0) + PhoneBox.TOP_PAD,
-				ins.bottomTopReal - 8,
+				bandY,
+				bottomY,
 				full.W,
 				full.H,
 				PhoneBox.OVER,
-				if deps.window then 0.7 else MAX_SCALE
+				if deps.window
+					then (PhoneBox.fit(availW, bandY, bottomY, TIER.Full.W, TIER.Full.H, PhoneBox.OVER, MAX_SCALE))
+					else MAX_SCALE
 			)
 		end
 		-- Full tier: the HUD's own uniform design scale (LobbyHud rescale), window at its design rect. Phones: fill the free region.
@@ -488,18 +490,8 @@ function Shell.new(parent, deps)
 		end
 		self._tabH = t.tabH
 		self:_skinTabs()
-		self._floorPhone, self._floorK = phone, es
-		self:_scheduleFloor()
 	end
 	self._fit = fit
-	table.insert(
-		conns,
-		window.DescendantAdded:Connect(function(d)
-			if d:IsA("TextLabel") or d:IsA("TextButton") then
-				self:_scheduleFloor()
-			end
-		end)
-	)
 	table.insert(conns, {
 		Disconnect = SettingsLogic.onChanged(function(id)
 			if id == "uiScale" and bag.Visible then
@@ -540,24 +532,6 @@ function Shell:SetWideBar(on: boolean)
 		self._wideOn = on
 		self:Fit()
 	end
-end
-
--- Phone text floor (TextFloor): after layout, one frame later, once per burst of changes.
-function Shell:_scheduleFloor()
-	if self._floorQueued or not (self._floorPhone or self._floored) then
-		return
-	end
-	self._floorQueued = true
-	task.spawn(function()
-		RunService.RenderStepped:Wait() -- AbsoluteSize is only current after the frame that changed the layout
-		RunService.RenderStepped:Wait()
-		self._floorQueued = false
-		if self.Window.Parent == nil then
-			return
-		end
-		self._floored = self._floorPhone
-		TextFloor.apply(self.Window, self._floorK, if self._floorPhone then TextFloor.PHONE_PX else 0)
-	end)
 end
 
 function Shell:Fit()

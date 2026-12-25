@@ -19,16 +19,12 @@ end
 
 -- The great eye opens above its victim and looks down.
 local function open(y: number, s: number, at: number)
-	return keys(
-		{
-			{ at, { y = y, s = s, sy = 0.08 } },
-			{ at + 0.2, { sy = 1.15 }, "back" },
-			{ 0.85, { sy = 1 } },
-			{ 1, { sy = 0.08 } },
-		},
-		0.08,
-		0.92
-	)
+	return keys({
+		{ at, { y = y, s = s, sy = 0.08 } },
+		{ at + 0.2, { sy = 1.15 }, "back" },
+		{ 0.85, { sy = 1 } },
+		{ 1, { sy = 0.08 } },
+	}, 0.08, 0.92)
 end
 
 return PropBuild.die({
@@ -64,15 +60,11 @@ return PropBuild.die({
 			{
 				"beam",
 				"MalBeam",
-				keys(
-					{
-						{ 0.15, { y = 4.8, pitch = -QUARTER, s = 1, sz = 0.1 } },
-						{ 0.35, { sz = 1.15 }, "back" },
-						{ 1, { yaw = 0.8 }, "line" },
-					},
-					0.05,
-					0.75
-				),
+				keys({
+					{ 0.15, { y = 4.8, pitch = -QUARTER, s = 1, sz = 0.1 } },
+					{ 0.35, { sz = 1.15 }, "back" },
+					{ 1, { yaw = 0.8 }, "line" },
+				}, 0.05, 0.75),
 			},
 			seconds = 0.9,
 		},
@@ -80,15 +72,11 @@ return PropBuild.die({
 			{
 				"beam",
 				"MalBeam",
-				keys(
-					{
-						{ 0, { y = 5, pitch = -QUARTER, s = 0.8, sz = 0.2 } },
-						{ 0.4, { sz = 1.4 }, "back" },
-						{ 1, { s = 1 } },
-					},
-					0.08,
-					0.6
-				),
+				keys({
+					{ 0, { y = 5, pitch = -QUARTER, s = 0.8, sz = 0.2 } },
+					{ 0.4, { sz = 1.4 }, "back" },
+					{ 1, { s = 1 } },
+				}, 0.08, 0.6),
 			},
 			seconds = 0.35,
 		},
@@ -103,16 +91,12 @@ return PropBuild.die({
 			{
 				"seal",
 				"MalSeal",
-				keys(
-					{
-						{ 0, { y = -1.85, s = 0.15 } },
-						{ 0.15, { yaw = 0.3, s = 0.6 }, "back" },
-						{ 0.9, { yaw = 1.2 }, "line" },
-						{ 1, { s = 0.75 } },
-					},
-					0.05,
-					0.85
-				),
+				keys({
+					{ 0, { y = -1.85, s = 0.15 } },
+					{ 0.15, { yaw = 0.3, s = 0.6 }, "back" },
+					{ 0.9, { yaw = 1.2 }, "line" },
+					{ 1, { s = 0.75 } },
+				}, 0.05, 0.85),
 			},
 			{
 				"eye",
@@ -132,16 +116,12 @@ return PropBuild.die({
 			{
 				"beam",
 				"MalBeam",
-				keys(
-					{
-						{ 0.12, { y = 5.2, pitch = -QUARTER, s = 1.1, sz = 0.1 } },
-						{ 0.25, { sz = 1.15 }, "back" },
-						{ 0.8, { yaw = 1.6 }, "line" },
-						{ 1, { sz = 0.2 } },
-					},
-					0.05,
-					0.85
-				),
+				keys({
+					{ 0.12, { y = 5.2, pitch = -QUARTER, s = 1.1, sz = 0.1 } },
+					{ 0.25, { sz = 1.15 }, "back" },
+					{ 0.8, { yaw = 1.6 }, "line" },
+					{ 1, { sz = 0.2 } },
+				}, 0.05, 0.85),
 			},
 			{ "seal", "MalSeal", P.spread(-1.85, 0.2, 0.65, { at = 0.15, turn = 0.8 }) },
 			seconds = 1.6,

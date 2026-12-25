@@ -5,7 +5,6 @@
 --   { StarterDeck = { ids }, Dice = {{Id, Name, Rarity, Damage, Rate, AttackSpeed, Aura?, Description?, Stats?}},
 --     Items = {{Id, Name, Rarity, Description, Icon?, Sell?, Use?}},
 --     Cosmetics = {{Id, Name, Rarity, Type, Slot, Description}},
---     Weapons = {{Id, Name, Rarity, Type, Default, Description, Stats = {{Label, Value}}}},
 --     Daily = { Days = {{Day, Rewards}} }, Milestones = {{Id, Wave, Reachable, Rewards}},
 --     Achievements = {{Id, Name, Desc, Goal, Badge, Rewards}},
 --     Mastery = { Max, Need = { per level 1..Max-1 }, Milestones = {{Lv, Rewards}} },
@@ -35,8 +34,6 @@ local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local RollConfig = require(script.Parent.Parent.Config.Roll)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
-local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
-local Weapons = require(game:GetService("ReplicatedStorage").Shared.Weapons)
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Formulas = require(script.Parent.Formulas)
 local Rewards = require(script.Parent.Rewards)
@@ -64,23 +61,6 @@ local function useText(use): string?
 	return table.concat(parts, ", ")
 end
 
--- A weapon's effect rows for the Bag: {{Label, Value}} in fixed order (Wounded, Bleed, Slow), then Duration.
-local function weaponStats(effects)
-	local list = {}
-	local w, b, s = effects.Wounded, effects.Bleed, effects.Slow
-	if w then
-		table.insert(list, { Label = "Wounded", Value = ("+%g%% dmg taken"):format((w.DamageMul - 1) * 100) }) -- %g rounds float noise
-	end
-	if b then
-		table.insert(list, { Label = "Bleed", Value = ("%g%% HP/s"):format(b.HpPctPerSec) })
-	end
-	if s then
-		table.insert(list, { Label = "Slow", Value = ("-%g%% speed"):format(s.Pct) })
-	end
-	table.insert(list, { Label = "Duration", Value = ("%gs"):format((w or b or s).Duration) })
-	return list
-end
-
 -- One row per entry of `map`, sorted by Id; `row(id, entry)` picks the fields.
 local function rows(map, row)
 	local list = {}
@@ -102,12 +82,12 @@ end
 
 local function bossDice(): { string }
 	local list = {}
-	for _, variant in { "CursedKing", "CourtJester", "GoblinKing" } do
-		local id = Balance.BossDice[variant]
+	for _, id in Balance.BossDice do
 		if Dice.Types[id] then
 			table.insert(list, id)
 		end
 	end
+	table.sort(list)
 	return list
 end
 
@@ -115,17 +95,18 @@ local function bossNames(): { [string]: string }
 	local out = {}
 	for variant, id in Balance.BossDice do
 		if Dice.Types[id] then
-			out[id] = Bosses.Info[variant].Name
+			local world = Worlds.Info[Dice.Types[id].world]
+			out[id] = world.ById[world.BossLook[variant]].Name
 		end
 	end
 	return out
 end
 
-local function bossRarities(): { [string]: string }
+local function bossFacts(key: string): { [string]: any }
 	local out = {}
 	for _, id in Balance.BossDice do
 		if Dice.Types[id] then
-			out[id] = Dice.Types[id].rarity
+			out[id] = Dice.Types[id][key]
 		end
 	end
 	return out
@@ -198,17 +179,6 @@ function Catalog.Build(now: number?)
 				Type = c.Type,
 				Slot = c.Slot,
 				Description = c.Description,
-			}
-		end),
-		Weapons = rows(Inventory.Weapons, function(id, w)
-			return {
-				Id = id,
-				Name = w.Name,
-				Rarity = w.Rarity,
-				Type = w.Type,
-				Default = w.Default == true,
-				Description = w.Description,
-				Stats = Weapons.AppendStats(id, weaponStats(w.Effects)), -- + Hands and swing / stab time rows
 			}
 		end),
 		Daily = {
@@ -304,7 +274,6 @@ function Catalog.Build(now: number?)
 			RewardMul = Balance.World2.RewardMul,
 			CrystalMin = Balance.World2.CrystalMin,
 			CrystalMax = Balance.World2.CrystalMax,
-			IcicleDropPct = Balance.World2.IcicleDropPct,
 		},
 		Repeat = {
 			PerWave = Rewards.Lines({
@@ -347,7 +316,8 @@ function Catalog.Build(now: number?)
 					PerWavePct = Balance.BossDieDrop.PerWavePct,
 					MaxPct = Balance.BossDieDrop.MaxPct,
 					Bosses = bossNames(), -- [dieId] = the boss that drops it
-					Rarities = bossRarities(), -- [dieId] = its rarity (the Play tab tints the tile)
+					Rarities = bossFacts("rarity"), -- [dieId] = its rarity (the Play tab tints the tile)
+					Worlds = bossFacts("world"), -- [dieId] = the world whose Infinite drops it
 					Dice = bossDice(),
 				},
 			},

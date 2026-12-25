@@ -78,18 +78,19 @@ DATA.C03 = { -- frost-hammer charm; the windup / slam is the recoil kick, the gl
 	kicks = { recoil = { lift = 0.3, pitch = 8, ms = 330 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
 }
 -- W1 Commons batch 2 (C04 Venomfang, C05 Deadeye): numbers from the built models' orn.json (docs/DICE_VFX_W1_COMMONS2_TEXTURES.md).
-DATA.C04 = { -- venom drop cluster, rear-centre; the model builder asked for 90 deg/s, Common is capped at 30 (OrnamentData.RARITY)
-	model = "C04_orn",
-	size = 0.62,
-	tris = 222,
-	offset = { x = 0, y = 3.6, z = 1.69 },
-	bob = { amp = 0.03, period = 4 },
-	spin = 30,
-	sway = { deg = 4, period = 4 },
-	glow = { "Venomfang_orn_OrnGlow" },
-	baked = { main = "#ABD920", trim = "#456218", glow = "#D6F060" },
-	kicks = { recoil = { lift = 0.05, pitch = 2, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
-}
+DATA.C04 =
+	{ -- venom drop cluster, rear-centre; the model builder asked for 90 deg/s, Common is capped at 30 (OrnamentData.RARITY)
+		model = "C04_orn",
+		size = 0.62,
+		tris = 222,
+		offset = { x = 0, y = 3.6, z = 1.69 },
+		bob = { amp = 0.03, period = 4 },
+		spin = 30,
+		sway = { deg = 4, period = 4 },
+		glow = { "Venomfang_orn_OrnGlow" },
+		baked = { main = "#ABD920", trim = "#456218", glow = "#D6F060" },
+		kicks = { recoil = { lift = 0.05, pitch = 2, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
+	}
 DATA.C05 = { -- single slim arrow, left rear, along the lane axis
 	model = "C05_orn",
 	size = 1.19,
@@ -102,26 +103,28 @@ DATA.C05 = { -- single slim arrow, left rear, along the lane axis
 }
 
 -- W1 Rares (R01 Verdict, R02 Bounty, R03 Swarmer, R04 Gate Hound): numbers from the built models' orn.json (docs/DICE_VFX_W1_RARES_TEXTURES.md).
-DATA.R01 = { -- hex seal disc tilted at the right, slow spin; the model is 1.26 long, the validator caps size at 1.2 (the player scales it down 5%)
-	model = "R01_orn",
-	size = 1.2,
-	offset = { x = -1.55, y = 3.5, z = 1.65 },
-	bob = { amp = 0.05, period = 3 },
-	spin = 30,
-	glow = { "Verdict_orn_OrnGlow" },
-	baked = { main = "#EFAF23", trim = "#421C63", glow = "#F6D26B" },
-	kicks = { recoil = { lift = 0.1, pitch = 2, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
-}
-DATA.R02 = { -- thick gold coin with two orbiting mini coins (modelled in the mesh); the model builder asked 90 deg/s, Rare is capped at 60
-	model = "R02_orn",
-	size = 1.16,
-	offset = { x = 1.55, y = 3.5, z = 1.69 },
-	bob = { amp = 0.05, period = 2.4 },
-	spin = 60,
-	glow = { "Bounty_orn_OrnGlow" },
-	baked = { main = "#F9BC20", trim = "#351949", glow = "#F9E9AF" },
-	kicks = { recoil = { lift = 0.1, pitch = 1, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
-}
+DATA.R01 =
+	{ -- hex seal disc tilted at the right, slow spin; the model is 1.26 long, the validator caps size at 1.2 (the player scales it down 5%)
+		model = "R01_orn",
+		size = 1.2,
+		offset = { x = -1.55, y = 3.5, z = 1.65 },
+		bob = { amp = 0.05, period = 3 },
+		spin = 30,
+		glow = { "Verdict_orn_OrnGlow" },
+		baked = { main = "#EFAF23", trim = "#421C63", glow = "#F6D26B" },
+		kicks = { recoil = { lift = 0.1, pitch = 2, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
+	}
+DATA.R02 =
+	{ -- thick gold coin with two orbiting mini coins (modelled in the mesh); the model builder asked 90 deg/s, Rare is capped at 60
+		model = "R02_orn",
+		size = 1.16,
+		offset = { x = 1.55, y = 3.5, z = 1.69 },
+		bob = { amp = 0.05, period = 2.4 },
+		spin = 60,
+		glow = { "Bounty_orn_OrnGlow" },
+		baked = { main = "#F9BC20", trim = "#351949", glow = "#F9E9AF" },
+		kicks = { recoil = { lift = 0.1, pitch = 1, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
+	}
 DATA.R03 = { -- ant drone, rear-right; wings flutter inside the mesh animation
 	model = "R03_orn",
 	size = 1.05,
@@ -175,16 +178,17 @@ DATA.E03 = { -- fan of three crown shards, rear right, each rocks +-4 deg
 	baked = { main = "#7FD6F8", trim = "#051D31", glow = "#7FD6F8" },
 	kicks = { recoil = { lift = 0.1, pitch = 8, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
 }
-DATA.L01 = { -- insect wing pair behind the die; the flutter is the L01_idle clip. size 1.2 is the validator cap (the built pair is 1.53 long)
-	model = "L01_orn",
-	size = 1.2,
-	tris = 236,
-	offset = { x = 0, y = 3.6, z = 1.6 },
-	bob = { amp = 0.05, period = 2.4 },
-	glow = { "Carapax_orn_OrnGlow" },
-	baked = { main = "#C98C20", trim = "#7C2836", glow = "#F6C344" },
-	kicks = { recoil = { lift = 0.15, pitch = 4, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
-}
+DATA.L01 =
+	{ -- insect wing pair behind the die; the flutter is the L01_idle clip. size 1.2 is the validator cap (the built pair is 1.53 long)
+		model = "L01_orn",
+		size = 1.2,
+		tris = 236,
+		offset = { x = 0, y = 3.6, z = 1.6 },
+		bob = { amp = 0.05, period = 2.4 },
+		glow = { "Carapax_orn_OrnGlow" },
+		baked = { main = "#C98C20", trim = "#7C2836", glow = "#F6C344" },
+		kicks = { recoil = { lift = 0.15, pitch = 4, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
+	}
 
 -- W1 Secrets (S03 Revenant, S04 Sanguine): numbers from each built orn/orn.json (docs/DICE_VFX_W1_SECRETS_TEXTURES.md). Sizes are the built
 -- models' longest sides (the player scales the model to `size`); the halo turn is spin, the helm yaw sway is the S04_idle clip.
@@ -211,27 +215,29 @@ DATA.S04 = { -- plumed knight helm tilted back, rear (hover x 1.0); the yaw sway
 }
 
 -- W1 Legendary / Mythic (L02 Warchant, M01 Dreadwing): numbers from each built orn/orn.json (docs/DICE_VFX_W1_LEGMYTH_TEXTURES.md).
-DATA.L02 = { -- shaman staff with a flame orb at the rear right; real size 1.52 (Legendary cap 1.8, 380 tris), the orb pulse and the dip are the L02 clips
-	model = "L02_orn",
-	size = 1.52,
-	tris = 380,
-	offset = { x = -1.4, y = 3.5, z = 1.6 },
-	bob = { amp = 0.05, period = 2.6 },
-	glow = { "Warchant_orn_OrnGlow" },
-	baked = { main = "#CEAD7B", trim = "#49642D", glow = "#F9B309" },
-	kicks = { recoil = { lift = 0.12, pitch = 6, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
-}
-DATA.M01 = { -- curled flame shard at the rear, sways +-6 deg (the M01_idle clip); real size 1.24 (over the Common-Epic cap 1.2, Mythic cap 1.8)
-	model = "M01_orn",
-	size = 1.24,
-	tris = 140,
-	offset = { x = 0, y = 3.5, z = 1.65 },
-	bob = { amp = 0.04, period = 2.8 },
-	sway = { deg = 6, period = 3.2 },
-	glow = { "Dreadwing_orn_OrnGlow" },
-	baked = { main = "#DD4501", trim = "#3D3A47", glow = "#FAD684" },
-	kicks = { recoil = { lift = 0.2, pitch = 4, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
-}
+DATA.L02 =
+	{ -- shaman staff with a flame orb at the rear right; real size 1.52 (Legendary cap 1.8, 380 tris), the orb pulse and the dip are the L02 clips
+		model = "L02_orn",
+		size = 1.52,
+		tris = 380,
+		offset = { x = -1.4, y = 3.5, z = 1.6 },
+		bob = { amp = 0.05, period = 2.6 },
+		glow = { "Warchant_orn_OrnGlow" },
+		baked = { main = "#CEAD7B", trim = "#49642D", glow = "#F9B309" },
+		kicks = { recoil = { lift = 0.12, pitch = 6, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
+	}
+DATA.M01 =
+	{ -- curled flame shard at the rear, sways +-6 deg (the M01_idle clip); real size 1.24 (over the Common-Epic cap 1.2, Mythic cap 1.8)
+		model = "M01_orn",
+		size = 1.24,
+		tris = 140,
+		offset = { x = 0, y = 3.5, z = 1.65 },
+		bob = { amp = 0.04, period = 2.8 },
+		sway = { deg = 6, period = 3.2 },
+		glow = { "Dreadwing_orn_OrnGlow" },
+		baked = { main = "#DD4501", trim = "#3D3A47", glow = "#FAD684" },
+		kicks = { recoil = { lift = 0.2, pitch = 4, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
+	}
 
 function OrnamentData.rule(typeId: string): Rule?
 	return OrnamentData.RARITY[typeId:sub(1, 1)]

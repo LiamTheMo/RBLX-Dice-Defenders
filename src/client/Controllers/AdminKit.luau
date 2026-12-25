@@ -286,6 +286,7 @@ Kit.Currency = {
 		Name = "Trait Crystal",
 		Chip = { Kind = "TraitCrystal" },
 	},
+	{ Key = "RaidTokens", Kind = "RaidTokens", Id = "", Name = "Raid Tokens", Chip = { Kind = "RaidToken" } },
 	{ Key = "Xp", Kind = "Xp", Id = "", Name = "XP", Chip = { Kind = "Xp" } },
 }
 

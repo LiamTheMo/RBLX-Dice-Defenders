@@ -1,5 +1,5 @@
--- Hit-number counters for things players must break with their weapon: the Goblin King portal, a Hammer Lock on a die
--- Set(key, cf, hits, total) shows "Hits hits/total" (hits still needed) or updates one;
+-- Hit-number counters for things players break by tapping them (TapController): boss objects ("obj" .. id) and boss locks ("lock" .. seat:cell).
+-- Set(key, cf, hits, total) shows "Tap hits/total" (hits still needed) or updates one;
 -- hits nil or <= 0 removes it. Fixed on-screen pixel size, like the enemy HP bars (phones smaller).
 local BossFxData = require(script.Parent.BossFxData)
 
@@ -68,7 +68,14 @@ function HitCounter.Set(key: string, cf: CFrame?, hits: number?, total: number?)
 		live[key] = entry
 	end
 	entry.part.CFrame = cf
-	entry.label.Text = ("Hits %d/%d"):format(hits, total or hits)
+	entry.label.Text = ("Tap %d/%d"):format(hits, total or hits)
+end
+
+-- fn(key, position) for every counter on screen.
+function HitCounter.Each(fn: (string, Vector3) -> ())
+	for key, entry in live do
+		fn(key, entry.part.Position)
+	end
 end
 
 function HitCounter.Clear()

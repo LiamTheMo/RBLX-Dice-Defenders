@@ -17,7 +17,12 @@ Results.__index = Results
 
 function Results.new(
 	parent: GuiObject,
-	deps: { hud: any, show: ((groups: { any }, opts: any?) -> ())?, onContinue: (() -> ())? }
+	deps: {
+		hud: any,
+		show: ((groups: { any }, opts: any?) -> ())?,
+		onContinue: (() -> ())?,
+		onNext: ((next: any, die: string?) -> ())?,
+	}
 )
 	local self =
 		setmetatable({ _dismissed = false, _sig = nil, _open = false, _pending = nil, _pendingSig = nil }, Results)
@@ -29,6 +34,10 @@ function Results.new(
 				self:_continue()
 			end
 		end,
+		onNext = function() -- NEXT STAGE: the same close and reward show as CONTINUE, then the run instead of the Guidebook
+			self._next = self._v and self._v.Next
+			self._view:Hide()
+		end,
 		onRestore = function()
 			local r = self._v and self._v.Restore
 			if not r or not self._flight.begin() then
@@ -39,21 +48,29 @@ function Results.new(
 		end,
 	})
 	self._show = deps.show
-	self._onContinue = deps.onContinue
+	self._onContinue, self._onNext = deps.onContinue, deps.onNext
 	return self
 end
 
 -- CONTINUE: each of the run's rewards gets the screen to itself, then they fly into the HUD (PurchaseFlow). A new player's
 -- first win starts with the roll cutscene of the die it paid.
 function Results:_continue()
-	local groups, roll = ResultsLogic.rewards(self._v and self._v.Tiles)
+	local groups, roll, drop = ResultsLogic.rewards(self._v and self._v.Tiles)
+	local onDone, next = self._onContinue, self._next
+	self._next = nil
+	if next and self._onNext then
+		local won = roll and roll.Results[1].Id -- a new player's free Epic
+		onDone = function()
+			self._onNext(next, won)
+		end
+	end
 	self._dismissed = true
 	self._pending = nil -- _pendingSig stays, so a re-read of the same snapshot cannot re-pop it
 	self:_hide()
 	if self._show and #groups > 0 then
-		self._show(groups, { roll = roll, onDone = self._onContinue })
-	elseif self._onContinue then
-		self._onContinue()
+		self._show(groups, { roll = roll, drop = drop, onDone = onDone })
+	elseif onDone then
+		onDone()
 	end
 end
 

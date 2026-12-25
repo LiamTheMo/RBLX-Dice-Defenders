@@ -1,5 +1,5 @@
--- The raid-season dice (S05 Soulbound, M07 Nullblade, M08 Maelstrom, L10 Massfall): the Tap that works from pip 1, the S05 + M07 pact,
--- the meters, and Ruinshrine's raid evolution.
+-- The raid-season dice (S05 Soulbound, M07 Nullblade, M08 Maelstrom, L10 Massfall; S06 Caldera, M09 Sevensplit, L12 Marionette): the Tap
+-- that works from pip 1, the S05 + M07 and S06 + M09 pacts, burns, the meters, and Ruinshrine's raid evolution.
 local Server = game:GetService("ServerScriptService").Server
 local Match = require(Server.Rules.Match)
 local Board = require(Server.Rules.Board)
@@ -76,8 +76,8 @@ test("Soulbound: the Tap works at pip 1, empowers every die and strikes the stro
 	expect(not Match.TryCast(state, "S05", 1), "then it cools down")
 end)
 
-test("Soulbound and Nullblade: each hits harder while the other is on the board", function()
-	for id, other in { S05 = "M07", M07 = "S05" } do
+test("Raid pacts: a die hits harder while its partner is on the board", function()
+	for id, other in { S05 = "M07", M07 = "S05", M09 = "S06" } do
 		local function pair(partner)
 			return dealt(function(state)
 				local quiet = place(state, 1, partner, 1)
@@ -118,4 +118,34 @@ test("Ruinshrine: the raid evolution is a big step over evolution 1", function()
 		end, 20)
 	end
 	expect(HUGE - at(2) < (HUGE - at(1)) / 4, "a brute is left with under a quarter of the health")
+end)
+
+test("Caldera: every hit burns; Marionette: attacks store energy and the Tap spends it", function()
+	local state = newState()
+	local e = enemy(state, "Brute", 60)
+	local die = place(state, 5, "S06", 1)
+	run(state, 1)
+	die.cd = math.huge -- no more hits: only the burn goes on
+	local before = e.hp
+	run(state, 2)
+	expect(before - e.hp >= Dice.Types.S06.base * 0.25, "it burns on")
+	local s2 = newState()
+	enemy(s2, "Brute", 60)
+	place(s2, 5, "L12", 7)
+	run(s2, 12)
+	local seat = Match.Seat(s2, 1)
+	expect((seat.meters.L12.energy or 0) >= 1, "energy gathers")
+	expect(Match.TryCast(s2, "L12", 1), "tap")
+	expectEq(seat.meters.L12.energy, 0, "all spent")
+end)
+
+test("Sevensplit: seven tenths cuts only the strongest enemy", function()
+	local state = newState()
+	Match.SetEvo(state, 1, { M09 = 2 })
+	local weak, strong = enemy(state, "Brute", 60), enemy(state, "Brute", 50)
+	strong.hp, strong.maxHp = HUGE * 10, HUGE * 10
+	place(state, 5, "M09", 7)
+	run(state, 6)
+	expect(strong.hp < HUGE * 9, "the strongest lost a share of its health")
+	expect(weak.hp > HUGE * 0.99, "the other did not")
 end)

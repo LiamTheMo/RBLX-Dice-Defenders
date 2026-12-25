@@ -104,11 +104,10 @@ local function relicId(cost): string?
 end
 
 -- The picker's chip for one die: what stops it (independent of the coming-soon switch, which the panel reports).
-local CHIP_RANK = { Ready = 1, NeedMaterials = 2, Maxed = 3 }
 local RARITY_RANK = { Secret = 3, Mythic = 2, Legendary = 1 }
 
--- The Evolver's first screen: the owned dice that can evolve, ready first, then short on materials, maxed last
--- (rarer, then Id, within a group). entries = { { Id, Name?, Rarity, Level, Evo } }, common = { Items, Evolution, Soon }.
+-- The Evolver's first screen: the owned dice that can evolve in the Trait Reroll picker's order, the rarest first,
+-- then by Id. entries = { { Id, Name?, Rarity, Level, Evo } }, common = { Items, Evolution, Soon }.
 -- -> { Rows = { { Id, Name, Rarity, Chip, State, Level, Stage, Max, MatId? } }, Counts = { Ready, NeedMaterials, Maxed }, Empty = bool }
 function EvolveLogic.list(entries, common)
 	local rows = {}
@@ -142,9 +141,6 @@ function EvolveLogic.list(entries, common)
 		end
 	end
 	table.sort(rows, function(a, b)
-		if a.Chip ~= b.Chip then
-			return CHIP_RANK[a.Chip] < CHIP_RANK[b.Chip]
-		end
 		local ra, rb = RARITY_RANK[a.Rarity] or 0, RARITY_RANK[b.Rarity] or 0
 		if ra ~= rb then
 			return ra > rb

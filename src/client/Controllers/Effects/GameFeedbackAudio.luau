@@ -106,7 +106,11 @@ local function reserve(priority, key)
 			if NAVIGATION[key] and NAVIGATION[voice.key] then
 				navigationVoice = player
 			end
-			if voice.priority < priority and (not victim or voice.priority < active[victim].priority) then
+			if
+				not voice.show
+				and voice.priority < priority
+				and (not victim or voice.priority < active[victim].priority)
+			then
 				victim = player
 			end
 			if
@@ -212,6 +216,7 @@ local function play(key, setting, volumeMultiplier, pitch, show, age)
 	local volume = math.clamp(asset.gain * (volumeMultiplier or 1), 0, 1)
 	player.PlaybackRegion = if start and finish then NumberRange.new(start, finish) else NumberRange.new(0, 0)
 	player.TimePosition = (start or 0) + (age or 0)
+	player.Looping = asset.looped == true
 	player.PlaybackSpeed = math.clamp(pitch or 1, 0.7, 1.5)
 	player.Volume = volume * gain(setting)
 	player:SetAttribute("CueName", key)
@@ -232,8 +237,39 @@ function GameFeedbackAudio.Play(key, setting, volumeMultiplier, pitch)
 	return play(key, setting, volumeMultiplier, pitch)
 end
 
+-- Give a cold pair a moment to load together before the stage clock starts.
+-- A slow or unavailable asset must never block the reward.
+function GameFeedbackAudio.PrepareShow(score, scene)
+	if not score or not refreshOutput() then
+		return
+	end
+	local deadline = os.clock() + 1.25
+	repeat
+		local ready = true
+		for _, key in { score, scene } do
+			local asset = Assets[key]
+			if asset and not available(asset.id, nil, true) then
+				ready = false
+			end
+		end
+		if ready then
+			return
+		end
+		task.wait()
+	until os.clock() >= deadline
+end
+
+function GameFeedbackAudio.SetShowGain(show, scale)
+	for player, voice in active do
+		if voice.show == show and player.Parent and player.IsPlaying then
+			player.Volume = voice.volume * gain(voice.setting) * scale
+		end
+	end
+end
+
 function GameFeedbackAudio.PlayShow(show, key, age, pitch)
-	return play(key, "sfxVolume", nil, pitch, show, age)
+	local asset = Assets[key]
+	return play(key, asset and asset.setting or "sfxVolume", nil, pitch, show, age)
 end
 
 function GameFeedbackAudio.StopShow(show)

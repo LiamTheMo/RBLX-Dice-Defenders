@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
+local CurrencyPicker = require(script.Parent.CurrencyPicker)
 local LevelUpFx = require(script.Parent.LevelUpFx)
 local Scroller = require(script.Parent.Scroller)
 local Sprites = require(script.Parent.Sprites)
@@ -68,6 +69,7 @@ local CELL_HUE = { -- rim colour per cell (reference); Shop is the rainbow
 	Guide = Color3.fromRGB(255, 205, 70),
 	Codes = Color3.fromRGB(70, 200, 255),
 	Daily = Color3.fromRGB(170, 110, 255),
+	Chest = Color3.fromRGB(255, 150, 60),
 }
 local GEAR_RIGHT, GEAR_Y = 64.5, 51 -- gear centre: from the right edge / the top
 
@@ -447,7 +449,7 @@ function LobbyHud.build(parent, cb)
 	end))
 	rescale()
 
-	-- Left column (reference): wide Shop on top, then two cells per row. Right column: Codes, Daily. Every cell is the hotbar slot's size.
+	-- Left column (reference): wide Shop on top, then two cells per row. Right column: Codes, Daily, Chest. Every cell is the hotbar slot's size.
 	local function column(name, anchorX, x, size)
 		local f = make("Frame", {
 			Name = name,
@@ -461,7 +463,7 @@ function LobbyHud.build(parent, cb)
 	local grid =
 		column("LeftGrid", 0, CELL_MARGIN, Vector2.new(2 * CELL_W + CELL_GAP, SHOP_H + 3 * (CELL_H + CELL_GAP)))
 	self.LeftGrid = grid
-	local rightCol = column("RightCol", 1, -CELL_MARGIN, Vector2.new(CELL_W, 2 * CELL_H + CELL_GAP))
+	local rightCol = column("RightCol", 1, -CELL_MARGIN, Vector2.new(CELL_W, 3 * CELL_H + 2 * CELL_GAP))
 	local buttons = {}
 	local function addCell(holder, name, label, x, y, w, h)
 		buttons[name] = cell(holder, {
@@ -488,7 +490,7 @@ function LobbyHud.build(parent, cb)
 			)
 		end
 	end
-	for i, entry in { { "Codes", "Codes" }, { "Daily", "Daily" } } do
+	for i, entry in { { "Codes", "Codes" }, { "Daily", "Daily" }, { "Chest", "Chest" } } do
 		addCell(rightCol, entry[1], entry[2], 0, (i - 1) * (CELL_H + CELL_GAP), CELL_W, CELL_H)
 	end
 	local quests = buttons.Quests
@@ -586,20 +588,23 @@ function LobbyHud.build(parent, cb)
 		barLabel(eventText, { LayoutOrder = 1, TextSize = 13, TextColor3 = Color3.fromRGB(190, 150, 255) })
 	local eventTimer = barLabel(eventText, { LayoutOrder = 2, TextSize = 19, TextColor3 = WHITE, RichText = true })
 	self._event = { Pill = eventPill, Name = eventName, Timer = eventTimer }
+	local function round(name, order, image) -- a capsule as wide as it is tall, its icon in the middle
+		local b = capsule("TextButton", name, order)
+		b.AutomaticSize = Enum.AutomaticSize.None
+		b.Size = UDim2.fromOffset(BAR_H, BAR_H)
+		b:FindFirstChildOfClass("UIPadding"):Destroy()
+		b:FindFirstChildOfClass("UIListLayout"):Destroy()
+		local icon = barIcon(b, image, 32)
+		icon.AnchorPoint, icon.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+		return b
+	end
 	-- Player list (the custom TabList).
-	local players = capsule("TextButton", "Players", 2)
-	players.AutomaticSize = Enum.AutomaticSize.None
-	players.Size = UDim2.fromOffset(BAR_H, BAR_H)
-	players:FindFirstChildOfClass("UIPadding"):Destroy()
-	local playersIcon = barIcon(players, Sprites.TopBar.Players, 32)
-	playersIcon.AnchorPoint, playersIcon.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
-	players:FindFirstChildOfClass("UIListLayout"):Destroy()
+	local players = round("Players", 2, Sprites.TopBar.Players)
 	players.Activated:Connect(function()
 		require(script.Parent.TabList).Toggle()
 	end)
 	-- Update notes.
-	local update = capsule("TextButton", "Update", 3)
-	barIcon(update, Sprites.TopBar.Megaphone, 32)
+	local update = round("Update", 3, Sprites.TopBar.Megaphone)
 	update.Activated:Connect(function()
 		cb.open("UpdateLog")
 	end)
@@ -627,7 +632,7 @@ function LobbyHud.build(parent, cb)
 		AutoButtonColor = false,
 		Text = "",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -(CELL_MARGIN + CELL_W / 2), 0.5, CELL_H + 80),
+		Position = UDim2.new(1, -(CELL_MARGIN + CELL_W / 2), 0.5, 1.5 * CELL_H + 86),
 		Size = UDim2.fromOffset(150, 64),
 		Visible = false,
 	}, hud)
@@ -745,6 +750,7 @@ function LobbyHud.build(parent, cb)
 	end)
 	self.GuideArrow = arrow
 	self.DailyBadge = makeBadge(buttons.Daily, true)
+	self.ChestBadge = makeBadge(buttons.Chest, true)
 
 	-- XP bar along the bottom edge (below the hotbar): a dark rounded track, an orange fill and "Lvl N (into/need XP)" centred.
 	-- One hit box opens Profile. XpBar is also where XP reward icons fly to.
@@ -849,6 +855,28 @@ function LobbyHud.build(parent, cb)
 		}
 	)
 	self.CrystalLabel.Text = "\u{2014}" -- until the first Meta (SetTraitCrystals)
+	self.TokenLabel = counter(currencies, 4, "RaidTokens", Sprites.RaidToken, Vector2.new(42, 42), {
+		Color3.fromRGB(255, 190, 170),
+		Color3.fromRGB(235, 45, 45),
+		Color3.fromRGB(230, 40, 40),
+	})
+	self.Picker = CurrencyPicker.build(currencies, {
+		{ Id = "showGold", Name = "Gold", Icon = Sprites.Coin, Box = currencies.Gold },
+		{ Id = "showGems", Name = "Gems", Icon = Sprites.Gem, Box = currencies.Gems },
+		{
+			Id = "showTraitCrystals",
+			Name = "Trait Crystals",
+			Icon = Sprites.TraitCrystal,
+			Box = currencies.TraitCrystals,
+		},
+		{
+			Id = "showRaidTokens",
+			Name = "Raid Tokens",
+			Icon = Sprites.RaidToken,
+			Box = currencies.RaidTokens,
+			Hide0 = true,
+		},
+	})
 	-- Gem bonus tag (Premium / VIP): "+N%" on the pill's top right, hidden until Meta says there is one (SetGemBonus).
 	self.GemBonusTag = text({
 		Name = "GemBonus",
@@ -873,9 +901,16 @@ function LobbyHud.build(parent, cb)
 			end
 		end
 	end)
-	self.Scrollers = { Coin = Scroller.new(), Gem = Scroller.new(), Crystal = Scroller.new(), Xp = Scroller.new(0.002) }
+	self.Scrollers = {
+		Coin = Scroller.new(),
+		Gem = Scroller.new(),
+		Crystal = Scroller.new(),
+		RaidToken = Scroller.new(),
+		Xp = Scroller.new(0.002),
+	}
 	self._lastShown = {}
-	local numberLabels = { Coin = self.GoldLabel, Gem = self.GemLabel, Crystal = self.CrystalLabel } -- hoisted: no per-frame table
+	local numberLabels = -- hoisted: no per-frame table
+		{ Coin = self.GoldLabel, Gem = self.GemLabel, Crystal = self.CrystalLabel, RaidToken = self.TokenLabel }
 	register(always, function(dt, now)
 		for kind, label in numberLabels do
 			local value = self.Scrollers[kind]:Step(dt, now)
@@ -1219,6 +1254,7 @@ function LobbyHud:SetBagMode(on: boolean, menu: string?)
 	local phone = UiKit.screenSize(self.Hud.Parent).Y < UiKit.PHONE_H
 	self:_layoutBottom(if on then OPEN else CLOSED)
 	self.Currencies.Visible = not (on and phone)
+	self.Picker.SetMenuOpen(on)
 	self.DeckBar.Visible = not (on and phone)
 	self.XpBar.Visible = not (on and phone)
 end
@@ -1262,6 +1298,11 @@ end
 -- The red "!" on the Quests tile: shown while `n` > 0 quests are finished.
 function LobbyHud:SetQuestBadge(n: number)
 	self.QuestBadge.Visible = n > 0
+end
+
+-- The same on the Chest tile: shown while the away chest is full.
+function LobbyHud:SetChestBadge(on: boolean)
+	self.ChestBadge.Visible = on
 end
 
 -- The red "!" on the Daily tile (top left): shown while a daily reward can be claimed.
@@ -1329,6 +1370,12 @@ function LobbyHud:SetTraitCrystals(n: number?)
 		return
 	end
 	self.Scrollers.Crystal:Set(n, os.clock())
+end
+
+-- Raid Tokens: the counter shows only while the player has some.
+function LobbyHud:SetRaidTokens(n: number)
+	self.Picker.SetCount("showRaidTokens", n)
+	self.Scrollers.RaidToken:Set(n, os.clock())
 end
 
 -- RewardFx hooks: `count` icons of that kind (Coin / Gem / Xp) are flying in; each landing hands out a share of the rise.

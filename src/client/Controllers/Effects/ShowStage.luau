@@ -1,16 +1,19 @@
 -- A private black stage, above the world, for the short menu shows (rare trait reveals, die evolutions). Client-only.
 --   ShowStage.Play(name, seconds, build, opts?) -> played   yields until the show is over; never errors, always puts everything back
 --       build(stage) -> step(t, dt)     builds the set while the screen goes black; step runs every frame, t = seconds from the start
---       opts = { black = 0.55, skipAfter = seconds?, score = key? }   score starts at the first frame of the blackout
+--       opts = { black = 0.55, skipAfter = seconds?, score = key?, origin = CFrame? }   score starts at the first frame of the blackout
+--         skipTo = seconds?, onSkip = fn?   a tap before skipTo jumps there instead of ending the show
+--         scene = key?   paired effects track with the same scene clock as the score
 --   stage.reduced, .folder (3D), .gui (2D, over it), .origin (CFrame, the middle of the set; the camera looks down -Z)
 --   stage.at(time, fn)                       runs once at that time
 --   stage.sound(key)                         plays a variable layer owned by this show
 --   stage.camera(from, to, fov, roll?)       studs from the origin
 --   stage.shake(studs)                       a jolt that dies away (nothing with reduced motion)
 --   stage.card(texture, colour, white?) -> card(pos, w, h, turn, alpha)      a glowing picture that always faces the camera
---   stage.emitter(texture, props, pos?) -> ParticleEmitter (starts disabled: :Emit(n) or .Enabled = true)
+--   stage.emitter(texture, props, pos?, wide?) -> ParticleEmitter (starts disabled: :Emit(n) or .Enabled = true); wide = studs, or the size of the box it fills
 --   stage.flash(colour, alpha, seconds)      a full-screen flash (nothing with reduced motion)
 --   stage.text(props) -> TextLabel           house font, scaled to its box
+--   stage.die(id, size, light) -> { model, anchor, idle(pos) }   a die as on the board; idle starts its own effect there
 local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -18,9 +21,14 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
+local FovOffset = require(script.Parent.FovOffset)
 local FxCore = require(script.Parent.FxCore)
 local Feedback = require(script.Parent.GameFeedbackAudio)
+local DiceVisuals = require(script.Parent.Parent.Dice.Visuals)
+local DiceBodyAnim = require(script.Parent.Dice.DiceBodyAnim)
+local DiceFx = require(script.Parent.Dice)
 local RollMusicDuck = require(script.Parent.Parent.Roll.Cutscene.RollMusicDuck)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 local UiKit = require(script.Parent.Parent.UiKit)
@@ -47,6 +55,8 @@ function ShowStage.Warm(textures: { string })
 end
 
 local function run(name, seconds, build, opts, undo)
+	local ORIGIN = opts.origin or ORIGIN
+	Feedback.PrepareShow(opts.score, opts.scene)
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui")
 	local reduced = SettingsLogic.get("reducedMotion") == true
@@ -70,6 +80,8 @@ local function run(name, seconds, build, opts, undo)
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 100,
 	}, gui)
+	black:SetAttribute("CustomClickSound", true)
+	black:SetAttribute("SilentHover", true)
 	local folder = make("Folder", { Name = name }, workspace)
 	table.insert(undo, function()
 		folder:Destroy()
@@ -109,10 +121,19 @@ local function run(name, seconds, build, opts, undo)
 	end
 
 	local stage = { reduced = reduced, folder = folder, gui = gui, origin = ORIGIN }
-	local score = opts.score
+	local score, scene = opts.score, opts.scene
 	local function stopAudio()
-		score = nil
+		score, scene = nil, nil
 		Feedback.StopShow(stage)
+	end
+	local function syncTracks(t)
+		-- Retry only the missing stem on cold loads. Both run at natural pitch.
+		if score and Feedback.PlayShow(stage, score, t) then
+			score = nil
+		end
+		if scene and Feedback.PlayShow(stage, scene, t) then
+			scene = nil
+		end
 	end
 	table.insert(undo, stopAudio)
 	function stage.sound(key: string)
@@ -161,7 +182,7 @@ local function run(name, seconds, build, opts, undo)
 		end,
 			beam
 	end
-	function stage.emitter(texture: string, props, pos: Vector3?, wide: number?)
+	function stage.emitter(texture: string, props, pos: Vector3?, wide: (number | Vector3)?)
 		local e = make(
 			"ParticleEmitter",
 			{ Texture = TEX["FxTex_" .. texture], LightEmission = 1, LightInfluence = 0, Enabled = false }
@@ -177,7 +198,7 @@ local function run(name, seconds, build, opts, undo)
 				CanQuery = false,
 				CanTouch = false,
 				Transparency = 1,
-				Size = Vector3.new(wide, 0.2, 4),
+				Size = if type(wide) == "number" then Vector3.new(wide, 0.2, 4) else wide,
 				CFrame = ORIGIN * CFrame.new(pos or Vector3.zero),
 			}, folder)
 			else make("Attachment", { Position = pos or Vector3.zero }, host)
@@ -213,6 +234,58 @@ local function run(name, seconds, build, opts, undo)
 		return label
 	end
 
+	function stage.die(id: string, size: number, light: Color3)
+		local model = make("Model", { Name = "Die" }, folder)
+		local anchor = make("Part", {
+			Name = "Anchor",
+			Anchored = true,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+			Transparency = 1,
+			Size = Vector3.one * size,
+			CFrame = ORIGIN,
+		}, model)
+		model.PrimaryPart = anchor
+		model.DescendantAdded:Connect(function(p)
+			if p:IsA("BasePart") then
+				p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+			end
+		end)
+		DiceVisuals.Apply(anchor, id, 1, light)
+		local stopIdle = nil
+		anchor.Destroying:Once(function()
+			if stopIdle then
+				pcall(stopIdle, "destroy")
+				pcall(DiceFx.Forget, name)
+			end
+			pcall(DiceBodyAnim.Detach, anchor)
+		end)
+		return {
+			model = model,
+			anchor = anchor,
+			idle = function(pos: Vector3)
+				if reduced then
+					return
+				end
+				local ok, _, cancel = pcall(DiceFx.Play, id, "idle", {
+					cf = ORIGIN * CFrame.new(pos),
+					dieSize = size,
+					anchor = anchor,
+					follow = function()
+						return if anchor.Parent then CFrame.new(anchor.Position) else nil
+					end,
+					parent = folder,
+					dieKey = name,
+					context = "lobby",
+					reducedMotion = false,
+				})
+				stopIdle = if ok then cancel else nil
+			end,
+		}
+	end
+
 	local step = build(stage)
 	table.sort(events, function(a, b)
 		return a[1] < b[1]
@@ -223,7 +296,7 @@ local function run(name, seconds, build, opts, undo)
 	local onStage, giveBack = false, nil
 	local function takeOver()
 		onStage = true
-		local saved = { cam.CameraType, cam.CameraSubject, cam.CFrame, cam.FieldOfView, air and air.Density }
+		local saved = { cam.CameraType, cam.CameraSubject, cam.CFrame, FovOffset.Base(cam), air and air.Density }
 		local hidden, core = {}, {}
 		for _, g in playerGui:GetChildren() do
 			if g:IsA("ScreenGui") and g.Enabled and g ~= gui then
@@ -238,11 +311,14 @@ local function run(name, seconds, build, opts, undo)
 			end
 		end
 		cam.CameraType = Enum.CameraType.Scriptable
+		local pointer = UserInputService.MouseIconEnabled
+		UserInputService.MouseIconEnabled = false
 		if air then
 			air.Density = 0 -- haze would grey the black sheet
 		end
 		function giveBack()
 			giveBack, onStage = nil, false
+			UserInputService.MouseIconEnabled = pointer
 			for _, g in hidden do
 				g.Enabled = true
 			end
@@ -268,20 +344,31 @@ local function run(name, seconds, build, opts, undo)
 
 	local blackUntil = opts.black or 0.55
 	local t, nextEvent, clock = 0, 1, 0
+	-- Ramp down the current shot before seeking. Run the seek and its
+	-- picture on the same render step. Never replay an imminent reveal.
+	local skipAt, destination
+	local skipFade = 0.085
 	black.Activated:Connect(function()
-		if opts.skipAfter and t >= opts.skipAfter and t < seconds - FADE_OUT then
-			stopAudio()
-			t = seconds - FADE_OUT
-			nextEvent = #events + 1
+		if skipAt or not opts.skipAfter or t < opts.skipAfter or t >= seconds - FADE_OUT then
+			return
 		end
+		if opts.skipTo and t < opts.skipTo then
+			if opts.skipTo - t < skipFade then
+				return
+			end
+			destination = opts.skipTo
+		else
+			destination = seconds - FADE_OUT
+		end
+		skipAt = t
 	end)
 	-- The first RenderStepped delta includes work done before the score
 	-- started, including cold model construction. Count only time on stage.
 	local previous = os.clock()
 	while not ended and t < seconds + BACK do
 		-- On a cold load, enter at the current picture instead of replaying the intro.
-		if score and t < seconds and Feedback.PlayShow(stage, score, t) then
-			score = nil
+		if t < seconds then
+			syncTracks(t)
 		end
 		RunService.RenderStepped:Wait()
 		if ended then
@@ -292,6 +379,24 @@ local function run(name, seconds, build, opts, undo)
 		previous = now
 		t += dt
 		clock += dt
+		if skipAt and t >= skipAt + skipFade then
+			stopAudio()
+			t, skipAt = destination, nil
+			while events[nextEvent] and events[nextEvent][1] < t do
+				nextEvent += 1
+			end
+			if opts.onSkip then
+				opts.onSkip()
+			end
+			if destination == opts.skipTo then
+				score, scene = opts.score, opts.scene
+				syncTracks(t)
+			end
+		elseif skipAt then
+			Feedback.SetShowGain(stage, 0.5 + 0.5 * math.cos(math.pi * (t - skipAt) / skipFade))
+		elseif t >= seconds - 0.12 and t < seconds then
+			Feedback.SetShowGain(stage, (seconds - t) / 0.12)
+		end
 		if t >= FADE_IN and not onStage and t < seconds then
 			takeOver()
 		elseif t >= seconds and onStage and giveBack then
@@ -326,7 +431,7 @@ function ShowStage.Play(name: string, seconds: number, build, opts): boolean
 	end
 	playing = true
 	local undo = {}
-	RollMusicDuck.Duck()
+	RollMusicDuck.Duck(opts ~= nil and opts.scene ~= nil)
 	local ok, err = pcall(run, name, seconds, build, opts or {}, undo)
 	for i = #undo, 1, -1 do
 		pcall(undo[i])

@@ -12,6 +12,7 @@ local FADE = 0.3
 local active: AudioPlayer?
 local level = 0
 local ducked = false
+local cinematic = false
 local silent = false
 local fade: Tween?
 
@@ -49,7 +50,7 @@ local function apply(animate: boolean)
 	if not player or not player.Parent then
 		return
 	end
-	local target = if silent then 0 else level * (if ducked then FACTOR else 1)
+	local target = if silent or cinematic then 0 else level * (if ducked then FACTOR else 1)
 	if animate and player.IsPlaying then
 		local tween = TweenService:Create(player, TweenInfo.new(FADE), { Volume = target })
 		fade = tween
@@ -67,9 +68,10 @@ function RollMusicDuck.SetActive(player: AudioPlayer?, volume: number)
 	apply(false)
 end
 
-function RollMusicDuck.Duck()
+function RollMusicDuck.Duck(fullScore: boolean?)
 	local resolved = resolveActive()
-	if not ducked or resolved then
+	if not ducked or resolved or cinematic ~= (fullScore == true) then
+		cinematic = fullScore == true
 		ducked = true
 		apply(true)
 	end
@@ -88,6 +90,7 @@ function RollMusicDuck.Restore()
 	if ducked or silent then
 		ducked = false
 		silent = false
+		cinematic = false
 		apply(true)
 	end
 end

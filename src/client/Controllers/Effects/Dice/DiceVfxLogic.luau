@@ -98,6 +98,11 @@ DiceVfxLogic.ROLE_CAP_DICE = table.freeze({
 	M07 = true,
 	M08 = true,
 	S05 = true,
+	L12 = true, -- Shibuya raid
+	L13 = true,
+	M09 = true,
+	S06 = true,
+	S07 = true, -- Cursed School Infinite
 })
 -- Persistent idle live caps per die (O-031); steady decal layers count 1 each (estimate(..., persistent)).
 DiceVfxLogic.IDLE_LIVE_CAPS = table.freeze({ C = 6, R = 8, E = 12, L = 20, M = 28, S = 36 })

@@ -24,12 +24,33 @@ test("only an active raid replaces the current world score", function()
 	end
 	state.RunKind = "Raid"
 	expectEq(Music.Select(state, false), Music.Raid)
+	state.Map = 6
+	expectEq(Music.Select(state, false), Music.Culling)
+	expect(Music.Culling.id > 0 and Music.Culling.id ~= Music.Raid.id)
+	state.Map = 5
+	expectEq(Music.Select(state, false), Music.Raid)
 	expect(Music.Raid.id > 0 and Music.Raid.gain > 0 and Music.Raid.id ~= Music.ByWorld[1].id)
 	expectEq(Music.Select(state, true), nil)
 	state.Phase = "Ended"
 	expectEq(Music.Select(state, false), Music.Lobby)
 	state.Phase = "Lobby"
 	expectEq(Music.Select(state, false), Music.Lobby)
+end)
+
+test("a full drop score fades out the lobby and restores the latest selection", function()
+	local lobby = { Parent = {}, IsPlaying = false }
+	local battle = { Parent = {}, IsPlaying = false }
+	Duck.SetActive(lobby, 0.24)
+	Duck.Duck(true)
+	expectEq(lobby.Volume, 0)
+	Duck.SetActive(battle, 0.18)
+	expectEq(battle.Volume, 0)
+	Duck.Restore()
+	expectEq(battle.Volume, 0.18)
+	Duck.Duck()
+	expectEq(battle.Volume, 0.045)
+	Duck.Restore()
+	Duck.SetActive(nil, 0)
 end)
 
 test("the Secret rest mutes the current music bed and restores ducked gain", function()

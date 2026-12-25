@@ -2,8 +2,10 @@
 --   Epic      (1)          Violet: every evolution spends it.
 --   Legendary (5)          Amber, Azure, Jade, Crimson, Pearl: a Legendary die spends two, a Mythic / Secret die three; the set differs die to die.
 --   Mythic    (1)          Prismatic: only Mythic and Secret dice spend it.
+--   Raid      (1 per raid) Hex Ember (Shibuya), Colony Seal (The Culling): every evolution of that raid's dice spends it, beside Violet.
 --   Relics    (1 per die)  die-specific, dropped only by Ranger levels (EvoMats.Relic says where and how often).
--- Challenges (Config/Challenges) drop the stones; Ranger (Config/Ranger) drops relics. Ids key saved counts: never reuse.
+-- Challenges (Config/Challenges) drop the stones, Ranger (Config/Ranger) the relics. A raid's material and the relics of its dice are only sold,
+-- for Raid Tokens (Config/Market). Ids key saved counts: never reuse.
 -- Every number is *tune*: Amounts is the whole cost table, Relic.Chance the whole grind.
 
 local EvoMats = {}
@@ -36,6 +38,13 @@ local RELICS = {
 		"a reel where every second has the same number of frames",
 		"cyan + film black",
 	},
+	L12 = { "Marionette", "Puppet Core", "a machine heart that ran for years on saved energy", "copper + mint light" },
+	L13 = {
+		"Reefmaw",
+		"Leviathan Tooth",
+		"a tooth from something that never stopped being hungry",
+		"cream + teal cord",
+	},
 	M01 = { "Dreadwing", "Dragon's Wrath", "a fang from the dragon that burned nations", "black + ember orange" },
 	M02 = {
 		"Solstice",
@@ -54,12 +63,43 @@ local RELICS = {
 		"dark steel + jade green",
 	},
 	M08 = { "Maelstrom", "Spirit Orb", "a black orb that tastes of everything it swallowed", "indigo + black swirl" },
+	M09 = {
+		"Sevensplit",
+		"Spotted Wrap",
+		"the cloth from a blade that always hits the same point",
+		"cream with dark spots + gold pin",
+	},
 	S01 = { "Abductor", "Saucer Beacon", "it calls the mothership down", "toxic teal + lilac" },
 	S02 = { "Ruinshrine", "Cursed Finger", "a finger of the king of curses", "ruby + cracked stone grey" },
 	S03 = { "Revenant", "Shadow Crown", "the crown of the monarch of shadows", "black + purple flame" },
 	S04 = { "Sanguine", "Knight's Plume", "the red plume of the blood-red commander", "crimson + gold trim" },
 	S05 = { "Soulbound", "Promise Ring", "a silver ring that still holds its promise", "silver + soft violet glow" },
+	S06 = {
+		"Caldera",
+		"Molten Heartstone",
+		"a stone that has not cooled since the first eruption",
+		"black rock + molten orange core",
+	},
+	S07 = {
+		"Patchwork",
+		"Threadbound Needle",
+		"a bone needle that is still tied to what it sewed last",
+		"bone white + slate cloth, magenta thread",
+	},
 }
+-- [die] = the raid that drops it. Its relic is only sold: in the Raid Shop (Config/Market) or a raid bundle (Config/Shop).
+EvoMats.RaidRelics = table.freeze({
+	L12 = "Shibuya",
+	L13 = "Shibuya",
+	M09 = "Shibuya",
+	S06 = "Shibuya",
+	L09 = "The Culling",
+	L10 = "The Culling",
+	M07 = "The Culling",
+	S05 = "The Culling",
+})
+-- [raid] = the material every evolution of its dice spends.
+EvoMats.RaidMats = table.freeze({ Shibuya = "HexEmber", ["The Culling"] = "ColonySeal" })
 EvoMats.RelicDice = table.freeze({
 	"L01",
 	"L02",
@@ -72,6 +112,8 @@ EvoMats.RelicDice = table.freeze({
 	"L09",
 	"L10",
 	"L11",
+	"L12",
+	"L13",
 	"M01",
 	"M02",
 	"M03",
@@ -80,11 +122,14 @@ EvoMats.RelicDice = table.freeze({
 	"M06",
 	"M07",
 	"M08",
+	"M09",
 	"S01",
 	"S02",
 	"S03",
 	"S04",
 	"S05",
+	"S06",
+	"S07",
 })
 
 -- Essence stones: ONE shape (a jagged glowing crystal shard), so only the colour tells them apart.
@@ -109,22 +154,30 @@ local items = {
 		"Used to evolve Mythic and Secret dice.",
 		"rainbow, shifting through every colour"
 	),
+	HexEmber = mat(
+		"Hex Ember",
+		"Epic",
+		"A coal from the burning streets that will not go out. Every evolution of a Shibuya raid die needs it. Sold in the Raid Shop for Raid Tokens.",
+		"black coal + crimson and orange fire"
+	),
+	ColonySeal = mat(
+		"Colony Seal",
+		"Epic",
+		"The seal every player of the game wears. Every evolution of a die from The Culling needs it. Sold in the Raid Shop for Raid Tokens.",
+		"teal metal + pale electric glow"
+	),
 }
 for _, die in EvoMats.RelicDice do
 	local info = RELICS[die]
 	items["Relic" .. die] = mat(
 		info[2],
 		if string.sub(die, 1, 1) == "L" then "Legendary" elseif string.sub(die, 1, 1) == "M" then "Mythic" else "Secret",
-		`{string.upper(string.sub(info[3], 1, 1))}{string.sub(info[3], 2)}. Dropped by Ranger levels. Used to evolve {info[1]}.`,
+		`{string.upper(string.sub(info[3], 1, 1))}{string.sub(info[3], 2)}. {if EvoMats.RaidRelics[die]
+			then "Sold in the Raid Shop for Raid Tokens"
+			else "Dropped by Ranger levels"}. Used to evolve {info[1]}.`,
 		info[4]
 	)
 end
-items.EmperorHeart = mat(
-	"Emperor's Heart",
-	"Secret",
-	"The still-beating heart of the Hex Emperor. Dropped by the raid. Used for Ruinshrine's second evolution.",
-	"black crystal heart + crimson glow"
-)
 EvoMats.Items = table.freeze(items)
 
 -- Which materials each evolvable die spends: Violet, its Legendary stones, and (Mythic / Secret) Prismatic. Ten pairs and ten triples exist, so at most two dice
@@ -149,6 +202,8 @@ EvoMats.Recipe = table.freeze({
 	L09 = recipe({ AM, JA }),
 	L10 = recipe({ JA, CR }),
 	L11 = recipe({ PE, AZ }),
+	L12 = recipe({ AM, CR }),
+	L13 = recipe({ AZ, JA }),
 	M01 = recipe({ AM, JA, CR }, true),
 	M02 = recipe({ AM, PE, AZ }, true),
 	M03 = recipe({ AM, AZ, CR }, true),
@@ -157,28 +212,33 @@ EvoMats.Recipe = table.freeze({
 	M06 = recipe({ AM, AZ, JA }, true),
 	M07 = recipe({ AM, PE, CR }, true),
 	M08 = recipe({ PE, AZ, JA }, true),
+	M09 = recipe({ AM, AZ, CR }, true),
 	S01 = recipe({ AM, PE, JA }, true),
 	S02 = recipe({ AZ, JA, CR }, true),
 	S03 = recipe({ PE, JA, CR }, true),
 	S04 = recipe({ AM, PE, CR }, true),
 	S05 = recipe({ AM, PE, AZ }, true),
+	S06 = recipe({ AM, JA, CR }, true),
+	S07 = recipe({ PE, AZ, CR }, true),
 })
 
--- Cost per rarity and stage: Epic = Violet, Legendary = of EACH of the die's Legendary stones, Mythic = Prismatic, Relic = its own relics.
-local function row(epic: number, legendary: number, mythic: number?, relic: number)
-	return table.freeze({ Epic = epic, Legendary = legendary, Mythic = mythic, Relic = relic })
+-- Cost per rarity and stage: Epic = Violet, Legendary = of EACH of the die's Legendary stones, Mythic = Prismatic, Relic = its own relics,
+-- Raid = its raid's material (raid dice only; sold in fives).
+local function row(epic: number, legendary: number, mythic: number?, relic: number, raid: number)
+	return table.freeze({ Epic = epic, Legendary = legendary, Mythic = mythic, Relic = relic, Raid = raid })
 end
 EvoMats.Amounts = table.freeze({
-	Legendary = table.freeze({ row(18, 5, nil, 3) }),
-	Mythic = table.freeze({ row(28, 7, 1, 4), row(44, 12, 3, 8) }),
-	Secret = table.freeze({ row(40, 10, 3, 5), row(68, 16, 6, 8) }),
+	Legendary = table.freeze({ row(18, 5, nil, 3, 5) }),
+	Mythic = table.freeze({ row(28, 7, 1, 4, 10), row(44, 12, 3, 8, 15) }),
+	Secret = table.freeze({ row(40, 10, 3, 5, 15), row(68, 16, 6, 8, 25) }),
 })
 
--- Evolutions that need the raid: this item replaces the die's relic at that stage (Config/Raids pays it: 3 on the week's first clear, then 1). *tune*
-EvoMats.Raid = table.freeze({ S02 = table.freeze({ Stage = 2, Id = "EmperorHeart", Amount = 12 }) })
+-- Evolutions that need the raid: Raid Tokens (a currency, profile.RaidTokens) replace the die's relic at that stage (Config/Raids pays 10 a clear
+-- in Shibuya's last stage, 20 in The Culling's). *tune*
+EvoMats.Raid = table.freeze({ S02 = table.freeze({ Stage = 2, Id = "RaidTokens", Amount = 120 }) })
 
 -- Where a die's relic drops: every Ranger level of the world the die is themed on, one independent roll per clear, with a slightly better
--- chance each level. A locked world's relics wait until FeatureLocks opens it.
+-- chance each level. A locked world's relics wait until FeatureLocks opens it. RaidRelics have no World: Ranger never drops them.
 local HOME = {
 	L03 = 2,
 	L04 = 2,
@@ -191,14 +251,11 @@ local HOME = {
 	S01 = 3,
 	L07 = 4,
 	L08 = 4,
-	L09 = 4,
-	L10 = 4,
 	L11 = 4,
 	M04 = 4,
-	M07 = 4,
 	M08 = 4,
 	S02 = 4,
-	S05 = 4,
+	S07 = 4,
 } -- the rest: World 1
 local CHANCE = { -- [rarity letter of the die id] = chance at Ranger level 1, 2, 3
 	L = table.freeze({ 0.25, 0.3, 0.35 }),
@@ -207,7 +264,11 @@ local CHANCE = { -- [rarity letter of the die id] = chance at Ranger level 1, 2,
 }
 local relics = {}
 for _, die in EvoMats.RelicDice do
-	relics[die] = table.freeze({ Id = "Relic" .. die, World = HOME[die] or 1, Chance = CHANCE[string.sub(die, 1, 1)] })
+	relics[die] = table.freeze({
+		Id = "Relic" .. die,
+		World = if EvoMats.RaidRelics[die] then nil else HOME[die] or 1,
+		Chance = CHANCE[string.sub(die, 1, 1)],
+	})
 end
 EvoMats.Relic = table.freeze(relics)
 
@@ -229,6 +290,10 @@ function EvoMats.Cost(die: string, rarity: string, stage: number): { { Id: strin
 	local lines = {}
 	for _, id in r.Epic do
 		table.insert(lines, { Id = id, Amount = a.Epic })
+	end
+	local home = EvoMats.RaidRelics[die]
+	if home then
+		table.insert(lines, { Id = EvoMats.RaidMats[home], Amount = a.Raid })
 	end
 	for _, id in r.Legendary do
 		table.insert(lines, { Id = id, Amount = a.Legendary })

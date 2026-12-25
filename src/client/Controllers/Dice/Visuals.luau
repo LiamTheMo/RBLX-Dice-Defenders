@@ -23,7 +23,7 @@ local Visuals = {}
 -- ModelData modules only supply the variant model's name; a die with no model yet is invisible (no flat fallback).
 local DICE_SIZE = 4 -- the die is a 4-stud cube (owner 2026-11-26): studs per side on the board
 local LM_STYLES = { Legendary, Mythic, Secret, NewCommon, NewRare, NewEpic } -- ND dice share the epic-layout tables
-local MODEL_WAIT = 60 -- seconds Warm waits for the model folder and each model before it gives up preloading
+local MODEL_WAIT = 60 -- seconds one wait for a model may take (Warm then waits again)
 
 -- A cloned model's mesh and top texture arrive asynchronously, so a die that swaps in the moment its model exists shows
 -- a bare body first and the design a beat later. Every model is preloaded once and swaps in only when it is ready.
@@ -43,12 +43,13 @@ function Visuals.Warm(typeId: string)
 		end
 		for tier = 1, 7 do
 			task.spawn(function()
-				local model = folder:WaitForChild(typeId .. "_" .. tier, MODEL_WAIT)
-				if model then
-					-- shortcut: a failed fetch still marks the model ready, so a bad asset never hides its die
-					pcall(ContentProvider.PreloadAsync, ContentProvider, { model })
-					ready[model] = true
-				end
+				local model
+				repeat -- a model that comes late must still show: without `ready` its die stays invisible
+					model = folder:WaitForChild(typeId .. "_" .. tier, MODEL_WAIT)
+				until model
+				-- shortcut: a failed fetch still marks the model ready, so a bad asset never hides its die
+				pcall(ContentProvider.PreloadAsync, ContentProvider, { model })
+				ready[model] = true
 			end)
 		end
 	end)
@@ -160,10 +161,10 @@ function Visuals.Apply(anchor: BasePart, typeId: string, tier: number, _color: C
 		return
 	end
 	task.spawn(function()
-		local folder = ReplicatedStorage:WaitForChild("DiceModels")
-		local arrived = folder:WaitForChild(typeId .. "_" .. tier)
-		while not ready[arrived] do
+		local arrived = model
+		while visuals.Parent == anchor and not (arrived and ready[arrived]) do
 			task.wait(0.05)
+			arrived = findModel(typeId, tier)
 		end
 		if visuals.Parent == anchor then
 			applyModel(anchor, target, arrived :: Model, typeId)

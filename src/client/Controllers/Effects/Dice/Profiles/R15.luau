@@ -10,16 +10,12 @@ local QUARTER = math.pi / 2
 
 local function clap(y: number, s: number, open: number)
 	return function(side: number)
-		return keys(
-			{
-				{ 0, { x = side * open, y = y, roll = -side * 0.5, s = s * 0.9 } },
-				{ 0.35, { x = side * 0.5 * s, roll = -side * 0.12, s = s }, "in" },
-				{ 0.5, { x = side * 0.8 * s } },
-				{ 1, { x = side * open * 0.6, roll = -side * 0.5 } },
-			},
-			0.08,
-			0.75
-		)
+		return keys({
+			{ 0, { x = side * open, y = y, roll = -side * 0.5, s = s * 0.9 } },
+			{ 0.35, { x = side * 0.5 * s, roll = -side * 0.12, s = s }, "in" },
+			{ 0.5, { x = side * 0.8 * s } },
+			{ 1, { x = side * open * 0.6, roll = -side * 0.5 } },
+		}, 0.08, 0.75)
 	end
 end
 local function clapping(y: number, s: number, open: number, seconds: number, third: any?, fourth: any?)
@@ -33,15 +29,11 @@ local function swap(s: number, turn: number)
 	return {
 		"swap",
 		"ClpSwap",
-		keys(
-			{
-				{ 0, { y = 0.05, s = s * 0.4 } },
-				{ 0.35, { yaw = turn * 0.6, s = s }, "back" },
-				{ 1, { yaw = turn }, "line" },
-			},
-			0.08,
-			0.72
-		),
+		keys({
+			{ 0, { y = 0.05, s = s * 0.4 } },
+			{ 0.35, { yaw = turn * 0.6, s = s }, "back" },
+			{ 1, { yaw = turn }, "line" },
+		}, 0.08, 0.72),
 		GROUND,
 	}
 end

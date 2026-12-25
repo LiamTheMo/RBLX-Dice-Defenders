@@ -19,16 +19,12 @@ end
 
 -- The curtain ring drops and stands until its time is up.
 local function curtain(s: number, grow: number, stay: number)
-	return keys(
-		{
-			{ 0, { y = 4, s = s, sy = 0.1 } },
-			{ grow, { y = 0.03, sy = 1 }, "back" },
-			{ stay, { yaw = 0.15 }, "line" },
-			{ 1, { y = 2.5, sy = 0.3 } },
-		},
-		0.03,
-		0.94
-	)
+	return keys({
+		{ 0, { y = 4, s = s, sy = 0.1 } },
+		{ grow, { y = 0.03, sy = 1 }, "back" },
+		{ stay, { yaw = 0.15 }, "line" },
+		{ 1, { y = 2.5, sy = 0.3 } },
+	}, 0.03, 0.94)
 end
 
 return PropBuild.die({
@@ -52,16 +48,12 @@ return PropBuild.die({
 			{
 				"curtain",
 				"DskCurtain",
-				keys(
-					{
-						{ 0, { y = 4, s = 1.1, sy = 0.1 } },
-						{ 0.3, { y = FLOOR, sy = 1 }, "back" },
-						{ 0.6, {} },
-						{ 1, { y = 3, yaw = 0.4, sy = 0.2 } },
-					},
-					0.06,
-					0.82
-				),
+				keys({
+					{ 0, { y = 4, s = 1.1, sy = 0.1 } },
+					{ 0.3, { y = FLOOR, sy = 1 }, "back" },
+					{ 0.6, {} },
+					{ 1, { y = 3, yaw = 0.4, sy = 0.2 } },
+				}, 0.06, 0.82),
 			},
 			{ "moon", "DskMoon", P.pop(4.2, 1) },
 			seconds = 0.95,
@@ -97,16 +89,12 @@ return PropBuild.die({
 			{
 				"moon",
 				"DskMoon",
-				keys(
-					{
-						{ 0, { y = 9, s = 0.6 } },
-						{ 0.08, { y = 6.6, s = 1 }, "back" },
-						{ 0.5, { y = 6.9 } },
-						{ 1, { y = 6.5 } },
-					},
-					0.03,
-					0.94
-				),
+				keys({
+					{ 0, { y = 9, s = 0.6 } },
+					{ 0.08, { y = 6.6, s = 1 }, "back" },
+					{ 0.5, { y = 6.9 } },
+					{ 1, { y = 6.5 } },
+				}, 0.03, 0.94),
 				GROUND,
 			},
 			seconds = 4,
@@ -118,31 +106,23 @@ return PropBuild.die({
 			{
 				"dome",
 				"DskDome",
-				keys(
-					{
-						{ 0, { y = 0.03, s = 1.4, sy = 0.05 } },
-						{ 0.05, { sy = 1.1 }, "back" },
-						{ 0.5, { yaw = 0.8, sy = 1 }, "line" },
-						{ 0.95, { yaw = 1.6 }, "line" },
-						{ 1, { sy = 0.1 } },
-					},
-					0.02,
-					0.96
-				),
+				keys({
+					{ 0, { y = 0.03, s = 1.4, sy = 0.05 } },
+					{ 0.05, { sy = 1.1 }, "back" },
+					{ 0.5, { yaw = 0.8, sy = 1 }, "line" },
+					{ 0.95, { yaw = 1.6 }, "line" },
+					{ 1, { sy = 0.1 } },
+				}, 0.02, 0.96),
 				GROUND,
 			},
 			{
 				"floor",
 				"DskCurtain",
-				keys(
-					{
-						{ 0, { y = 0.03, s = 0.6, sy = 0.05 } },
-						{ 0.05, { s = 1.7 }, "back" },
-						{ 1, { yaw = -1.5 }, "line" },
-					},
-					0.02,
-					0.96
-				),
+				keys({
+					{ 0, { y = 0.03, s = 0.6, sy = 0.05 } },
+					{ 0.05, { s = 1.7 }, "back" },
+					{ 1, { yaw = -1.5 }, "line" },
+				}, 0.02, 0.96),
 				GROUND,
 			},
 			seconds = 8,

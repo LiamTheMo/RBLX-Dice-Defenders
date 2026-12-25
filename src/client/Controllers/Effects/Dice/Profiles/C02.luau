@@ -7,16 +7,12 @@ local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
 local GROUND = { anchor = "ground" }
 
 local function cross(side: number)
-	return keys(
-		{
-			{ 0, { x = side * 5, y = 2.6, z = -2.2, yaw = side * math.pi / 2, s = 1 } },
-			{ 0.45, { x = side * -0.6, s = 1.15 }, "in" },
-			{ 0.6, { x = side * -0.3 } },
-			{ 1, { x = side * -1.4 } },
-		},
-		0.1,
-		0.65
-	)
+	return keys({
+		{ 0, { x = side * 5, y = 2.6, z = -2.2, yaw = side * math.pi / 2, s = 1 } },
+		{ 0.45, { x = side * -0.6, s = 1.15 }, "in" },
+		{ 0.6, { x = side * -0.3 } },
+		{ 1, { x = side * -1.4 } },
+	}, 0.1, 0.65)
 end
 
 return PropBuild.die({
@@ -32,15 +28,11 @@ return PropBuild.die({
 			{
 				"ring",
 				"FluRing",
-				keys(
-					{
-						{ 0, { y = 3, s = 0.2, yaw = 0 } },
-						{ 0.4, { y = 0.4, s = 1.25, yaw = -5 }, "back" },
-						{ 1, { s = 1, yaw = -9 } },
-					},
-					0.06,
-					0.75
-				),
+				keys({
+					{ 0, { y = 3, s = 0.2, yaw = 0 } },
+					{ 0.4, { y = 0.4, s = 1.25, yaw = -5 }, "back" },
+					{ 1, { s = 1, yaw = -9 } },
+				}, 0.06, 0.75),
 			},
 			{ "darts", "FluStuck", P.slam(FLOOR, 1, 6, { z = -3 }) },
 			seconds = 0.9,
@@ -56,15 +48,11 @@ return PropBuild.die({
 			{
 				"ring",
 				"FluRing",
-				keys(
-					{
-						{ 0, { y = 0.3, s = 0.6, yaw = 0 } },
-						{ 0.5, { s = 1.2, yaw = -4 }, "back" },
-						{ 1, { s = 1.3, yaw = -7 }, "line" },
-					},
-					0.1,
-					0.7
-				),
+				keys({
+					{ 0, { y = 0.3, s = 0.6, yaw = 0 } },
+					{ 0.5, { s = 1.2, yaw = -4 }, "back" },
+					{ 1, { s = 1.3, yaw = -7 }, "line" },
+				}, 0.1, 0.7),
 			},
 			seconds = 0.45,
 		},
@@ -73,15 +61,11 @@ return PropBuild.die({
 			{
 				"volley",
 				"FluVolley",
-				keys(
-					{
-						{ 0, { y = 4.5, z = 4, lean = -0.7, s = 0.7 } },
-						{ 0.6, { y = 0.3, z = -0.3, s = 0.85 }, "in" },
-						{ 1, { y = -0.8, z = -1.4 } },
-					},
-					0.1,
-					0.6
-				),
+				keys({
+					{ 0, { y = 4.5, z = 4, lean = -0.7, s = 0.7 } },
+					{ 0.6, { y = 0.3, z = -0.3, s = 0.85 }, "in" },
+					{ 1, { y = -0.8, z = -1.4 } },
+				}, 0.1, 0.6),
 			},
 			seconds = 0.4,
 			at = 0.4,

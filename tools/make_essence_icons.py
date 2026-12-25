@@ -61,7 +61,7 @@ def main():
     for name, colours in RAMPS.items():
         save(ramp(gray, colours), alpha, name)
     save(prismatic(gray), alpha, "EssencePrismatic")
-    for f in sorted(SRC.glob("Relic*.png")):
+    for f in [*sorted(SRC.glob("Relic*.png")), SRC / "HexEmber.png", SRC / "ColonySeal.png"]:
         a = np.asarray(Image.open(f).convert("RGBA"))
         save(a[..., :3], a[..., 3], f.stem)
 

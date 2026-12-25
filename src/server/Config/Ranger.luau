@@ -8,6 +8,7 @@ Ranger.Levels = 3
 Ranger.Stage = 6 -- the Story stage whose pay formula, clear wave and boss cadence a Ranger run borrows (wave 30 in every world)
 Ranger.HpMul = table.freeze({ 4, 5, 6 }) -- enemy HP on top of the map's Story stage 6
 Ranger.RewardMul = table.freeze({ 1.5, 2, 2.5 }) -- on the Stage 6 pay of the run
+Ranger.FirstMul = 2 -- the first clear of a level pays this many repeat clears
 Ranger.FirstTraitCrystals = table.freeze({ 3, 4, 5 }) -- the first clear of a level also pays these
 
 function Ranger.Flag(world: number, level: number): string

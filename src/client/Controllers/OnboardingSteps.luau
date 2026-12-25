@@ -63,7 +63,7 @@ OnboardingSteps.Steps = table.freeze({
 	}),
 	table.freeze({
 		Id = "Merge",
-		Text = "Drag a die onto its match to merge.",
+		Text = "Drag a die onto its match.",
 		Gate = hasPair, -- the first summons rarely match: say nothing until two dice do
 		Done = function(snap)
 			return (snap.Merges or 0) >= 1

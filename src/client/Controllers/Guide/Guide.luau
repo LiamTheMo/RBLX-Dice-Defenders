@@ -320,6 +320,9 @@ local function build(root, Z, onShow)
 			if q.RandomDie then
 				table.insert(chips, { Kind = "RandomDie", Id = q.RandomDie, Text = "1", Label = q.RandomDie })
 			end
+			for _, item in q.Items or {} do
+				table.insert(chips, { Kind = "Item", Id = item.Id, Text = tostring(item.Amount) })
+			end
 			return chips
 		end
 		for i, q in rows do

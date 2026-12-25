@@ -26,6 +26,8 @@ local CastButton = require(script.Parent.CastButton)
 local BossPortraits = require(script.Parent.BossPortraitSprites)
 local WaveTrackLogic = require(script.Parent.WaveTrackLogic)
 local RankSprites = require(script.Parent.RankSprites)
+local RaidHud = require(script.Parent.RaidHud)
+local RaidAudio = require(script.Parent.Effects.RaidAudio)
 local RatingLogic = require(script.Parent.RatingLogic)
 local PlayLogic = require(script.Parent.Play.PlayLogic)
 local SharedSprites = require(script.Parent.SharedSprites)
@@ -59,16 +61,16 @@ local MESSAGES = {
 }
 
 -- Layout (design px). Positions are the mockup's pixel-scanned boxes.
-local DESIGN = Vector2.new(1672, 941)
-local PHONE_FLOOR = 0.5 -- same floor as the lobby HUD
 local MAX_SCALE = 1.5
-local BAR_K = 717 / 660 -- status bar art (660x74) scaled uniformly
+local STATUS_W, STATUS_H = 726, 88 -- status plate (Assets/UI/game hud/v2/mockup.png)
+local BOSS_W, BOSS_H = 800, 104 -- the raid boss plate under it
 local SLOT_K = 158 / 140 -- die tile art (128x140) scaled uniformly
-local SLOT_W, SLOT_H, SLOT_GAP = 128 * SLOT_K, 140, 18
+local SLOT_W, SLOT_H, SLOT_GAP = HudLogic.SLOT.W, HudLogic.SLOT.H, HudLogic.SLOT.Gap
 local TRACK_GAP = 18 -- design px between wave dots
-local SUMMON_W, SUMMON_H = 347, 122
+local SUMMON_W, SUMMON_H = HudLogic.SUMMON.W, HudLogic.SUMMON.H
+local LIP = 9 -- design px: the darker underside of the Summon button
 local BOTTOM_W = 1152 -- design px: the bottom group (tiles + Summon) box
-local GROUP_K = 0.8 -- bar, slots and summon sit 10-20% over the lobby equivalents (hotbar slot 104x106 -> 115x126); owner: unify with the lobby
+local GROUP_K = HudLogic.GROUP_K
 local CONFIRM_W, CONFIRM_H, CONFIRM_BTN_W, CONFIRM_BTN_H = 600, 300, 250, 92
 local PRESS_NUDGE = 3 -- sheet scale: the pressed row's text sits 3 px lower
 
@@ -76,6 +78,19 @@ local CYAN = Color3.fromRGB(80, 240, 244) -- sampled from the mockup MP text
 local INK = Color3.fromRGB(14, 16, 30) -- text outline
 local SALMON = Color3.fromRGB(255, 140, 130) -- insufficient MP text
 local GOLD_TEXT = Color3.fromRGB(250, 215, 130)
+local CALL_COLORS = { -- the raid's call-out ribbon, by HudLogic.fight Kind
+	Dodge = Color3.fromRGB(255, 52, 56),
+	Clash = Color3.fromRGB(178, 74, 255),
+	Open = Color3.fromRGB(70, 214, 96),
+	Tap = Color3.fromRGB(255, 176, 30),
+	Task = Color3.fromRGB(40, 170, 255),
+	Ban = Color3.fromRGB(255, 52, 56),
+}
+local TASK_TIPS = { -- the first time a champion of The Culling sets his task
+	Reels = "Drag dice onto the drums. The pips must match. Drop a die on another to swap them",
+	Laws = "Obey every law. Break one and your best die loses a pip",
+	Circuit = "He walks to your base! Link the two rods with dice to throw him back",
+}
 
 local Hud = {}
 
@@ -113,19 +128,6 @@ local function setText(t: TextLabel, str: string)
 		size -= 1
 	end
 	t.TextSize = size
-end
-
-local function bar(parent: Instance, w: number, h: number, x: number, y: number)
-	local f = make("Frame", {
-		BackgroundColor3 = WHITE,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(x, y),
-		Size = UDim2.fromOffset(w, h),
-		Visible = false,
-	}, parent)
-	make("UICorner", { CornerRadius = UDim.new(0, h / 2) }, f)
-	return f
 end
 
 local function dieIcon(id: string)
@@ -322,11 +324,17 @@ local function renderPowerUps(snap, show: boolean)
 	paintMoves()
 end
 
-local SUMMON_RIM = Color3.fromRGB(255, 226, 150)
-local SUMMON_LOOK = { -- the selected-tab orange, as the menus
-	Idle = ColorSequence.new(Color3.fromRGB(255, 200, 96), Color3.fromRGB(240, 150, 36)),
-	Press = ColorSequence.new(Color3.fromRGB(226, 172, 78), Color3.fromRGB(208, 126, 28)),
-	Dim = ColorSequence.new(Color3.fromRGB(112, 104, 112), Color3.fromRGB(78, 72, 78)),
+local SUMMON_LOOK = { -- Face, Rim, Lip
+	Idle = {
+		ColorSequence.new(Color3.fromRGB(255, 214, 70), Color3.fromRGB(250, 148, 14)),
+		Color3.fromRGB(255, 240, 160),
+		Color3.fromRGB(168, 84, 6),
+	},
+	Dim = {
+		ColorSequence.new(Color3.fromRGB(122, 116, 126), Color3.fromRGB(82, 77, 86)),
+		Color3.fromRGB(160, 154, 164),
+		Color3.fromRGB(46, 42, 50),
+	},
 }
 
 local function paintSummon()
@@ -335,15 +343,14 @@ local function paintSummon()
 	local mode = s.Mode
 	UiKit.feel(s.Art, s.Scale, mode, true)
 	-- greyed when it can't be afforded, still pressable (the server answers with a toast)
-	s.Gradient.Color = if insufficient
-		then SUMMON_LOOK.Dim
-		elseif mode == "Pressed" then SUMMON_LOOK.Press
-		else SUMMON_LOOK.Idle
-	s.Content.Position = UDim2.fromOffset(0, if mode == "Pressed" then PRESS_NUDGE * 1.15 else 0)
+	local look = if insufficient then SUMMON_LOOK.Dim else SUMMON_LOOK.Idle
+	s.Gradient.Color, s.Rim.Color, s.Lip.BackgroundColor3 = look[1], look[2], look[3]
+	local down = if mode == "Pressed" then LIP - 2 else 0 -- the face sinks onto its lip
+	s.Face.Position = UDim2.fromOffset(0, down)
+	s.Content.Position = UDim2.fromOffset(0, down)
 	s.Icon.ImageColor3 = if insufficient then Color3.fromRGB(200, 195, 205) else WHITE
 	s.Cost.TextColor3 = if insufficient then SALMON else WHITE
-	s.Bar.Visible = insufficient
-	s.Bar.BackgroundColor3 = Color3.fromRGB(225, 120, 120)
+	s.Crystal.ImageTransparency = if insufficient then 0.35 else 0
 end
 
 local function setHearts(full: number, empty: number)
@@ -358,8 +365,8 @@ local function setHearts(full: number, empty: number)
 		end
 	end
 	local n = full + empty
-	local pitch = math.min(41, 150 / math.max(n, 1)) * BAR_K
-	local size = math.min(37 * BAR_K, pitch - 2)
+	local pitch = math.min(48, 156 / math.max(n, 1))
+	local size = math.min(44, pitch - 2)
 	ui.HeartLayout.Padding = UDim.new(0, pitch - size)
 	for i = 1, n do
 		make("ImageLabel", {
@@ -397,6 +404,8 @@ local function setOppHearts(full: number, empty: number)
 end
 
 local burnTold = false -- the raid's first fire was explained
+local movesTold = false -- this raid's dodge was explained
+local tasksTold: { [string]: boolean } = {}
 
 local function showToast(str: string, seconds: number?)
 	toastToken += 1
@@ -481,57 +490,53 @@ local function build()
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 14),
-		Size = UDim2.fromOffset(717, 0),
+		Size = UDim2.fromOffset(STATUS_W, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 	}, ui.Root)
 	ui.Top = top
 	make("UIScale", { Scale = GROUP_K }, top)
 	make("UIListLayout", {
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 8),
+		Padding = UDim.new(0, 5),
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, top)
 
-	ui.Bar = make("Frame", { -- the menus' dark window with the red outline, code-drawn
+	ui.Bar = make("ImageLabel", { -- lives on the left wing, wave or raid clock on the medallion, MP on the right wing
 		Name = "StatusBar",
-		BackgroundColor3 = WHITE,
-		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(660 * BAR_K, 74 * BAR_K),
+		BackgroundTransparency = 1,
+		Image = Sprites.Hud.Status,
+		Size = UDim2.fromOffset(STATUS_W, STATUS_H),
 		LayoutOrder = 1,
 	}, top)
-	make("UICorner", { CornerRadius = UDim.new(0, 24) }, ui.Bar)
-	make("UIGradient", { Color = ColorSequence.new(Chrome.Fill.Top, Chrome.Fill.Bottom), Rotation = 90 }, ui.Bar)
-	Chrome.stroke(ui.Bar, Chrome.Frame, 4)
 	ui.WaveClip = make("Frame", { -- clips the old and new wave number while one rolls up into the other
 		Name = "WaveClip",
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(120 * BAR_K, 36 * BAR_K),
-		Size = UDim2.fromOffset(190 * BAR_K, 80 * BAR_K), -- 64 clipped the glyph tops/bottoms a hair on phones
+		Position = UDim2.fromOffset(STATUS_W / 2, 44),
+		Size = UDim2.fromOffset(200, 68),
 	}, ui.Bar)
-	ui.Wave = text(ui.WaveClip, { Position = UDim2.fromScale(0.5, 0.5) }, 48, 190 * BAR_K)
-	for i, x in { 236, 438 } do -- thin dividers between the wave, lives and MP sections
-		Chrome.divider(ui.Bar, {
-			Name = "Divider" .. i,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(x * BAR_K, 37 * BAR_K),
-			Size = UDim2.fromOffset(3, 40 * BAR_K),
-			BackgroundTransparency = 0.45,
-			ZIndex = 2,
-		})
-	end
+	ui.Wave = text(ui.WaveClip, { Position = UDim2.fromScale(0.5, 0.5) }, 52, 192)
+	make("ImageLabel", {
+		Name = "Crystal",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(507, 43),
+		Size = UDim2.fromOffset(46, 46),
+		Image = Sprites.Hud.MpCrystal,
+		ScaleType = Enum.ScaleType.Fit,
+	}, ui.Bar)
 	ui.MP = text(ui.Bar, {
-		Name = "MpText", -- MpFlight's coin target
-		Position = UDim2.fromOffset(548 * BAR_K, 36 * BAR_K),
+		Name = "MpText", -- MintHud and MpFlight find it by name and place
+		Position = UDim2.fromOffset(590, 42),
 		TextColor3 = CYAN,
-	}, 48, 190 * BAR_K)
+	}, 38, 118)
 	ui.Hearts = make("Frame", {
 		Name = "Hearts",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(328 * BAR_K, 35 * BAR_K),
-		Size = UDim2.fromOffset(150 * BAR_K, 40 * BAR_K),
+		Position = UDim2.fromOffset(156, 43),
+		Size = UDim2.fromOffset(160, 48),
 	}, ui.Bar)
 	ui.HeartLayout = make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
@@ -604,7 +609,6 @@ local function build()
 		line(ui.Root, { -- centred over the hotbar group (its centre sits 12 px right of the screen's)
 			Name = "NextWave",
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 12, 1, -(SLOT_H * GROUP_K + 28 + 6)),
 			Visible = false,
 		}, "", 26, Color3.fromRGB(255, 60, 60))
 	-- The countdown and the wave dots float on the scene: no panel behind them.
@@ -638,28 +642,129 @@ local function build()
 	}, ui.TrackBox)
 	unframe(ui.TrackBox)
 
-	-- Top right: the lobby's inlet bar (player list, update notes) with the flag in the gear's place: it opens the surrender
+	-- The raid's boss fight, in the wave track's place: portrait, name, his health with a notch where each phase begins, the break bar
+	-- players' taps fill, and what to do now.
+	ui.FightBox = make("Frame", {
+		Name = "BossFight",
+		BackgroundTransparency = 1,
+		LayoutOrder = 4,
+		Visible = false,
+		Size = UDim2.fromOffset(BOSS_W, BOSS_H + 52),
+	}, top)
+	make("ImageLabel", {
+		Name = "Plate",
+		BackgroundTransparency = 1,
+		Image = Sprites.Hud.Boss,
+		Size = UDim2.fromOffset(BOSS_W, BOSS_H),
+	}, ui.FightBox)
+	ui.FightFace = make("ImageLabel", {
+		Name = "Portrait",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(53, 52),
+		Size = UDim2.fromOffset(82, 82),
+		ScaleType = Enum.ScaleType.Crop,
+		ZIndex = 2,
+	}, ui.FightBox)
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ui.FightFace)
+	local function rounded(parent: Instance, props: { [string]: any }): Frame
+		props.BorderSizePixel = 0
+		local f = make("Frame", props, parent)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, f)
+		return f
+	end
+	local fightTrack = rounded(ui.FightBox, {
+		Name = "Track",
+		BackgroundColor3 = Color3.fromRGB(84, 12, 18),
+		Position = UDim2.fromOffset(112, 48),
+		Size = UDim2.fromOffset(570, 25),
+		ZIndex = 2,
+	})
+	Chrome.stroke(fightTrack, INK, 2)
+	ui.FightFill =
+		rounded(fightTrack, { Name = "Fill", BackgroundColor3 = WHITE, Size = UDim2.fromScale(1, 1), ZIndex = 3 })
+	make("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 122, 112)),
+			ColorSequenceKeypoint.new(0.35, Color3.fromRGB(250, 48, 52)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(192, 14, 30)),
+		}),
+		Rotation = 90,
+	}, ui.FightFill)
+	ui.FightNotches =
+		make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, fightTrack)
+	ui.FightName = make("TextLabel", {
+		Name = "BossName",
+		BackgroundTransparency = 1,
+		Font = FONT,
+		TextSize = 27,
+		TextColor3 = WHITE,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.fromOffset(112, 17),
+		Size = UDim2.fromOffset(500, 28),
+		ZIndex = 4,
+	}, ui.FightBox)
+	make("UIStroke", { Color = INK, Thickness = 2 }, ui.FightName):SetAttribute("Rim", 2)
+	ui.FightLeft = text(ui.FightBox, { Position = UDim2.fromOffset(730, 60), ZIndex = 3 }, 32, 76)
+	local breakTrack = rounded(ui.FightBox, {
+		Name = "Break",
+		BackgroundColor3 = Color3.fromRGB(66, 48, 10),
+		Position = UDim2.fromOffset(116, 79),
+		Size = UDim2.fromOffset(562, 9),
+		ZIndex = 2,
+	})
+	Chrome.stroke(breakTrack, INK, 2)
+	ui.FightBreak = rounded(breakTrack, {
+		Name = "Fill",
+		BackgroundColor3 = Color3.fromRGB(255, 210, 40),
+		Size = UDim2.fromScale(0, 1),
+		ZIndex = 3,
+	})
+	ui.FightCallBox = make("ImageLabel", {
+		Name = "Call",
+		BackgroundTransparency = 1,
+		Visible = false,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, BOSS_H + 2),
+		Size = UDim2.fromOffset(0, 46),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Image = Sprites.Hud.Ribbon,
+		ScaleType = Enum.ScaleType.Slice,
+		SliceCenter = Rect.new(56, 24, 344, 64),
+		SliceScale = 0.52,
+	}, ui.FightBox)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 34), PaddingRight = UDim.new(0, 34) }, ui.FightCallBox)
+	ui.FightCall = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Font = FONT,
+		Text = "",
+		TextSize = 27,
+		TextColor3 = WHITE,
+		Size = UDim2.fromScale(0, 1),
+		AutomaticSize = Enum.AutomaticSize.X,
+		ZIndex = 2,
+	}, ui.FightCallBox)
+	make("UIStroke", { Color = INK, Thickness = 2 }, ui.FightCall):SetAttribute("Rim", 2)
+
+	ui.Raid = RaidHud.new(ui.Root)
+
+	-- Top right: the lobby's inlet bar (match speed, player list) with the flag in the gear's place: it opens the surrender
 	-- confirm (Solo, Co-op and Duel). Same dark capsules and the same sizing rule as LobbyHud (Roblox's own top bar scale).
 	local BAR_H, BAR_INK = 54, Color3.fromRGB(12, 12, 14)
-	-- The speed buttons sit in their own row under it, so the status bar keeps the middle on narrow phones.
-	local function buttonRow(name: string)
-		local row = make("Frame", {
-			Name = name,
-			BackgroundTransparency = 1,
-			AnchorPoint = Vector2.new(1, 0.5),
-			Size = UDim2.fromOffset(0, BAR_H),
-			AutomaticSize = Enum.AutomaticSize.X,
-		}, ui.Root)
-		make("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
-			SortOrder = Enum.SortOrder.LayoutOrder,
-			Padding = UDim.new(0, 10),
-		}, row)
-		return { Frame = row, Scale = make("UIScale", {}, row), H = BAR_H }
-	end
-	ui.Inlet, ui.SpeedRow = buttonRow("TopBar"), buttonRow("SpeedRow")
-	local function capsule(name: string, order: number, width: number, row: any?)
+	local inlet = make("Frame", {
+		Name = "TopBar",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Size = UDim2.fromOffset(0, BAR_H),
+		AutomaticSize = Enum.AutomaticSize.X,
+	}, ui.Root)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 10),
+	}, inlet)
+	local function capsule(name: string, order: number, width: number)
 		local c = make("TextButton", {
 			Name = name,
 			BackgroundColor3 = BAR_INK,
@@ -668,7 +773,7 @@ local function build()
 			Text = "",
 			LayoutOrder = order,
 			Size = UDim2.fromOffset(width, BAR_H),
-		}, (row or ui.Inlet).Frame)
+		}, inlet)
 		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, c)
 		UiKit.wire(c, function(mode)
 			c.BackgroundColor3 =
@@ -702,44 +807,56 @@ local function build()
 	}, gearHit)
 	ui.Gear = { Hit = gearHit, Image = gearImage }
 
-	-- Speed votes: "1x" / "2x" and "3x" (the 3x Speed pass) beside it; with a partner the votes so far ("1/2") hang
-	-- under them. A speed runs only once all agree (Co-op: a 2x vote also backs 3x). `px` draws each icon's line as thick as the flag's (~1.8 px).
-	local function speedCapsule(name: string, order: number, label: string, image: string, width: number, px: number)
-		local hit = capsule(name, order, width, ui.SpeedRow)
-		hit.Size = UDim2.fromOffset(width, BAR_H - 10) -- smaller than the other capsules
-		hit.Visible = false
-		return {
+	-- Speed: one pill with a cell per rate. The lit cell is this player's vote, gold is the speed the match runs at; 3x needs the 3x
+	-- Speed pass. With a partner the votes so far ("1/2") hang under a cell: a speed runs only once all agree (Co-op: a 2x vote also backs 3x).
+	local CELL_W, PAD = 50, 4
+	local cellH = BAR_H - 2 * PAD
+	local pill = make("Frame", {
+		Name = "SpeedPill",
+		BackgroundColor3 = BAR_INK,
+		BackgroundTransparency = 0.12,
+		Visible = false,
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(3 * CELL_W + 2 * PAD, BAR_H),
+	}, inlet)
+	ui.Inlet = {
+		Frame = inlet,
+		Scale = make("UIScale", {}, inlet),
+		H = BAR_H,
+		W = pill.Size.X.Offset + 2 * (BAR_H + 10), -- all three: speed, player list, flag
+	}
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
+	ui.Speed = { Pill = pill, Cells = {} }
+	for rate, name in { "Normal", "Speed", "TripleSpeed" } do -- "Speed" is the first-run hint's target
+		local hit = make("TextButton", {
+			Name = name,
+			BackgroundColor3 = WHITE,
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
+			Text = `{rate}x`,
+			Font = Enum.Font.GothamBlack,
+			TextSize = 20,
+			TextColor3 = WHITE,
+			Position = UDim2.fromOffset(PAD + (rate - 1) * CELL_W, PAD),
+			Size = UDim2.fromOffset(CELL_W, cellH),
+		}, pill)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, hit)
+		ui.Speed.Cells[rate] = {
 			Hit = hit,
-			Icon = make("ImageLabel", {
-				BackgroundTransparency = 1,
-				Image = image,
-				ScaleType = Enum.ScaleType.Fit,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(1, -math.floor(px * 0.74), 0.5, 0),
-				Size = UDim2.fromOffset(px, px),
-			}, hit),
-			Label = make("TextLabel", {
-				Name = "Rate",
-				BackgroundTransparency = 1,
-				Text = label,
-				Font = Enum.Font.GothamBlack,
-				TextSize = 20,
-				TextColor3 = WHITE,
-				TextXAlignment = Enum.TextXAlignment.Right,
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 8, 0.5, 0),
-				Size = UDim2.fromOffset(32, 26),
-			}, hit),
+			Refresh = UiKit.wire(hit, function(mode)
+				local lit = if hit:GetAttribute("Mine") then 0.24 else 0
+				hit.BackgroundTransparency = 1
+					- lit
+					- (if mode == "Hover" then 0.1 elseif mode == "Pressed" then 0.18 else 0)
+			end),
 			Votes = text(
 				hit,
-				{ Position = UDim2.new(0.5, 0, 1, 14), Text = "", Visible = false, TextColor3 = GOLD_TEXT },
+				{ Position = UDim2.new(0.5, 0, 1, 18), Text = "", Visible = false, TextColor3 = GOLD_TEXT },
 				22,
-				80
+				CELL_W
 			),
 		}
 	end
-	ui.Speed = speedCapsule("Speed", 0, "1x", SharedSprites.GamePlay.Image, 88, 34)
-	ui.Triple = speedCapsule("TripleSpeed", 1, "3x", SharedSprites.GameFastForward3.Image, 106, 46)
 
 	-- Gem bonus badge under the flag: a gem with "+N%" at its top right; hover / tap lists where the bonus comes from.
 	local bonus = make("TextButton", {
@@ -772,7 +889,6 @@ local function build()
 		TextWrapped = true,
 	}, 22, 300)
 	bonusTip.AnchorPoint = Vector2.new(0, 1)
-	bonusTip.Position = UDim2.new(0, 12, 1, -82) -- above the badge: to its right it ran over the deck tiles on phones
 	ui.GemBonus = { Hit = bonus, Pct = bonusPct, Tip = bonusTip }
 	local function showTip(on: boolean)
 		bonusTip.Visible = on
@@ -847,11 +963,13 @@ local function build()
 	ui.Slots = make("Frame", {
 		Name = "PowerUps",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(5 * SLOT_W + 4 * SLOT_GAP, SLOT_H),
-		Visible = false,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Visible = false, -- sized by rescale(): one row, or the phone's stack
 	}, ui.Bottom)
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
+		Wraps = true,
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, SLOT_GAP),
 		VerticalAlignment = Enum.VerticalAlignment.Bottom,
@@ -871,35 +989,53 @@ local function build()
 		Name = "Art", -- no sprite any more: the code-drawn face below carries the look, this keeps the hover tint and scale hooks
 		Image = "",
 	})
-	local face = make(
-		"Frame",
-		{ Name = "Face", BackgroundColor3 = WHITE, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 1 },
-		art
-	)
-	make("UICorner", { CornerRadius = UDim.new(0, 28) }, face)
-	local faceGradient = make("UIGradient", { Color = SUMMON_LOOK.Idle, Rotation = 90 }, face)
-	Chrome.stroke(face, SUMMON_RIM, 4)
+	local function plate(name: string, z: number, props: { [string]: any })
+		props.Name, props.ZIndex, props.BorderSizePixel = name, z, 0
+		local f = make("Frame", props, art)
+		make("UICorner", { CornerRadius = UDim.new(0, 26) }, f)
+		return f
+	end
+	local lip = plate("Lip", 1, { Position = UDim2.fromOffset(0, LIP), Size = UDim2.new(1, 0, 1, -LIP) })
+	Chrome.stroke(lip, INK, 4)
+	local face = plate("Face", 2, { BackgroundColor3 = WHITE, Size = UDim2.new(1, 0, 1, -LIP) })
+	local faceGradient = make("UIGradient", { Color = SUMMON_LOOK.Idle[1], Rotation = 90 }, face)
+	local rim = make("Frame", { -- a light line just inside the edge
+		Name = "Rim",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(3, 3),
+		Size = UDim2.new(1, -6, 1, -6),
+		ZIndex = 3,
+	}, face)
+	make("UICorner", { CornerRadius = UDim.new(0, 23) }, rim)
+	local rimStroke = Chrome.stroke(rim, SUMMON_LOOK.Idle[2], 3)
 	local content =
 		make("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, art)
 	local icon = make("ImageLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(73, 58),
-		Size = UDim2.fromOffset(84, 84),
+		Position = UDim2.fromOffset(72, 64),
+		Size = UDim2.fromOffset(112, 112),
 		Image = Sprites.Icon.Roll,
 		ScaleType = Enum.ScaleType.Fit,
 	}, content)
-	text(content, { Position = UDim2.fromOffset(214, 36), Text = HudLogic.SUMMON_TEXT }, 48, 190)
-	local recess = make("Frame", { -- faint dark recess behind the cost line, as in the mockup
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.82,
+	text(content, { Position = UDim2.fromOffset(230, 40), Text = HudLogic.SUMMON_TEXT }, 48, 200)
+	local pill = make("Frame", { -- the cost
+		BackgroundColor3 = Chrome.Fill.Bottom,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(214, 77),
-		Size = UDim2.fromOffset(177, 36),
+		Position = UDim2.fromOffset(230, 91),
+		Size = UDim2.fromOffset(168, 44),
 	}, content)
-	make("UICorner", { CornerRadius = UDim.new(0, 18) }, recess)
-	local cost = text(content, { Position = UDim2.fromOffset(214, 77), TextColor3 = CYAN }, 42, 190)
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
+	local crystal = make("ImageLabel", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(180, 91),
+		Size = UDim2.fromOffset(36, 36),
+		Image = Sprites.Hud.MpCrystal,
+		ScaleType = Enum.ScaleType.Fit,
+	}, content)
+	local cost = text(content, { Position = UDim2.fromOffset(246, 90) }, 36, 100)
 	for _, d in content:GetDescendants() do
 		if d:IsA("GuiObject") then
 			d.ZIndex = 6
@@ -907,6 +1043,10 @@ local function build()
 	end
 	ui.Summon = {
 		Gradient = faceGradient,
+		Face = face,
+		Rim = rimStroke,
+		Lip = lip,
+		Crystal = crystal,
 		State = "idle",
 		Mode = "Normal",
 		Art = art,
@@ -914,7 +1054,6 @@ local function build()
 		Content = content,
 		Icon = icon,
 		Cost = cost,
-		Bar = bar(content, 126, 5, 214, 100),
 	}
 	UiKit.wire(summon, function(mode)
 		ui.Summon.Mode = mode
@@ -924,12 +1063,9 @@ local function build()
 		request("Summon")
 	end)
 
-	-- Above the bottom group: toast over the hint.
-	local aboveBottom = SLOT_H * GROUP_K + 28 + 14
 	ui.ToastFrame, ui.Toast = line(ui.Root, {
 		Name = "Toast",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -(aboveBottom + 54)),
 		Visible = false,
 		ZIndex = 3,
 	}, "", 26)
@@ -959,25 +1095,30 @@ local function rescale()
 	if screen.X <= 0 or screen.Y <= 0 then
 		return
 	end
-	local s = math.min(screen.X / DESIGN.X, screen.Y / DESIGN.Y)
-	if screen.Y < UiKit.PHONE_H then
-		s = math.max(s, PHONE_FLOOR)
-	end
-	s = math.min(s, MAX_SCALE)
-	if screen.Y >= UiKit.PHONE_H then
+	local phone = HudLogic.isPhone(screen.Y)
+	local s = math.min(HudLogic.scale(screen.X, screen.Y), MAX_SCALE)
+	if not phone then
 		s *= SettingsLogic.get("uiScale") / 100 -- Settings UI Scale: desktop only, like the lobby HUD
 	end
 	ui.Scale.Scale = s
 	ui.Root.Size = UDim2.fromOffset(screen.X / s, screen.Y / s) -- the emulated screen when EmulateSize is set
-	local bw, bx, bgap = HudLogic.bottomBox(screen.X, s, screen.Y < UiKit.PHONE_H, GROUP_K, BOTTOM_W)
+	local bw, bx, bgap = HudLogic.bottomBox(screen.X, s, phone, GROUP_K, BOTTOM_W)
 	ui.Bottom.Size = UDim2.fromOffset(bw, SLOT_H)
 	ui.Bottom.Position = UDim2.new(0.5, bx, 1, -bgap)
+	local slotsW, slotsH = HudLogic.slotsSize(if phone then HudLogic.PHONE_COLS else 5)
+	ui.Slots.Size = UDim2.fromOffset(slotsW + 1, slotsH) -- + 1: rounding must not wrap the last column
+	-- phones: the bottom middle is free, and any higher these would cover the board
+	ui.ToastFrame.Position = UDim2.new(0.5, 0, 1, if phone then -14 else -(SLOT_H * GROUP_K + 28 + 14 + 54))
+	ui.NextWaveBox.Position = UDim2.new(0.5, 12, 1, if phone then -58 else -(SLOT_H * GROUP_K + 28 + 6))
+	-- phones: in the empty place beside the fifth tile
+	ui.GemBonus.Hit.Position = UDim2.new(0, if phone then 24 + (SLOT_W + SLOT_GAP) * GROUP_K else 12, 1, -12)
+	ui.GemBonus.Tip.Position = UDim2.new(0, 12, 1, if phone then -(slotsH * GROUP_K + 24) else -82)
+	ui.Raid:Place(phone)
 	local inset = GuiService.TopbarInset.Height -- the bar copies Roblox's own top bar: buttons 44 px tall, 12 px in from the edge
 	local k = (if inset > 0 then inset else 58) / 58
-	for row, y in { [ui.Inlet] = 34, [ui.SpeedRow] = 82 } do
-		row.Scale.Scale = math.clamp(44 * k / (row.H * s), 0.3, 2)
-		row.Frame.Position = UDim2.new(1, -12 * k / s, 0, y * k / s)
-	end
+	local room = screen.X / 2 - STATUS_W * GROUP_K * s / 2 - 12 * k - 8 -- small phones: the bar shrinks to stay clear of the status plate
+	ui.Inlet.Scale.Scale = math.clamp(math.min(44 * k / ui.Inlet.H, room / ui.Inlet.W) / s, 0.3, 2)
+	ui.Inlet.Frame.Position = UDim2.new(1, -12 * k / s, 0, 34 * k / s)
 	local choiceH = math.max(CONFIRM_BTN_H, math.ceil(46 / s))
 	for _, choiceHit in { ui.ConfirmCancel, ui.ConfirmOk } do
 		choiceHit.Size = UDim2.fromOffset(CONFIRM_BTN_W, choiceH)
@@ -1171,7 +1312,10 @@ local function updateCountdowns()
 		local secs = math.ceil(if showNext then nextIn else bossIn)
 		if secs ~= shownSecs or showNext ~= shownNext then
 			shownSecs, shownNext = secs, showNext
-			ui.NextWave.Text = (if showNext then "Next wave in %ds" else "Boss in %ds"):format(secs)
+			ui.NextWave.Text = (if snap.CanMove
+				then "The boss wakes in %ds"
+				elseif showNext then "Next wave in %ds"
+				else "Boss in %ds"):format(secs)
 		end
 	else
 		shownSecs = nil
@@ -1190,7 +1334,48 @@ local function updateCountdowns()
 			true, snap.Wave, snap.BossWave, snap.BossVariant, mode
 		buildTrack(snap)
 	end
-	ui.TrackBox.Visible = snap.Phase == "Playing" and mode ~= "Duel" -- a Duel has a boss every round: nothing to track
+	ui.TrackBox.Visible = snap.Phase == "Playing" and mode ~= "Duel" and not snap.CanMove -- a Duel has a boss every round: nothing to track
+	local fight = snap.Phase == "Playing" and snap.Fight or nil
+	ui.FightBox.Visible = fight ~= nil
+	if fight then
+		local info = HudLogic.fight(fight, now, mult)
+		if ui.Wave.Text ~= info.Clock then
+			setText(ui.Wave, info.Clock)
+		end
+		if ui.FightCall.Text ~= (info.Text or "") then
+			ui.FightCall.Text = info.Text or ""
+			ui.FightCallBox.Visible = info.Text ~= nil
+			ui.FightCallBox.ImageColor3 = CALL_COLORS[info.Kind] or WHITE
+		end
+		ui.Raid:Tick(now, mult)
+		RaidAudio.Tick(now, mult)
+	end
+end
+
+-- The raid boss plate: who he is, his health and the break bar.
+local function paintFight(fight)
+	local variant = fight.Boss or "HexEmperor"
+	if ui.FightBoss ~= variant then
+		ui.FightBoss = variant
+		local info = Bosses.Info[variant]
+		local art = info and BossPortraits[info.Portrait]
+		ui.FightFace.Image = if art then art.Image else ""
+		ui.FightName.Text = string.upper(if info then info.Name else variant)
+		ui.FightNotches:ClearAllChildren()
+		for _, x in fight.Notches or {} do
+			make("Frame", {
+				BackgroundColor3 = WHITE,
+				BorderSizePixel = 0,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.fromScale(x, 0),
+				Size = UDim2.new(0, 4, 1, 0),
+				ZIndex = 4,
+			}, ui.FightNotches)
+		end
+	end
+	setText(ui.FightLeft, `{math.ceil(fight.Left * 100)}%`)
+	TweenService:Create(ui.FightFill, TweenInfo.new(0.3), { Size = UDim2.fromScale(fight.Left, 1) }):Play()
+	ui.FightBreak.Size = UDim2.fromScale(math.clamp(fight.Break or 0, 0, 1), 1)
 end
 
 local lastLives: number? -- own lives while Playing; a drop is a leak
@@ -1234,6 +1419,23 @@ local function render(snap)
 		flashVignette()
 	end
 	lastLives = lives
+	local moves = snap.Phase == "Playing" and snap.CanMove == true
+	if moves and not movesTold then
+		showToast(
+			if snap.CanSwap
+				then "Drag a die to any cell. Drop it on another die to swap them"
+				else "Drag a die to an empty cell to dodge the red cuts",
+			7
+		)
+	end
+	local task = moves and snap.Fight and snap.Fight.Play
+	if task and not tasksTold[task.Kind] then
+		showToast(TASK_TIPS[task.Kind], 8)
+		tasksTold[task.Kind] = true
+	elseif not moves then
+		table.clear(tasksTold)
+	end
+	movesTold = moves
 	if snap.Burn and not burnTold then
 		showToast("Fire! Merge on the burning cell to put it out", 5)
 	end
@@ -1246,8 +1448,18 @@ local function render(snap)
 	local vis = HudLogic.visibility(phase, snap.Wave, #(snap.Tiers or {}))
 	ui.ToastFrame.Visible = ui.ToastFrame.Visible and vis.Bar -- match-only toasts: never over the Lobby's results card
 	ui.Bar.Visible = vis.Bar
-	ui.Inlet.Frame.Visible, ui.SpeedRow.Frame.Visible = vis.Bar, vis.Bar -- the lobby has its own bar
-	rollWave(HudLogic.waveText(snap.Wave, snap.StageWaves))
+	ui.Inlet.Frame.Visible = vis.Bar -- the lobby has its own bar
+	if snap.CanMove then -- the raid: no waves, updateCountdowns writes his clock here
+		if not snap.Fight then
+			setText(ui.Wave, "RAID")
+		end
+	else
+		rollWave(HudLogic.waveText(snap.Wave, snap.StageWaves))
+	end
+	if snap.Fight and vis.Bar then
+		paintFight(snap.Fight)
+	end
+	ui.Raid:Sync(if vis.Bar and snap.Fight then snap.Fight.Score else nil)
 	setText(ui.MP, HudLogic.mpText(snap.MP))
 	setHearts(HudLogic.hearts(snap.Lives, snap.MaxLives))
 	local duel = RatingLogic.hud(snap)
@@ -1257,21 +1469,16 @@ local function render(snap)
 	ui.WaitBox.Visible = snap.DuelWaiting == true -- 1v1 server, before the match: the opponent is still travelling or loading
 	local speed = snap.Speed
 	local showSpeed = vis.Bar and snap.Phase == "Playing" and type(speed) == "table"
-	ui.Speed.Hit.Visible = showSpeed
-	ui.Triple.Hit.Visible = showSpeed
+	ui.Speed.Pill.Visible = showSpeed
 	if showSpeed then
-		ui.Speed.Icon.Image = if speed.Mine >= 2
-			then SharedSprites.GameFastForward.Image
-			else SharedSprites.GamePlay.Image
-		ui.Speed.Label.Text = if speed.Mine >= 2 then "2x" else "1x"
-		local function paint(button, rate: number, votes: number)
-			local tint = if speed.Rate == rate then GOLD_TEXT else WHITE -- gold = running at this speed, white = not (yet)
-			button.Label.TextColor3, button.Icon.ImageColor3 = tint, tint
-			button.Votes.Visible = speed.Need > 1 and votes > 0
-			setText(button.Votes, `{votes}/{speed.Need}`)
+		for rate, cell in ui.Speed.Cells do
+			local votes = if rate == 2 then speed.Votes elseif rate == 3 then speed.TripleVotes else 0
+			cell.Hit.TextColor3 = if speed.Rate == rate then GOLD_TEXT else WHITE
+			cell.Hit:SetAttribute("Mine", speed.Mine == rate)
+			cell.Refresh()
+			cell.Votes.Visible = speed.Need > 1 and votes > 0
+			setText(cell.Votes, `{votes}/{speed.Need}`)
 		end
-		paint(ui.Speed, 2, speed.Votes)
-		paint(ui.Triple, 3, speed.TripleVotes)
 	end
 	ui.BotTag.Visible = duel.Show and duel.IsBot
 	if not canSurrender then
@@ -1338,40 +1545,33 @@ function Hud.Start()
 	)
 	table.insert(
 		connections,
-		NetClient.Rejected:Connect(function(_, code)
-			if TOASTS[code] then
+		NetClient.Rejected:Connect(function(name, code)
+			if TOASTS[code] and name ~= "Tap" then -- a tap that came too early or too late needs no words
 				showToast(TOASTS[code])
 			end
 		end)
 	)
-	table.insert(
-		connections,
-		ui.Speed.Hit.Activated:Connect(function()
-			local speed = NetClient.Last and NetClient.Last.Speed
-			if speed then
-				task.spawn(NetClient.Request, "SetSpeed", if speed.Mine == 2 then 1 else 2)
-			end
-		end)
-	)
-	table.insert(
-		connections,
-		ui.Triple.Hit.Activated:Connect(function()
-			local speed, meta = NetClient.Last and NetClient.Last.Speed, NetClient.LastMeta
-			if not speed or not meta then
-				return
-			end
-			if meta.TripleSpeedOwned then
-				task.spawn(NetClient.Request, "SetSpeed", if speed.Mine == 3 then 1 else 3)
-			elseif meta.TripleSpeedOffer then -- the server learns of the purchase from PromptGamePassPurchaseFinished
-				pcall(
-					MarketplaceService.PromptGamePassPurchase,
-					MarketplaceService,
-					Players.LocalPlayer,
-					meta.TripleSpeedOffer.PassId
-				)
-			end
-		end)
-	)
+	for rate, cell in ui.Speed.Cells do
+		table.insert(
+			connections,
+			cell.Hit.Activated:Connect(function()
+				local speed, meta = NetClient.Last and NetClient.Last.Speed, NetClient.LastMeta
+				if not speed or not meta or speed.Mine == rate then
+					return
+				end
+				if rate < 3 or meta.TripleSpeedOwned then
+					task.spawn(NetClient.Request, "SetSpeed", rate)
+				elseif meta.TripleSpeedOffer then -- the server learns of the purchase from PromptGamePassPurchaseFinished
+					pcall(
+						MarketplaceService.PromptGamePassPurchase,
+						MarketplaceService,
+						Players.LocalPlayer,
+						meta.TripleSpeedOffer.PassId
+					)
+				end
+			end)
+		)
+	end
 	table.insert(
 		connections,
 		ui.Gear.Hit.Activated:Connect(function()

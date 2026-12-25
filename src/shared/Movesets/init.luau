@@ -83,8 +83,17 @@ Movesets.AutoUlt = { Default = "Default", Values = { "Default", "On", "Off" } } 
 --   Tap     pick = "Enemy" | "Cell" | "Cells" | "Row" (cast takes a validated choice, framework "tap + pick")
 --   effects Freeze Root Seal Link Curse Exec Pull Burn Poison Zone (ground zone) Emp Recoil Free Life Pip Spawn Swap Rotate Morph Wild
 --           Reset Mimic; Haste / Emp take `who` (Self|Nei|Row|Col|All|Rand|High|Mate|Trig); Dmg gains shapes Chain Behind Pick Linked
+--   Passive  `per = "Same" | "Empty" | "Types"` with `max`: the row counts once for every other die of its type / empty cell / different type
+--   effects Eat { pip, key, add, must }  removes the seat's lowest other die of at most `pip` pips: +add on the meter `key`; must = no food, no cast
+--           Remold                         the highest die without a partner takes the type of another die with its pips (a pair to merge)
+--           Spawn { own = true }           the free die is a copy of the caster's type
 --   Capstone  capstone = { scale = { dmg, buff, dur, count, radius, pct, share, cd = multiplier }, moves = { signature move(s) at pip 7 } }
 --           scales EVERY earlier (pip < 7) number of the die once it reaches pip 7
+-- The pip a Tap works from: its own row, one tier earlier for each evolution of the die (a permanent payoff of evolving).
+function Movesets.TapPip(move, stage: number?): number
+	return math.max(1, move.pip - 2 * (stage or 0))
+end
+
 local PipRarities = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
 
 Movesets.Rarities = table.freeze(PipRarities)
