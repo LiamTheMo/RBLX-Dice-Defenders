@@ -1,5 +1,5 @@
 --!strict
--- E08 Dissonance: gold notes over a curved keyboard, organ pipes, keyboard ring, clef, violet staff, striking ghost keys and the ghost organ
+-- E08 Beetavin: gold notes over a curved keyboard, organ pipes, keyboard ring, clef, violet staff, striking ghost keys and the ghost organ
 -- (props: tools/dice_props/E08.py, mockup: Assets/Models/Dice/_overhaul_v3/W3/E08_Dissonance/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -17,7 +17,7 @@ end
 
 return PropBuild.die({
 	id = "E08",
-	name = "Dissonance",
+	name = "Beetavin",
 	palette = { cool = "#605276", hot = "#FFF2CD", mid = "#D9C7A0" },
 	muzzleOffset = { 0, 2.12, 0 },
 	moveBeats = {

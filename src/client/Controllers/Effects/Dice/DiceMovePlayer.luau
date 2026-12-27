@@ -3,11 +3,12 @@
 -- bookkeeping come from DiceWiring through `env` (so the headless spec drives it with fakes); the table of which beat plays
 -- where is DiceMoves. Nothing here creates an Instance.
 --   env.play(id, phase, ctx) -> cancel?        env.later(seconds, fn, part?)      env.clock() -> seconds
---   env.world                                  accessors of DiceWiring (enemy, atPart, ground, lookAt, dieAt, lane)
+--   env.world                                  accessors of DiceWiring (enemy, atPart, ground, lookAt, apart, dieAt, lane)
 --   env.dieCf(id, side, cell, arena) -> cf     env.size(id) -> studs              env.key(side, cell) -> "side:cell"
 --   env.holdAttach(k, name, cancel)            env.setStatus(part, key, cancel, endsAt)
 --   env.ornament(kind, side, cell, arg?)       "Cast" | "Glow" (arg = level)      (absent in specs)
 --   env.blades(rec, move)                      S04 oath blade meter + pulses      (absent in specs)
+--   env.impact(id, move) -> seconds            when the blow lands (DiceMoves.impact)             (absent in specs: 0)
 --   env.feel(name)                             ultimate camera accent (Shake / HitStop)  (absent in specs)
 
 local DiceMoves = require(script.Parent.DiceMoves)
@@ -77,16 +78,34 @@ local function victims(env, rec, max, victimsOnly, ids)
 	return out
 end
 
+local CROWD = 14 -- studs: enemies this close share one big effect
+local MARKS, MARKS_LOW = 6, 2
+
+-- Where most of the enemies stand (ground CFrame): the big effect of a move that hits the lane lands on them, not on the boards.
+local function crowdCf(env, enemies)
+	local best
+	if not env.world.centroid then
+		return nil
+	end
+	for _, e in enemies do
+		local near = {}
+		for _, other in enemies do
+			if (other.part.Position - e.part.Position).Magnitude <= CROWD then
+				table.insert(near, other.part)
+			end
+		end
+		if best == nil or #near > #best then
+			best = near
+		end
+	end
+	return if best then env.world.centroid(best) else nil
+end
+
 -- Runs the steps of `moveId` for the marker. Returns true when the die is an overhaul die with a table for the move.
 function DiceMovePlayer.run(env, rec, id, moveId): boolean
 	local steps = DiceMoves.steps(id, moveId)
 	if steps == nil or rec.Cell == nil then
 		return false
-	end
-	-- A same-type or nonadjacent pick leaves the die unchanged. Only a successful
-	-- copy carries Mo and should start the twenty-second shadow effect.
-	if id == "E01" and moveId == "extract" and rec.Mo == nil then
-		return true
 	end
 	local side, arena, cell = rec.Seat or 1, rec.Arena or rec.PlayerCount, rec.Cell
 	local k = env.key(side, cell)
@@ -109,6 +128,9 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 		or live(env, rec.Ids and rec.Ids[1])
 		or live(env, rec.VisualIds and rec.VisualIds[1])
 	local others = victims(env, rec, 12)
+	local hurt = victims(env, rec, DiceMoves.EACH_MAX * 4, true, rec.Hi or {})
+	local crowd -- one place for all beats of this cast
+	local marked = {} -- enemies a beat plays on; the other damaged ones get the die's own hit
 	-- Damage may remove a recipient before a staged one-shot lands. Capture only actual
 	-- recipients now, and use their live parts whenever they still exist.
 	local victimSnapshots, eachSnapshots, visualSnapshots, targetSnapshot
@@ -205,6 +227,7 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 	end
 
 	local function perEnemy(step, e, i, previous, sample, priorSample)
+		marked[e] = true
 		local part = if e.part.Parent then e.part else nil
 		if not part and (not sample or step.loop) then
 			return
@@ -261,16 +284,16 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 			)
 		elseif at == "tgt" or at == "tgtc" or at == "tgtonly" then
 			local tg = if at == "tgtonly" then live(env, rec.Tg) else target
+			if tg then
+				marked[tg] = true
+			end
 			if tg and tg.part.Parent then
-				local ctx = merge(
-					base,
-					{
-						dieKey = k,
-						cf = env.world.atPart(tg.part),
-						groundCf = if env.world.ground then env.world.ground(tg.part) else nil,
-						enemy = tg.part,
-					}
-				)
+				local ctx = merge(base, {
+					dieKey = k,
+					cf = env.world.atPart(tg.part),
+					groundCf = if env.world.ground then env.world.ground(tg.part) else nil,
+					enemy = tg.part,
+				})
 				if step.from == "die" then
 					ctx.from, ctx.to = fromDie(1), tg.part
 				elseif step.from == "tgt" then
@@ -292,6 +315,9 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 				end
 			end
 		elseif at == "ground" then
+			if target then
+				marked[target] = true
+			end
 			if target and target.part.Parent then
 				play(
 					step,
@@ -400,7 +426,17 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 			end
 			play(
 				step,
-				merge(base, { dieKey = k, cf = cf, groundCf = floor, enemy = if target then target.part else nil })
+				merge(base, {
+					dieKey = k,
+					cf = cf,
+					groundCf = floor,
+					enemy = if target then target.part else nil,
+					reach = if dieAnchor
+							and target
+							and env.world.apart
+						then env.world.apart(dieAnchor, target.part)
+						else nil,
+				})
 			)
 		elseif at == "finishes" and env.world.zoneCf and type(rec.ExecAt) == "table" then
 			for i, point in ipairs(rec.ExecAt) do
@@ -454,17 +490,14 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 					else nil
 				play(
 					step,
-					merge(
-						base,
-						{
-							dieKey = k,
-							cf = cf,
-							groundCf = cf,
-							dieSize = 4 * zone.Radius / 6,
-							zoneId = zoneId,
-							holdS = holdS,
-						}
-					)
+					merge(base, {
+						dieKey = k,
+						cf = cf,
+						groundCf = cf,
+						dieSize = 4 * zone.Radius / 6,
+						zoneId = zoneId,
+						holdS = holdS,
+					})
 				)
 			end
 		elseif at == "origin" then
@@ -493,8 +526,17 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 			end
 		elseif at == "centre" then
 			local lane = env.world.lane and env.world.lane(side, arena)
-			if lane then
-				play(step, merge(base, { dieKey = k, cf = lane.centre }))
+			if crowd == nil then
+				crowd = crowdCf(
+					env,
+					if #hurt > 0
+						then hurt
+						elseif #others > 0 then others
+						else victims(env, rec, 12, true, rec.VisualIds or {})
+				) or (lane and lane.centre)
+			end
+			if crowd then
+				play(step, merge(base, { dieKey = k, cf = crowd }))
 			end
 		end
 		if step.feel and env.feel then
@@ -517,6 +559,34 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 			execute(step)
 		end
 	end
+	-- Every enemy the move damaged shows it: those without a beat of their own get the die's hit when the blow lands.
+	if #hurt > 0 then
+		local samples = snapshots(hurt)
+		env.later(if env.impact then env.impact(id, moveId) else 0, function()
+			local most, n = if env.low and env.low() then MARKS_LOW else MARKS, 0
+			for _, sample in samples do
+				if n == most then
+					break
+				end
+				if not marked[sample.enemy] then
+					n += 1
+					local part = if sample.enemy.part.Parent then sample.enemy.part else nil
+					env.play(
+						id,
+						"impact",
+						merge(base, {
+							dieKey = k .. "#h" .. n,
+							cf = if part then env.world.atPart(part) else sample.cf,
+							groundCf = sample.groundCf,
+							enemy = part,
+							boss = sample.enemy.kind == "Boss",
+							impactAudio = { closed = true }, -- the ability has its own sound
+						})
+					)
+				end
+			end
+		end)
+	end
 	return true
 end
 
@@ -527,6 +597,9 @@ function DiceMovePlayer.forget(forget, k: string)
 	end
 	for i = 1, DiceMoves.EACH_HARD_MAX do
 		forget(k .. "#" .. i)
+	end
+	for i = 1, MARKS do
+		forget(k .. "#h" .. i)
 	end
 end
 

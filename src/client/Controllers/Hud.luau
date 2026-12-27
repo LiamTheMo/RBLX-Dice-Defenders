@@ -33,6 +33,7 @@ local PlayLogic = require(script.Parent.Play.PlayLogic)
 local SharedSprites = require(script.Parent.SharedSprites)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local Sprites = require(script.Parent.Sprites)
+local StarArt = require(script.Parent.Roll.RollSprites).StarCommon -- white: a stage star, tinted
 local UiKit = require(script.Parent.UiKit)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local Bosses = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Bosses"))
@@ -52,7 +53,7 @@ local TOASTS = {
 	NotReady = "Not charged yet", -- tap-to-cast (Cast) codes
 	Cooldown = "Still recharging",
 	NoTarget = "No enemy in range",
-	NotCastable = "Needs a pip 7 copy on the board",
+	NotCastable = "Merge this die higher first",
 	Throttled = "Too fast, try again", -- client throttle is per remote, so a 2nd tap within its interval is dropped
 }
 local MESSAGES = {
@@ -641,6 +642,23 @@ local function build()
 		Padding = UDim.new(0, TRACK_GAP),
 	}, ui.TrackBox)
 	unframe(ui.TrackBox)
+	-- The stage's third star under the track: gold while it can still be won, dark once it is lost (HudLogic.starGoal).
+	ui.GoalBox, ui.Goal = line(top, { Name = "StarGoal", LayoutOrder = 5, Visible = false }, "", 20)
+	ui.Goal.LayoutOrder = 1
+	ui.GoalStar = make("ImageLabel", {
+		Name = "Star",
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Image = StarArt.Image,
+		Size = UDim2.fromOffset(26, 26),
+		ZIndex = 3,
+	}, ui.GoalBox)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 8),
+	}, ui.GoalBox)
 
 	-- The raid's boss fight, in the wave track's place: portrait, name, his health with a notch where each phase begins, the break bar
 	-- players' taps fill, and what to do now.
@@ -1462,6 +1480,13 @@ local function render(snap)
 	ui.Raid:Sync(if vis.Bar and snap.Fight then snap.Fight.Score else nil)
 	setText(ui.MP, HudLogic.mpText(snap.MP))
 	setHearts(HudLogic.hearts(snap.Lives, snap.MaxLives))
+	local goal = if vis.Bar then HudLogic.starGoal(snap) else nil
+	ui.GoalBox.Visible = goal ~= nil
+	if goal then
+		ui.Goal.Text = goal.Text -- a `line` sizes itself
+		ui.Goal.TextColor3 = if goal.Lost then TRACK_DIM else WHITE
+		ui.GoalStar.ImageColor3 = if goal.Lit then GOLD_TEXT else TRACK_DIM
+	end
 	local duel = RatingLogic.hud(snap)
 	ui.OpponentBox.Visible = vis.Bar and duel.Show
 	local canSurrender = vis.Bar and snap.CanSurrender == true
@@ -1523,9 +1548,6 @@ function Hud.Start()
 	ui.Popup = DiceStatsPopup.new(ui.Root, {
 		scaleOf = function()
 			return ui.Scale.Scale
-		end,
-		phone = function()
-			return UiKit.screenSize(gui).Y < UiKit.PHONE_H
 		end,
 		iconOf = dieIcon,
 		rarityColor = function(rarity)

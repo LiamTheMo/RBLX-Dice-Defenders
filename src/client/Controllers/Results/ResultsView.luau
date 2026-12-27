@@ -3,7 +3,8 @@
 --   Header   Summary (every Solo / Co-op mode): crest, outcome, mode and map. 1v1: both players' cards.
 --   Stats    strips: wave, time, enemies (Summary) or DR change, total, time (1v1).
 --   Rewards  one cell per reward (RewardCell), popping in one at a time; more than six scroll sideways.
---   Buttons  CONTINUE (the X does the same) and, beside it, the paid 2x Rewards / Restore DR and, after a won stage, NEXT STAGE.
+--   Buttons  small: CLAIM DAILY while it waits, else the paid 2x Rewards / Restore DR; then NEXT STAGE after a won stage or the coach's
+--            step after a lost one, and CONTINUE on the right (the X does the same).
 -- ResultsView.new(parent, { hud, onContinue, onRestore, onNext }) -> :Render(v, animate) :Show() :Hide() :Skip() :Destroy()
 
 local Players = game:GetService("Players")
@@ -11,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local Parts = require(script.Parent.Parent.Bag.Parts)
+local PlayLogic = require(script.Parent.Parent.Play.PlayLogic)
 local ResultsLogic = require(script.Parent.ResultsLogic)
 local RewardCell = require(script.Parent.Parent.RewardCell)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
@@ -28,7 +30,7 @@ local HEAD_Y, HEAD_H = 8, 96
 local STAT_Y, STAT_H, GAP = 118, 92, 14
 local REW_Y, REW_H = 224, 224
 local BTN_Y, BTN_H, BTN_W = 462, 72, 470
-local THREE_MID = 240 -- CONTINUE's width between a paid button and NEXT STAGE
+local PAID_W, PAID_H = 240, 56 -- the paid button is smaller than the free ones
 local CELL, CELL_GAP, CELL_Y, GLOW = 140, 14, 60, 16 -- GLOW: a cell's light reaches this far past it
 local Z_ROOT = 300 -- above the lobby HUD (its top item is Z 200 + children) and menus; the toast is at Z 400+
 local Z = Z_ROOT + 3 -- the content
@@ -40,6 +42,8 @@ local DIM = Color3.fromRGB(190, 190, 205)
 local GOLD = Color3.fromRGB(255, 199, 46)
 local GREEN = Color3.fromRGB(130, 235, 110)
 local RED = Color3.fromRGB(255, 92, 84)
+local STAR_ON, STAR_OFF = Color3.fromRGB(255, 208, 64), Color3.fromRGB(58, 62, 88)
+local STARS_W = 400 -- the stars and their line, right of the outcome
 local LOSS = ColorSequence.new(Color3.fromRGB(255, 78, 70), Color3.fromRGB(150, 16, 44)) -- the window's frame after a loss
 local LEFT, RIGHT, CENTRE = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
 local CELL_KIND = { Coins = "Coin", Gems = "Gem", Xp = "Xp" }
@@ -49,7 +53,15 @@ ResultsView.__index = ResultsView
 
 function ResultsView.new(
 	parent: GuiObject,
-	handlers: { hud: any, onContinue: () -> (), onRestore: () -> (), onNext: () -> () }
+	handlers: {
+		hud: any,
+		onContinue: () -> (),
+		onRestore: () -> (),
+		onNext: () -> (),
+		onFriend: () -> (),
+		onCoach: () -> (),
+		onDaily: () -> (),
+	}
 )
 	local self = setmetatable({ _handlers = handlers, _token = 0, _counts = {}, _pops = {}, _bands = {} }, ResultsView)
 	local dim = make("TextButton", {
@@ -167,8 +179,22 @@ function ResultsView:_outcome(v)
 	local box = self:_box(Chrome.panel, "Outcome", 0, HEAD_Y, CW, HEAD_H)
 	local tone = if v.Stinger == "Victory" then GREEN elseif v.Failed then RED else WHITE
 	art(box, if v.Stinger == "Victory" then Sprites.TrophyGold else Sprites.CrestShieldDie, 74, HEAD_H / 2, 80)
-	text(box, v.Headline, 146, 8, CW - 170, 50, 46, { Name = "Headline", TextColor3 = tone }, 3)
-	text(box, v.Place, 146, 56, CW - 170, 30, 24, { Name = "Place", TextColor3 = DIM })
+	local right = if v.Stars then STARS_W else 0
+	text(box, v.Headline, 146, 8, CW - 170 - right, 50, 46, { Name = "Headline", TextColor3 = tone }, 3)
+	text(box, v.Place, 146, 56, CW - 170 - right, 30, 24, { Name = "Place", TextColor3 = DIM })
+	if v.Stars then
+		for i = 1, 3 do -- the middle one stands larger, as on the stage's node in the Play menu
+			local star = art(box, Sprites.Star, CW - 20 - STARS_W / 2 + (i - 2) * 66, 34, if i == 2 then 66 else 54)
+			star.Name = `Star{i}`
+			star.ImageColor3 = if PlayLogic.hasStar(v.Stars.Best, i) then STAR_ON else STAR_OFF
+			table.insert(self._pops, { scale = make("UIScale", { Name = "Pop" }, star) })
+		end
+		text(box, v.Stars.Line, CW - 20 - STARS_W, 66, STARS_W, 26, 19, {
+			Name = "StarLine",
+			TextXAlignment = CENTRE,
+			TextColor3 = GOLD,
+		})
+	end
 end
 
 local function avatar(parent, who)
@@ -278,12 +304,13 @@ end
 function ResultsView:_rewards(v)
 	local box = self:_box(Chrome.panel, "Rewards", 0, REW_Y, CW, REW_H)
 	text(box, "Rewards", 20, 8, 300, 36, 28)
-	local note = v.BonusLine or (v.Duel and v.Duel.InfoLine) or v.Tomorrow
+	local advice = v.Coach and v.Coach.Text or v.Friend
+	local note = advice or v.BonusLine or (v.Duel and v.Duel.InfoLine) or v.Tomorrow
 	if note then
 		text(box, note, 330, 10, CW - 350, 32, 22, {
 			Name = "Note",
 			TextXAlignment = RIGHT,
-			TextColor3 = if v.BonusLine then GREEN elseif v.Tomorrow then GOLD else DIM,
+			TextColor3 = if v.BonusLine or advice then GREEN elseif v.Tomorrow then GOLD else DIM,
 		})
 	end
 	local n = #v.Tiles
@@ -340,36 +367,66 @@ end
 -- Buttons --------------------------------------------------------------------------------------------------
 
 function ResultsView:_buttons(v)
-	local three = v.Restore ~= nil and v.Next ~= nil
-	local size = if three then 30 else 36
-	local function button(o, x: number, w: number, cb: () -> ())
-		o.Size, o.TextSize = UDim2.fromOffset(w, BTN_H), size
+	local function button(o, x: number, w: number, h: number, size: number, cb: () -> ())
+		o.Size, o.TextSize = UDim2.fromOffset(w, h), size
 		local btn = Parts.button(self._body, o)
-		btn.Position = UDim2.fromOffset(x, BTN_Y)
+		btn.Position = UDim2.fromOffset(x, BTN_Y + (BTN_H - h) / 2)
 		btn.Activated:Connect(cb)
 		return btn
 	end
-	-- Three buttons: paid | CONTINUE | NEXT STAGE. Two: the free one that matters most stays on the right. One: centred.
-	local side = if three then (CW - THREE_MID) / 2 - GAP else BTN_W
-	if v.Restore then
-		local btn =
-			button({ Name = "Restore", Style = "Yellow", Label = v.Restore.Text }, 0, side, self._handlers.onRestore)
+	-- Left to right: CLAIM DAILY or paid (small) | NEXT STAGE or, after a Solo loss, the coach's step or BRING A FRIEND (yellow) | CONTINUE
+	-- (green), centred as one row.
+	local paid = if v.Daily or v.Restore then PAID_W + GAP else 0
+	local second = v.Next or v.Coach or v.Friend
+	local wide = if second then math.min(BTN_W, (CW - paid - GAP) / 2) else BTN_W
+	local x = (CW - paid - wide - (if second then wide + GAP else 0)) / 2
+	if v.Daily then
+		local size = Parts.fitSize("CLAIM DAILY", PAID_W - 24, 26, 14)
+		button(
+			{ Name = "Daily", Style = "Blue", Label = "CLAIM DAILY" },
+			x,
+			PAID_W,
+			PAID_H,
+			size,
+			self._handlers.onDaily
+		)
+		x += paid
+	elseif v.Restore then
+		local btn = button(
+			{ Name = "Restore", Style = "Purple", Label = v.Restore.Text },
+			x,
+			PAID_W,
+			PAID_H,
+			Parts.fitSize(v.Restore.Text, PAID_W - 100, 22, 14),
+			self._handlers.onRestore
+		)
 		local z = { ZIndex = btn.Label.ZIndex } -- the price sits right of the words, on its own
-		btn.Label.Size = UDim2.new(1, -140, 1, -8)
-		text(btn, tostring(v.Restore.Price), side - 84, 0, 72, BTN_H, size - 2, z, 3)
-		art(btn, ShopSprites.Robux, side - 108, BTN_H / 2, 36).ZIndex = z.ZIndex
+		btn.Label.Size = UDim2.new(1, -88, 1, -8)
+		text(btn, tostring(v.Restore.Price), PAID_W - 50, 0, 42, PAID_H, 22, z, 3)
+		art(btn, ShopSprites.Robux, PAID_W - 66, PAID_H / 2, 26).ZIndex = z.ZIndex
+		x += paid
 	end
 	if v.Next then
-		button({ Name = "Next", Style = "Green", Label = "NEXT STAGE" }, CW - side, side, self._handlers.onNext)
+		local label = if v.Next.Stage == 1 then "NEXT WORLD" else "NEXT STAGE"
+		button({ Name = "Next", Style = "Yellow", Label = label }, x, wide, BTN_H, 36, self._handlers.onNext)
+		x += wide + GAP
+	elseif second then
+		local str = if v.Coach then v.Coach.Button else "BRING A FRIEND"
+		local cb = if v.Coach then self._handlers.onCoach else self._handlers.onFriend
+		local size = Parts.fitSize(str, wide - 40, 36, 20)
+		button(
+			{ Name = if v.Coach then "Coach" else "Friend", Style = "Yellow", Label = str },
+			x,
+			wide,
+			BTN_H,
+			size,
+			cb
+		)
+		x += wide + GAP
 	end
-	button(
-		{ Name = "Continue", Style = if v.Next then "Purple" else "Green", Label = "CONTINUE" },
-		if three then side + GAP elseif v.Next then 0 elseif v.Restore then CW - BTN_W else (CW - BTN_W) / 2,
-		if three then THREE_MID else BTN_W,
-		function()
-			self.Shell:Close()
-		end
-	)
+	button({ Name = "Continue", Style = "Green", Label = "CONTINUE" }, x, wide, BTN_H, 36, function()
+		self.Shell:Close()
+	end)
 end
 
 -- Render ---------------------------------------------------------------------------------------------------

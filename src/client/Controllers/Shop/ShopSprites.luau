@@ -25,12 +25,12 @@ return {
 		Ink = Rect.new(0, 0, 1024, 1024),
 	}, -- MythicBundle_v2.png (Assets/UI/icons/shop, group 33284082)
 	ShibuyaArt = {
-		Image = "rbxassetid://137467932463367",
+		Image = "rbxassetid://97313630534621",
 		Size = Vector2.new(1024, 1024),
 		Ink = Rect.new(0, 0, 1024, 1024),
 	}, -- ShibuyaBundle.png
 	CullingArt = {
-		Image = "rbxassetid://123604878166354",
+		Image = "rbxassetid://86972931357557",
 		Size = Vector2.new(1024, 1024),
 		Ink = Rect.new(0, 0, 1024, 1024),
 	}, -- CullingBundle.png

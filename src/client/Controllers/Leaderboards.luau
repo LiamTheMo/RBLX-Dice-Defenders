@@ -1,5 +1,5 @@
 -- Draws the two lobby leaderboards on the map's panels (Workspace.Lobby_v3.Leaderboards.<Board>.Leaderboard_PanelBack).
--- The server publishes the top 100 as JSON in ReplicatedStorage.Leaderboards.<DR|Wave|Wave2|Wave3> (Services/LeaderboardService).
+-- The server publishes the top 100 as JSON in ReplicatedStorage.Leaderboards.<DR|Wave|Wave2|Wave3|Wave4> (Services/LeaderboardService).
 -- Each panel's BoardGui is moved to PlayerGui with the panel as Adornee so its list can be scrolled with the mouse/touch.
 
 local HttpService = game:GetService("HttpService")
@@ -31,7 +31,12 @@ local BOARDS = {
 		Model = "Leaderboard_Wave",
 		Title = "Top Waves",
 		Unit = "Wave",
-		Tabs = { { "Wave", Worlds.Info[1].Name }, { "Wave2", Worlds.Info[2].Name }, { "Wave3", Worlds.Info[3].Name } },
+		Tabs = {
+			{ "Wave", Worlds.Info[1].Name },
+			{ "Wave2", Worlds.Info[2].Name },
+			{ "Wave3", Worlds.Info[3].Name },
+			{ "Wave4", Worlds.Info[4].Name },
+		},
 	},
 }
 
@@ -205,15 +210,16 @@ local function setup(board: string, config)
 		end
 	end
 	local buttons = {}
+	local tabW = 728 / #(config.Tabs or { 1 }) -- the tabs share the row, 10 px between two
 	for i, tab in config.Tabs or {} do
 		local b = Parts.button(window, {
 			Name = tab[1],
 			Style = if tab[1] == current then "TabOn" else "TabOff",
 			Label = string.upper(tab[2]),
-			TextSize = 26,
-			Size = UDim2.fromOffset(234, 62),
+			TextSize = 21, -- the longest world name fits, so all tabs match
+			Size = UDim2.fromOffset(tabW - 10, 62),
 		})
-		b.Position = UDim2.fromOffset(22 + (i - 1) * 246, 120)
+		b.Position = UDim2.fromOffset(22 + (i - 1) * tabW, 120)
 		b.ZIndex = 3
 		b.Activated:Connect(function()
 			current = tab[1]

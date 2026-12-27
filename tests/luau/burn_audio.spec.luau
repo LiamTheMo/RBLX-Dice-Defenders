@@ -141,13 +141,13 @@ test("late join, deadline, speed, reset, mute and cancellation keep the warning 
 	now, speed = 4.1, 2
 	heartbeat()
 	expectEq(p.BurnWarn.starts, 1)
-	expectEq(p.BurnWarn.PlaybackSpeed, 2)
-	expectNear(p.BurnWarn.TimePosition, 1.4, 0.0001)
+	expectEq(p.BurnWarn.PlaybackSpeed, 1)
+	expectNear(p.BurnWarn.TimePosition, 2.98 - 1.5 / 2, 0.0001)
 	now, speed = 4.65, 3
 	heartbeat()
 	expectEq(p.BurnWarn.starts, 1)
-	expectEq(p.BurnWarn.PlaybackSpeed, 3)
-	expectNear(p.BurnWarn.TimePosition, 1.95, 0.0001)
+	expectEq(p.BurnWarn.PlaybackSpeed, 1)
+	expectNear(p.BurnWarn.TimePosition, 2.98 - 0.95 / 3, 0.0001)
 	fire.At = 12
 	sync({ Burn = { fire } })
 	expect(not p.BurnWarn.IsPlaying)

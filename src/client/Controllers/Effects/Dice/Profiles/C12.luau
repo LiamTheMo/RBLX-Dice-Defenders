@@ -1,5 +1,5 @@
 --!strict
--- C12 Telekin: crossed cyan and magenta orbits, meeting arrows, force cube, twisted ring and lifting pillars
+-- C12 Mamu: crossed cyan and magenta orbits, meeting arrows, force cube, twisted ring and lifting pillars
 -- (props: tools/dice_props/C12.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/C12_Telekin/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -17,7 +17,7 @@ end
 
 return PropBuild.die({
 	id = "C12",
-	name = "Telekin",
+	name = "Mamu",
 	palette = { cool = "#2A1F4D", hot = "#7DF3FF", mid = "#FF7AC8" },
 	moveBeats = { crush = { 5, 6 }, rescue = { 3 }, shove = { 1 }, slam = { 2 }, snatch = { 4 } },
 	fx = { chip = "W2Facet", star = "Star4" },
@@ -90,25 +90,23 @@ return PropBuild.die({
 		},
 		crush = {
 			{
-				"left",
-				"TelHalfL",
+				"hand",
+				"MrgHand",
 				keys(
-					{ { 0, { x = 3, y = 0, s = 1 } }, { 0.45, { x = 0.2, s = 0.85 }, "in" }, { 1, { x = 0 } } },
-					0.08,
-					0.65
+					{
+						{ 0, { y = -3, lean = 0.25, s = 0.7, sy = 0.4 } },
+						{ 0.3, { y = 0, s = 0.85, sy = 1 }, "back" },
+						{ 0.5, { lean = 0.1 }, "line" },
+						{ 0.75, { y = 0.3, lean = 0.75 }, "in" },
+						{ 1, { y = -1.5, s = 0.6 } },
+					},
+					0.06,
+					0.8
 				),
+				GROUND,
 			},
-			{
-				"right",
-				"TelHalfR",
-				keys(
-					{ { 0, { x = -3, y = 0, s = 1 } }, { 0.45, { x = -0.2, s = 0.85 }, "in" }, { 1, { x = 0 } } },
-					0.08,
-					0.65
-				),
-			},
-			seconds = 0.5,
-			at = 0.42,
+			seconds = 0.8,
+			y = 2,
 		},
 		-- Ultimate: rings of light press down on the whole zone.
 		crush_zone = {

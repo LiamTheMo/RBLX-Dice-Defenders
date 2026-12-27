@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 
 local Feedback = require(script.Parent.Effects.GameFeedbackAudio)
+local FeedbackAssets = require(script.Parent.Effects.GameFeedbackAudioAssets)
 local StoryMusic = require(script.Parent.Effects.StoryMusic)
 local RollMusicDuck = require(script.Parent.Roll.Cutscene.RollMusicDuck)
 local NetClient = require(script.Parent.NetClient)
@@ -24,7 +25,7 @@ local function resync()
 	end
 end
 
--- Keep the lobby, battle fallback and raid ready. Load world music on demand.
+-- Keep the lobby, duel and raid scores ready. The world scores load right after the lobby's own.
 local function loop(track, ambience: boolean?): AudioPlayer
 	if music[track.id] then
 		return music[track.id]
@@ -172,29 +173,104 @@ function UiSounds.RewardCue(cue: string, kind: string?)
 	end
 end
 
-function UiSounds.LevelUp()
-	Feedback.Play("LevelUp", "sfxVolume")
+-- The beats of the level-up show (LevelUpFx.Cue) and the unlock show (UnlockFx.Cue): { sound, stand-in until that sound has a region }.
+-- LevelUp is the owner's original chime: it always rings at the burst, LevelBurst only lies under it.
+local BEATS = {
+	Rise = { "LevelRise", "RevealChargeLegendary" },
+	Burst = { "LevelBurst" },
+	Cell = { "RewardPlop" },
+	Chain = { "UnlockChain", "RevealSlam2" },
+	Lock = { "UnlockLock", "RevealSlam1" },
+	Strain = { "UnlockStrain", "RevealStamp" },
+	Crack = { "UnlockCrack", "RevealSlam2" },
+	Break = { "UnlockBreak", "RevealSlamLegendary" },
+}
+-- n: which of a beat's sounds (the lock strains three times, harder each time)
+function UiSounds.ShowBeat(beat: string, n: number?)
+	local sounds = BEATS[beat]
+	local key = sounds[1] .. (n or "")
+	key = if FeedbackAssets[key] then key else sounds[2]
+	if key then
+		Feedback.Play(key, "sfxVolume")
+	end
+	if beat == "Burst" then
+		Feedback.Play("LevelUp", "sfxVolume")
+	end
 end
 
 function UiSounds.Leak()
 	Feedback.Play("EnemyLeak", "sfxVolume")
 end
 
+local raidLoop, fading, fadingOut
+local function stopFade()
+	if fading then
+		fading:Cancel()
+		fading, fadingOut = nil, nil
+	end
+end
+
 function syncBgm(snapshot)
 	local track = StoryMusic.Select(snapshot, resultsOpen)
 	local volume = SettingsLogic.get("masterVolume") * SettingsLogic.get("musicVolume") / 10000
 	local selected = if track and volume > 0 then loop(track) else nil
+	if track == StoryMusic.Lobby and selected and selected.IsReady then
+		for _, score in StoryMusic.ByWorld do
+			loop(score)
+		end
+	end
+	local waiting = false
 	if selected and not selected.IsReady and track ~= StoryMusic.Lobby then
-		track = StoryMusic.Battle
-		selected = loop(track)
+		if raidLoop and snapshot.RunKind == "Raid" and snapshot.Phase == "Playing" then
+			selected = raidLoop
+		else
+			-- Hold what already plays until the new score has loaded (IsReady resyncs), but never carry the lobby into a match.
+			waiting, selected = true, nil
+			for _, player in music do
+				if player.IsPlaying and player ~= fadingOut and player.Name ~= StoryMusic.Lobby.name then
+					selected = player
+				end
+			end
+		end
+	end
+	local nextRaid = if snapshot.Phase == "Playing"
+			and snapshot.RunKind == "Raid"
+			and selected
+			and selected.IsReady
+			and not waiting
+		then selected
+		else nil
+	local previous = raidLoop
+	local crossfade = false
+	if previous ~= nextRaid then
+		stopFade()
+		raidLoop = nextRaid
+		if previous and nextRaid and previous.IsPlaying then
+			crossfade = true
+			nextRaid.Volume = 0
+			nextRaid.TimePosition = previous.TimePosition % math.max(1, nextRaid.TimeLength)
+			fadingOut = previous
+			fading = game:GetService("TweenService"):Create(previous, TweenInfo.new(0.32), { Volume = 0 })
+			fading.Completed:Once(function()
+				if raidLoop ~= previous then
+					previous:Stop()
+				end
+			end)
+			fading:Play()
+		end
 	end
 	for _, player in music do
-		if player ~= selected and player.IsPlaying then
+		if player ~= selected and player.IsPlaying and player ~= fadingOut then
 			player:Stop()
 		end
 	end
-	RollMusicDuck.SetActive(selected, if track then volume * track.gain else 0)
-	if selected and selected.IsReady and not selected.IsPlaying then
+	if crossfade and selected then
+		selected:Play()
+	end
+	if not waiting then
+		RollMusicDuck.SetActive(selected, if track then volume * track.gain else 0, crossfade)
+	end
+	if not crossfade and selected and selected.IsReady and not selected.IsPlaying then
 		selected:Play()
 	end
 end
@@ -252,10 +328,30 @@ function UiSounds.Start()
 	loop(StoryMusic.Battle)
 	loop(StoryMusic.Raid)
 	loop(StoryMusic.Culling)
-	loop(StoryMusic.Boss)
 	stall = loop({ name = "MarketStall", id = 86157785283252 }, true)
+	local chamber = loop({ name = "AfkChamber", id = 124437889984859 }, true)
+	local function syncChamber()
+		local on = Players.LocalPlayer:GetAttribute("Afk") == true
+		chamber.Volume = SettingsLogic.get("masterVolume") * SettingsLogic.get("ambienceVolume") * 0.055 / 10000
+		if on and chamber.IsReady and chamber.Volume > 0 then
+			if not chamber.IsPlaying then
+				chamber:Play()
+			end
+		elseif chamber.IsPlaying then
+			chamber:Stop()
+		end
+	end
+	Players.LocalPlayer:GetAttributeChangedSignal("Afk"):Connect(syncChamber)
+	chamber:GetPropertyChangedSignal("IsReady"):Connect(syncChamber)
+	syncChamber()
 	local previous = NetClient.Last
+	local clockRate = 1
 	NetClient.State:Connect(function(snapshot)
+		local rate = if snapshot.Clock then snapshot.Clock.Mult else 1
+		if rate ~= clockRate then
+			clockRate = rate
+			require(script.Parent.Effects.CombatAudio).Retime()
+		end
 		local cleared, cue = StoryMusic.WaveCues(previous, snapshot)
 		previous = snapshot
 		if cleared then
@@ -296,6 +392,9 @@ function UiSounds.Start()
 		end
 	end)
 	SettingsLogic.onChanged(function(id)
+		if id == "masterVolume" or id == "ambienceVolume" then
+			syncChamber()
+		end
 		if id == "masterVolume" or id == "musicVolume" then
 			resync()
 		end

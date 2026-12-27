@@ -1,5 +1,5 @@
 --!strict
--- L05 Gigabot: hovering robot gauntlets, hangar plates, rocket fist, stomping foot, siren horn, rockets and the giant fist
+-- L05 Vemora: hovering robot gauntlets, hangar plates, rocket fist, stomping foot, siren horn, rockets and the giant fist
 -- (props: tools/dice_props/L05.py, mockup: Assets/Models/Dice/_overhaul_v3/W3/L05_Gigabot/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -23,7 +23,7 @@ end
 
 return PropBuild.die({
 	id = "L05",
-	name = "Gigabot",
+	name = "Vemora",
 	palette = { cool = "#411983", hot = "#F6EEFF", mid = "#A24BFF" },
 	muzzleOffset = { 0, 1.6, -2.08 },
 	moveBeats = {
@@ -46,6 +46,7 @@ return PropBuild.die({
 		"rampage_fist",
 		"rampage_slam",
 		"rampage_mark",
+		"stamp",
 	},
 	beats = {
 		idle = {
@@ -204,6 +205,14 @@ return PropBuild.die({
 			{ "rubble_in", "GigRubble", P.spread(0.05, 0.1, 0.9, { at = 0.33, turn = -0.6 }), GROUND },
 			seconds = 0.7,
 			fx = "none",
+		},
+		-- Merge: one giant robot foot stamps the front enemies flat.
+		stamp = {
+			{ "foot", "MrgFoot", P.slam(0, 1.7, 16), GROUND },
+			{ "burst", "MrgBurst", P.spread(0.05, 0.2, 1.6, { at = 0.33, turn = 0.3 }), GROUND },
+			seconds = 1.05,
+			at = 0.35,
+			y = 1,
 		},
 	},
 })

@@ -1,6 +1,6 @@
 """Boss ability clips: poses in tools/enemies/anim/<Boss>.py -> Controllers/BossClipData/<Boss>.luau, and a contact sheet to look at.
 
-    blender -b <blend named in the boss file> -P tools/enemies/anim/run.py -- KingAnt [ClipSuffix ...] [--sheet DIR] [--no-bake]
+    blender -b <blend named in the boss file> -P tools/enemies/anim/run.py -- KingAnt [ClipSuffix ...] [--sheet DIR] [--cam x,y,z,x,y,z,width] [--no-bake]
 
 Poses use w3/poser.py (armature axes: front -Y, up +Z, the character's left +X; hands and feet by IK). A boss file sets
 RIG, OUT, HIPS, CHEST, HEAD, HAND, LIMBS, LOOSE, FOLLOW and CLIPS() = {suffix: Clip}. Only the clips it names are replaced in the
@@ -21,6 +21,7 @@ exec(open(os.path.join(HERE, "kit.py"), encoding="utf-8").read())
 args = sys.argv[sys.argv.index("--") + 1:]
 BOSS = args.pop(0)
 SHEET = args.pop(args.index("--sheet") + 1) if "--sheet" in args else None
+CAM = [float(v) for v in args.pop(args.index("--cam") + 1).split(",")] if "--cam" in args else None  # eye x,y,z, target x,y,z, width of the picture
 BAKE = "--no-bake" not in args
 only = [a for a in args if not a.startswith("--")]
 exec(open(os.path.join(HERE, BOSS + ".py"), encoding="utf-8").read())

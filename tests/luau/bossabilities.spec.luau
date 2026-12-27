@@ -323,9 +323,9 @@ test("PortalSummon: the cast record carries Info (distance, lane); the summons k
 	expect(math.abs(cast.Target - AHEAD) < 0.01, "Target = the portal distance, ahead of the boss")
 	expectEq(cast.Info.Hits, 3, "3 hits to break")
 	expect(cast.Info.PortalId ~= nil, "portal id")
-	run(state, 14)
+	run(state, 8)
 	local mine = summoned(state, boss)
-	expect(#mine >= 8, "alive")
+	expect(#mine >= 5, "alive")
 	for _, e in mine do
 		expect(e.dist > AHEAD and e.dist < Layout.PathLength, "walked on from the boss: " .. e.dist)
 	end

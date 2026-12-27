@@ -7,7 +7,7 @@ local StatusIcons = require(ReplicatedStorage.Shared.StatusIcons)
 
 local EnemyStatusStrip = {}
 
-local ICON = 18 -- px: readable at 844x390 (the health bar shrinks on phones, the icons do not)
+local ICON = 24 -- px: readable at 844x390 (the health bar shrinks on phones, the icons do not)
 local GAP = 2
 local CAP = 4
 local FADE = 1.5 -- seconds before expiry the icon fades to half
@@ -77,7 +77,7 @@ local function build(gui: BillboardGui)
 		countStroke.Color = DARK
 		countStroke.Thickness = 1.5
 		countStroke.Parent = count
-		slots[i] = { chip = chip, image = image, glyph = glyph, count = count }
+		slots[i] = { chip = chip, stroke = stroke, image = image, glyph = glyph, count = count }
 	end
 	return { strip = strip, slots = slots, sig = "" }
 end
@@ -124,6 +124,7 @@ function EnemyStatusStrip.Update(e, now: number)
 			slot.chip.BackgroundColor3 = Color3.fromHex(icon.Color)
 			slot.image.Image = if art then icon.Image else ""
 			slot.image.Visible = art
+			slot.stroke.Enabled = not art -- the art has its own outline
 			slot.glyph.Text = icon.Glyph
 			slot.glyph.Visible = not art
 			slot.count.Text = if s.n then tostring(s.n) else ""

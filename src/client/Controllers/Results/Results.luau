@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 
 local NetClient = require(script.Parent.Parent.NetClient)
 local UiSounds = require(script.Parent.Parent.UiSounds)
+local DiceTab = require(script.Parent.Parent.Bag.Tabs.Dice)
 local ResultsLogic = require(script.Parent.ResultsLogic)
 local ResultsView = require(script.Parent.ResultsView)
 local ShopLogic = require(script.Parent.Parent.Shop.ShopLogic)
@@ -22,6 +23,8 @@ function Results.new(
 		show: ((groups: { any }, opts: any?) -> ())?,
 		onContinue: (() -> ())?,
 		onNext: ((next: any, die: string?) -> ())?,
+		onFriend: (() -> ())?,
+		onCoach: ((coach: any) -> ())?,
 	}
 )
 	local self =
@@ -38,6 +41,22 @@ function Results.new(
 			self._next = self._v and self._v.Next
 			self._view:Hide()
 		end,
+		onFriend = function() -- BRING A FRIEND: the same close and reward show, then the Co-op page
+			self._friend = true
+			self._view:Hide()
+		end,
+		onCoach = function() -- a lost stage's advice: the same close and reward show, then the coach's step
+			self._coach = self._v and self._v.Coach
+			self._view:Hide()
+		end,
+		onDaily = function() -- CLAIM DAILY: the window stays; the server's answer plays the reward show over it
+			if self._flight.begin() then
+				task.spawn(function()
+					NetClient.Request("ClaimQuest", "LOGIN")
+					task.delay(1, self._flight.finish)
+				end)
+			end
+		end,
 		onRestore = function()
 			local r = self._v and self._v.Restore
 			if not r or not self._flight.begin() then
@@ -48,7 +67,8 @@ function Results.new(
 		end,
 	})
 	self._show = deps.show
-	self._onContinue, self._onNext = deps.onContinue, deps.onNext
+	self._onContinue, self._onNext, self._onFriend = deps.onContinue, deps.onNext, deps.onFriend
+	self._onCoach = deps.onCoach
 	return self
 end
 
@@ -56,8 +76,14 @@ end
 -- first win starts with the roll cutscene of the die it paid.
 function Results:_continue()
 	local groups, roll, drop = ResultsLogic.rewards(self._v and self._v.Tiles)
-	local onDone, next = self._onContinue, self._next
-	self._next = nil
+	local onDone, next = if self._friend then self._onFriend else self._onContinue, self._next
+	local coach = self._coach
+	self._next, self._friend, self._coach = nil, nil, nil
+	if coach and self._onCoach then
+		onDone = function()
+			self._onCoach(coach)
+		end
+	end
 	if next and self._onNext then
 		local won = roll and roll.Results[1].Id -- a new player's free Epic
 		onDone = function()
@@ -87,6 +113,16 @@ function Results:IsOpen(): boolean
 end
 
 -- snap: NetClient.Last, or any snapshot-like Ended table (a duel result handed over by the lobby server plugs in here: pass it as `snap`).
+-- A die of the deck that can level up now (Bag's own rule), for the advice after a loss.
+local function levelUp(meta): string?
+	for _, item in DiceTab.GetItems(meta, NetClient.LastCatalog) do
+		if item.Equipped and item.Upgradable then
+			return item.Id
+		end
+	end
+	return nil
+end
+
 -- Idempotent: an unchanged view-model does nothing.
 function Results:Render(snap)
 	-- snap.PendingResult (lobby server, sent once, then cleared server-side): keep it here until the player presses CONTINUE.
@@ -117,7 +153,8 @@ function Results:Render(snap)
 		snap,
 		NetClient.LastMeta,
 		{ Name = lp.DisplayName, UserId = lp.UserId },
-		NetClient.LastCatalog
+		NetClient.LastCatalog,
+		if snap.Result == "Lost" then levelUp(NetClient.LastMeta) else nil
 	)
 	if not v then
 		return

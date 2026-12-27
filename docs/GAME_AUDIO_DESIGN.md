@@ -2,6 +2,17 @@
 
 Dice Defenders uses lacquered dice clicks, glass harmonics and a D major pentatonic motif to connect menu interactions with fantasy combat. Short clicks leave room for dialogue-free cues that need to stand out, such as a leak warning or the result of a match.
 
+## Which sounds play now (2026-12-26)
+
+- **Music** is generated audio with real instruments. The ids are in `Effects/StoryMusic.luau`.
+- **Rolls, buttons, menus, the shop, reward pop-ups and level-up** play the original sounds for good (owner's choice after hearing the new ones). `GameFeedbackAudioAssets.luau` ignores replacements for them, and two tests check it.
+- **Waves, raids and cutscenes** play the older sounds for now. A sound in `Effects/AstraFeedback.luau` only replaces an older one when its region has `generated = true`, because the first set was built from code-made tones and sounded wrong. The rule is in `GameFeedbackAudioAssets.luau`.
+- **Dice, bosses and cues without an older sound** still use that first set (`AstraCombat.luau`, `AstraFeedback.luau`) until the generated ones are ready.
+- **Every die's hit** also plays the first game's popcorn-like pop (`DiceHit1` to `4`, played by `EnemyView`), at most one every 25 to 50 ms, on its own voices so it never cuts off another sound. All dice sounds are raised by 1.9 dB (`MIX_GAIN` in `CombatAudio.luau`).
+- **Music:** boss waves keep the world's music, there are no separate boss tracks. World 1 plays the throne room track.
+- **Orders for new sounds:** `Assets/SFX/astra/orders/*.txt` hold the exact description of every sound. `python tools/audio/astra_orders.py` turns them into `Assets/SFX/astra/ORDERS.csv` for Astra.
+- The brief for the generated set is `Assets/SFX/astra/BRIEF_GENERATED.md` (local, not in git). Every new effect must start from generated or recorded audio.
+
 ## Design references
 
 - Audiokinetic describes how menu sounds can extend a game's visual identity through consistent 2D feedback. The menu, reward and trait cues share a local output and related musical intervals. [Unlocking the User Interface](https://www.audiokinetic.com/download/documents/WwiseProjectAdventure_en.pdf#page=143)

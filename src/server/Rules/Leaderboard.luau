@@ -5,7 +5,7 @@ local Leaderboard = {}
 
 Leaderboard.Size = 100
 Leaderboard.Exempt = table.freeze({ ["855002824"] = true }) -- UserIds (store keys) kept off every board: the owner
-Leaderboard.WaveBoards = table.freeze({ "Wave", "Wave2", "Wave3" }) -- [world] = its Wave board; the event world 4 has none
+Leaderboard.WaveBoards = table.freeze({ "Wave", "Wave2", "Wave3", "Wave4" }) -- [world] = its Wave board
 Leaderboard.Modes = table.freeze({ Solo = 0, Coop = 1, Unknown = 2 })
 local NAMES = table.freeze({ [0] = "Solo", [1] = "Coop" })
 

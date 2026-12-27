@@ -46,3 +46,10 @@ test("title line: equipped id gives its text and rarity colour; none or unknown 
 	local s = NameTagLogic.Style
 	expectEq(s.TitleHeight + s.LevelHeight + 22, s.Size.Y, "the three lines fill the tag")
 end)
+
+test("chat bubbles start above the tag, or just above the head while tags are off", function()
+	local s = NameTagLogic.Style
+	local start = NameTagLogic.bubbleOffset(true) + NameTagLogic.BUBBLE_LIFT
+	expect(start >= s.StudsOffset.Y + s.StudSize.Y / 2, "clear of the tag's top edge")
+	expectEq(NameTagLogic.bubbleOffset(false), 0, "no gap left by a hidden tag")
+end)

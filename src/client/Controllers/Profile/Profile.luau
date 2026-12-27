@@ -11,6 +11,7 @@ local Parts = require(script.Parent.Parent.Bag.Parts)
 local RankSprites = require(script.Parent.Parent.RankSprites)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local SimpleMenu = require(script.Parent.Parent.SimpleMenu)
+local TitleFx = require(script.Parent.Parent.TitleFx)
 local TitlesPopup = require(script.Parent.TitlesPopup)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Display = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Display"))
@@ -189,7 +190,7 @@ local function build(root, Z, shell)
 		popup:Set(meta.Titles)
 		local current = TitleDefs.ById[meta.Titles and meta.Titles.Equipped or ""]
 		equippedTitle.Text = if current then current.text else ""
-		equippedTitle.TextColor3 = if current then current.color else DIM
+		TitleFx.apply(equippedTitle, if current then current.id else "")
 		local need = meta.XpNeed or 0
 		xpFill.Size = UDim2.fromScale(if need > 0 then math.clamp((meta.XpInto or 0) / need, 0, 1) else 1, 1)
 		xpText.Text = if need > 0 then `{meta.XpInto or 0} / {need} XP` else "MAX"

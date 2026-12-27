@@ -61,4 +61,20 @@ def CLIPS():
     shrug = add(body(0.3, -0.1, lean=-2, chest=-4, head=10, tilt=14), wide(0.4), hands(2.5, -1.3, 6.2, (0.6, 0.6, -0.6)), OPEN, flats(-60))
     gone = add(up(0.5), body(1.0, -1.6, lean=-46, chest=-14, head=-10), step("L", 0.4, -1.4, 0.9, -30), step("R", 0.4, -1.0, 0.5, -24), hands(3.0, 0.6, 5.6), OPEN, coat(-30, 20))
     c["Death"] = Clip(1.9, key(0, rest, 0.16, hit, "out", 0.42, aim, "s", 0.54, yank, "hit", 0.8, yank, "s", 1.08, shrug, "s", 1.4, shrug, "s", 1.9, gone, "s"), [(0.54, "lever"), (1.08, "shrug"), (1.6, "fall")])
+    # Film clips (Play/DropFilms/S05): acting for the camera, slow, one thing at a time; no marks
+    # Flips a coin off his left thumb, watches it go up and come down, catches it, opens his fist to us and throws his arms out: jackpot
+    lazy = add(body(0.25, 0, x=0.15, chest=-3, head=10, twist=-12, tilt=5), wide(0.5, 0.25), hand("L", 1.75, -1.9, 6.0, (1, 0.1, -0.5)), hand("R", 2.3, -0.2, 4.6), FIST, coat(5, 6))
+    bend_ = add(lazy, body(0.12, 0, chest=3), hand("L", 1.75, -1.9, 5.6, (1, 0.1, -0.5)))
+    bend_.update(hand("L", 0.75, -2.0, 5.7, (1, -0.1, -0.5)))
+    flip = add(body(0.05, -0.05, x=0.1, chest=-9, head=-8, twist=-14, tilt=5), wide(0.5, 0.25), hand("L", 1.8, -1.8, 7.1, (1, 0.1, -0.5)), hand("R", 2.4, -0.2, 4.7), grip("L", -20), grip("R", 34), coat(2, 8))
+    gaze = add(body(0.1, -0.1, x=0.1, chest=-13, head=-32, twist=-14, tilt=6), wide(0.5, 0.25), hand("L", 1.9, -1.7, 5.7, (1, 0.1, -0.5)), hand("R", 2.4, -0.1, 4.6), grip("L", -20), grip("R", 34), coat(6, 6))
+    reach = add(body(0.1, 0, x=0.1, chest=-7, head=-14, twist=-14, tilt=6), wide(0.5, 0.25), hand("L", 1.75, -1.9, 6.8, (1, 0.1, -0.5)), hand("R", 2.4, -0.1, 4.7), grip("L", -44), grip("R", 34), coat(6, 6))
+    catch = add(body(0.35, 0.05, x=0.1, chest=2, head=6, twist=-10, tilt=4), wide(0.5, 0.25), hand("L", 1.7, -1.9, 5.9, (1, 0.1, -0.5)), hand("R", 2.4, -0.1, 4.6), FIST, coat(10, 4))
+    smug = add(body(0.2, 0, x=0.1, chest=-4, head=-2, twist=-20, tilt=12), wide(0.5, 0.25), hand("L", 1.75, -2.1, 6.7, (1, 0.1, -0.6)), hand("R", 2.4, 0.1, 4.8), grip("L", 20), grip("R", 34), coat(5, 8))
+    wins = add(body(0.3, -0.25, lean=-6, chest=-22, head=-14, twist=-4, tilt=4), wide(0.7, 0.1), hands(2.9, -0.7, 7.7), OPEN, coat(10, 24))
+    c["FilmFlip"] = Clip(5.0, key(0, lazy, 0.32, bend_, "s", 0.44, flip, "hit", 0.7, flip, "s", 1.3, gaze, "s", 2.2, gaze, "s", 2.75, reach, "s", 2.95, reach, "s", 3.05, catch, "hit", 3.3, catch, "s", 3.65, smug, "s", 3.95, smug, "s", 4.25, wins, "back", 5.0, wins, "s"),
+                          beat=lambda t: body(0, chest=3.5 * math.sin(t * 21)) if t > 4.35 else {})
+    c["FilmRun"] = runner(lambda s: {**hand("R", 1.5 + 0.7 * (s < 0), -0.3 - 1.7 * s, 5.9 + 0.5 * s), **hand("L", 1.5 + 0.7 * (s > 0), -0.3 + 1.7 * s, 5.9 - 0.5 * s), **FIST, **coat(46, 16)})
+    fist = add(up(1.2), body(0.2, 0.7, lean=34, chest=20, head=-46, twist=34), air((0.2, -1.1, 0.8, 30), (0.2, 1.9, 1.4, 70)), hand("R", 0.7, -3.4, 6.4), hand("L", 2.2, 1.5, 5.6), FIST, coat(40, 22))
+    c["FilmLeap"] = Clip(1.0, key(0, add(crouch, body(-0.5, 0, twist=-30)), 0.4, fist, "out", 1.0, add(fist, body(0, 0.1)), "s"))
     return c

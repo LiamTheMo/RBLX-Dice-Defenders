@@ -49,3 +49,14 @@ def key(t0, a, *rest):
     for i in range(0, len(rest), 3):
         out.append(tuple(rest[i:i + 3]))
     return out
+
+
+def runner(arms, seconds=0.56, stride=1.9, lean=18):
+    """A sprint cycle (it loops). arms(s) -> pose of the hands; s = 1 right hand ahead, -1 left hand ahead, 0 in passing."""
+    def put(front, back, s):  # one foot out in front, the other thrown up behind
+        return add(body(0.75, 0.2, lean=lean, chest=10, head=-lean - 6, twist=15 * s), step(front, -0.15, -stride, 0.2, -16), step(back, -0.1, stride, 1.2, 66), arms(s))
+
+    def through(stands, swings):
+        return add(body(0.5, 0.2, lean=lean, chest=8, head=-lean - 4), step(stands, -0.1, 0.1, 0, 8), step(swings, 0, -0.7, 1.7, 44), arms(0))
+    a, b, h = put("L", "R", 1), put("R", "L", -1), seconds / 4
+    return Clip(seconds, key(0, a, h, through("L", "R"), "s", 2 * h, b, "s", 3 * h, through("R", "L"), "s", 4 * h, a, "s"))

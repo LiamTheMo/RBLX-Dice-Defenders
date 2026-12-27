@@ -1,5 +1,5 @@
 --!strict
--- R10 Maleye: hanging eye amulet, two eyelids that snap shut, eye dart, a great spiked eye with a light wedge and a floor eye
+-- R10 Jejo: hanging eye amulet, two eyelids that snap shut, eye dart, a great spiked eye with a light wedge and a floor eye
 -- (props: tools/dice_props/R10.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R10_Maleye/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -29,7 +29,7 @@ end
 
 return PropBuild.die({
 	id = "R10",
-	name = "Maleye",
+	name = "Jejo",
 	palette = { cool = "#101820", hot = "#FFE066", mid = "#7A1FA2" },
 	moveBeats = { gaze = { 1 }, grudge = { 5 }, omen = { 6, 7 }, scald = { 2 }, steam = { 3, 4 } },
 	fx = { chip = "Chip", star = "Star4" },

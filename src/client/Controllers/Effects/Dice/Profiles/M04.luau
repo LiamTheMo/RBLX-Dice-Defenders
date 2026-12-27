@@ -1,5 +1,5 @@
 --!strict
--- M04 Twin Void: a red and a blue orb each held by a crescent, yin-yang swirl, void shell, void orb in violet crescents, rift pool
+-- M04 Gajou: a red and a blue orb each held by a crescent, yin-yang swirl, void shell, void orb in violet crescents, rift pool
 -- (props: tools/dice_props/M04.py, mockups: Assets/Models/Dice/_overhaul_v3/W4/M04_TwinVoid/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -23,7 +23,7 @@ end
 
 return PropBuild.die({
 	id = "M04",
-	name = "Twin Void",
+	name = "Gajou",
 	palette = { cool = "#281263", hot = "#FDE4FC", mid = "#B845F0" },
 	muzzleOffset = { 0, 1.6, -2.08 },
 	moveBeats = { collapse = { 6, 7, 8, 5 }, gather = { 1 }, purple = { 3, 4 }, red = { 2 }, rift = { 5 } },

@@ -475,7 +475,7 @@ test("v4 -> v8 keeps every v4 value and drops stray values of the new fields; fr
 	expect(p.Stats.Kills == 0 and p.Stats.Wins == 0, "stray stats dropped")
 	expect(p.Weekly.Week == 0 and next(p.Weekly.C) == nil and next(p.Weekly.Claimed) == nil, "stray weekly dropped")
 	expect(p.Login.Streak == 0 and p.Login.LastDay == 0, "stray login dropped")
-	expect(next(p.Milestones) == nil and next(p.Achievements) == nil, "stray flags dropped")
+	expect(p.Milestones.P10 == nil and next(p.Achievements) == nil, "stray flags dropped")
 	expect(next(p.Mastery) == nil, "stray mastery dropped")
 	expectEq(stored.Version, 4, "input untouched")
 	expectEq(snap(ProfileSchema.Migrate(ProfileSchema.DeepCopy(p))), snap(p), "idempotent")
@@ -635,6 +635,10 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 		elseif key == "Stats" then
 			expectEq(snap(p.Stats), snap(newStats({ Kills = 500, Wins = 3 })), "Stats kept, Rolls starts at 0")
 		elseif key ~= "Version" and key ~= "Settings" then
+			if key == "Milestones" then -- an old save's open modes stay open (Rules/Unlocks.Keep)
+				value = table.clone(value)
+				value.UCoop, value.UTraits = true, true
+			end
 			expectEq(snap(p[key]), snap(value), key .. " kept")
 		end
 	end
@@ -644,6 +648,7 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 				or key == "TraitCrystals"
 				or key == "RaidTokens"
 				or key == "ChestAt"
+				or key == "LevelSeen"
 				or key == "NotifyId"
 				or key == "Teams"
 				or key == "RollPity"
@@ -662,6 +667,7 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 				or key == "SpeedVote"
 				or key == "BestWave2"
 				or key == "StagesCleared"
+				or key == "StageStars"
 				or key == "BoardClaims"
 				or key == "Refund"
 				or key == "Onboarded"
@@ -780,6 +786,10 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 		elseif key == "Stats" then
 			expectEq(snap(p.Stats), snap(newStats({ Kills = 500, Wins = 3 })), "Stats kept, Rolls starts at 0")
 		elseif key ~= "Version" and key ~= "Cosmetics" then
+			if key == "Milestones" then -- an old save's open modes stay open (Rules/Unlocks.Keep)
+				value = table.clone(value)
+				value.UCoop, value.UTraits = true, true
+			end
 			expectEq(snap(p[key]), snap(value), key .. " kept")
 		end
 	end
@@ -789,6 +799,7 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 				or key == "TraitCrystals"
 				or key == "RaidTokens"
 				or key == "ChestAt"
+				or key == "LevelSeen"
 				or key == "NotifyId"
 				or key == "RollPity"
 				or key == "Purchases"
@@ -806,6 +817,7 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 				or key == "SpeedVote"
 				or key == "BestWave2"
 				or key == "StagesCleared"
+				or key == "StageStars"
 				or key == "BoardClaims"
 				or key == "Refund"
 				or key == "Onboarded"
@@ -906,6 +918,10 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				"Weekly folded into C"
 			)
 		elseif key ~= "Version" and key ~= "RollPity" and key ~= "Stats" then
+			if key == "Milestones" then -- an old save's open modes stay open (Rules/Unlocks.Keep)
+				value = table.clone(value)
+				value.UCoop, value.UTraits = true, true
+			end
 			expectEq(snap(p[key]), snap(value), key .. " kept")
 		end
 	end
@@ -915,6 +931,7 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				or key == "TraitCrystals"
 				or key == "RaidTokens"
 				or key == "ChestAt"
+				or key == "LevelSeen"
 				or key == "NotifyId"
 				or key == "Purchases"
 				or key == "Receipts"
@@ -931,6 +948,7 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				or key == "SpeedVote"
 				or key == "BestWave2"
 				or key == "StagesCleared"
+				or key == "StageStars"
 				or key == "BoardClaims"
 				or key == "Refund"
 				or key == "Onboarded"
@@ -1352,7 +1370,7 @@ test("v21 -> v22: Evo is clamped to the new stage count, Mas, Trait, mastery, de
 	expectEq(p.Dice.M04.Evo, 2, "Mythic keeps 2")
 	expectEq(p.Dice.L07.Mas, 1, "Mas kept")
 	expectEq(p.Dice.L07.Trait, trait, "Trait kept")
-	expect(p.Dice.L01 == nil or p.Dice.L01.Copies == nil, "old id L01 is not the Sealcube any more")
+	expect(p.Dice.L01 == nil or p.Dice.L01.Copies == nil, "old id L01 is not the Kanjako any more")
 	expectEq(p.Mastery.L07.Xp, 40, "mastery follows")
 	expectEq(p.Mastery.M05, nil, "retired mastery dropped")
 	expectEq(table.concat(p.Deck, ","), "C01,L07,E01,E04,C05", "deck remapped in order")

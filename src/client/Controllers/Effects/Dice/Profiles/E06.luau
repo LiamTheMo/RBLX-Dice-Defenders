@@ -1,5 +1,5 @@
 --!strict
--- E06 Scargale: circling wind crescents, whirlwind, wind arch, pinwheel shot, claw cuts and huge crossing wind scars
+-- E06 Sonemo: circling wind crescents, whirlwind, wind arch, pinwheel shot, claw cuts and huge crossing wind scars
 -- (props: tools/dice_props/E06.py, mockup: Assets/Models/Dice/_overhaul_v3/W2/E06_Scargale/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -16,7 +16,7 @@ end
 
 return PropBuild.die({
 	id = "E06",
-	name = "Scargale",
+	name = "Sonemo",
 	palette = { cool = "#1F4D45", hot = "#F2FFF9", mid = "#4FD0A8" },
 	muzzleOffset = { 0, 2.12, 0 },
 	moveBeats = { gash = { 2 }, ripple = { 3 }, ruin = { 4, 5 }, scent = { 1 } },

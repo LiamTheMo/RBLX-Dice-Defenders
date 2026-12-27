@@ -1,5 +1,5 @@
 --!strict
--- E05 Penance: chain garland with bells, chain arch, iron shackle, flail, great bell with sound rings, dragging chain, slate slabs and the absolution seal
+-- E05 Gyamai: chain garland with bells, chain arch, iron shackle, flail, great bell with sound rings, dragging chain, slate slabs and the absolution seal
 -- (props: tools/dice_props/E05.py, mockup: Assets/Models/Dice/_overhaul_v3/W2/E05_Penance/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -19,7 +19,7 @@ end
 
 return PropBuild.die({
 	id = "E05",
-	name = "Penance",
+	name = "Gyamai",
 	palette = { cool = "#3A2D2B", hot = "#FFF2D9", mid = "#D9B188" },
 	muzzleOffset = { 0, 2.12, 0 },
 	moveBeats = { absolution = { 5, 6 }, drag = { 2 }, quake = { 3 }, toll = { 1 }, vigil = { 4 } },
@@ -114,18 +114,22 @@ return PropBuild.die({
 		-- Ultimate: a giant bell tolls over the target, its seal stays on the strip.
 		absolution = {
 			{
-				"bell",
-				"PenBell",
-				keys({
-					{ 0, { y = 13, s = 1.5 } },
-					{ 0.32, { y = 4.2, s = 1.9 }, "in" },
-					{ 0.5, { y = 5, roll = 0.18 } },
-					{ 0.75, { roll = -0.15 }, "inout" },
-					{ 1, { y = 5.6, roll = 0.05 }, "inout" },
-				}, 0.06, 0.8),
+				"ball",
+				"MrgBall",
+				keys(
+					{
+						{ 0, { x = 2, y = 17, roll = -0.35, s = 1.05 } },
+						{ 0.32, { x = 0, y = 2.3, roll = 0 }, "in" },
+						{ 0.42, { y = 2.9 } },
+						{ 0.55, { y = 2.3 }, "in" },
+						{ 1, {}, "line" },
+					},
+					0.06,
+					0.8
+				),
 				GROUND,
 			},
-			{ "rings", "PenRings", P.spread(0.05, 0.3, 1.8, { at = 0.3, turn = 0.5 }), GROUND },
+			{ "burst", "MrgBurst", P.spread(0.05, 0.15, 0.95, { at = 0.3, turn = 0.3 }), GROUND },
 			seconds = 0.93,
 			at = 0.32,
 		},

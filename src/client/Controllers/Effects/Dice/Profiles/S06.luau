@@ -1,5 +1,5 @@
 --!strict
--- S06 Caldera: a crater rim with two smoking cones, lava bombs, magma beetles, columns of lava, a crater round the lane, a burning meteor
+-- S06 Jagu: a crater rim with two smoking cones, lava bombs, magma beetles, columns of lava, a crater round the lane, a burning meteor
 -- (props: tools/dice_props/S06.py, mockups: Assets/Models/Dice/_overhaul_v3/W4/S06_Caldera/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -8,7 +8,7 @@ local GROUND = { anchor = "ground" }
 
 return PropBuild.die({
 	id = "S06",
-	name = "Caldera",
+	name = "Jagu",
 	palette = { cool = "#7A1C0A", hot = "#FFE9A0", mid = "#FF7A1F" },
 	moveBeats = {
 		beetles = { 4 },

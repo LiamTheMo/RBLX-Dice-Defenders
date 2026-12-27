@@ -15,6 +15,10 @@ local STATS = {
 	DiceOwned = 1,
 	Rolls = 1,
 	TrialCleared = 1,
+	GuideDone = 1,
+	Legendary = 1,
+	Mythic = 1,
+	Secret = 1,
 	Owner = 1,
 	Beta = 1,
 } -- Owner and Beta are granted, not derived
@@ -38,19 +42,63 @@ test("registry: unique short ids, known stats, frozen, readable names", function
 	)
 end)
 
-test("BETA is a granted title and the owner and hard titles animate", function()
+test("BETA is a granted title", function()
 	local p = ProfileSchema.Default()
 	expect(not Titles.Earned(Titles.Stats(p, 1), p.Titles.Granted).BETA, "not earned until granted")
 	p.Titles.Granted.BETA = true
 	expect(Titles.Earned(Titles.Stats(p, 1), p.Titles.Granted).BETA, "granted")
 	expectEq(TitleDefs.clean("BETA"), "BETA", "BETA is a known id")
-	expect(
-		TitleDefs.ById.OWNER.fx ~= nil
-			and TitleDefs.ById.T15.fx ~= nil
-			and TitleDefs.ById.BETA.fx ~= nil
-			and TitleDefs.ById.T01.fx == nil,
-		"fx on hard titles only"
-	)
+end)
+
+test("every title has its own animated look, and its sprites exist", function()
+	local Controllers = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers
+	local Logic = require(Controllers.TitleFxLogic)
+	local FxTextures = require(Controllers.Effects.FxTextures)
+	for _, t in TitleDefs.List do
+		local l = Logic.Looks[t.id]
+		expect(l ~= nil and #l.Colors >= 3 and l.Speed > 0, t.id .. " flows")
+		if l.Bits then
+			expect(FxTextures[l.Bits.Tex] and FxTextures[l.Bits.Tex].Texture ~= nil, t.id .. " sprite " .. l.Bits.Tex)
+			for _, time in { 0, 0.7, 12.34, 9999.9 } do
+				for i = 1, l.Bits.N do
+					local x, y, size, turn, alpha = Logic.bit(l.Bits, i, time)
+					expect(x > -0.4 and x < 1.4 and math.abs(y) < 1.2, t.id .. " stays near the text")
+					expect(
+						size >= 0 and size < 3 and turn == turn and alpha >= -1e-6 and alpha <= 1.000001,
+						t.id .. " sane"
+					)
+				end
+			end
+		end
+	end
+end)
+
+test("title gradient: covers the text wherever it sits in its box, and flows without a jump", function()
+	local Logic = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.TitleFxLogic)
+	local l = Logic.Looks.OWNER
+	for _, box in { { 0, 0.1 }, { 0.45, 0.1 }, { 0.9, 0.1 }, { 0, 1 }, { 0, 5 } } do
+		local keys = Logic.keys(l, box[1], box[2], 1.5)
+		expect(#keys <= 20 and keys[1][1] == 0 and keys[#keys][1] == 1, "valid sequence")
+		for i = 2, #keys do
+			expect(keys[i][1] > keys[i - 1][1], "times rise")
+		end
+	end
+	for k = 0, 40 do -- no seam: a tiny step in time is a tiny step in colour
+		local a, b = Logic.palette(l.Colors, k / 8 - 0.0005), Logic.palette(l.Colors, k / 8 + 0.0005)
+		expect(math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.02, "seamless")
+	end
+end)
+
+test("title progress: capped numbers for the bars, hours for play time, none for granted titles", function()
+	local stats = Titles.View(ProfileSchema.Default(), 7).Stats
+	local frac, str = TitleDefs.progress(TitleDefs.ById.T04, stats)
+	expect(math.abs(frac - 0.35) < 1e-9 and str == "7 / 20", "level 7 of 20")
+	frac, str = TitleDefs.progress(TitleDefs.ById.T21, { PlaySeconds = 9000 })
+	expect(frac == 0.25 and str == "2 / 10 hrs", "hours")
+	frac, str = TitleDefs.progress(TitleDefs.ById.T19, { Kills = 5000 })
+	expect(frac == 1 and str == "1000 / 1000", "capped")
+	expectEq(TitleDefs.progress(TitleDefs.ById.BETA, stats), nil, "granted")
+	expectEq(TitleDefs.progress(TitleDefs.ById.T04, nil), nil, "no stats yet")
 end)
 
 test("a fresh profile has only Newcomer; stats unlock titles at their goals", function()

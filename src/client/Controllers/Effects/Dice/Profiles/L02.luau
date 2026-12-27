@@ -1,5 +1,5 @@
 --!strict
--- L02 Warchant: tattered war banner, tusks, crossed bone clubs, coal comets, war drum, tusk pyre and a hellfire flower
+-- L02 Kargolan: tattered war banner, tusks, crossed bone clubs, coal comets, war drum, tusk pyre and a hellfire flower
 -- (props: tools/dice_props/L02.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/L02_Warchant/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -21,7 +21,7 @@ end
 
 return PropBuild.die({
 	id = "L02",
-	name = "Warchant",
+	name = "Kargolan",
 	palette = { cool = "#333411", hot = "#FFD470", mid = "#F95C00" },
 	muzzleOffset = { 0, 2.18, -2.05 },
 	moveBeats = { blast = { 9 }, chant = { 2 }, collapse = { 5, 6, 7, 8 }, crush = { 1 }, pyre = { 3, 4 } },

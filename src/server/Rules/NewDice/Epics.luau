@@ -194,7 +194,15 @@ function Epics.Timers(_env, state, die, ab, now: number)
 		die.blast = nil
 		local seat, index, cell = find(state, die)
 		if seat then
-			marker(state, index, cell, die, { Id = 0, Damage = 0, Det = blast })
+			local hurt = blast.hurt
+			blast.hurt = nil
+			marker(
+				state,
+				index,
+				cell,
+				die,
+				{ Id = 0, Damage = 0, Det = blast, Hi = hurt.Hi, Ha = hurt.Ha, Did = "Burst" }
+			)
 		end
 	end
 	local pulled = die.pulled -- E07: Abilities.Timers pulled these enemies this step; one marker names them
@@ -212,6 +220,7 @@ function Epics.Timers(_env, state, die, ab, now: number)
 				Id = 0,
 				Damage = 0,
 				PullIds = pulled,
+				Did = "Pull",
 				PullUntil = now + PULL_FX,
 				Pn = die.nextAt.pull, -- the next pull stamp
 				Pb = if #bosses > 0 then bosses else nil,

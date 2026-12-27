@@ -1,4 +1,4 @@
--- M05 Joker (copies a die of its pip) and M06 Growth (gains a pip and re-rolls on a timer): Rules/Board.CheckCopy, Rules/Match.
+-- M05 Hasoko (copies a die of its pip) and M06 Honamy (gains a pip and re-rolls on a timer): Rules/Board.CheckCopy, Rules/Match.
 local Server = game:GetService("ServerScriptService").Server
 local Board = require(Server.Rules.Board)
 local Match = require(Server.Rules.Match)
@@ -32,7 +32,7 @@ end
 test("Joker turns into the die it is dragged onto: both stay, same pips, not a merge", function()
 	local state = setup({ [1] = { "M05", 3 }, [2] = { "C01", 3 } })
 	expect(Match.TryMerge(state, 1, 2), "copies")
-	expectEq(face(state.board[1]) .. " " .. face(state.board[2]), "C013 C013", "both are Manacite at pip 3")
+	expectEq(face(state.board[1]) .. " " .. face(state.board[2]), "C013 C013", "both are Jouha at pip 3")
 	expectEq(state.merges or 0, 0, "no merge counted")
 	expect(Match.TryMerge(state, 1, 2), "the pair now merges like any other")
 	expectEq(state.board[1], false, "merged away")

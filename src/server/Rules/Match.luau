@@ -457,6 +457,72 @@ local function recordPip(seat, die)
 	end
 end
 
+-- The dice a merge can turn into (Solo / Co-op): the deck's dice of the merged pair's rarity or better, so merging never costs a strong die.
+-- The pair's own type always qualifies, unless it is not in the deck (a copied or hatched die): then the whole deck.
+local function mergePool(deck: { string }, typeId: string): { string }
+	local function rank(id: string): number
+		return table.find(MovesetData.Rarities, Dice.Types[id].rarity) or 1
+	end
+	local least, pool = rank(typeId), {}
+	for _, id in deck do
+		if rank(id) >= least then
+			table.insert(pool, id)
+		end
+	end
+	return if #pool > 0 then pool else deck
+end
+
+-- Co-op: a merge soon after the partner's sets off the Duo Merge (Balance.DuoMerge).
+local function duoMerge(state, index: number, cell: number, typeId: string)
+	if state.mode ~= "Coop" then
+		return
+	end
+	local cfg, now = Balance.DuoMerge, state.lastNow
+	local seat, mate = Match.Seat(state, index), Match.Seat(state, 3 - index)
+	seat.duoAt, seat.duoCell = now, cell
+	if now < (state.duoReady or 0) or now - (mate.duoAt or -math.huge) > cfg.Window then
+		return
+	end
+	seat.duoAt, mate.duoAt = nil, nil
+	state.duoReady, state.duos = now + cfg.Cooldown, (state.duos or 0) + 1
+	state.duoCells = if index == 1 then { cell, mate.duoCell } else { mate.duoCell, cell }
+	for _, enemy in state.enemies do
+		if enemy.hp > 0 then
+			local before = enemy.hp
+			local share = if enemy.standing then cfg.RaidBoss else cfg[enemy.kind] or cfg.Mob
+			moveEnv.damage(state, enemy, math.ceil(enemy.maxHp * share))
+			moveEnv.impactOnly(state, index, cell, typeId, nil, enemy, before)
+		end
+	end
+end
+
+-- The snapshot's Duo: N = Duo Merges so far, Cells = the last one's merged cells { seat 1, seat 2 }, Mate = the partner merged and is waiting for this seat's merge.
+function Match.DuoView(state, index: number)
+	if state.mode ~= "Coop" then
+		return nil
+	end
+	local now, mateAt = state.lastNow, Match.Seat(state, 3 - index).duoAt
+	local open = mateAt ~= nil and now - mateAt <= Balance.DuoMerge.Window and now >= (state.duoReady or 0)
+	return { N = state.duos or 0, Cells = state.duoCells, Mate = open or nil }
+end
+
+-- Patchwork: like a merge, but it keeps its type and carries the other die's abilities.
+local function sew(state, seat, index: number, from: number, to: number): (boolean, string?)
+	local board = seat.board
+	local pip = board[from].pip
+	local id = if Dice.Types[board[to].type].sews then board[to].type else board[from].type
+	Board.Sew(board, from, to, MovesetData.Dice[id].sews[1 + (seat.evo and seat.evo[id] or 0)])
+	Burn.Douse(seat, to, state.lastNow)
+	if pip < Board.MAX_PIP then
+		recordPip(seat, board[to])
+	end
+	seat.merges = (seat.merges or 0) + 1
+	Moveset.Fire(moveEnv, state, "MergeA", index, { cell = to })
+	duoMerge(state, index, to, id)
+	state.out.dirty = true
+	return true, nil
+end
+
 -- Codes: WrongPhase, IllegalMerge.
 function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, string?)
 	if state.phase ~= "Playing" then
@@ -478,24 +544,9 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 		state.out.dirty = true
 		return true, nil
 	end
-	if Board.CheckSew(seat.board, from, to) then -- Patchwork: like a merge, but it keeps its type and carries the other die's abilities
-		local pip = seat.board[from].pip
-		if mod and mod.MaxMergePip and pip >= mod.MaxMergePip then
-			return false, "IllegalMerge"
-		end
-		local id = if Dice.Types[seat.board[to].type].sews then seat.board[to].type else seat.board[from].type
-		Board.Sew(seat.board, from, to, MovesetData.Dice[id].sews[1 + (seat.evo and seat.evo[id] or 0)])
-		Burn.Douse(seat, to, state.lastNow)
-		if pip < Board.MAX_PIP then
-			recordPip(seat, seat.board[to])
-		end
-		seat.merges = (seat.merges or 0) + 1
-		Moveset.Fire(moveEnv, state, "MergeA", index or 1, { cell = to })
-		state.out.dirty = true
-		return true, nil
-	end
+	local sews = Board.CheckSew(seat.board, from, to)
 	local legal, code = Board.CheckMerge(seat.board, from, to)
-	if not legal then
+	if not legal and not sews then
 		if mod and mod.Fight and mod.Fight.Swap and Board.Swap(seat.board, from, to) then
 			state.out.dirty = true
 			return true, nil
@@ -505,6 +556,9 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	local board = seat.board
 	if mod and mod.MaxMergePip and board[from].pip >= mod.MaxMergePip then
 		return false, "IllegalMerge" -- challenge modifier: no merging above this pip
+	end
+	if sews and not (legal and board[from].type == board[to].type) then
+		return sew(state, seat, index or 1, from, to)
 	end
 	-- Forge: a merge next to one keeps the merged type (no re-roll) and every `every`th also pays out a free pip-1 die.
 	local forge, forgeCell
@@ -516,7 +570,11 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	end
 	local keep = forge ~= nil
 	local fixedType = if keep then board[from].type else Moveset.MergeType(state, board, from, to)
-	local typeId = fixedType or seat.deck[state.rng:NextInteger(1, #seat.deck)]
+	local pool = if state.mode == "Duel" then seat.deck else mergePool(seat.deck, board[from].type)
+	local typeId = fixedType or pool[state.rng:NextInteger(1, #pool)]
+	if sews and typeId == board[to].type then -- two Patchworks roll like any pair; the roll kept their type, so their patches stay too
+		return sew(state, seat, index or 1, from, to)
+	end
 	local mergedType = if board[from].wild then board[to].type else board[from].type -- both dice are this type (CheckMerge; a wildcard takes the other's); Gavel / Harlequin / Marauder fire on it
 	local snaps = { { type = board[from].type, pip = board[from].pip }, { type = board[to].type, pip = board[to].pip } } -- Moveset Merged moves run as the dice were
 	local ok, mergeCode = Board.Merge(board, from, to, typeId)
@@ -563,6 +621,7 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 		end
 	end
 	Moveset.FireMerged(moveEnv, state, index or 1, snaps, to)
+	duoMerge(state, index or 1, to, mergedType)
 	Moveset.Fire(moveEnv, state, "MergeA", index or 1, { cell = to })
 	state.out.dirty = true
 	return true, nil
@@ -571,7 +630,7 @@ end
 -- Growth (Movesets M06.sprout, seconds per evolution stage): that long after it appears it gains a pip and becomes a random die of the seat's deck
 -- (Growth included, which starts a new timer). Not a merge. It waits while a boss locks it and stops at the top pip.
 local function grow(state, seat, now: number)
-	for _, die in seat.board do
+	for cell, die in seat.board do
 		local cfg = if die and MovesetData.Dice[die.type] then MovesetData.Dice[die.type].sprout else nil
 		if not cfg or die.pip >= Board.MAX_PIP then
 			continue
@@ -582,6 +641,11 @@ local function grow(state, seat, now: number)
 			die.pip += 1
 			recordPip(seat, die)
 			state.out.dirty = true
+			local index = if seat == state then 1 else 2
+			table.insert(
+				state.out.F,
+				{ Id = 0, Type = "M06", Cell = cell, Seat = index, Arena = state.mode, Did = "Grow" }
+			)
 		end
 	end
 end
@@ -715,6 +779,12 @@ function Match.RoundTime(wave: number): number
 	return math.max(cfg.RoundMin, cfg.RoundStart - cfg.RoundStep * (wave - 1))
 end
 
+-- Walking speed multiplier of an enemy kind this wave (Balance.PveSpeed outside a Duel).
+local function speedOf(state, kind: string): number
+	local base = if kind == "Runner" then Enemies.Kinds.Grunt.speed * 1.5 else Enemies.Kinds[kind].speed
+	return base * Formulas.SpeedMul(state.wave) * (if state.mode == "Duel" then 1 else Balance.PveSpeed[kind])
+end
+
 -- Duel speed: the death wave and later mobs run faster.
 local function duelSpeedMul(wave: number): number
 	return 1 + Balance.Duel.DeathSpeedPerWave * math.max(0, wave - Balance.Duel.DeathWave + 1)
@@ -788,8 +858,8 @@ local function spawnDuelBosses(state, now: number)
 end
 
 local function spawn(state, now: number)
-	local interval = Formulas.SpawnInterval(state.wave) / CoopWaves.NormalFastCountMul -- the wave sends that many times the mobs
-	local speedMul = Formulas.SpeedMul(state.wave)
+	local interval = Formulas.SpawnInterval(state.wave) / CoopWaves.CountMul(state.mode == "Duel") -- the wave sends that many times the mobs
+	local speedMul = 1
 	if state.mode == "Duel" then
 		speedMul *= duelSpeedMul(state.wave)
 	end
@@ -837,9 +907,7 @@ local function spawn(state, now: number)
 				kind = entry.kind,
 				hp = hp,
 				maxHp = hp,
-				speed = (if entry.kind == "Runner"
-					then Enemies.Kinds.Grunt.speed * 1.5
-					else Enemies.Kinds[entry.kind].speed) * speedMul,
+				speed = speedOf(state, entry.kind) * speedMul,
 				spawnAt = state.nextSpawnAt,
 				bornAt = state.nextSpawnAt,
 				dist = 0,
@@ -904,7 +972,7 @@ function Match.AdminSpawn(state, kind: string, variant: string?, drop: boolean?)
 			kind = kind,
 			hp = hp,
 			maxHp = hp,
-			speed = Enemies.Kinds[kind].speed * Formulas.SpeedMul(state.wave),
+			speed = speedOf(state, kind),
 			spawnAt = at,
 			bornAt = at,
 			dist = 0,
@@ -1191,7 +1259,7 @@ local function spawnPending(state, now: number)
 			table.insert(kept, p)
 			continue
 		end
-		local speed = Enemies.Kinds[p.kind].speed * Formulas.SpeedMul(state.wave)
+		local speed = speedOf(state, p.kind)
 		if state.mode == "Duel" then
 			speed *= duelSpeedMul(state.wave)
 		end
@@ -1600,8 +1668,9 @@ function Match.Tap(state, index: number, kind: string, id: number): (boolean, st
 	end
 	local own = if state.mode == "Duel" then index else nil
 	local hit, now = nil, state.lastNow
-	state.tapAt = state.tapAt or {}
-	if now - (state.tapAt[index] or -math.huge) < Balance.Tap.Cooldown * 0.8 then -- 0.8: network jitter
+	state.tapFree = state.tapFree or {} -- when each seat may tap again if it taps at the full rate
+	local free = math.max(state.tapFree[index] or now, now)
+	if free - now > Balance.Tap.Slack then
 		return false, "Cooldown"
 	end
 	if kind == "Lock" then
@@ -1625,7 +1694,7 @@ function Match.Tap(state, index: number, kind: string, id: number): (boolean, st
 	if not hit then
 		return false, "Gone"
 	end
-	state.tapAt[index] = now
+	state.tapFree[index] = free + Balance.Tap.Cooldown
 	return true, nil
 end
 
@@ -1674,6 +1743,7 @@ local function traitAttack(state, seat, die, tr, now: number): (number, boolean)
 	end
 	if tr.Overload and die.hits % tr.Overload.Every == 0 then
 		mul *= tr.Overload.Mul
+		die.did = "Overload" -- client info: a proc to name (the shot's Did)
 	end
 	if tr.Jackpot or tr.Echo then
 		local rng = state.traitRng
@@ -1683,9 +1753,11 @@ local function traitAttack(state, seat, die, tr, now: number): (number, boolean)
 		end
 		if tr.Jackpot and rng:NextNumber() < tr.Jackpot.Chance then
 			mul *= tr.Jackpot.Mul
+			die.did = "Jackpot"
 			die.tSpd, die.tSpdUntil = tr.Jackpot.Spd, now + tr.Jackpot.Secs
 		end
 		echo = tr.Echo ~= nil and rng:NextNumber() < tr.Echo
+		die.did = if echo then "Echo" else die.did
 	end
 	return mul, echo
 end
@@ -1725,9 +1797,10 @@ local PYRE_RANGE = 10 -- studs along the lane
 local function reachFor(state, index: number, now: number): (any) -> boolean
 	local restrictLane = state.partner ~= nil
 	local duel = state.mode == "Duel"
+	local grace = if duel then Balance.DuelSpawnGrace else Balance.SpawnGrace
 	return function(enemy): boolean
 		return enemy.hp > 0
-			and (enemy.bornAt == nil or now - enemy.bornAt >= Balance.SpawnGrace)
+			and (enemy.bornAt == nil or now - enemy.bornAt >= grace)
 			and (not restrictLane or enemy.seat == index or (not duel and enemy.dist >= Layout.CoopJunction))
 	end
 end
@@ -1789,6 +1862,7 @@ local function attack(state, seat, index: number, now: number)
 			local cfg = Match.DieCfg(seat, die.type)
 			local bonusDmg, bonusSpd = Moveset.Bonus(seat, die, now, cell) -- placeholder pip-tier and evolution bonus of a die with no moveset yet
 			local classMul = Match.ClassMul(seat, die.type) * (1 + bonusDmg)
+			local hitMul = classMul * Formulas.PipDamage(state, die.pip)
 			local tr = Match.Trait(seat, die.type)
 			die.tDot = tr and tr.Dot or nil -- Abilities.addDot reads it for every DoT this die applies
 			local ab = cfg
@@ -1885,7 +1959,7 @@ local function attack(state, seat, index: number, now: number)
 					attackMul, echoed = traitAttack(state, seat, die, tr, now)
 				end
 				local flat = if cfg.procEvery and die.hits % cfg.procEvery == 0
-					then math.floor(cfg.procFlat * classMul + 1e-9)
+					then math.floor(cfg.procFlat * hitMul + 1e-9)
 					else 0
 				local supportCells = if die.type == "XR05" then Match.SupportCells(seat, die.type, cell) else nil
 				local lastAmount = 0
@@ -1902,7 +1976,7 @@ local function attack(state, seat, index: number, now: number)
 						critical,
 						seat.critBonus,
 						cfg,
-						classMul
+						hitMul
 					)
 					local traitMul = attackMul
 						* traitTargetMul(tr, die, target, now)
@@ -1971,6 +2045,7 @@ local function attack(state, seat, index: number, now: number)
 						SharedTarget = if twinshot and first == (targets[2] or first) then true else nil,
 					})
 					lastRec = state.out.F[#state.out.F]
+					lastRec.Did, die.did = die.did, nil
 					Abilities.Stamp(lastRec, extra)
 					Moveset.OnShot(
 						moveEnv,
@@ -2238,6 +2313,9 @@ function Match.Step(state, now: number)
 				RaidFight.Kill(state, run.Fight, enemy.kind)
 			end
 			local gain = if enemy.summoned then 0 else Formulas.KillMp(enemy.kind, state.wave) -- Goblin portal spawns pay no MP
+			if enemy.kind == "Grunt" or enemy.kind == "Runner" then
+				gain *= Balance.PveMobMpMul
+			end
 			if duel and not enemy.summoned then
 				-- Owner spec: regular kill = min(110, 10 x wave) SP, a boss 2x that (max 220).
 				gain = math.min(Balance.Duel.BerserkMp, Balance.Duel.KillMpPerWave * state.wave)

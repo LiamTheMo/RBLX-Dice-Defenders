@@ -1,5 +1,5 @@
 --!strict
--- C03 Mauler: frost hammer, meeting hammers, ice chunk, floor cracks with ice spikes
+-- C03 Tonkuma: frost hammer, meeting hammers, ice chunk, floor cracks with ice spikes
 -- (props: tools/dice_props/C03.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/C03_Mauler/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -25,7 +25,7 @@ end
 
 return PropBuild.die({
 	id = "C03",
-	name = "Mauler",
+	name = "Tonkuma",
 	palette = { cool = "#455673", hot = "#F5FAFF", mid = "#84B2DF" },
 	muzzleOffset = { 1.67, 2.28, 0.02 },
 	moveBeats = { crack = { 3 }, aftershock = { 1, 2 }, quake = { 1, 2 }, slam = { 4, 5, 6 } },
@@ -99,21 +99,20 @@ return PropBuild.die({
 			seconds = 0.5,
 			fx = "pull",
 		},
-		-- Ultimate: the giant hammer lands and ice breaks open along the row.
+		-- Ultimate: a giant hammer falls on every enemy it hits and ice breaks open under it.
 		slam = {
 			{
 				"hammer",
 				"MauHammer",
 				keys({
-					{ 0, { y = 9, z = -2, lean = 0.9, s = 1.9 } },
-					{ 0.3, { y = 2, z = -5, lean = -1.3, s = 2 }, "in" },
-					{ 1, { y = 3 } },
+					{ 0, { x = -2, y = 9, roll = 1.4, s = 1.5 } },
+					{ 0.3, { x = 0, y = FLOOR + 1.3, roll = -1.5, s = 1.6 }, "in" },
+					{ 0.42, { y = FLOOR + 2.2, roll = -1.3 } },
+					{ 1, { y = FLOOR + 3.4, roll = -1.1 } },
 				}, 0.05, 0.6),
 			},
-			{ "near", "MauCrack", P.spread(FLOOR, 0.3, 1.4, { z = -9, at = 0.28 }) },
-			{ "far", "MauCrack", P.spread(FLOOR, 0.3, 1.7, { z = -18, at = 0.4, yaw = 1 }) },
+			{ "crack", "MauCrack", P.spread(FLOOR, 0.3, 1.5, { at = 0.28 }), GROUND },
 			seconds = 0.75,
-			kind = "lane",
 			at = 0.3,
 		},
 		slam_stun = {

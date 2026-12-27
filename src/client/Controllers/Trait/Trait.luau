@@ -13,6 +13,7 @@ local TextService = game:GetService("TextService")
 
 local Display = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Display"))
 local TraitDefs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TraitDefs"))
+local UnlockDefs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UnlockDefs"))
 local NetClient = require(script.Parent.Parent.NetClient)
 local Shell = require(script.Parent.Parent.Bag.Shell)
 local Parts = require(script.Parent.Parent.Bag.Parts)
@@ -36,6 +37,7 @@ local REPLY = {
 	NotOwned = "You don't own that die.",
 	WrongPhase = "Finish your match first.",
 	ComingSoon = "Trait rerolls are coming soon!",
+	Locked = "Get a Trait Crystal to unlock traits",
 	TraitChanged = "The trait changed. Please review it before rerolling.",
 }
 
@@ -57,9 +59,9 @@ local function highlightBenefits(description)
 end
 local traitGradient = TraitVisual.Gradient
 local traitIcon = TraitVisual.Create
--- Roll click: three variants in turn so auto-reroll (10 a second) does not repeat one sample.
+-- Roll click: three variants in turn so auto-reroll does not repeat one sample.
 local clickAt = 0
--- Mythic and Secret have a cutscene; Common and Rare stay quiet: auto-reroll would play them ten times a second.
+-- Mythic and Secret have a cutscene; Common and Rare stay quiet: auto-reroll would play them many times a second.
 local RESULT_SOUND = { Epic = "TraitPop", Legendary = "TraitReveal" }
 local function playClick()
 	clickAt = clickAt % 3 + 1
@@ -105,7 +107,10 @@ function Trait.new(parent, deps)
 	local lastRerollAccess = false
 	local function canReroll()
 		local state = NetClient.Last
-		return state ~= nil and state.FeatureAccess ~= nil and state.FeatureAccess.TraitReroll == true
+		return state ~= nil
+			and state.FeatureAccess ~= nil
+			and state.FeatureAccess.TraitReroll == true
+			and UnlockDefs.Need(NetClient.LastMeta, "UTraits") == nil
 	end
 
 	Parts.text(root, {
@@ -236,7 +241,7 @@ function Trait.new(parent, deps)
 		pickBox
 	)
 	-- Crystal scatter: each roll bursts Trait Crystal icons out from behind the die (they sit under its card), spinning and fading fast.
-	-- Lives in `right`, not pickBox, so render() keeps it. A pool, so auto-reroll's 10 rolls a second never allocates.
+	-- Lives in `right`, not pickBox, so render() keeps it. A pool, so auto-reroll never allocates.
 	local POOL, PER_BURST, SCATTER_TIME = 28, 8, 0.5
 	local rng = Random.new()
 	local crystalsFx, nextCrystal = {}, 0
@@ -433,7 +438,7 @@ function Trait.new(parent, deps)
 	local filters = shell:Sub("TraitFilters", "Trait Filters")
 	local fbox = filters.Slots.Content
 	Parts.text(fbox, {
-		Text = "Selected traits ask before rerolling",
+		Text = "Selected traits stop the auto-reroll, ask before rerolling and play their animation",
 		TextSize = 22,
 		TextColor3 = C(175, 175, 185),
 		Size = UDim2.fromOffset(1068, 30),
@@ -465,16 +470,13 @@ function Trait.new(parent, deps)
 		end
 	end
 	for i, t in ordered do
-		local btn = Parts.button(
-			filterList,
-			{
-				Name = "Filter_" .. t.Id,
-				Style = "Grey",
-				Label = t.Name,
-				TextSize = 22,
-				Size = UDim2.fromOffset(340, 52),
-			}
-		)
+		local btn = Parts.button(filterList, {
+			Name = "Filter_" .. t.Id,
+			Style = "Grey",
+			Label = t.Name,
+			TextSize = 22,
+			Size = UDim2.fromOffset(340, 52),
+		})
 		btn.Position = UDim2.fromOffset(12 + ((i - 1) % 3) * 352, math.floor((i - 1) / 3) * 62)
 		local icon = traitIcon(btn, UDim2.fromOffset(10, 7), UDim2.fromOffset(38, 38), btn.ZIndex + 3)
 		setTraitIcon(icon, t)
@@ -680,6 +682,14 @@ function Trait.new(parent, deps)
 		end
 	end
 
+	local function showActive(active, empty)
+		local colour = active and Parts.RarityColor[active.Rarity]
+		activeLabel.Text = if active then active.Name else empty
+		activeLabel.TextColor3 = if active then colour or C(255, 255, 255) else C(190, 190, 200)
+		setTraitIcon(activeIcon, active)
+		activeCard:FindFirstChildOfClass("UIStroke").Color = colour or Chrome.PanelRim
+	end
+
 	-- detailOnly: skip the grid (a selection change only restyles cells and refreshes the detail pane)
 	render = function(detailOnly)
 		local list = dieList()
@@ -714,14 +724,7 @@ function Trait.new(parent, deps)
 		pickHint.Text = if d then "PRESS TO CHANGE DICE" else "PRESS TO SELECT DICE"
 		local active = d and TraitDefs.ById[d.Trait or ""]
 		local stored = d and TraitDefs.ById[d.StoredTrait or ""]
-		activeLabel.Text = if active then active.Name elseif d then "NO TRAIT" else "PICK A DICE"
-		activeLabel.TextColor3 = if active
-			then Parts.RarityColor[active.Rarity] or C(255, 255, 255)
-			else C(190, 190, 200)
-		setTraitIcon(activeIcon, active)
-		activeCard:FindFirstChildOfClass("UIStroke").Color = if active
-			then Parts.RarityColor[active.Rarity] or Chrome.PanelRim
-			else Chrome.PanelRim
+		showActive(active, if d then "NO TRAIT" else "PICK A DICE")
 		storedLabel.Text = if stored then "STORED" else "STORED: EMPTY"
 		storedName.Text = if stored then stored.Name else ""
 		storedName.TextColor3 = if stored
@@ -737,7 +740,7 @@ function Trait.new(parent, deps)
 		cost.TextColor3 = if crystals >= TraitDefs.Cost then Color3.new(1, 1, 1) else Color3.fromRGB(255, 99, 99)
 		Parts.setButton(button, {
 			Style = if canReroll() then "Green" else "Grey",
-			Label = if canReroll() then "REROLL" else "COMING SOON",
+			Label = if canReroll() then "REROLL" else UnlockDefs.Need(NetClient.LastMeta, "UTraits") or "COMING SOON",
 			Enabled = canReroll() and d ~= nil and crystals >= TraitDefs.Cost and not busy,
 		})
 	end
@@ -768,7 +771,9 @@ function Trait.new(parent, deps)
 		heldInput = nil
 		holdHint.Text = "HOLD TO AUTO-REROLL"
 	end
-	local function roll(id, expectedTrait)
+	-- `stops` "" is one roll; auto-reroll names the protected traits and the server rolls a few at once (Rules/Traits.RerollMany).
+	-- Returns ok, the trait now on the die, and the crystals that must be left.
+	local function roll(id, expectedTrait, stops)
 		if not canReroll() or busy or selected ~= id then
 			return false
 		end
@@ -786,14 +791,25 @@ function Trait.new(parent, deps)
 		playImbue()
 		playClick() -- only here, once the roll is validated: no click for a confirm dialog or a hold that has not started rolling
 		render()
-		local ok, result = NetClient.Request("TraitReroll", id, expectedTrait)
-		if ok then -- Mythic and Secret traits get the cutscene; the menu stays busy until it ends
-			local trait = TraitDefs.ById[result or ""]
-			local sound = trait and RESULT_SOUND[trait.Rarity]
-			if sound then
-				Feedback.Play(sound, "interfaceVolume")
+		local ok, result = NetClient.Request("TraitReroll", id, expectedTrait, stops)
+		if ok then
+			local rolled = string.split(result or "", ",")
+			for _, traitId in rolled do
+				local trait = TraitDefs.ById[traitId]
+				local sound = trait and RESULT_SOUND[trait.Rarity]
+				if sound then
+					Feedback.Play(sound, "interfaceVolume")
+				end
+				if stops ~= "" then
+					showActive(trait, "NO TRAIT") -- one frame each: a fast reel that ends on the real trait
+					task.wait()
+				end
 			end
-			TraitCutscene.Play(trait)
+			result = rolled[#rolled]
+			crystals -= #rolled * TraitDefs.Cost
+			if protected[result] then -- Mythic and Secret have a cutscene; the menu stays busy until it ends
+				TraitCutscene.Play(TraitDefs.ById[result])
+			end
 		end
 		busy = false
 		if not ok then
@@ -817,7 +833,7 @@ function Trait.new(parent, deps)
 			confirmText.Text = `Reroll {trait.Name} on {Display.Dice[selected].Name}? This replaces the current trait.`
 			confirm.Visible = true
 		else
-			task.spawn(roll, selected, traitId)
+			task.spawn(roll, selected, traitId, "")
 		end
 	end
 	button.Activated:Connect(function()
@@ -852,6 +868,12 @@ function Trait.new(parent, deps)
 			end
 			suppressClick = true
 			holdHint.Text = "AUTO-REROLLING..."
+			local stops = "," -- the filter window ends the hold, so this cannot change under it
+			for traitId, on in protected do
+				if on then
+					stops ..= traitId .. ","
+				end
+			end
 			while token == holdToken and heldInput == input and shell:IsOpen() and selected == id do
 				if picker:IsOpen() or filters:IsOpen() or index:IsOpen() or confirm.Visible then
 					break
@@ -866,7 +888,8 @@ function Trait.new(parent, deps)
 					toast("Auto-reroll stopped at a protected trait.")
 					break
 				end
-				local ok, result, before = roll(id, trait)
+				local sentAt = os.clock()
+				local ok, result, after = roll(id, trait, stops)
 				if not ok then
 					break
 				end
@@ -876,7 +899,7 @@ function Trait.new(parent, deps)
 				while token == holdToken and os.clock() < deadline do
 					local latest = entryOf(id)
 					local balance = if NetClient.LastMeta then NetClient.LastMeta.TraitCrystals or 0 else 0
-					if latest and latest.Trait == result and balance <= before - TraitDefs.Cost then
+					if latest and latest.Trait == result and balance <= after then
 						synced = true
 						break
 					end
@@ -885,7 +908,7 @@ function Trait.new(parent, deps)
 				if not synced then
 					break
 				end
-				task.wait(0.1) -- stay at the request throttle (10 a second) even when Meta arrives before the reply
+				task.wait(0.12 - (os.clock() - sentAt)) -- just over NetClient's 0.1 s between requests, for a very low ping
 			end
 			if token == holdToken then
 				stopAuto()
@@ -906,7 +929,7 @@ function Trait.new(parent, deps)
 		confirm.Visible = false
 		pendingId, pendingTrait = nil, nil
 		if id and trait then
-			task.spawn(roll, id, trait)
+			task.spawn(roll, id, trait, "")
 		end
 	end)
 

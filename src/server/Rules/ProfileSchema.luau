@@ -22,6 +22,7 @@ local SettingsDefs = require(game:GetService("ReplicatedStorage").Shared.Setting
 local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
 local TitleDefs = require(game:GetService("ReplicatedStorage").Shared.TitleDefs)
 local DieMastery = require(game:GetService("ReplicatedStorage").Shared.DieMastery)
+local UnlockDefs = require(game:GetService("ReplicatedStorage").Shared.UnlockDefs)
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local DiceQuestDefs = require(game:GetService("ReplicatedStorage").Shared.DiceQuestDefs)
 local Deck = require(script.Parent.Deck)
@@ -31,6 +32,7 @@ local Challenges = require(script.Parent.Challenges)
 local Market = require(script.Parent.Market)
 local RangerConfig = require(script.Parent.Parent.Config.Ranger)
 local Teams = require(script.Parent.Teams)
+local Unlocks = require(script.Parent.Unlocks)
 local Validate = require(script.Parent.Validate)
 
 local ProfileSchema = {}
@@ -142,6 +144,7 @@ function ProfileSchema.Default()
 		BestWave = 0,
 		BestWave2 = 0, -- Frost Peaks
 		StagesCleared = {}, -- Config/Stages flags "W<world>S<stage>" = true once cleared
+		StageStars = {}, -- the stars of each Story stage: [flag] = bit mask, 1 cleared + 2 hearts + 4 goal (Rules/Stars)
 		BoardClaims = {}, -- Wave board seasons whose placement rewards were taken: [season] = true
 		RunsPlayed = 0,
 		Onboarded = false, -- the first-match Spotlight steps (client OnboardingSteps) finished or skipped once
@@ -192,9 +195,10 @@ function ProfileSchema.Default()
 		},
 		Weekly = { Week = 0, C = {}, Claimed = {} },
 		Login = { Streak = 0, LastDay = 0, LastAt = 0 }, -- LastAt = os.time of the last Daily claim (0 in older saves: LastDay decides)
-		ChestAt = 0, -- os.time the away chest was last opened (Shared/AwayRewards); 0 = never, so the first one is full
+		ChestAt = 0, -- os.time the away chest was last opened (Shared/AwayRewards); 0 = a save from before the chest: its first one is full
 		NotifyId = "", -- the Roblox notification scheduled by the last Daily claim (Services/NotificationService)
-		Milestones = {},
+		Milestones = {}, -- claimed ids: rank rewards (Config/RankRewards), unlocks (Shared/UnlockDefs), old play milestones
+		LevelSeen = 1, -- the account level last celebrated (Rules/Unlocks)
 		Achievements = {},
 		Mastery = {},
 		Settings = {},
@@ -224,7 +228,9 @@ function ProfileSchema.Default()
 end
 
 local function newProfile()
-	return ProfileSchema.Default() -- starter dice are available, but the deck starts empty
+	local profile = ProfileSchema.Default() -- starter dice are available, but the deck starts empty
+	profile.ChestAt = os.time() -- the away chest starts empty: a new player has not been away
+	return profile
 end
 
 -- v10 -> v11: retired die -> same-rarity replacement.
@@ -690,6 +696,21 @@ local function cleanBoardClaims(stored: any)
 	return claims
 end
 
+-- A stage cleared before stars existed (or opened by an admin) starts with one.
+local function cleanStars(stored: any, cleared: any)
+	local stars = {}
+	for world = 1, Worlds.Count do
+		for stage = 1, Stages.Count do
+			local id = Stages.Flag(world, stage)
+			local n = if type(stored) == "table" then stored[id] else nil
+			if type(cleared) == "table" and cleared[id] == true then
+				stars[id] = if Validate.IsInt(n, 1, 7) and n % 2 == 1 then n else 1
+			end
+		end
+	end
+	return stars
+end
+
 local function cleanStages(stored: any)
 	local flags = {}
 	for world = 1, Worlds.Count do
@@ -716,6 +737,9 @@ local function cleanMilestones(stored: any)
 		flags[id] = true
 	end
 	for id in cleanFlags(stored, RankRewards.List) do
+		flags[id] = true
+	end
+	for id in cleanFlags(stored, UnlockDefs.List) do
 		flags[id] = true
 	end
 	return flags
@@ -993,6 +1017,7 @@ function ProfileSchema.Migrate(stored: any)
 		BestWave = count(data.BestWave),
 		BestWave2 = count(data.BestWave2),
 		StagesCleared = cleanStages(data.StagesCleared),
+		StageStars = cleanStars(data.StageStars, data.StagesCleared),
 		BoardClaims = cleanBoardClaims(data.BoardClaims),
 		RunsPlayed = count(data.RunsPlayed),
 		Onboarded = data.Onboarded == true,
@@ -1060,6 +1085,7 @@ function ProfileSchema.Migrate(stored: any)
 			then data.NotifyId
 			else "",
 		Milestones = cleanMilestones(data.Milestones),
+		LevelSeen = if Validate.IsInt(data.LevelSeen, 1, Progression.Account.Max) then data.LevelSeen else 1,
 		Achievements = cleanFlags(data.Achievements, Achievements.List),
 		Mastery = cleanMastery(data.Mastery),
 		Settings = cleanSettings(data.Settings),
@@ -1075,6 +1101,9 @@ function ProfileSchema.Migrate(stored: any)
 		TabletPotionUntil = cleanTime(data.TabletPotionUntil), -- same for the Shard Potion
 		Rating = cleanRating(data.Rating),
 	}
+	if data.LevelSeen == nil then
+		Unlocks.Keep(profile)
+	end
 
 	-- Store metadata: keep a well-formed lease so a held lease is honoured.
 	local lease = data.sessionLease

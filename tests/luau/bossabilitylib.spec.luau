@@ -388,7 +388,7 @@ test("Summon / Heal / ShieldAura / Swap / Shuffle Down ops", function()
 		n += if e.summoned then 1 else 0
 	end
 	expect(n >= 2, "ants walk out: " .. n)
-	local s2, b2 = setup("AvalancheKing", "Encore", nil, 2)
+	local s2, b2 = setup("AvalancheKing", "Encore", 0, 2)
 	local hurt = add(s2, "Grunt", nil, 28)
 	hurt.maxHp, hurt.hp = 100, 10
 	park(s2, hurt, 28)

@@ -1,5 +1,5 @@
--- World 2 movesets C08 Feral, C09 Corvid, C10 Ribbonlash, R07 Taiko, R08 Bamboo, E05 Penance, E06 Scargale, L03 Lunaris, M02 Solstice, the
--- L04 Dream Rail train / doze patch and the E07 rescue fix (docs/DICE_MOVESETS_W2_NEW.md): every entry validates, rows show their
+-- World 2 movesets C08 Inasuki, C09 Kesugo, C10 Matsury, R07 Tengar, R08 Nazuka, E05 Gyamai, E06 Sonemo, L03 Kakushido, M02 Tenjiru, the
+-- L04 Anmo train / doze patch and the E07 rescue fix (docs/DICE_MOVESETS_W2_NEW.md): every entry validates, rows show their
 -- numbers inside the word limits with original wording, each ability fires at its pip on a small deterministic Match.Step scenario with the
 -- documented numbers, bosses get the reduced effect, and edge cases (empty lane, boss only) do not crash.
 
@@ -232,13 +232,13 @@ end)
 test("Config patches: the new cores (shots, cascade, slow) are as designed and the anchors hold", function()
 	local T = Dice.Types
 	expect(T.C08.base == 75 and T.C08.shots == 2 and T.C08.spread == true, "Feral: two spread slashes of 75")
-	expect(T.C10.base == 110 and #T.C10.cascade == 2 and T.C10.cascade[2] == 0.4, "Ribbonlash: front plus 40% behind")
+	expect(T.C10.base == 110 and #T.C10.cascade == 2 and T.C10.cascade[2] == 0.4, "Matsury: front plus 40% behind")
 	expect(T.E05.base == 2800 and #T.E05.cascade == 2 and T.E05.cascade[2] == 0.3, "Penance: front plus 30% behind")
-	expect(T.E06.base == 1000 and T.E06.shots == 3 and T.E06.spread == true, "Scargale: three spread blades of 1000")
+	expect(T.E06.base == 1000 and T.E06.shots == 3 and T.E06.spread == true, "Sonemo: three spread blades of 1000")
 	expect(T.R08.slow == 0.10 and T.R08.slowDuration == 1.5, "Bamboo: 10% slow for 1.5s")
 	expect(T.C09.base == 150 and T.R07.base == 710 and T.L03.base == 16000 and T.M02.base == 30000, "other cores kept")
 	expect(T.C08.base * T.C08.shots * T.C08.rate == 150, "Feral keeps the Common anchor")
-	expect(T.E06.base * T.E06.shots * T.E06.rate == 3000, "Scargale about the Epic anchor")
+	expect(T.E06.base * T.E06.shots * T.E06.rate == 3000, "Sonemo about the Epic anchor")
 end)
 
 -- Engine fix --------------------------------------------------------------------------------------------------------------------------
@@ -266,7 +266,7 @@ test(
 	end
 )
 
--- C08 Feral ---------------------------------------------------------------------------------------------------------------------------
+-- C08 Inasuki ---------------------------------------------------------------------------------------------------------------------------
 
 test(
 	"C08: two spread slashes, scissor every 5th hit, ambush at 25% (6s cd), gore on crit, hide vs Runners, charge",
@@ -321,7 +321,7 @@ test(
 	end
 )
 
--- C09 Corvid ---------------------------------------------------------------------------------------------------------------------------
+-- C09 Kesugo ---------------------------------------------------------------------------------------------------------------------------
 
 test("C09: mark every 6s, peck every 3rd hit, wave buff, boss warning, flock; capstone scales the buffs", function()
 	local base = Dice.Types.C09.base
@@ -385,7 +385,7 @@ test("C09: mark every 6s, peck every 3rd hit, wave buff, boss warning, flock; ca
 	expect(math.abs(oc.emp - 0.225) < 1e-9, "pip 7: the wave buff is x1.5")
 end)
 
--- C10 Ribbonlash -----------------------------------------------------------------------------------------------------------------------
+-- C10 Matsury -----------------------------------------------------------------------------------------------------------------------
 
 test("C10: cascade core, sweep, bounce, carry the overkill, supple, heartstring and its once-a-match life", function()
 	local base = Dice.Types.C10.base
@@ -448,7 +448,7 @@ test("C10: cascade core, sweep, bounce, carry the overkill, supple, heartstring 
 	expectEq(#lastRecord(cp, "C10.sweep").Ids, 8, "pip 7: 8 enemies behind")
 end)
 
--- R07 Taiko -----------------------------------------------------------------------------------------------------------------------------
+-- R07 Tengar -----------------------------------------------------------------------------------------------------------------------------
 
 test("R07: drum splash, finale every 4th hit with a short stun, beat meter, encore, tempo, score", function()
 	local base = Dice.Types.R07.base
@@ -525,7 +525,7 @@ test("R07: drum splash, finale every 4th hit with a short stun, beat meter, enco
 	expect(lost(edge) > 0 and edge.stunned == true, "the pip 7 finale reaches 15 studs")
 end)
 
--- R08 Bamboo ----------------------------------------------------------------------------------------------------------------------------
+-- R08 Nazuka ----------------------------------------------------------------------------------------------------------------------------
 
 test("R08: claw slow, bite root at 50% (not bosses, once, 5s cd), spark burn, bloodfire, nap, rage", function()
 	local base = Dice.Types.R08.base
@@ -592,7 +592,7 @@ test("R08: claw slow, bite root at 50% (not bosses, once, 5s cd), spark burn, bl
 	expect(dotsOf(e1, "rage", "burn") == 1 and dotsOf(e2, "rage", "burn") == 1, "all enemies burn")
 end)
 
--- E05 Penance ------------------------------------------------------------------------------------------------------------------------------
+-- E05 Gyamai ------------------------------------------------------------------------------------------------------------------------------
 
 test("E05: cascade core, toll curse on the 3rd hit in a row, drag, quake, vigil, weight, absolution", function()
 	local base = Dice.Types.E05.base
@@ -672,7 +672,7 @@ test("E05: cascade core, toll curse on the 3rd hit in a row, drag, quake, vigil,
 	expect(sr7.zones[1] and sr7.zones[1].radius == 10, "pip 7: the quake strip is 25% wider")
 end)
 
--- E06 Scargale -----------------------------------------------------------------------------------------------------------------------------
+-- E06 Sonemo -----------------------------------------------------------------------------------------------------------------------------
 
 test(
 	"E06: three spread blades, scent on crit, gash every 3rd attack, ripple repeats on weakened enemies, ruin",
@@ -725,7 +725,7 @@ test(
 	end
 )
 
--- L03 Lunaris ------------------------------------------------------------------------------------------------------------------------------
+-- L03 Kakushido ------------------------------------------------------------------------------------------------------------------------------
 
 test("L03: splits to 2 more, fan every 4th attack, reach on crit, moonmark (boss half), eclipse, Evo 1", function()
 	local base = Dice.Types.L03.base
@@ -813,7 +813,7 @@ test("L03: splits to 2 more, fan every 4th attack, reach on crit, moonmark (boss
 	expect(dotsOf(b0, "crimson") == 0, "no bleed")
 end)
 
--- L04 Dream Rail patch ------------------------------------------------------------------------------------------------------------------
+-- L04 Anmo patch ------------------------------------------------------------------------------------------------------------------
 
 test("L04: the train crosses every 8s (all 60%, pulls back, not bosses) and a doze every 5th hit stuns", function()
 	local base = Dice.Types.L04.base
@@ -848,7 +848,7 @@ test("L04: the train crosses every 8s (all 60%, pulls back, not bosses) and a do
 	expectEq(next(fired(low, "L04")), nil, "nothing below pip 3")
 end)
 
--- M02 Solstice -----------------------------------------------------------------------------------------------------------------------------
+-- M02 Tenjiru -----------------------------------------------------------------------------------------------------------------------------
 
 test("M02: pierce and burn, four-fold step every 3rd attack, kindle, twelve, dawn, Evo 1 and Evo 2", function()
 	local base = Dice.Types.M02.base

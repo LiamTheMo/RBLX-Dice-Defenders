@@ -1,5 +1,5 @@
 --!strict
--- C05 Deadeye: mint crosshair, closing half sights, sight arrow and a target lock
+-- C05 Tai-Gyo: mint crosshair, closing half sights, sight arrow and a target lock
 -- (props: tools/dice_props/C05.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/C05_Deadeye/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -19,7 +19,7 @@ local TILT = 0.9 -- floor sights lean back so the top-down camera sees their ful
 
 return PropBuild.die({
 	id = "C05",
-	name = "Deadeye",
+	name = "Tai-Gyo",
 	palette = { cool = "#2B6150", hot = "#D5F5E5", mid = "#B7ECCE" },
 	muzzleOffset = { 0, 2.28, 1.8 },
 	moveBeats = { last = { 2, 3, 4 }, mark = { 1 }, pierce = { 5, 6 } },

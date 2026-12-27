@@ -1,6 +1,6 @@
 -- Tap to hit: press a boss, or anything with a "Tap n/m" counter (what bosses leave behind, dice they lock), and the character dashes
 -- over and punches it. Holding keeps punching. The server decides every hit (Match.Tap); the character attribute Punch replays the punch
--- of the other players.
+-- of the other players in the same match.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -163,8 +163,8 @@ local function swing(character: Model)
 end
 
 local function contact()
-	lastPunch = if lastPunch == 0 then math.random(4) else (lastPunch - 1 + math.random(3)) % 4 + 1
-	Feedback.Play(if lastPunch == 1 then "PunchHit" else "PunchHit" .. lastPunch, "sfxVolume")
+	lastPunch = (lastPunch + 1) % 10
+	Feedback.Play(if lastPunch == 0 then "PunchBig" else "PunchHit", "sfxVolume")
 end
 
 -- Gets the body beside the target and turned to it. Returns the seconds until it is there.
@@ -251,17 +251,17 @@ local function onEnded(input: InputObject)
 	end
 end
 
--- The queued click, else a held press: it punches a few times a second, following the target (clicking is faster).
+-- The queued click, else a held press: it punches as fast as the server allows, following the target.
 local function held()
 	if queued and ready() then
 		hit(queued)
 	end
-	if next(presses) == nil or not ready() or os.clock() - lastTap < 0.3 then
+	if next(presses) == nil or not ready() then
 		return
 	end
 	for _, press in presses do
 		local target = press.target
-		if press.die or target == nil or os.clock() - press.at < 0.25 then
+		if press.die or target == nil then
 			continue
 		end
 		for _, now in targets() do
@@ -277,6 +277,9 @@ end
 local function watch(other: Player)
 	local function bind(character: Model)
 		character:GetAttributeChangedSignal("Punch"):Connect(function()
+			if not TapLogic.SameMatch(player:GetAttribute("MatchPlot"), other:GetAttribute("MatchPlot")) then
+				return -- his sound has no place in the world: it would be as loud in the lobby
+			end
 			swing(character)
 			task.delay(PUNCH * 0.25, contact)
 		end)

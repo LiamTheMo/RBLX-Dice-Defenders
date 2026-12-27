@@ -1,5 +1,5 @@
 --!strict
--- E10 Shadowpack: ink pool with a guard of fangs, shadow claws, closing jaws, tongue coil, claw cuts, violet lightning wings and a flood of fangs
+-- E10 Magumo: ink pool with a guard of fangs, shadow claws, closing jaws, tongue coil, claw cuts, violet lightning wings and a flood of fangs
 -- (props: tools/dice_props/E10.py, mockup: Assets/Models/Dice/_overhaul_v3/W4/E10_Shadowpack/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -8,7 +8,7 @@ local GROUND = { anchor = "ground" }
 
 return PropBuild.die({
 	id = "E10",
-	name = "Shadowpack",
+	name = "Magumo",
 	palette = { cool = "#39216B", hot = "#D8D2F0", mid = "#8455D5" },
 	muzzleOffset = { 0, 2.12, 0 },
 	moveBeats = { bite = { 1 }, flood = { 5, 6 }, nue = { 4 }, pounce = { 3 }, toad = { 2 } },
@@ -75,9 +75,25 @@ return PropBuild.die({
 			at = 0.25,
 		},
 		pounce = {
-			{ "cuts", "ShdCuts", P.swing(0.5, 1, 1) },
-			{ "back", "ShdCuts", P.swing(0.5, 0.85, -1, { at = 0.28 }) },
-			seconds = 0.61,
+			{
+				"wolf",
+				"MrgWolf",
+				keys(
+					{
+						{ 0, { y = -4, lean = 0.4, s = 0.5 } },
+						{ 0.3, { y = 0, s = 0.74 }, "back" },
+						{ 0.5, { z = -0.8, lean = 0.1 }, "in" },
+						{ 0.65, { z = 0, lean = 0.35 } },
+						{ 1, { y = -3.6 }, "in" },
+					},
+					0.06,
+					0.8
+				),
+				GROUND,
+			},
+			{ "cuts", "ShdCuts", P.swing(0.5, 0.9, 1, { at = 0.4 }) },
+			seconds = 0.8,
+			at = 0.48,
 		},
 		nue = {
 			{

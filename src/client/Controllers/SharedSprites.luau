@@ -17,6 +17,33 @@ return {
 	},
 	MenuArrowRight = { Image = "rbxassetid://133651148565133", Size = Vector2.new(650, 513) },
 	MenuArrowsOpposite = { Image = "rbxassetid://75106215774710", Size = Vector2.new(685, 757) },
+	Ability = { -- the ability lines' icons (AbilityRows; Assets/UI/icons/abilities, ChatGPT art), 256 px
+		Hit = "rbxassetid://87477595666315",
+		Passive = "rbxassetid://91322445031560",
+		Skill = "rbxassetid://137467958428378",
+		Ult = "rbxassetid://92702053310967",
+		Merge = "rbxassetid://127026527146757",
+		Bond = "rbxassetid://71139309844337",
+		Evo = "rbxassetid://87859248002035",
+		Aoe = "rbxassetid://81142564869271",
+		Locked = "rbxassetid://110454498615744",
+		Press = "rbxassetid://94852646640036",
+	},
+	Moment = { -- emblems of the tense moments (Assets/UI/icons/moments, cut from merge_v1/sheet_d.png)
+		Danger = "rbxassetid://121076859990007",
+		CloseCall = "rbxassetid://81995521962522",
+		Duo = "rbxassetid://123282461594537",
+	},
+	Buff = { -- what is helping or hurting a die right now (DiceStatsPopup chips; Assets/UI/icons/status2, ChatGPT art)
+		dmgUp = "rbxassetid://74048241642686",
+		dmgDown = "rbxassetid://99888109661495",
+		spdUp = "rbxassetid://89250984328357",
+		spdDown = "rbxassetid://70860809953377",
+		crit = "rbxassetid://102103048374650",
+		Locked = "rbxassetid://131888599754420",
+		Silenced = "rbxassetid://138328102250804",
+		Marked = "rbxassetid://81519472508729",
+	},
 	CellGlow = "rbxassetid://118012007372076", -- soft rarity glow round a cell (Assets/UI/CellGlow.png), sliced 32/40
 	AsanohaFade = "rbxassetid://126356527785059", -- hotbar / Bag cell star pattern: one 3-star crop, clean alpha, faded toward the corners
 	Banner = { Image = "rbxassetid://139340684541019" }, -- menu title ribbon (white art 844x112): Shell tints and animates it

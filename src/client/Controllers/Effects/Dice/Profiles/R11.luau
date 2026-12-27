@@ -1,5 +1,5 @@
 --!strict
--- R11 Bassline: big music notes, loudspeakers, sound rings and an equaliser well
+-- R11 Ren Sawa: big music notes, loudspeakers, sound rings and an equaliser well
 -- (props: tools/dice_props/R11.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R11_Bassline/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -23,7 +23,7 @@ end
 
 return PropBuild.die({
 	id = "R11",
-	name = "Bassline",
+	name = "Ren Sawa",
 	palette = { cool = "#3B2A6E", hot = "#FFFFFF", mid = "#9AA5FF" },
 	moveBeats = { crescendo = { 5 }, finale = { 6, 7 }, heavy = { 1, 2 }, weight = { 4 }, well = { 3 } },
 	fx = { chip = "Sparkle4", star = "Star4" },

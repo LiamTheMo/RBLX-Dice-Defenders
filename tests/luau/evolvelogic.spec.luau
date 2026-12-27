@@ -202,11 +202,12 @@ test("requirements: one row per recipe line with have / need / missing; none wit
 	expectEq(#EvolveLogic.requirements(nil), 0, "no state")
 end)
 
-test("What's New: the EVO row split into at most three lines; none for a die without that stage", function()
+test("What's New: the stat bonus and the EVO line; none for a die without that stage", function()
 	for _, d in cat.Dice do
 		if d.Rarity == "Legendary" then
 			local lines = EvolveLogic.whatsNew(d.Id, 1)
-			expect(#lines >= 1 and #lines <= 3, d.Id .. " has 1-3 lines")
+			expectEq(#lines, 2, d.Id .. " lines")
+			expectEq(lines[1], "+35% damage, +15% attack speed.", d.Id .. " stat bonus")
 			expectEq(#EvolveLogic.whatsNew(d.Id, 2), 0, d.Id .. " has no stage 2")
 		end
 	end

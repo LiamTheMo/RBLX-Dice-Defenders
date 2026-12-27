@@ -1,5 +1,5 @@
 --!strict
--- R14 Duskveil: violet veils, crescent moon, dusk orb, curtain ring and a veiled night dome
+-- R14 Ijachy: violet veils, crescent moon, dusk orb, curtain ring and a veiled night dome
 -- (props: tools/dice_props/R14.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R14_Duskveil/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -29,7 +29,7 @@ end
 
 return PropBuild.die({
 	id = "R14",
-	name = "Duskveil",
+	name = "Ijachy",
 	palette = { cool = "#231337", hot = "#D5AFFF", mid = "#8C40DF" },
 	moveBeats = { dim = { 3 }, drop = { 1 }, fold = { 4 }, hush = { 2 }, nightfall = { 6, 7 }, wide = { 5 } },
 	fx = { chip = "SilkBand", star = "Star4", mote = "Sparkle4" },

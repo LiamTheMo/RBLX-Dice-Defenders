@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Lobby = require(script.Parent.Lobby)
 local LobbyBeacons = require(script.Parent.LobbyBeacons)
+local LobbyBoss = require(script.Parent.LobbyBoss)
 local EvolverDefs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EvolverDefs"))
 local UiKit = require(script.Parent.UiKit)
 
@@ -72,7 +73,8 @@ local SIGNS = {
 		Name = "RaidMarketNpc",
 		Line = "Spend your Raid Tokens",
 		Title = "RAID SHOP",
-		Up = 7,
+		Up = 10.5, -- over the Hex Emperor's head
+		Boss = { Model = "HexEmperor", Look = "RB1", Greet = "HexEmperor_Phase2" },
 		Ring = Color3.fromRGB(255, 80, 60),
 		Colours = { Color3.fromRGB(255, 190, 120), Color3.fromRGB(255, 52, 44), Color3.fromRGB(96, 8, 16) },
 	},
@@ -122,6 +124,9 @@ local function addSign(sign)
 		track:Play()
 	end
 	addRing(rig, root, sign.Ring)
+	if sign.Boss then
+		task.spawn(LobbyBoss.Stand, sign.Boss, root)
+	end
 	local extra = if sign.Season then LINE_H else 0
 	local signH = LINE_H + TITLE_H + extra
 	local board = make("BillboardGui", {

@@ -11,9 +11,10 @@ local Formulas = require(Server.Rules.Formulas)
 local Data = require(Server.Config.Movesets)
 local Dice = require(Server.Config.Dice)
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
-local PipAbilities = require(game:GetService("ReplicatedStorage").Shared.PipAbilities)
 local EnemyStatus = require(game:GetService("ReplicatedStorage").Shared.EnemyStatus)
 local StatusIcons = require(game:GetService("ReplicatedStorage").Shared.StatusIcons)
+
+require(game:GetService("ServerStorage").TestSupport.PilotKits).Use(Data)
 
 local DT = 0.1
 local STILL = 0.001
@@ -104,38 +105,6 @@ local function probe(event: string, extra: any?)
 	end
 	return move
 end
-
-test("the move data is sound; M04 has the three pip rows, the Evo effects and written texts", function()
-	expectEq(#Moveset.Validate(), 0, table.concat(Moveset.Validate(), "; "))
-	for _, id in { "M04" } do
-		local pips, evos = {}, {}
-		for _, move in Data.Dice[id].moves do
-			pips[move.pip] = true
-			for _, e in move.effects or {} do
-				evos[e.evo or 0] = true
-			end
-		end
-		expect(pips[3] and pips[5] and pips[7], id .. " has Pip 3+, 5+ and 7 moves")
-		expect(evos[1] or evos[2], id .. " has an Evo effect")
-		local rows = PipAbilities.rows(id)
-		expectEq(#rows, 6, id .. " base, 3 pip rows, Evo 1 and Evo 2")
-		for i, row in rows do
-			expect(not row.Locked and row.Text ~= "", id .. " row " .. i .. " is written")
-			local words = 0
-			-- the "Tap opens at N pips." note of an Evo row is not part of the authored line's budget
-			for _ in string.gmatch((row.Text:gsub("Tap opens at %d pips?%.", "")), "%S+") do
-				words += 1
-			end
-			if i >= 2 then
-				expect(words <= 30, ("%s row %d has %d words"):format(id, i, words))
-			end
-		end
-	end
-	expectEq(PipAbilities.rows("M04")[1].Text, Dice.Types.M04.description)
-	for name in Duel.FX do
-		expect(not string.find(name, "Life"), "no Duel move touches lives: " .. name)
-	end
-end)
 
 test("Validate catches a bad event, evo, window stamp and tag", function()
 	withMoves({
@@ -280,24 +249,21 @@ end)
 
 -- Effects ----------------------------------------------------------------------------------------
 
-test(
-	"M04 Twin Void pip 7: the Void Collapse beam takes % of MAX hp from all (boss tiny), and needs the tap pip",
-	function()
-		local state = newState()
-		place(state, 5, "M04", 7)
-		local grunt = addEnemy(state, "Grunt", 100000, 20)
-		local boss = addEnemy(state, "Boss", 100000, 30)
-		expect(Match.TryCast(state, "M04", 1), "cast")
-		expect(math.abs(grunt.hp - 100000 * (1 - Data.Tags.pct.med)) < 2, "grunt " .. grunt.hp)
-		expect(math.abs(boss.hp - 100000 * (1 - Data.Tags.pct.med * 0.1)) < 2, "boss " .. boss.hp)
-		expectEq(#markers(state, "M04.collapse"), 1)
-		expectEq(select(2, Match.TryCast(state, "M04", 1)), "Cooldown")
-		local low = newState()
-		place(low, 5, "M04", 5)
-		addEnemy(low, "Grunt", 1000, 20)
-		expectEq(select(2, Match.TryCast(low, "M04", 1)), "NotCastable", "pip 5 has no tap row")
-	end
-)
+test("M04 Gajou pip 7: the Void Collapse beam takes % of MAX hp from all (boss tiny), and needs the tap pip", function()
+	local state = newState()
+	place(state, 5, "M04", 7)
+	local grunt = addEnemy(state, "Grunt", 100000, 20)
+	local boss = addEnemy(state, "Boss", 100000, 30)
+	expect(Match.TryCast(state, "M04", 1), "cast")
+	expect(math.abs(grunt.hp - 100000 * (1 - Data.Tags.pct.med)) < 2, "grunt " .. grunt.hp)
+	expect(math.abs(boss.hp - 100000 * (1 - Data.Tags.pct.med * 0.1)) < 2, "boss " .. boss.hp)
+	expectEq(#markers(state, "M04.collapse"), 1)
+	expectEq(select(2, Match.TryCast(state, "M04", 1)), "Cooldown")
+	local low = newState()
+	place(low, 5, "M04", 5)
+	addEnemy(low, "Grunt", 1000, 20)
+	expectEq(select(2, Match.TryCast(low, "M04", 1)), "NotCastable", "pip 5 has no tap row")
+end)
 
 test(
 	"Gather: blue shots pull the zone toward the target; the Evo 1 collapse gathers the whole lane, never a boss",

@@ -1,5 +1,5 @@
 --!strict
--- R15 Clapswap: golden gloves that clap, a clap ring, two swap arrows, clap star and spreading waves
+-- R15 Tadoh: golden gloves that clap, a clap ring, two swap arrows, clap star and spreading waves
 -- (props: tools/dice_props/R15.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R15_Clapswap/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -40,7 +40,7 @@ end
 
 return PropBuild.die({
 	id = "R15",
-	name = "Clapswap",
+	name = "Tadoh",
 	palette = { cool = "#A44625", hot = "#FFE69A", mid = "#E0C14A" },
 	moveBeats = { again = { 3 }, clap = { 1 }, encore = { 6 }, slam = { 5 }, slide = { 4 }, swap = { 2 } },
 	fx = { chip = "Chip", star = "StarBurst" },

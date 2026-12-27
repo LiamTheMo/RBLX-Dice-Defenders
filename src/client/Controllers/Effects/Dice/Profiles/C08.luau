@@ -1,5 +1,5 @@
 --!strict
--- C08 Feral: red and blue triple claws, crossed cuts and a storm of slashes
+-- C08 Inasuki: red and blue triple claws, crossed cuts and a storm of slashes
 -- (props: tools/dice_props/C08.py, mockup: Assets/Models/Dice/_overhaul_v3/W2/C08_Feral/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -23,7 +23,7 @@ end
 
 return PropBuild.die({
 	id = "C08",
-	name = "Feral",
+	name = "Inasuki",
 	palette = { cool = "#3977A4", hot = "#C9E8FF", mid = "#D83A4D" },
 	moveBeats = { ambush = { 2 }, charge = { 4 }, gore = { 3 }, scissor = { 1 } },
 	fx = { chip = "W2ShardA", star = "Star4" },
@@ -80,16 +80,18 @@ return PropBuild.die({
 		-- Ultimate: a storm of red and blue cuts.
 		charge = {
 			{
-				"storm",
-				"FerStorm",
+				"boar",
+				"MrgBoar",
 				keys({
-					{ 0, { x = 1.8, y = 2.2, s = 0.8 } },
-					{ 0.4, { x = 0, y = 0.8, s = 1.1 } },
-					{ 1, { x = -1, y = 0.2, s = 1.2 }, "line" },
-				}, 0.08, 0.55),
+					{ 0, { x = 7, y = 1.4, z = -0.5, yaw = 1, lean = 0.35, s = 0.6 } },
+					{ 0.5, { x = 0.6, y = 1.1, s = 0.74 }, "in" },
+					{ 0.62, { x = 1.5, y = 1.7, roll = -0.15 } },
+					{ 1, { x = 1.9, y = 1.9 }, "line" },
+				}, 0.1, 0.65),
 			},
-			{ "cross", "FerCross", P.pop(0.4, 0.95, { at = 0.3 }) },
-			seconds = 0.45,
+			{ "storm", "FerStorm", P.pop(0.4, 0.95, { at = 0.42, turn = 1 }) },
+			seconds = 0.6,
+			at = 0.5,
 		},
 	},
 })

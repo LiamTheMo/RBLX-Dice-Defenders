@@ -1,5 +1,5 @@
 --!strict
--- M05 Joker (Mythic, World 3), schema 2: playing-card trickster. Modelled joker cards circle the die under a floating jester crown
+-- M05 Hasoko (Mythic, World 3), schema 2: playing-card trickster. Modelled joker cards circle the die under a floating jester crown
 -- (props: tools/gen_joker_growth_props.py, motion: ClipData/M05, mockups: Assets/Models/Dice/_overhaul_v3/W3/M05_Joker/vfx_concept*.png).
 -- `merge` is also the board transform beat (the Joker flipping into another die).
 local B = require(script.Parent.Parent.W1CommonsBuild)
@@ -63,7 +63,7 @@ end
 M05.schema = 2
 M05.muzzleOffset = { 0, 1.6, -2.08 }
 M05.id = "M05"
-M05.name = "Joker"
+M05.name = "Hasoko"
 M05.palette = { hot = PALE, mid = PINK, cool = PLUM }
 M05.moveBeats = {
 	trick = { 1 },

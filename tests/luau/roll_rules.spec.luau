@@ -56,11 +56,7 @@ test(
 			expectEq(bp[rarity], want, rarity .. " weight")
 		end
 		expect(STANDARD.Pity.Rarity == "Mythic" and STANDARD.Pity.Max == 1500, "pity: Mythic on the 1500th roll")
-		expectEq(
-			snap(STANDARD.Featured),
-			snap({ "L07", "M04", "L01" }),
-			"Sealcube, Twin Void and Carapax are the features"
-		)
+		expectEq(snap(STANDARD.Featured), snap({ "L07", "M04", "L01" }), "Kanjako, Gajou and Borru are the features")
 		-- the pool's dice are exactly the Config/Dice entries of a weighted rarity, each listed under its own rarity
 		local n = 0
 		for id, t in Dice.Types do
@@ -80,7 +76,7 @@ test(
 		end
 		expect(
 			table.find(STANDARD.ByRarity.Mythic, "M04") ~= nil and table.find(STANDARD.ByRarity.Secret, "S01") ~= nil,
-			"Twin Void and Abductor are drawable"
+			"Gajou and Abductor are drawable"
 		)
 		for _, id in STANDARD.Featured do
 			expect(

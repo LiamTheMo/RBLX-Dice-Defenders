@@ -58,4 +58,16 @@ def CLIPS():
     # Death: leans on the gavel, sinks to one knee, nods: the verdict stands
     kneel = add(body(2.3, 0.1, lean=4, chest=14, head=12), step("L", 0.4, -1.1), step("R", 0.4, 1.3, 0.2, 60), gavel(1.6, -1.7, 5.6, (0, 0, 1)), hand("L", 1.2, -1.5, 3.4, (1, 0.2, 0)))
     c["Death"] = Clip(1.9, key(0, rest, 0.16, hit, "out", 0.5, lean, "s", 0.9, kneel, "s", 1.15, add(kneel, body(0, 0, head=-20)), "s", 1.45, add(kneel, body(0.05, 0, chest=6, head=16)), "s", 1.9, add(kneel, body(0.1, 0, chest=8, head=18)), "s"), [(0.9, "knee"), (1.45, "fall")])
+    # Film clips (Play/DropFilms/S05): acting for the camera, slow, one thing at a time; no marks
+    # Head bowed over the gavel; lifts it over his head in both hands; holds it; lets it fall; looks up at us
+    waits = add(body(0.1, 0, chest=8, head=26), wide(0.35), stand, hand("L", 1.9, -0.4, 4.6), robe(2))
+    takes = add(body(0.5, 0, lean=2, chest=6, head=8, twist=-16), wide(0.5, 0.2), gavel(1.5, -1.2, 5.2, (0.1, 0.1, 1)), hand("L", -0.2, -1.5, 4.4, (1, -0.2, 0)), robe(4))
+    aloft = add(body(-0.15, -0.35, lean=-4, chest=-22, head=-8, twist=-4), wide(0.5, 0.3), gavel(0.55, -0.4, 9.0, (-0.02, 0.45, 0.9), (1, 0.3, 0.2)), hand("L", 0.35, -0.8, 8.3, (1, 0.2, 0)), robe(6))
+    breath = add(aloft, body(-0.05, -0.1, chest=-4, head=-3))
+    down_ = add(body(1.7, 0.8, lean=18, chest=26, head=-30, twist=4), ft("L", 0.6, 0.7, 24), ft("R", 0.6, -1.1), gavel(0.4, -2.2, 3.3, (0.0, -1, -0.26), (1, 0.4, 0.2)), hand("L", 0.35, -1.4, 3.8, (1, 0.3, 0)), robe(40))
+    c["FilmKnock"] = Clip(4.2, key(0, waits, 0.5, waits, "s", 0.95, takes, "s", 1.75, aloft, "s", 2.4, breath, "s", 2.56, down_, "hit", 2.66, add(down_, body(-0.14, chest=-3)), "out", 2.8, add(down_, body(0.05), robe(-26)), "s", 3.3, add(down_, robe(-34)), "s", 4.2, add(down_, body(-0.1, 0, chest=-5, head=-4), robe(-36)), "s"))
+    c["FilmRun"] = runner(lambda s: {**gavel(1.9, -0.5 - 0.5 * s, 6.0, (0.3, 0.8, 0.55)), **hand("L", 1.5 + 0.7 * (s > 0), -0.3 + 1.6 * s, 5.8 - 0.5 * s), **robe(44)}, lean=16)
+    swing = add(up(2.2), body(0.1, 0.2, lean=6, chest=-12, head=-16, twist=-6), air((0.4, -0.7, 1.2, 36), (0.4, 0.8, 1.4, 60)), gavel(0.6, -0.7, 9.0, (-0.02, 0.5, 0.86), (1, 0.3, 0.2)), hand("L", 0.35, -1.0, 8.2, (1, 0.2, 0)), robe(-20))
+    smash = add(up(2.0), body(0.3, 0.4, lean=22, chest=22, head=-34), air((0.4, 0.4, 1.3, 50), (0.4, 1.2, 1.5, 66)), gavel(0.4, -2.6, 5.4, (0, -0.8, -0.6), (1, 0.4, 0.2)), hand("L", 0.35, -1.8, 5.9, (1, 0.3, 0)), robe(36))
+    c["FilmLeap"] = Clip(1.0, key(0, add(takes, body(0.8, 0, lean=10)), 0.34, swing, "out", 0.5, smash, "hit", 1.0, add(smash, body(0.05)), "s"))
     return c

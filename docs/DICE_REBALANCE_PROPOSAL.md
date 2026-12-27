@@ -1,5 +1,7 @@
 # Dice rebalance proposal (wave 20 / 30 / 40 and beyond)
 
+> Dice were renamed and got new short kits on 2026-12-25: the names and pip rows below are the old ones. Current names and abilities: [DICE_CATALOG.md](DICE_CATALOG.md); the data: `src/shared/Movesets`.
+
 Status key used below: **Implemented** (matches code), **Partly** (built, but ids, numbers or rules differ), **Not implemented**, **Historical** (analysis or estimate, no code claim). Evidence is the file named in each line. Verified against the code on branch v0.06.
 
 Overall status: **Partly implemented, numbers superseded.** The abilities and the status system were built (`src/server/Rules/Abilities.luau`, `src/server/Rules/NewDice/`, `Config/Dice.luau`), but the stats in the tables below were later retuned (Common bases are half of the section 2 values, Rare to Mythic differ by other amounts; for example Pebble 150 not 300, Frost 620 not 750, Chrono 22500 not 27500) and the new dice were released under different ids with different numbers. `docs/DICE_CATALOG.md` and `Config/Dice.luau` are the authority; read this file as design history. Numbers marked **sim** were run through the old balance simulator (no longer in the repo as `tools/balance_sim.py`; `tools/sim/` holds its successors); numbers marked **est** are estimates.

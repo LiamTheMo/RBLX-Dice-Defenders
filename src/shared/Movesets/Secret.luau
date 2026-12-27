@@ -1,589 +1,311 @@
--- Secret dice movesets (data only; schema and vocabulary: docs/MOVESET_AUTHORING.md). One entry per die id.
--- Edit ONLY your own die entries: every rarity has its own file so parallel authors never collide.
+-- Secret dice kits (data only; slots and vocabulary: Movesets/init and docs/MOVESET_AUTHORING.md).
 return {
-
-	-- S03 Revenant (Rift Dungeon): the fallen join you. A board-wide passive, shadow allies from kills, an army-surge tap.
-	-- Core (Config/Dice): shadow bolt; every 15th hit drains 10% current health from all enemies (bosses 2.5%), the pip 1 `drain` move.
-	S03 = {
-		moves = {
-			{
-				id = "drain",
-				pip = 1,
-				on = "Nth",
-				every = 15,
-				effects = { { fx = "PctCur", shape = "All", pct = 0.1, bossMul = 0.25 } },
-			},
-			{
-				id = "rise",
-				pip = 3,
-				on = "KillA",
-				every = 5,
-				txt = "Every {every:ord} kill: a shadow ally fights until wave end, max {fx1.cap:num}.",
-				effects = { { fx = "Shadow", cap = 3, capEvo = 6, mul = 0.25, wavesEvo = 3 } },
-			},
-			{
-				id = "reckon",
-				pip = 3,
-				on = "Leak",
-				cooldown = 30,
-				txt = "Life lost ({cooldown:secs} cd): drain {fx1.pct:pct} current health from all.",
-				effects = { { fx = "PctCur", shape = "All", pct = 0.04, bossMul = 0.25 } },
-			},
-			-- The monarch and his knight: each fights harder while the other is on the board (the S04 half is `fealty`).
-			{ id = "sovereign", pip = 3, on = "Passive", dmg = 0.6, spd = 0.3, when = { With = "S04" } },
-			{ id = "dominion", pip = 5, on = "Passive", who = "All", dmg = 0.1, spd = 0.06 },
-			{
-				id = "cower",
-				pip = 5,
-				on = "Spawn",
-				kinds = { Boss = true },
-				txt = "Boss spawns: +{fx1.amount:pct} damage taken {fx1.secs:secs}, sealed {fx2.secs:secs}.",
-				effects = { { fx = "Weak", amount = 0.2, secs = 8 }, { fx = "Seal", secs = 4 } },
-			},
-			-- Evo 1: the strongest enemy is seized and slammed. Evo 2: chained bolts, and Muster also freezes the lane.
-			{
-				id = "seize",
-				pip = 7,
-				evo = 1,
-				on = "Cd",
-				every = 6,
-				txt = "Every {every:secs}: pull back the strongest enemy, slam it {fx2.mul:pct}, all take {fx3.mul:pct}.",
-				effects = {
-					{ fx = "Pull", to = "strong", frac = 0.4, bossMul = 0 },
-					{ fx = "Dmg", shape = "Strong", mul = 10 },
-					{ fx = "Dmg", shape = "All", mul = 3.5 },
-				},
-			},
-			{
-				id = "chainbolt",
-				pip = 7,
-				evo = 2,
-				on = "Nth",
-				every = 3,
-				txt = "Every {every:ord} hit: chain {fx1.count:num} enemies for {fx1.mul:pct}.",
-				effects = { { fx = "Dmg", shape = "Chain", count = 4, mul = 2.5 } },
-			},
-		},
-		capstone = {
-			scale = { dmg = 1.5, dur = 1.25 }, -- signature rows are never scaled, so muster / march carry the final numbers
-			moves = {
-				{
-					id = "muster",
-					on = "Tap",
-					cooldown = 45,
-					auto = { enemies = 6, boss = true },
-					txt = "Tap: army surge for {fx1.secs:secs}.",
-					effects = {
-						{ fx = "Arise", secs = 11 },
-						{ fx = "Freeze", to = "all", secs = 3, bossSlow = 0.5, evo = 2 },
-					},
-				},
-				{
-					id = "march",
-					on = "KillA",
-					window = "arise",
-					txt = "Surge kills: a shadow hits the front for {fx1.share:pct} fallen health.",
-					effects = { { fx = "ShadowHit", share = 0.11 } },
-				},
-			},
-		},
-	},
-
-	-- S04 Sanguine (Crimson Knight boss drop): a sworn duellist. Kills are oaths (floating blades), blades chain, answer a leak, challenge
-	-- the boss and are loosed in one finishing strike. Core (Config/Dice): the slash hits the front enemy; its pip 1 `slash` pierces 2 more.
-	S04 = {
-		meters = { oath = { max = 8 } },
-		moves = {
-			{ id = "slash", pip = 1, on = "Hit", effects = { { fx = "Pierce", count = 2, mul = 0.4 } } },
-			{
-				id = "bladeoath",
-				txt = "On kill: +{fx1.add:num} oath",
-				pip = 3,
-				on = "Kill",
-				effects = { { fx = "Charge", key = "oath", add = 1 } },
-			},
-			{
-				id = "flyingblade",
-				pip = 7,
-				on = "Nth",
-				every = 6,
-				effects = { { fx = "Dmg", shape = "Chain", count = 4, mul = 1.5 } },
-			},
-			{
-				id = "oathedge",
-				txt = "Each hit: +{fx1.perMul:pct} damage per oath",
-				pip = 5,
-				on = "Hit",
-				effects = { { fx = "Dmg", shape = "Target", mul = 0, perKey = "oath", perMul = 0.04 } },
-			},
-			{
-				id = "challenge",
-				txt = "Boss spawns: +{fx1.amount:pct} damage taken, {fx2.amount:pct} slower, {fx1.secs:secs}",
-				pip = 5,
-				on = "Spawn",
-				kinds = { Boss = true },
-				effects = {
-					{ fx = "Weak", amount = 0.2, secs = 8 },
-					{ fx = "Slow", amount = 0.2, secs = 8 },
-					{ fx = "Seal", secs = 3, evo = 1 },
-				},
-			},
-			{
-				id = "retort",
-				txt = "Life lost ({cooldown:secs} cd): all enemies take {fx1.mul:pct} damage",
-				pip = 5,
-				on = "Leak",
-				cooldown = 30,
-				effects = { { fx = "Dmg", shape = "All", mul = 3 } },
-			},
-			{ id = "fealty", pip = 3, on = "Passive", dmg = 0.6, spd = 0.3, when = { With = "S03" } },
-			{ id = "vigil", pip = 5, on = "Passive", dmg = 0.1, spd = 0.05 },
-			-- Evo 2: a second vow, every hit quickens the duellist (the Tap adds a longer surge).
-			{
-				id = "second",
-				pip = 7,
-				evo = 2,
-				on = "Hit",
-				effects = { { fx = "Emp", who = "Self", add = 0.15, secs = 3 } },
-			},
-			{
-				id = "crimsonvow",
-				pip = 3,
-				txt = "Tap ({cooldown:secs} cd): oath spent, strongest takes {fx1.mul:pct} +{fx1.perMul:pct} each, weak foes fall",
-				on = "Tap",
-				cooldown = 45,
-				auto = { enemies = 5, boss = true },
-				effects = {
-					{ fx = "Dmg", shape = "Strong", mul = 6, perKey = "oath", perMul = 0.4, spend = "oath" },
-					{ fx = "Exec", pct = 0.1, bossPct = 0.03 },
-					{ fx = "Emp", who = "Self", add = 0.3, secs = 6, evo = 2 },
-				},
-			},
-
-			-- Evo 1: the oath blades fight on their own.
-			{
-				id = "swornblades",
-				pip = 7,
-				evo = 1,
-				on = "Nth",
-				every = 4,
-				effects = { { fx = "Dmg", shape = "Rand", count = 4, mul = 1.2 } },
-			},
-		},
-		capstone = {
-			scale = { dmg = 1.5, count = 1.5 }, -- perMul is never scaled and signature rows carry final numbers
-			moves = {
-				{
-					id = "bladestorm",
-					txt = "Every {every:secs}: {fx1.count:num} blades, {fx1.mul:pct} each, +{fx1.perMul:pct} per oath",
-					on = "Cd",
-					every = 9,
-					effects = { { fx = "Dmg", shape = "Rand", count = 6, mul = 0.75, perKey = "oath", perMul = 0.06 } },
-				},
-			},
-		},
-	},
-
-	-- S01 Abductor: abduction. Gather and hold: a tug and lift, a beam zone, a boss seal, an MP trickle, a Tap that lifts the lane.
-	-- True lane removal does not exist, the lift is a freeze plus a percent cut. Core: the tug pulls the target back 5% (a boss 1%) and
-	-- every 12th hit lifts it (30%, never a boss) for +200% (the pip 1 `tug` and `lift` moves).
 	S01 = {
-		moves = {
-			{ id = "tug", pip = 1, on = "Hit", effects = { { fx = "Pull", frac = 0.05, bossMul = 0.2, gap = 3 } } },
-			{
-				id = "lift",
-				txt = "Every {every:ord} hit: lift, pull back {fx1.frac:pct}, hit {fx2.mul:pct}",
-				pip = 1,
-				on = "Nth",
-				every = 12,
-				effects = {
-					{ fx = "Pull", frac = 0.3, bossMul = 0 },
-					{ fx = "Dmg", shape = "Target", mul = 2 },
-				},
-			},
-			{
-				id = "beam",
-				txt = "Every {every:secs}: beam zone {fx1.radius:studs}, {fx1.secs:secs}, slow {fx1.slow:pct}, pulls enemies in",
-				pip = 3,
-				on = "Cd",
-				every = 6,
-				effects = {
-					{ fx = "Zone", at = "Front", radius = 10, secs = 4, dps = 0.3, slow = 0.3 },
-					{ fx = "Gather", shape = "Zone", radius = 10, frac = 0.15, maxShift = 8 },
-				},
-			},
-			{
-				id = "warden",
-				txt = "Boss spawns: seal {fx1.secs:secs}, it takes +{fx2.amount:pct} damage",
-				pip = 3,
-				on = "Spawn",
-				kinds = { Boss = true },
-				effects = { { fx = "Seal", secs = 5 }, { fx = "Weak", amount = 0.25, secs = 5 } },
-			},
-			{
-				id = "tithe",
-				txt = "On kill ({cooldown:secs} cd): +{fx1.cost:num} summons of MP",
-				pip = 5,
-				on = "Kill",
-				cooldown = 1,
-				effects = { { fx = "MP", cost = 0.15 } },
-			},
-			{
-				id = "escort",
-				pip = 7,
-				on = "Cd",
-				every = 6,
-				effects = { { fx = "Emp", who = "Mate", add = 0.15, secs = 5 } },
-			},
-			{ id = "hull", pip = 5, on = "Passive", dmg = 0.20, spd = 0.10 },
-			-- Evo 1 Armada, Evo 2 Descent (raise numbers only)
-			{
-				id = "armada",
-				pip = 7,
-				evo = 1,
-				on = "Hit",
-				effects = { { fx = "Dmg", shape = "Rand", count = 2, mul = 0.25 } },
-			},
-			{ id = "descent", pip = 7, evo = 2, on = "Hit", effects = { { fx = "Dmg", shape = "All", mul = 0.12 } } },
-			{
-				id = "abduct",
-				pip = 5,
-				txt = "Tap ({cooldown:secs} cd): freeze all {fx1.secs:secs}, cut {fx2.pct:pct} max health, hit {fx3.mul:pct}",
-				on = "Tap",
-				cooldown = 50,
-				auto = { enemies = 6, boss = true },
-				effects = {
-					{ fx = "Freeze", to = "all", secs = 2.5, bossSlow = 0.5 },
-					{ fx = "PctMax", shape = "All", pct = 0.04, bossMul = 0.5 },
-					{ fx = "Dmg", shape = "All", mul = 1.35 },
-				},
+		hit = { txt = "Beam deals 100% damage, pulls enemies back {x1.fx1.frac:pct}." },
+		extra = { { id = "tug", on = "Hit", effects = { { fx = "Pull", frac = 0.05, bossMul = 0.2, gap = 3 } } } },
+		skill = {
+			id = "lift",
+			on = "Nth",
+			every = 8,
+			txt = "Every {every:ord} hit throws an enemy back {fx1.frac:pct}, +{fx2.mul:pct} damage.",
+			effects = { { fx = "Pull", frac = 0.3, bossMul = 0 }, { fx = "Dmg", shape = "Target", mul = 3 } },
+		},
+		merge = {
+			id = "beam",
+			name = "Abduction",
+			txt = "Drags all enemies back {fx2.frac:pct}: {fx1.mul:pct} damage per pip.",
+			effects = {
+				{ fx = "Dmg", shape = "All", mul = 2.4, perPip = "dmg" },
+				{ fx = "Pull", frac = 0.15, bossMul = 0.1, to = "victims" },
 			},
 		},
-		capstone = {
-			scale = { dmg = 1.5, dur = 1.25, radius = 1.25, frac = 1.5 },
-			moves = {},
+		ult = {
+			id = "abduct",
+			txt = "Mothership: all enemies freeze {fx1.secs:secs}, {fx2.mul:pct} damage.",
+			effects = {
+				{ fx = "Freeze", secs = 2.5, bossSlow = 0.5, to = "all" },
+				{ fx = "Dmg", shape = "All", mul = 7 },
+			},
+		},
+		evo1 = {
+			id = "armada",
+			on = "Hit",
+			txt = "Each hit: {fx1.count} small UFOs shoot too, {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "Rand", count = 2, mul = 0.5 } },
+		},
+		evo2 = {
+			id = "descent",
+			on = "Hit",
+			txt = "Each hit also hits all enemies for {fx1.mul:pct}.",
+			effects = { { fx = "Dmg", shape = "All", mul = 0.25 } },
 		},
 	},
-
-	-- S02 Ruinshrine: a shrine of cuts. A bleeding slash volley, percent cuts, a flame arrow, a finger per wave cleared, a shrine Tap.
-	-- Core: the volley hits the target and 2 behind for 25%, all bleed 8%/s for 3s (the pip 1 `volley` move; base 38000).
 	S02 = {
-		meters = { fingers = { max = 20 } },
-		moves = {
+		hit = { txt = "Cuts 3 enemies: 100%, then {x1.fx2.mul:pct}. They bleed." },
+		extra = {
 			{
 				id = "volley",
-				txt = "Every hit: pierce {fx2.count:num} for {fx2.mul:pct}, all bleed {fx1.dps:pct}/s for {fx1.secs:secs}",
-				pip = 1,
 				on = "Hit",
 				effects = {
-					{ fx = "Bleed", dps = 0.08, secs = 3 },
-					{ fx = "Dmg", shape = "Behind", count = 2, mul = 0.25 },
-					{ fx = "Bleed", to = "victims", dps = 0.08, secs = 3 },
-				},
-			},
-			{
-				id = "cleave",
-				pip = 3,
-				on = "Nth",
-				every = 4,
-				effects = { { fx = "PctCur", shape = "Target", pct = 0.04, bossMul = 0.25 } },
-			},
-			{
-				id = "sweep",
-				pip = 3,
-				on = "Nth",
-				every = 3,
-				effects = { { fx = "Dmg", shape = "Behind", count = 3, mul = 0.4 } },
-			},
-			{ id = "scar", pip = 5, on = "Kill", effects = { { fx = "Dmg", shape = "Zone", radius = 8, mul = 0.3 } } },
-			{
-				id = "arrow",
-				txt = "Every {every:secs}: arrow {fx1.mul:pct} and burn, blast {fx3.radius:studs}",
-				pip = 7,
-				on = "Cd",
-				every = 15,
-				effects = {
-					{ fx = "Dmg", shape = "Strong", mul = 2.25 },
-					{ fx = "Burn", to = "strong", dps = 0.6, secs = 6 },
-					{ fx = "Zone", at = "Front", radius = 12.5, secs = 1, dps = 1.1 },
-				},
-			},
-			{
-				id = "finger",
-				txt = "Wave clear: +{fx1.add:num} finger",
-				pip = 5,
-				on = "Clear",
-				effects = { { fx = "Charge", key = "fingers", add = 1 } },
-			},
-			{
-				id = "feast",
-				txt = "Each finger: +{fx1.perMul:pct} damage",
-				pip = 5,
-				on = "Hit",
-				effects = { { fx = "Dmg", shape = "Target", mul = 0, perKey = "fingers", perMul = 0.015 } },
-			},
-			-- Evo 1 Full Fingers: a wider volley and speed on a kill. Evo 2 King (needs Raid Tokens): cuts on every
-			-- hit, a cut that splits the world, a boss opened by a fifth of its health, and a shrine that executes.
-			{
-				id = "wide",
-				pip = 7,
-				evo = 1,
-				on = "Hit",
-				effects = { { fx = "Dmg", shape = "Behind", count = 4, mul = 0.9 } },
-			},
-			{
-				id = "ten",
-				pip = 7,
-				evo = 1,
-				on = "Kill",
-				effects = { { fx = "Haste", who = "Self", add = 0.1, secs = 4, stacks = 3 } },
-			},
-			{
-				id = "king",
-				txt = "Hits cut {fx1.pct:pct} health",
-				pip = 7,
-				evo = 2,
-				on = "Hit",
-				effects = { { fx = "PctCur", shape = "Target", pct = 0.05, bossMul = 0.35 } },
-			},
-			{
-				id = "twin",
-				txt = "All take {fx1.mul:pct} every {every:secs}",
-				pip = 7,
-				evo = 2,
-				on = "Cd",
-				every = 6,
-				effects = { { fx = "Dmg", shape = "All", mul = 4 } },
-			},
-			{
-				id = "rule",
-				txt = "Boss spawns: -{fx1.pct:pct} max health",
-				pip = 7,
-				evo = 2,
-				on = "Spawn",
-				kinds = { Boss = true },
-				effects = { { fx = "PctMax", shape = "Target", pct = 0.15, bossMul = 1 } },
-			},
-			{
-				id = "shrine",
-				pip = 5,
-				txt = "Tap ({cooldown:secs} cd): zone {fx1.radius:studs} {fx1.secs:secs}, all lose {fx2.pct:pct} max health",
-				on = "Tap",
-				cooldown = 60,
-				auto = { enemies = 8, boss = true },
-				effects = {
-					{ fx = "Zone", at = "Front", radius = 16, secs = 6.5, dps = 0.5 },
-					{ fx = "PctMax", shape = "All", pct = 0.04, bossMul = 0.1 },
-					{ fx = "Exec", pct = 0.15, bossPct = 0.05, evo = 2 },
+					{ fx = "Bleed", dps = 0.1, secs = 3 },
+					{ fx = "Dmg", shape = "Behind", count = 2, mul = 0.4 },
+					{ fx = "Bleed", dps = 0.1, secs = 3, to = "victims" },
 				},
 			},
 		},
-		capstone = {
-			scale = { dmg = 1.5, dur = 1.25, radius = 1.25 },
-			moves = {},
+		skill = {
+			id = "cleave",
+			on = "Nth",
+			every = 4,
+			txt = "Every {every:ord} hit cuts {fx1.pct:pct} of enemy health.",
+			effects = {
+				{ fx = "PctCur", shape = "Target", pct = 0.08, bossMul = 0.25 },
+				{ fx = "Dmg", shape = "Target", mul = 1.5 },
+			},
+		},
+		merge = {
+			id = "arrow",
+			name = "Fire Arrow",
+			txt = "Explodes on the {fx1.count} toughest enemies: {fx1.mul:pct} damage per pip.",
+			effects = { { fx = "Dmg", shape = "Strong", count = 4, spread = true, mul = 9, perPip = "dmg" } },
+		},
+		ult = {
+			id = "shrine",
+			txt = "Shrine slashes all: {fx1.mul:pct} damage, then {fx2.dps:pct}/s for {fx2.secs:secs}.",
+			effects = {
+				{ fx = "Dmg", shape = "All", mul = 5 },
+				{ fx = "Zone", at = "Front", radius = 20, dps = 0.8, secs = 6 },
+			},
+		},
+		evo1 = {
+			id = "wide",
+			on = "Hit",
+			txt = "Each hit cuts {fx1.count} more enemies: {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "Behind", count = 4, mul = 0.5 } },
+		},
+		evo2 = {
+			id = "twin",
+			on = "Cd",
+			every = 6,
+			txt = "Every {every:secs}: slashes all enemies, {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "All", mul = 6 } },
 		},
 	},
-	-- S05 Soulbound (raid drop, Cursed School): a ringed swordsman and the queen bound to him. The Tap works from pip 1: the queen arrives,
-	-- every die is empowered and the strongest enemy is struck. She guards from pip 3, borrowed techniques repeat a neighbour's last move.
+	S03 = {
+		hit = { txt = "Shadow bolts deal 100% damage." },
+		skill = {
+			id = "drain",
+			on = "Nth",
+			every = 10,
+			txt = "Every {every:ord} hit: all enemies lose {fx1.pct:pct} health.",
+			effects = {
+				{ fx = "PctCur", shape = "All", pct = 0.1, bossMul = 0.25 },
+				{ fx = "Dmg", shape = "All", mul = 0.8 },
+			},
+		},
+		merge = {
+			id = "reckon",
+			name = "Shadow Army",
+			txt = "Shadows strike all enemies: {fx1.mul:pct} damage per pip.",
+			effects = { { fx = "Dmg", shape = "All", mul = 3.4, perPip = "dmg" } },
+		},
+		ult = {
+			id = "muster",
+			txt = "Arise! {fx2.mul:pct} damage, fallen enemies fight for {fx1.secs:secs}.",
+			effects = { { fx = "Arise", secs = 11 }, { fx = "Dmg", shape = "All", mul = 6 } },
+		},
+		extra = {
+			{ id = "march", on = "KillA", window = "arise", effects = { { fx = "ShadowHit", share = 0.3 } } },
+		},
+		bond = {
+			id = "sovereign",
+			when = { With = "S04" },
+			dmg = 0.6,
+			spd = 0.3,
+			txt = "With Agrys: +{dmg:pct} damage, +{spd:pct} attack speed.",
+		},
+		evo1 = {
+			id = "seize",
+			on = "Cd",
+			every = 6,
+			txt = "Every {every:secs}: {fx1.mul:pct} to the toughest, {fx2.mul:pct} to all.",
+			effects = { { fx = "Dmg", shape = "Strong", mul = 9 }, { fx = "Dmg", shape = "All", mul = 1.5 } },
+		},
+		evo2 = {
+			id = "chainbolt",
+			on = "Nth",
+			every = 3,
+			txt = "Every {every:ord} bolt bounces to {fx1.count} enemies: {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "Chain", count = 4, mul = 1.8 } },
+		},
+	},
+	S04 = {
+		meters = { oath = { max = 8 } },
+		hit = { txt = "Cuts 3 enemies: 100%, then {x1.fx1.mul:pct} damage." },
+		extra = {
+			{ id = "slash", on = "Hit", effects = { { fx = "Pierce", count = 2, mul = 0.4 } } },
+			{ id = "bladeoath", on = "Kill", effects = { { fx = "Charge", key = "oath", add = 1 } } }, -- the floating blades
+		},
+		skill = {
+			id = "flyingblade",
+			on = "Nth",
+			every = 6,
+			txt = "Every {every:ord} hit: sword bounces to {fx1.count} enemies, {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "Chain", count = 4, mul = 1.4 } },
+		},
+		merge = {
+			id = "bladestorm",
+			name = "Sword Storm",
+			txt = "Swords hit {fx1.count} random enemies: {fx1.mul:pct} damage per pip.",
+			effects = { { fx = "Dmg", shape = "Rand", count = 8, mul = 5, perPip = "dmg" } },
+		},
+		ult = {
+			id = "crimsonvow",
+			txt = "Slashes the toughest enemy: {fx1.mul:pct} damage, +{fx1.perMul:pct} per kill.",
+			effects = { { fx = "Dmg", shape = "Strong", mul = 22, perKey = "oath", perMul = 0.5, spend = "oath" } },
+		},
+		bond = {
+			id = "fealty",
+			when = { With = "S03" },
+			dmg = 0.6,
+			spd = 0.3,
+			txt = "With Monarch Jino: +{dmg:pct} damage, +{spd:pct} attack speed.",
+		},
+		evo1 = {
+			id = "swornblades",
+			on = "Nth",
+			every = 4,
+			txt = "Every {every:ord} hit: {fx1.count} swords strike, {fx1.mul:pct} damage each.",
+			effects = { { fx = "Dmg", shape = "Rand", count = 4, mul = 1.1 } },
+		},
+		evo2 = {
+			id = "second",
+			on = "Hit",
+			txt = "Each slash hits again for {fx1.mul:pct} damage.",
+			effects = { { fx = "Repeat", mul = 0.8 } },
+		},
+	},
 	S05 = {
-		moves = {
-			{
-				id = "queen",
-				txt = "Tap: the queen arrives",
-				pip = 1,
-				on = "Tap",
-				cooldown = 45,
-				auto = { enemies = 6, boss = true },
-				effects = {
-					{ fx = "Emp", who = "All", add = 0.8, secs = 10 },
-					{ fx = "Dmg", shape = "Strong", mul = 8 },
-					{ fx = "Dmg", shape = "All", mul = 6, evo = 1 },
-					{ fx = "Reset", who = "All", evo = 2 },
-				},
-			},
-			{ id = "claw", pip = 3, on = "Nth", every = 4, effects = { { fx = "Dmg", shape = "Strong", mul = 2.5 } } },
-			{
-				id = "borrow",
-				txt = "Every {every:secs}: repeat the last move of an adjacent die",
-				pip = 3,
-				on = "Cd",
-				every = 4,
-				effects = { { fx = "Mimic" } },
-			},
-			{ id = "devotion", pip = 3, on = "Passive", who = "All", dmg = 0.4, spd = 0.2 },
-			{ id = "bond", pip = 5, on = "Passive", dmg = 0.8, spd = 0.4, when = { With = "M07" } },
-			{
-				id = "blades",
-				pip = 7,
-				evo = 1,
-				on = "Nth",
-				every = 3,
-				effects = { { fx = "Dmg", shape = "Rand", count = 4, mul = 0.8 } },
-			},
-			{
-				id = "vowfield",
-				pip = 7,
-				evo = 2,
-				on = "Cd",
-				every = 8,
-				effects = {
-					{ fx = "Dmg", shape = "All", mul = 3 },
-					{ fx = "Weak", to = "all", amount = 0.25, secs = 5 },
-				},
-			},
+		hit = { txt = "Sworn blade deals 100% damage." },
+		skill = {
+			id = "claw",
+			on = "Nth",
+			every = 4,
+			txt = "Every {every:ord} hit: Rikka claws the toughest, {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "Strong", mul = 3 } },
 		},
-		capstone = {
-			scale = { dmg = 1.5, buff = 1.3, dur = 1.25 },
-			moves = {
-				{
-					id = "purelove",
-					txt = "Every {every:secs}: a beam hits all for {fx1.mul:pct} and cuts {fx2.pct:pct} max health",
-					on = "Cd",
-					every = 10,
-					effects = {
-						{ fx = "Dmg", shape = "All", mul = 4 },
-						{ fx = "PctMax", shape = "All", pct = 0.05, bossMul = 0.5 },
-					},
-				},
-			},
+		merge = {
+			id = "purelove",
+			name = "Pure Love",
+			txt = "Love beam hits all enemies: {fx1.mul:pct} damage per pip.",
+			effects = { { fx = "Dmg", shape = "All", mul = 3.6, perPip = "dmg" } },
+		},
+		ult = {
+			id = "queen",
+			txt = "Rikka arrives: all dice +{fx1.add:pct} damage for {fx1.secs:secs}.",
+			effects = { { fx = "Emp", who = "All", add = 0.8, secs = 10 }, { fx = "Dmg", shape = "Strong", mul = 10 } },
+		},
+		bond = {
+			id = "bond",
+			when = { With = "M07" },
+			dmg = 0.8,
+			spd = 0.4,
+			txt = "With Tajii: +{dmg:pct} damage, +{spd:pct} attack speed.",
+		},
+		evo1 = {
+			id = "blades",
+			on = "Nth",
+			every = 3,
+			txt = "Every {every:ord} hit: {fx1.count} blades strike, {fx1.mul:pct} damage each.",
+			effects = { { fx = "Dmg", shape = "Rand", count = 4, mul = 0.9 } },
+		},
+		evo2 = {
+			id = "vowfield",
+			on = "Cd",
+			every = 8,
+			txt = "Every {every:secs}: {fx1.mul:pct} to all enemies, +{fx2.amount:pct} damage taken.",
+			effects = { { fx = "Dmg", shape = "All", mul = 5 }, { fx = "Weak", amount = 0.25, secs = 5, to = "all" } },
 		},
 	},
-	-- S06 Caldera (raid drop, Shibuya): a living volcano. Everything it touches burns, burning enemies take more, and the Tap drops the sky.
 	S06 = {
-		moves = {
-			{ id = "lava", pip = 1, on = "Hit", effects = { { fx = "Burn", dps = 0.25, secs = 5 } } },
-			{
-				id = "scorch",
-				txt = "Hits on a burning enemy: +{fx1.mul:pct}",
-				pip = 3,
-				on = "Hit",
-				when = { Burning = true },
-				effects = { { fx = "Dmg", shape = "Target", mul = 0.5 } },
-			},
-			{
-				id = "vents",
-				txt = "Every {every:ord} attack: vents burn the front for {fx1.dps:pct}/s, slow {fx1.slow:pct}",
-				pip = 3,
-				on = "Nth",
-				every = 5,
-				effects = { { fx = "Zone", at = "Front", radius = 10, secs = 4, dps = 0.4, slow = 0.2 } },
-			},
-			{
-				id = "beetles",
-				txt = "Every {every:ord} attack: {fx1.count} magma beetles hit for {fx1.mul:pct} and burn",
-				pip = 5,
-				on = "Nth",
-				every = 5,
-				effects = {
-					{ fx = "Dmg", shape = "Rand", count = 4, mul = 0.6 },
-					{ fx = "Burn", to = "victims", dps = 0.15, secs = 4 },
-				},
-			},
-			{ id = "overheat", pip = 5, on = "Passive", who = "All", dmg = 0.6, spd = 0.25, when = { With = "M09" } },
-			{ id = "furnace", pip = 5, on = "Passive", who = "All", dmg = 0.15 },
-			{
-				id = "eruption",
-				pip = 7,
-				evo = 1,
-				on = "Cd",
-				every = 7,
-				effects = { { fx = "Dmg", shape = "All", mul = 2.5 }, { fx = "Burn", to = "all", dps = 0.4, secs = 5 } },
-			},
-			{
-				id = "crater",
-				txt = "Every {every:secs}: cuts {fx1.pct:pct} max health, enemies take +{fx2.amount:pct} damage",
-				pip = 7,
-				evo = 2,
-				on = "Cd",
-				every = 9,
-				effects = {
-					{ fx = "PctMax", shape = "All", pct = 0.05, bossMul = 0.2 },
-					{ fx = "Weak", to = "all", amount = 0.25, secs = 6 },
-				},
+		hit = { txt = "Lava burns enemies: {x1.fx1.dps:pct} damage/s for {x1.fx1.secs:secs}." },
+		extra = { { id = "lava", on = "Hit", effects = { { fx = "Burn", dps = 0.3, secs = 5 } } } },
+		skill = {
+			id = "vents",
+			on = "Nth",
+			every = 5,
+			txt = "Every {every:ord} hit: lava pool, {fx1.dps:pct} damage/s for {fx1.secs:secs}.",
+			effects = { { fx = "Zone", at = "Front", radius = 10, dps = 0.7, secs = 4, slow = 0.2 } },
+		},
+		merge = {
+			id = "beetles",
+			name = "Volcano",
+			txt = "Erupts under all enemies: {fx1.mul:pct} damage per pip, {fx2.secs:secs} burn.",
+			effects = {
+				{ fx = "Dmg", shape = "All", mul = 2.6, perPip = "dmg" },
+				{ fx = "Burn", dps = 0.4, secs = 5, to = "victims", perPip = "dmg" },
 			},
 		},
-		capstone = {
-			scale = { dmg = 1.5, buff = 1.3, dur = 1.25 },
-			moves = {
-				{
-					id = "skyfall",
-					txt = "Tap ({cooldown:secs} cd): the meteor hits all for {fx1.mul:pct}, the toughest for {fx2.mul:pct} more",
-					on = "Tap",
-					cooldown = 45,
-					auto = { enemies = 6, boss = true },
-					effects = {
-						{ fx = "Dmg", shape = "All", mul = 4 },
-						{ fx = "Dmg", shape = "Strong", mul = 7 },
-						{ fx = "Burn", to = "all", dps = 0.6, secs = 6 },
-					},
-				},
-			},
+		ult = {
+			id = "skyfall",
+			txt = "Giant meteor hits all enemies: {fx1.mul:pct} damage, {fx2.secs:secs} burn.",
+			effects = { { fx = "Dmg", shape = "All", mul = 8 }, { fx = "Burn", dps = 0.6, secs = 6, to = "all" } },
+		},
+		bond = {
+			id = "overheat",
+			when = { With = "M09" },
+			who = "All",
+			dmg = 0.6,
+			txt = "With Nonamin: all dice deal +{dmg:pct} damage.",
+		},
+		evo1 = {
+			id = "eruption",
+			on = "Cd",
+			every = 7,
+			txt = "Every {every:secs}: erupts on all enemies, {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "All", mul = 2.5 }, { fx = "Burn", dps = 0.4, secs = 5, to = "all" } },
+		},
+		evo2 = {
+			id = "crater",
+			on = "Cd",
+			every = 9,
+			txt = "Every {every:secs}: {fx1.mul:pct} to all enemies, +{fx2.amount:pct} damage taken.",
+			effects = { { fx = "Dmg", shape = "All", mul = 6 }, { fx = "Weak", amount = 0.25, secs = 6, to = "all" } },
 		},
 	},
-	-- S07 Patchwork (Cursed School Infinite, Seam Shifter): the die that is made of your other dice (Rules/Board.Sew). Its own moves are thread.
 	S07 = {
-		sews = { 2, 3, 4 }, -- sewn dice it carries, per evolution stage
-		moves = {
-			{ id = "seams", pip = 3, on = "Passive", per = "Sewn", max = 4, dmg = 0.25 },
-			{
-				id = "stitch",
-				txt = "Every {every:ord} hit: thread ties {fx1.count:num} enemies, {fx1.mul:pct} damage, stun {fx2.secs:secs}",
-				pip = 3,
-				on = "Nth",
-				every = 4,
-				effects = {
-					{ fx = "Dmg", shape = "Rand", count = 3, mul = 1 },
-					{ fx = "Stun", to = "victims", secs = 1 },
-				},
-			},
-			{
-				id = "unravel",
-				txt = "Tap ({cooldown:secs} cd): the floor opens: all take {fx1.mul:pct}, +{fx2.amount:pct} damage taken {fx2.secs:secs}",
-				pip = 5,
-				on = "Tap",
-				cooldown = 45,
-				auto = { enemies = 6, boss = true },
-				effects = {
-					{ fx = "Dmg", shape = "All", mul = 4 },
-					{ fx = "Weak", to = "all", amount = 0.25, secs = 6 },
-				},
-			},
-			{
-				id = "fist",
-				txt = "Every {every:secs}: a puppet fist hits the toughest for {fx1.mul:pct}",
-				pip = 5,
-				on = "Cd",
-				every = 9,
-				effects = { { fx = "Dmg", shape = "Strong", mul = 4 } },
-			},
-			{
-				id = "crown",
-				pip = 7,
-				evo = 1,
-				on = "Nth",
-				every = 3,
-				effects = { { fx = "Dmg", shape = "Rand", count = 4, mul = 1.2 } },
-			},
-			{
-				id = "masterpiece",
-				pip = 7,
-				evo = 2,
-				on = "Cd",
-				every = 7,
-				effects = { { fx = "Dmg", shape = "All", mul = 3 }, { fx = "Emp", who = "All", add = 0.15, secs = 6 } },
+		sews = { 2, 3, 4 },
+		hit = { txt = "Stitched fists deal 100% damage." },
+		extra = { { id = "seams", on = "Passive", per = "Sewn", max = 4, dmg = 0.25 } },
+		skill = {
+			id = "stitch",
+			on = "Nth",
+			every = 4,
+			txt = "Every {every:ord} hit stuns {fx1.count} random enemies {fx2.secs:secs}, {fx1.mul:pct} damage.",
+			effects = {
+				{ fx = "Dmg", shape = "Rand", count = 3, mul = 1.1 },
+				{ fx = "Stun", secs = 1, to = "victims" },
 			},
 		},
-		capstone = {
-			scale = { dmg = 1.5, buff = 1.4, dur = 1.25 },
-			moves = {
-				{
-					id = "spools",
-					txt = "Every {every:secs}: needles fence {fx1.radius:studs}, {fx1.dps:pct}/s, slow {fx1.slow:pct}, {fx1.secs:secs}",
-					on = "Cd",
-					every = 12,
-					effects = { { fx = "Zone", at = "Front", radius = 14, secs = 5, dps = 1.5, slow = 0.4 } },
-				},
-			},
+		merge = { name = "Sew", txt = "Absorbs any other same-pip die: its powers, +25% damage." }, -- Config/Dice `sews`, Board.Sew
+		ult = {
+			id = "unravel",
+			txt = "Soul blast: {fx1.mul:pct} to all enemies, +{fx2.amount:pct} damage taken.",
+			effects = { { fx = "Dmg", shape = "All", mul = 7 }, { fx = "Weak", amount = 0.25, secs = 6, to = "all" } },
+		},
+		evo1 = {
+			id = "crown",
+			on = "Nth",
+			every = 3,
+			txt = "Holds 3 dice. Every {every:ord} hit: {fx1.count} needles, {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "Rand", count = 4, mul = 0.9 } },
+		},
+		evo2 = {
+			id = "masterpiece",
+			on = "Cd",
+			every = 7,
+			txt = "Holds 4 dice. Every {every:secs}: {fx1.mul:pct} damage to all.",
+			effects = { { fx = "Dmg", shape = "All", mul = 4 } },
 		},
 	},
 }

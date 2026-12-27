@@ -19,6 +19,11 @@ function Formulas.SpeedMul(w: number): number
 	return math.min(1.6, 1 + 0.006 * (w - 1))
 end
 
+-- Damage multiplier of a die's pips (Balance.PipDamage), so two dice are worth more merged than apart. A Duel keeps 1.
+function Formulas.PipDamage(state: any, pip: number): number
+	return if state.mode == "Duel" then 1 else Balance.PipDamage[pip]
+end
+
 -- MP for a kill in wave `w`.
 function Formulas.KillMp(kind: string, w: number): number
 	local band = 0

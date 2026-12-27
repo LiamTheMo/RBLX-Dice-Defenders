@@ -4,6 +4,7 @@
 
 local PlaySprites = require(script.Parent.Parent.Play.PlaySprites)
 local QuestSprites = require(script.Parent.Parent.QuestLog.QuestSprites)
+local RollSprites = require(script.Parent.Parent.Roll.RollSprites)
 
 local Results = {
 	CrestShieldDie = { Image = "rbxassetid://136895909006505", Size = Vector2.new(229, 253) }, -- Results_CrestShieldDie.png
@@ -13,6 +14,7 @@ local Results = {
 }
 
 Results.XpStar = QuestSprites.BadgeXp -- the one XP icon (the Play menu reward cell's star and laurels)
+Results.Star = RollSprites.StarCommon -- a stage star, tinted gold or dark
 Results.Crown = PlaySprites.Crown
 Results.Trophy = PlaySprites.Trophy
 Results.Stopwatch = QuestSprites.Stopwatch

@@ -4,7 +4,7 @@ The source of truth is `src/server/Config/` (mainly `Balance.luau`, `Progression
 
 ## 1. Enemies and waves
 
-Enemy HP follows the Random Dice model (`Config/CoopWaves`); the full rules, schedule and checkpoints are in [WAVE_SCALING.md](WAVE_SCALING.md). Speeds are Grunt 6, Runner 9, Brute 16/3, Boss 3 studs/s, multiplied by `min(1.6, 1 + 0.006 x (wave - 1))`. Stage runs multiply enemy HP by 1 / 1.5 / 2 / 3 / 4 / 5 per stage times the world's factor (`Balance.WorldHpMul`: x0.5, x2, x5, x12); Infinite is x5, x20, x50, x120, and Worlds 2 to 4 pay more per wave (section 4). Grunts and Runners come at `CoopWaves.NormalFastCountMul` (2) times the count (20 per wave, spawned twice as fast, half the per-slot HP step; Brutes and Bosses unchanged). At most 90 enemies are alive (`Balance.MaxAlive`). Lives: 3; a Grunt or Runner breach costs 1, a Brute or Boss 2.
+Enemy HP follows the Random Dice model (`Config/CoopWaves`); the full rules, schedule and checkpoints are in [WAVE_SCALING.md](WAVE_SCALING.md). Speeds are Grunt 6, Runner 9, Brute 16/3, Boss 3 studs/s, x1.2 (Boss x1.6) outside Duels (`Balance.PveSpeed`), multiplied by `min(1.6, 1 + 0.006 x (wave - 1))`. Stage runs multiply enemy HP by 1.15 / 2.4 / 3 / 3.6 / 4.2 / 5 per stage times the world's factor (`Balance.WorldHpMul`: x0.5, x2, x5, x12); Infinite is x5, x20, x50, x120, and Worlds 2 to 4 pay more per wave (section 4). Since 2026-12-25 a Solo or Co-op wave has 10 regular enemies (a Duel 20) with about three times the HP and more each wave (`CoopWaves.Floor`, `Tough`, `ToughPerWave`, `BigShare`). At most 90 enemies are alive (`Balance.MaxAlive`). Lives: 3; a Grunt or Runner breach costs 1, a Brute or Boss 2.
 
 Older simulated reach, from before the 66-dice roster and with Power Ups (scripts in `tools/sim`): starter Commons at level 1 about wave 15, Rares at top level about 50-58, an Epic + Rare mix about 77, a Legendary/Mythic mix about 90-95. Re-check by playtest after changing any balance number.
 
@@ -50,25 +50,29 @@ Worlds 2 to 4 also double XP and shard chances (`Balance.World2.RewardMul`).
 
 Shard drops: every cleared wave rolls each shard once. Chance in percent = start at its first wave + step per wave after it, capped (`Balance.TabletDrops`): Common from wave 1 (4%, +0.2, cap 30), Rare from 5 (1, +0.1, 12), Epic from 10 (0.4, +0.05, 6), Legendary from 20 (0.15, +0.005, 3), Mythic from 50 (0.03, +0.0014, 2), Secret from 100 (0.01, +0.0005, 1). A Shard Potion multiplies them by 1.5.
 
-Boss dice: on a cleared Infinite wave a killed Crimson Knight (World 1) can drop Sanguine (S04) and a killed Seam Shifter (World 4) Patchwork (S07), both Secret: 0.025% at wave 1, +0.025% per wave after, cap 1% (`Balance.BossDieDrop`, `Balance.BossDice`).
+Boss dice: on a cleared Infinite wave a killed Crimson Knight (World 1) can drop Agrys (S04) and a killed Seam Shifter (World 4) True Mohido (S07), both Secret: 0.025% at wave 1, +0.025% per wave after, cap 1% (`Balance.BossDieDrop`, `Balance.BossDice`).
 
 Raid stages (`Config/Raids` `Levels`): three per raid, each opened by a clear of the one before. Health is 12%, 40% and 100% of the numbers in `Fight`; The Culling also asks 50%, 75% and 100% of the points. Stage 1 of Shibuya has no visiting World 4 bosses. Every clear pays the same (no first-clear bonus), as Raid Tokens / Trait Crystals / Gems:
 
 | Stage | Shibuya | The Culling |
 | --- | --- | --- |
-| 1 | 4 / 1 / 30 | 8 / 1 / 60 |
-| 2 | 7 / 1 / 50 | 14 / 2 / 100 |
-| 3 | 10 / 2 / 75 | 20 / 4 / 150 |
+| 1 | 4 / 1 / 150 | 8 / 1 / 300 |
+| 2 | 7 / 1 / 400 | 14 / 2 / 800 |
+| 3 | 10 / 2 / 1,000 | 20 / 4 / 2,000 |
+
+Gems follow the stage's health on purpose: a full World 4 stage pays 1,200, and stage 1 stays low because a strong deck beats it in under half a minute.
 
 Chance per clear for each die. Raid dice come only from here (besides one Mythic in each raid bundle, see Shop), and their evolution items from the Raid Shop (25 / 45 / 90 Raid Tokens by rarity, no daily limit). Their evolutions also ask for the raid's own material, Hex Ember or Colony Seal (Legendary 5, Mythic 10 / 15, Secret 15 / 25; five for 10 tokens, no daily limit): about 10 / 50 / 80 tokens more for a die taken all the way:
 
 | Stage | Shibuya | The Culling |
 | --- | --- | --- |
-| 1 | Marionette, Reefmaw 3% each | Gavel, Massfall 4.5% each |
-| 2 | Sevensplit 1.2%; the Legendaries 4.5% | Nullblade 2%; the Legendaries 6.5% |
-| 3 | Caldera 1%; Sevensplit 2.5%; the Legendaries 6% | Soulbound 1.5%; Nullblade 4%; the Legendaries 9% |
+| 1 | Mechumaro, Dogan 3% each | Hagurama, Tsakuma 4.5% each |
+| 2 | Nonamin 1.2%; the Legendaries 4.5% | Tajii 2%; the Legendaries 6.5% |
+| 3 | Jagu 1%; Nonamin 2.5%; the Legendaries 6% | Yotta 1.5%; Tajii 4%; the Legendaries 9% |
 
 Stage mode (`Config/Stages`) pays per completed wave instead of the above: 0.75 x the normal Gold, Gems and XP of those waves (no Infinite multiplier, no HP term), raised by the world's own pay on repeats (table above; XP x2 in Worlds 2 to 4). The first clear pays 3 x the World 1 amount plus 3 Trait Crystals. Clear waves: World 1 10 / 15 / 20 / 25 / 30 / 30, Worlds 2 to 4 all 30. Stage runs drop no shards, dice or crystals (other than the first-clear 3).
+
+Stage stars (`Config/Stages.Stars`, [STAGE_STARS](STAGE_STARS.md)): 25 Gems for the clear, 25 for all hearts, 100 for the stage's challenge, one random Legendary die for all 18 of a world, each once. *tune*
 
 Challenges (`Config/Challenges`, enemy HP over the map's stage 6): Half-hourly x6, 500 Gems and 1 Crystal; Daily x8, 2,500 Gems and 5 Crystals; Weekly x10, 10,000 Gems and 25 Crystals; each also drops essence stones. Ranger levels 1 to 3 (`Config/Ranger`): HP x4 / 5 / 6, stage pay x1.5 / 2 / 2.5, 3 / 4 / 5 Crystals on the first clear, and a relic roll.
 
@@ -90,7 +94,7 @@ A Duel pays a random amount per player (`Balance.DuelReward`): a win 25-45 XP, 1
 
 Nothing in `Config/Inventory` has a sell price, so nothing converts into Gold.
 
-Time away (`Shared/AwayRewards`): the away chest fills over 12 hours to 150 Gems and 4 Rare Shards and opens from 1 hour on; a player idle for 15 minutes in the lobby goes to an AFK chamber (a reserved server of their own, `Services/AwayService`) and earns 5 Gems and 50 Gold every 5 minutes, +20% each for VIP and for Roblox Plus or Premium.
+Time away (`Shared/AwayRewards`): the away chest fills over 24 hours to 2,500 Gems, 5 Trait Crystals and 5,000 Gold and opens from 1 hour on (a new profile starts it empty); a player idle for 15 minutes in the lobby goes to an AFK chamber (a reserved server of their own, `Services/AwayService`) and earns 5 Gems and 50 Gold every 5 minutes, +20% each for VIP and for Roblox Plus or Premium.
 
 Account level: 1 to 50, `100 x level` XP per step (`Progression.Account`). Rewards never change a profile unless the whole bundle fits (counters cap at 1,000,000,000) and never come from the client.
 
@@ -109,9 +113,9 @@ Traits: each owned die has one trait, rerolled for 1 Trait Crystal (`TraitDefs`)
 
 ## 7. Roll and Shop
 
-Roll, Standard pool: 1 roll 100 Gems, 10 rolls 1000 Gems, at most 50 rolls at once. Odds per roll: Common 58.89%, Rare 30%, Epic 10%, Legendary 1%, Mythic 0.1%, Secret 0.01%. A rarity's dice are drawn uniformly; the boss die Sanguine is never in the pool. Pity: the 1500th roll in a row without a Mythic is one. A Roll Potion (30 min) multiplies the Legendary, Mythic and Secret odds by 1.5. VIP game pass (299 Robux): every roll 10% cheaper and +10% run Gems. Auto Roll pass (99 Robux): hold a roll button to keep rolling; it plays the roll animation unless the Skip Roll Animation setting is on. Display All pass (89 Robux): five lobby follower dice instead of three. 3x Speed pass (99 Robux): the match speed vote may be 3x. The Featured banner (two Legendary, one Mythic) rotates every 30 minutes and changes no odds. Rolls are blocked for players whose Roblox policy restricts paid random items. The client sends only (pool, count); odds, prices, pity and the RNG stay on the server.
+Roll, Standard pool: 1 roll 100 Gems, 10 rolls 1000 Gems, at most 50 rolls at once. Odds per roll: Common 58.89%, Rare 30%, Epic 10%, Legendary 1%, Mythic 0.1%, Secret 0.01%. A rarity's dice are drawn uniformly; the boss die Agrys is never in the pool. Pity: the 1500th roll in a row without a Mythic is one. A Roll Potion (30 min) multiplies the Legendary, Mythic and Secret odds by 1.5. VIP game pass (299 Robux): every roll 10% cheaper and +10% run Gems. Auto Roll pass (99 Robux): hold a roll button to keep rolling; it plays the roll animation unless the Skip Roll Animation setting is on. Display All pass (89 Robux): five lobby follower dice instead of three. 3x Speed pass (99 Robux): the match speed vote may be 3x. The Featured banner (two Legendary, one Mythic) rotates every 30 minutes and changes no odds. Rolls are blocked for players whose Roblox policy restricts paid random items. The client sends only (pool, count); odds, prices, pity and the RNG stay on the server.
 
-Shop (`Config/Shop`): every offer is Robux (a developer product id each; one without an id shows "Not available yet"). Featured: Starter Pack 99 R$ (once: 10,000 Gems, 15,000 Gold, 25 Trait Crystals, 3 Legendary Shards, a random Legendary, a 30 min Roll Potion), Shibuya Bundle and Culling Bundle 579 R$ each (up to 3 per account: the raid's Mythic, Sevensplit or Nullblade, 25,000 Gems, 25 Trait Crystals, 100 Raid Tokens, 10 of the raid's material, 4 of the die's relic; three purchases hold what both of its evolutions ask of the raid), Mythic Bundle 499 R$ (up to 3 per account: 25,000 Gems, 40,000 Gold, 25 Trait Crystals, 3 Mythic Shards, a random Mythic). A bundle card shows the purchases left and leaves the shop once they are used. Gems: 500 / 1k / 2.5k / 5k / 25k for 49 / 65 / 119 / 195 / 599 R$. Gold: 5k / 20k / 60k for 49 / 179 / 499 R$. Shards: 10 Common 49, 10 Rare 99, 5 Epic 149, Legendary 299, Mythic 2999, Secret 24999 R$. Boosts: Shard Potion and Roll Potion, 49 R$ each or five for 199 R$. Every potion (bought, daily or quest bonus) goes to the Bag's Consumables; USE adds 30 min to its timer. Crystals: 10 / 50 / 100 / 200 / 500 for 599 / 1999 / 2999 / 4799 / 7499 R$. Sold from the results screen: DR Restore (25 R$, gives back the DR of the last Duel loss, else 200 Gems) and Double Rewards (49 R$, grants the last run's Gold, Gems, XP, Crystals and shards again, else 490 Gems).
+Shop (`Config/Shop`): every offer is Robux (a developer product id each; one without an id shows "Not available yet"). Featured: Starter Pack 99 R$ (once: 10,000 Gems, 15,000 Gold, 25 Trait Crystals, 3 Legendary Shards, a random Legendary, a 30 min Roll Potion), Shibuya Bundle and Culling Bundle 579 R$ each (up to 3 per account: the raid's Mythic, Nonamin or Tajii, 50,000 Gems, 75 Trait Crystals, 100 Raid Tokens, 10 of the raid's material, 4 of the die's relic; three purchases hold what both of its evolutions ask of the raid), Mythic Bundle 499 R$ (up to 3 per account: 25,000 Gems, 40,000 Gold, 25 Trait Crystals, 3 Mythic Shards, a random Mythic). A bundle card shows the purchases left and leaves the shop once they are used. Gems: 500 / 1k / 2.5k / 5k / 25k for 49 / 65 / 119 / 195 / 599 R$. Gold: 5k / 20k / 60k for 49 / 179 / 499 R$. Shards: 10 Common 25, 10 Rare 49, 5 Epic 79, Legendary 99, Mythic 499, Secret 4999 R$ (they also set what a shard and a die count for in the bundles' value tags). Boosts: Shard Potion and Roll Potion, 49 R$ each or five for 199 R$. Every potion (bought, daily or quest bonus) goes to the Bag's Consumables; USE adds 30 min to its timer. Crystals: 10 / 50 / 100 / 200 / 500 for 599 / 1999 / 2999 / 4799 / 7499 R$. Sold from the results screen: DR Restore (25 R$, gives back the DR of the last Duel loss, else 200 Gems) and Double Rewards (49 R$, grants the last run's Gold, Gems, XP, Crystals and shards again, else 490 Gems).
 
 Login calendar (`Config/Daily`, 28 days, one claim every 20 hours): Day 1 pays 1,000 Gems and 1,500 Gold; each later day 100 Gems and 250 Gold more, up to 3,300 and 7,250 on Day 27. Days 2, 3 and 4 each give a random Legendary die. Days 7, 14, 21 and 28 pay 3,000 / 4,000 / 5,000 / 7,500 Gems, Trait Crystals, potions and a Mythic die (two on Day 28). About 71,000 Gems a round.
 

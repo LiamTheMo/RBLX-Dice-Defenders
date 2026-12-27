@@ -1,5 +1,5 @@
 --!strict
--- M08 Maelstrom: spirit orbs over a whirlpool, pale wisps, a curling wave, the shade hand, the funnel with the eye, the great spiral
+-- M08 Gatoh: spirit orbs over a whirlpool, pale wisps, a curling wave, the shade hand, the funnel with the eye, the great spiral
 -- (props: tools/dice_props/M08.py, mockups: Assets/Models/Dice/_overhaul_v3/W4/M08_Maelstrom/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -35,7 +35,7 @@ end
 
 return PropBuild.die({
 	id = "M08",
-	name = "Maelstrom",
+	name = "Gatoh",
 	palette = { cool = "#2A1270", hot = "#EBD9FF", mid = "#8A5CF0" },
 	moveBeats = {
 		absorb = { 1 },

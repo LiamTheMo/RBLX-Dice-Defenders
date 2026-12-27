@@ -2,21 +2,28 @@
 -- layout does not change a world's music.
 local Waves = require(script.Parent.Parent.WaveTrackLogic)
 local StoryMusic = {}
-StoryMusic.Boss = { name = "BossMusic", id = 85615717154767, gain = 0.18 }
-
 StoryMusic.Lobby = { name = "LobbyMusic", id = 128818109574804, gain = 0.24 }
-StoryMusic.Battle = { name = "BattleMusic", id = 70430417021847, gain = 0.22 }
-StoryMusic.Raid = { name = "RaidTheme", id = 134639079879382, gain = 0.18 }
-StoryMusic.Culling = { name = "CullingTheme", id = 106079640117651, gain = 0.18 }
+StoryMusic.Battle = { name = "BattleMusic", id = 125533096359578, gain = 0.22 }
+StoryMusic.Raid = { name = "RaidTheme", id = 81366916675030, gain = 0.26 }
+StoryMusic.Culling = { name = "CullingTheme", id = 140230660264849, gain = 0.26 }
 StoryMusic.ByWorld = {
-	[1] = { name = "RiftDungeon", id = 140737038670459, gain = 0.22 },
-	[2] = { name = "InfiniteRooms", id = 121169104992133, gain = 0.22 },
+	[1] = { name = "RiftDungeon", id = 95852707220346, gain = 0.22 },
+	[2] = { name = "InfiniteRooms", id = 77664895028583, gain = 0.22 },
 	[3] = { name = "SpiralTown", id = 71517966749873, gain = 0.22 },
-	[4] = { name = "CursedSchool", id = 121201860742680, gain = 0.22 },
+	[4] = { name = "CursedSchool", id = 81991858941888, gain = 0.22 },
 }
 
--- BossWave advances when the boss spawns. Use the HUD's schedule instead
--- so the music lasts until the wave ends, even on a one-frame kill.
+local shibuya = {
+	StoryMusic.Raid,
+	{ name = "RaidSiege", id = 118731340838844, gain = 0.26 },
+	{ name = "RaidFinale", id = 98323552533475, gain = 0.26 },
+}
+local culling = {
+	StoryMusic.Culling,
+	{ name = "CullingCourt", id = 78947441884730, gain = 0.26 },
+	{ name = "CullingStorm", id = 131128955052432, gain = 0.26 },
+}
+-- BossWave advances when the boss spawns, so the cues use the HUD's wave schedule instead.
 local function inWaves(s)
 	return s and s.Phase == "Playing" and s.RunKind ~= "Raid" and s.Mode ~= "Duel" and (s.Wave or 0) > 0
 end
@@ -44,12 +51,16 @@ function StoryMusic.Select(snapshot, resultsOpen: boolean)
 	end
 	if snapshot.Phase == "Playing" then
 		if snapshot.RunKind == "Raid" then
-			return if snapshot.Map == 6 then StoryMusic.Culling else StoryMusic.Raid
+			local fight = snapshot.Fight or {}
+			if snapshot.Map == 6 then
+				return culling[math.clamp(fight.Index or 1, 1, #culling)]
+			end
+			return shibuya[math.clamp(fight.Phase or 1, 1, #shibuya)]
 		end
-		if StoryMusic.ByWorld[snapshot.World] and inWaves(snapshot) and Waves.isBoss(snapshot.Wave) then
-			return StoryMusic.Boss
-		end
-		return StoryMusic.ByWorld[snapshot.World] or StoryMusic.Battle
+		-- Boss waves keep the world's music: the owner removed the separate boss tracks (2026-12-26).
+		return if snapshot.Mode == "Duel"
+			then StoryMusic.Battle
+			else StoryMusic.ByWorld[snapshot.World] or StoryMusic.Battle
 	end
 	return nil
 end

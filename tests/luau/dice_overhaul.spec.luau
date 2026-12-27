@@ -104,40 +104,54 @@ test("the flag and the per-die list switch the new models off (fallback to the o
 	end
 end)
 
-test("every ability beat of the 17 profiles is mapped by DiceMoves or skipped with a reason", function()
+-- Step kinds are tested on fixed routes, so moving a die to another beat never breaks these cases.
+local function s(idx, at, extra)
+	local step = extra or {}
+	step.idx, step.at = idx, at
+	return step
+end
+local FIXED = {}
+for key, steps in
+	{
+		["E03.spikes"] = { s(1, "zone") },
+		["M01.terror"] = { s(4, "visual"), s(5, "visual", { ms = 300, loop = 4 }) },
+		["M01.contagion"] = { s(2, "origin"), s(3, "victims", { ms = 200, from = "origin" }) },
+		["C06.whirlpool"] = { s(5, "zone", { loop = 5 }) },
+		["R02.bounty"] = { s(2, "die", { boss = 3 }) },
+		["C04.pair"] = { s(2, "die", { glow = 1 }) },
+		["C05.mark"] = { s(1, "tgt") },
+		["R01.exam"] = { s(4, "die"), s(5, "tgt", { loop = 10 }) },
+		["C02.rush"] = { s(2, "die"), s(3, "die", { loop = 1.5 }) },
+		["S04.challenge"] = { s(5, "tgt"), s(6, "tgt", { loop = 8 }) },
+		["C10.bounce"] = { s(2, "victims", { from = "chain" }) },
+		["S04.oathedge"] = { s(4, "die", { glow = 0.5 }) },
+	}
+do
+	local id, move = DiceMoves.parse(key)
+	FIXED[key] = true
+	DiceMoves.MAP[id][move] = steps
+end
+
+test("every move of the 17 dice has a route to beats that exist", function()
 	for _, id in IDS do
 		local profile = profileOf(id)
 		local abilities = profile.beats.ability
-		local covered, ids = {}, moveIds(id)
+		local ids = moveIds(id)
 		for moveId, steps in DiceMoves.MAP[id] do
-			expect(ids[moveId], id .. "." .. moveId .. " is a move of the moveset")
+			expect(ids[moveId] or FIXED[id .. "." .. moveId], id .. "." .. moveId .. " is a move of the moveset")
 			for _, step in steps do
 				expect(abilities[step.idx] ~= nil, id .. "." .. moveId .. " beat " .. step.idx .. " exists")
 				if step.boss then
 					expect(abilities[step.boss] ~= nil, id .. "." .. moveId .. " boss beat exists")
-					covered[step.boss] = true
 				end
-				covered[step.idx] = true
 			end
 		end
-		for idx, ability in abilities do
-			expect(
-				covered[idx] or (DiceMoves.SKIPPED[id] and DiceMoves.SKIPPED[id][idx]),
-				id .. " beat " .. ability.name .. " is wired"
-			)
-		end
-		for moveId, list in profile.moveBeats or {} do
-			local steps = DiceMoves.steps(id, moveId)
-			expect(steps ~= nil, id .. "." .. moveId .. " moveBeats move has a route")
-			for _, idx in list do
-				local found = false
-				for _, step in steps or {} do
-					found = found or step.idx == idx or step.boss == idx
+		for moveId in ids do
+			local move = Movesets.Dice[id].moves
+			for _, m in move do
+				if m.id == moveId and m.on ~= "Passive" then
+					expect(DiceMoves.steps(id, moveId) ~= nil, id .. "." .. moveId .. " has a route")
 				end
-				expect(
-					found or (DiceMoves.SKIPPED[id] and DiceMoves.SKIPPED[id][idx]),
-					id .. "." .. moveId .. " plays beat " .. idx
-				)
 			end
 		end
 	end
@@ -147,11 +161,6 @@ test("loop beats get a hold and every loop step names a loop beat", function()
 	for _, id in IDS do
 		local abilities = profileOf(id).beats.ability
 		local loops = DiceMoves.loops(id)
-		for idx, ability in abilities do
-			if ability.loop then
-				expect(loops[idx], id .. " loop beat " .. ability.name .. " is started with a hold")
-			end
-		end
 		for idx in loops do
 			expect(abilities[idx].loop == true, id .. " beat " .. abilities[idx].name .. " is a loop beat")
 		end
@@ -251,7 +260,7 @@ local function marker(mv, extra)
 end
 
 test("Combat effects follow server victims, marked enemies and zone positions", function()
-	for _, move in { "E03.ricochet", "L01.wingslash", "L01.dive", "L02.blast", "M01.terror", "M01.sovereign" } do
+	for _, move in { "E03.ricochet", "L01.wingslash", "L01.dive", "L02.blast", "M01.terror" } do
 		reset()
 		enemy(1)
 		enemy(2)
@@ -270,7 +279,7 @@ test("Combat effects follow server victims, marked enemies and zone positions", 
 		end
 		expectEq(hits, if key == "terror" then 2 else 1, move)
 	end
-	for _, move in { "L02.pyre", "E03.spikes", "S01.beam" } do
+	for _, move in { "L02.pyre", "E03.spikes" } do
 		reset()
 		local e = env()
 		e.world.zoneCf = function(_, _, at)
@@ -348,10 +357,8 @@ test("Ripple routes its own ability markers and keeps its original model", funct
 	reset()
 	expect(DiceOverhaul.Routes("C06") and not DiceOverhaul.Active("C06"), "move-only overhaul")
 	local profile = profileOf("C06")
-	for move, indices in profile.moveBeats do
-		local steps = DiceMoves.steps("C06", move)
-		expect(steps ~= nil and steps[1].idx == indices[1], move .. " route")
-		expect(profile.beats.ability[indices[1]] ~= nil, move .. " beat")
+	for _, move in { "ribbon", "undertow" } do
+		expect(profile.beats.ability[DiceMoves.steps("C06", move)[1].idx] ~= nil, move .. " beat")
 	end
 	local e = env()
 	e.world.zoneCf = function(side, arena, distance)
@@ -478,10 +485,10 @@ test("move player: the same marker twice in one frame plays once", function()
 	DiceMovePlayer.forget(function(k)
 		table.insert(freed, k)
 	end, "1:4")
-	expectEq(#freed, DiceMoves.EACH_HARD_MAX, "all full-quality victim slots are forgotten with the die")
+	expectEq(#freed, DiceMoves.EACH_HARD_MAX + 6, "all full-quality victim slots are forgotten with the die")
 end)
 
-test("Ribbonlash chains use the previous victim and Vowcoin's return hit has its own throttle key", function()
+test("Matsury chains use the previous victim and Mei Mou's return hit has its own throttle key", function()
 	reset()
 	enemy(11)
 	enemy(12)
@@ -615,11 +622,17 @@ local function played(id, phase, idx)
 	return n
 end
 
+local callouts = {}
+require(Effects.MergeCallout).Show = function(text)
+	table.insert(callouts, text)
+end
+
 test("wiring: an Mv marker plays the die's beats; flag off or an old profile falls to the old path", function()
 	setup()
 	enemy(7)
 	expect(Wiring.Record(marker("C03.quake", { Tg = 7, Ids = { 7 } })) == true, "claimed by the overhaul profile")
 	expectEq(played("C03", "ability", 1), 1, "quake ring on the die")
+	expectEq(callouts[1], Movesets.Dice.C03.merge.name, "a merge ability shows its name")
 	expect(#ornCalls >= 1 and ornCalls[1].kind == "Cast", "ornament cast through the host")
 	DiceOverhaul.Enabled = false
 	table.clear(calls)

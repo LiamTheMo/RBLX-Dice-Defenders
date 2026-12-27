@@ -10,7 +10,7 @@
 --               baseTransparency = number? (default 0; 1 - alpha * (1 - base)), neon = boolean? (default true),
 --               trail = { color0, color1, width, lifetime }? (a Trail, enabled after the first pose), halo = { size, color, lite }?
 --               (ParticleEmitters on the part, locked to it) } }; the extras are destroyed with the part (Stop / Done / Clear)
---     opts    { speed = 1, dieScale = 1 (dieSize / 4), parent = Instance?, onEvent = (name) -> ()?, onDone = () -> ()?,
+--     opts    { speed = 1, dieScale = 1 (dieSize / 4), reach = studs a clip along -Z has to cover (stretched to end there)?, parent = Instance?, onEvent = (name) -> ()?, onDone = () -> ()?,
 --               paused = boolean? }
 --   Handle: Stop(), Pause(on?), Seek(t) (absolute seconds, renders one frame, no clock: deterministic captures), Time(), Done()
 --   Player.timeScale multiplies every clip's speed (lab slow-mo); Player.Clear() stops everything.
@@ -32,6 +32,7 @@ export type TrackSpec = {
 export type Opts = {
 	speed: number?,
 	dieScale: number?,
+	reach: number?,
 	parent: Instance?,
 	onEvent: ((string) -> ())?,
 	onDone: (() -> ())?,
@@ -62,6 +63,8 @@ type Active = {
 	prev: number,
 	paused: boolean,
 	done: boolean,
+	stretch: number,
+	long: { [string]: boolean },
 	sample: FxAnimLogic.Sample,
 	last: { [string]: { cf: CFrame, size: Vector3, tr: number } },
 }
@@ -84,11 +87,11 @@ local function render(a: Active)
 		local s = FxAnimLogic.sample(a.clip, name, a.t, a.sample)
 		local spec = a.specs[name]
 		local cf = (if spec.anchor then spec.anchor() else anchor)
-			* CFrame.new(s.px * k, s.py * k, s.pz * k, s.qx, s.qy, s.qz, s.qw)
+			* CFrame.new(s.px * k, s.py * k, s.pz * k * a.stretch, s.qx, s.qy, s.qz, s.qw)
 		local size = Vector3.new(
 			math.max(spec.size.X * k * s.sx, MIN_SIZE),
 			math.max(spec.size.Y * k * s.sy, MIN_SIZE),
-			math.max(spec.size.Z * k * s.sz, MIN_SIZE)
+			math.max(spec.size.Z * k * s.sz * (if a.long[name] then a.stretch else 1), MIN_SIZE)
 		)
 		local tr = 1 - math.clamp(s.alpha, 0, 1) * (1 - (spec.baseTransparency or 0))
 		local last = a.last[name]
@@ -148,6 +151,30 @@ local function finish(a: Active)
 	if cb then
 		cb()
 	end
+end
+
+-- How far (studs at the 4-stud die) a clip that runs down -Z gets, and which of its props are beams (they span the way, so they stretch).
+local reachCache: { [FxAnimLogic.Clip]: { far: number, long: { [string]: boolean } } } = {}
+function Player.reachOf(clip: FxAnimLogic.Clip, tracks: { [string]: TrackSpec }): (number, { [string]: boolean })
+	local known = reachCache[clip]
+	if known == nil then
+		known = { far = 0, long = {} }
+		for name, spec in tracks do
+			local track = clip.Tracks[name]
+			if track and track.Pos then
+				local pos, scale = track.Pos, track.Scale
+				for i = 1, #pos / 3 do
+					local sx, sz = if scale then scale[i * 3 - 2] else 1, if scale then scale[i * 3] else 1
+					local x, z = spec.size.X * sx, spec.size.Z * sz
+					local beam = z > 12 and z > 1.4 * x
+					known.long[name] = known.long[name] or beam
+					known.far = math.max(known.far, -pos[i * 3] + (if beam then z / 2 else 0))
+				end
+			end
+		end
+		reachCache[clip] = known
+	end
+	return known.far, known.long
 end
 
 -- Advance every clip by dt real seconds (exported so a lab / spec can step without the clock).
@@ -253,9 +280,17 @@ function Player.Play(
 		prev = -1,
 		paused = o.paused == true,
 		done = false,
+		stretch = 1,
+		long = {},
 		sample = { px = 0, py = 0, pz = 0, qx = 0, qy = 0, qz = 0, qw = 1, sx = 1, sy = 1, sz = 1, alpha = 1 },
 		last = {},
 	}
+	if o.reach then
+		local far, long = Player.reachOf(clip, tracks)
+		if far > 3 then
+			a.stretch, a.long = math.clamp(o.reach / (far * (o.dieScale or 1)), 0.35, 3), long
+		end
+	end
 	local trails: { Trail } = {}
 	for name, spec in tracks do
 		if clip.Tracks[name] == nil then

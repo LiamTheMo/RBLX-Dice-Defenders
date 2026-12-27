@@ -72,15 +72,22 @@ function PropBuild.die(def: any): any
 		end
 	end
 
-	local function flash(name: string, ms: number, size: number, y: number?)
+	local function flash(name: string, ms: number, size: number, y: number?, anchor: string?)
 		return G.pop(name .. "_flash", "FLASH", fx.star, "low", ms, 240, size, hot, size * 0.35, {
 			att_offset = { 0, y or 0.8, 0 },
 			rot = { -25, 25 },
+			anchor = anchor,
 		})
 	end
-	local function chips(name: string, style: string, ms: number, count: number, y: number?)
-		local o: { [string]: any } =
-			{ count = count, lifetime = 0.55, rot_speed = { -160, 160 }, size_start = 0.35, neon = true }
+	local function chips(name: string, style: string, ms: number, count: number, y: number?, anchor: string?)
+		local o: { [string]: any } = {
+			count = count,
+			lifetime = 0.55,
+			rot_speed = { -160, 160 },
+			size_start = 0.35,
+			neon = true,
+			anchor = anchor,
+		}
 		if style == "pull" then
 			o.speed_range, o.shape, o.shape_style, o.shape_in_out = { 6, 10 }, "Sphere", "Surface", "Inward"
 		else
@@ -139,7 +146,7 @@ function PropBuild.die(def: any): any
 	-- A one-shot or held ability / status beat.
 	local function act(name: string, plan: any): any
 		local style = plan.fx or "burst"
-		return build(name, plan, function(ms)
+		local beat = build(name, plan, function(ms)
 			if style == "none" then
 				return {}
 			elseif plan.loop then
@@ -154,8 +161,14 @@ function PropBuild.die(def: any): any
 				}
 			end
 			local at = math.round(math.max(0, math.min(ms * (plan.at or 0.3), ms - 550)))
-			return { flash(name, at, grade.flash, plan.y), chips(name, style, at, grade.chips, plan.y) }
+			local anchor = if plan.kind == "lane" then "enemy" else nil -- it runs to the target: the blow is there, not at the die
+			return {
+				flash(name, at, grade.flash, plan.y, anchor),
+				chips(name, style, at, grade.chips, plan.y, anchor),
+			}
 		end)
+		beat.impact_ms = if plan.loop then nil else math.round((plan.seconds or 2) * 1000 * (plan.at or 0.3))
+		return beat
 	end
 
 	plans.idle.loop, plans.idle.seconds = true, plans.idle.seconds or 6

@@ -1,5 +1,5 @@
 --!strict
--- L04 Dream Rail: night train on a ring track, tunnel gate, dream bubble, signal clock and the ghost express
+-- L04 Anmo: night train on a ring track, tunnel gate, dream bubble, signal clock and the ghost express
 -- (props: tools/dice_props/L04.py, mockup: Assets/Models/Dice/_overhaul_v3/W2/L04_Dream_Rail/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -27,7 +27,7 @@ end
 
 return PropBuild.die({
 	id = "L04",
-	name = "Dream Rail",
+	name = "Anmo",
 	palette = { cool = "#174F88", hot = "#DAFAFF", mid = "#46E5E7" },
 	muzzleOffset = { 0, 1.9, -2.03 },
 	moveBeats = { doze = { 7 }, fullbeam = { 9, 10 }, line = { 1, 2, 3, 4 }, sync = { 8 }, train = { 5, 6 } },

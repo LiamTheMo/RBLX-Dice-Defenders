@@ -91,24 +91,26 @@ test("DiceMovePlayer: ctx carries the marker's pips and tier; no Pp means no tie
 	expect(
 		DiceMovePlayer.run(
 			env,
-			{ Cell = 3, Seat = 1, PlayerCount = 1, Mv = "C01.fill", Pp = 5, Ids = {} },
+			{ Cell = 3, Seat = 1, PlayerCount = 1, Mv = "C01.splash", Pp = 5, Ids = {} },
 			"C01",
-			"fill"
+			"splash"
 		)
 	)
 	expectEq(seen[1].pips, 5)
 	expectEq(seen[1].tier, 3)
 	DiceMovePlayer.clear()
 	seen = {}
-	expect(DiceMovePlayer.run(env, { Cell = 3, Seat = 1, PlayerCount = 1, Mv = "C01.fill", Ids = {} }, "C01", "fill"))
+	expect(
+		DiceMovePlayer.run(env, { Cell = 3, Seat = 1, PlayerCount = 1, Mv = "C01.splash", Ids = {} }, "C01", "splash")
+	)
 	expectEq(seen[1].tier, nil, "no Pp: authored beat")
 	DiceMovePlayer.clear()
 	seen = {}
 	DiceMovePlayer.run(
 		env,
-		{ Cell = 3, Seat = 1, PlayerCount = 1, Mv = "C01.fill", Pp = "evil", Ids = {} },
+		{ Cell = 3, Seat = 1, PlayerCount = 1, Mv = "C01.splash", Pp = "evil", Ids = {} },
 		"C01",
-		"fill"
+		"splash"
 	)
 	expectEq(seen[1].tier, nil, "junk Pp is dropped")
 end)
@@ -123,7 +125,7 @@ local function scenario(pip)
 		1, "Active", { { kind = "Grunt", hp = 20 } }, 1, math.huge
 	Match.Seat(state, 1).autoUlt = "Off"
 	local seat = Match.Seat(state, 1)
-	Board.Summon(seat.board, 5, "R03", seat.nextDieId)
+	Board.Summon(seat.board, 5, "C16", seat.nextDieId)
 	seat.nextDieId += 1
 	seat.board[5].pip = pip
 	seat.board[5].cd = 0
@@ -156,7 +158,7 @@ test("server: shot and move markers carry the die's pip count (Pp)", function()
 		local state = scenario(pip)
 		local shots, moves = 0, 0
 		for _, rec in state.out.F do
-			if rec.Type == "R03" then
+			if rec.Type == "C16" then
 				expectEq(rec.Pp, pip, "Pp on " .. tostring(rec.Mv or "shot"))
 				if rec.Mv then
 					moves += 1

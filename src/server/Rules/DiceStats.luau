@@ -100,7 +100,7 @@ function DiceStats.Of(state, index: number?, typeId: string)
 	end
 	local probe = best or { type = typeId, pip = 1 }
 	local rows, status, bonusDmg = modsOf(state, seat, probe, bestCell, now)
-	local dmgMul, spd = Match.ClassMul(seat, typeId) * (1 + bonusDmg), 0 -- the attack loop's classMul
+	local dmgMul, spd = Match.ClassMul(seat, typeId) * (1 + bonusDmg) * Formulas.PipDamage(state, probe.pip), 0 -- the attack loop's hitMul
 	for _, r in rows do
 		if r.Stat == "spd" then
 			spd += r.Value

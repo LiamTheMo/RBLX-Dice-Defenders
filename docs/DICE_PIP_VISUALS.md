@@ -1,5 +1,7 @@
 # Pip-tier visuals of the World 1 dice
 
+> Dice were renamed and got new short kits on 2026-12-25: the names and pip rows below are the old ones. Current names and abilities: [DICE_CATALOG.md](DICE_CATALOG.md); the data: `src/shared/Movesets`.
+
 > 2026-12-22: the effects described here were replaced by modelled props, see [DICE_PROPS.md](DICE_PROPS.md). The tier flow and size table still apply; the accents and the W1PipRecipes section are history.
 
 Status 2026-12-17: headless only (specs green); no rendered check yet (see Verification).

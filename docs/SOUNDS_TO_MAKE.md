@@ -1,5 +1,7 @@
 # Sounds to make (31)
 
+> 2026-12-26: every sound is being redesigned. The current list is [SOUND_LIST.md](SOUND_LIST.md); this page is the older set of 31.
+
 All 31 sounds are wired in the Studio project. The “Now” column records the previous stand-ins. The 82 raid sounds under “Already made” are the earlier set.
 
 The individual WAVs and the delivery archive are in `Assets/SFX/combat/banks/secret_drops`. See `uploads.json` for the seven Roblox assets and `regions.json` for the 26 one-shots in the two banks. The four scores use the music slider and the stall uses ambience. Drum, circuit and token pitches cycle in play.
@@ -16,19 +18,9 @@ The four Secret scenes were checked through their reveals in Studio. The first t
 - No words, no voices, no recognizable anime samples.
 - Name each file exactly like the Name column.
 
-## A. Cutscenes of the Secret drops (4, make these first)
+## A. Cutscenes of the Secret drops
 
-**To make again (2026-12-25):** the four scenes were rebuilt and are faster, so the first tracks no longer fit; until the new ones are in, the game plays the old music faster up to the burst. Each scene now has a video, a brief with every sound to the millisecond, a cue sheet and a timeline chart in `Assets/Models/Dice/_overhaul_v3/drops_v2/audio/` (written by `tools/audio/drop_briefs.py` from the scene's code). Deliver two files a scene: the music (`DropScore...`) and all effects in place (`DropScene...`).
-
-One stereo track each, exactly as long as the scene. The bosses' own recorded entrances, attacks and deaths already play on top, as do RevealChargeSecret (at "die forms") and RevealSlamSecret (at "die bursts out"). So the track is music, room and set pieces, with space at every boss attack.
-Where: right after a drop of that die, `Play/RaidDropShow`. Now: no music, only the boss sounds.
-
-| # | Name | Length (s) | Scene | Beats (s) |
-| --- | --- | ---: | --- | --- |
-| 1 | DropScoreSanguine | 14.91 | Crimson Knight in a cathedral. Church organ, low strings, blade metal | 0.81 he appears; 1.89 a fan of swords; 4.08 slash at the camera; 4.77 the hall breaks, organ at full; 7.15 last slash; 8.85 ruby heart; silence from 10.17; **10.31 the die bursts out**; tail to 14.91. Brief: [S04](../Assets/Models/Dice/_overhaul_v3/drops_v2/audio/S04_sound_brief.md) |
-| 2 | DropScoreCaldera | 15.72 | Hex Emperor on a volcano. Taiko, temple bell, lava roar | 0.81 he appears; 3.15 one clean cut; 6.15 the arrow flies; 7.42 the volcano erupts; 9.38 molten core; silence from 10.78; **10.92 the die bursts out**; tail to 15.72. Brief: [S06](../Assets/Models/Dice/_overhaul_v3/drops_v2/audio/S06_sound_brief.md) |
-| 3 | DropScoreSoulbound | 19.51 | The three Culling champions in the arena. Drum and bass, each boss with his own colour | 0.75 High Roller; 3.79 Grand Magistrate; 6.82 Storm Sovereign; 11.71 all three strike; 13.29 three streams; silence from 14.57; **14.71 the die bursts out**; tail to 19.51. Brief: [S05](../Assets/Models/Dice/_overhaul_v3/drops_v2/audio/S05_sound_brief.md) |
-| 4 | DropScorePatchwork | 16.03 | Seam Shifter in his sewing room. Broken music box, plucked strings, creaking thread | 0.81 he appears; 3.12 hundreds of threads; 4.63 puppet hands; 7.85 he tears apart; 9.69 needles sew; silence from 11.09; **11.23 the die bursts out**; tail to 16.03. Brief: [S07](../Assets/Models/Dice/_overhaul_v3/drops_v2/audio/S07_sound_brief.md) |
+Replaced: the four scenes are new films, each with its own effects and music ([DROP_CUTSCENES.md](DROP_CUTSCENES.md)).
 
 ## B. Patchwork, the new Secret die (7)
 

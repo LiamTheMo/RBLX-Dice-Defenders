@@ -165,6 +165,7 @@ end
 -- Combat stats: Damage and Attack Speed (seconds per attack at 1 pip) always, then any number of ability stats the Catalog
 -- lists for the die (Config/Dice `stats`: { { Label, Value, Suffix?, Icon?, Color? } }, in order: crit chance, poison damage,
 -- chain damage, phase duration, MP bonus ...). A dash when the Catalog lacks a number. The panel scrolls past ~4 rows.
+local RED, BLUE, AMBER = Color3.fromRGB(255, 84, 76), Color3.fromRGB(64, 150, 255), Color3.fromRGB(255, 166, 40) -- stat card colours
 local UPGRADE_YELLOW = Color3.fromRGB(255, 190, 20) -- the UPGRADE button's amber (Shared.PillYellow)
 local DASH = "\u{2013}"
 local DEFAULT_DESC = "placeholder desc" -- shown for dice with no ability text yet
@@ -190,31 +191,20 @@ local function stats(item, preview: boolean?)
 		return if values then values[row] else nil
 	end
 	local shotsNow = (cs and cs.Shots and cs.Shots[level]) or item.Shots or 1
-	local shotsNext = (cs and cs.Shots and cs.Shots[level + 1]) or shotsNow
-	local dpsNow = if type(item.Damage) == "number" and type(item.Rate) == "number"
-		then item.Damage * shotsNow * item.Rate
-		else nil
-	local dpsNext = if type(item.DamageNext) == "number" and type(item.Rate) == "number"
-		then item.DamageNext * shotsNext * item.Rate
-		else nil
 	local list = {
 		{
-			Icon = "IconSword",
+			Icon = Sprites.Stat.Damage,
+			Tint = RED,
 			Label = "Damage",
-			Value = num(item.Damage),
+			Value = num(item.Damage) .. (if shotsNow > 1 and type(item.Damage) == "number" then ` x{shotsNow}` else ""), -- hits per attack
 			Gain = if preview then gainText(item.Damage, item.DamageNext) else nil,
 		},
-		{ Icon = "IconHourglass", Label = "SPA", Value = num(item.AttackSpeed, "s") },
+		{ Icon = Sprites.Stat.Speed, Tint = BLUE, Label = "SPA", Value = num(item.AttackSpeed, "s") },
 		{
-			Icon = "IconDice",
+			Icon = Sprites.Stat.Target,
+			Tint = AMBER,
 			Label = "Target",
 			Value = if type(item.Targeting) == "string" then item.Targeting else DEFAULT_TARGETING,
-		},
-		{
-			Icon = "IconSword",
-			Label = "DPS",
-			Value = if dpsNow then NumberFormat.Compact(dpsNow) else DASH,
-			Gain = if preview then gainText(dpsNow, dpsNext) else nil,
 		},
 	}
 	-- the die's own ability numbers by level (Catalog ClassStats), in the same order as Config/DiceClasses.Stats
@@ -223,7 +213,7 @@ local function stats(item, preview: boolean?)
 		if now ~= nil then
 			local suffix = if type(cs.Suffixes) == "table" then cs.Suffixes[row] else nil
 			table.insert(list, {
-				Icon = "IconDice",
+				Icon = Sprites.Stat.Ability,
 				Label = label,
 				Value = num(now, suffix),
 				Gain = if preview then gainText(now, classValue(row, level + 1), suffix) else nil,
@@ -234,9 +224,15 @@ local function stats(item, preview: boolean?)
 		local masMax = DieMastery.Max(item.Rarity)
 		if masMax > 0 and item.Level >= (item.LevelMax or math.huge) then
 			local perk = DieMastery.Perk(item.Rarity, item.Mas or 0)
-			table.insert(list, { Icon = "IconDice", Label = "Mastery", Value = ("%d/%d"):format(item.Mas or 0, masMax) })
 			table.insert(list, {
-				Icon = "IconSword",
+				Icon = Sprites.Stat.Mastery,
+				Tint = AMBER,
+				Label = "Mastery",
+				Value = ("%d/%d"):format(item.Mas or 0, masMax),
+			})
+			table.insert(list, {
+				Icon = Sprites.Stat.Crit,
+				Tint = RED,
 				Label = "Mastery perk",
 				Value = ("+%g%% dmg +%g%% crit"):format(perk.Dmg * 100, perk.Crit),
 			})
@@ -245,7 +241,7 @@ local function stats(item, preview: boolean?)
 	for _, st in if type(item.ExtraStats) == "table" then item.ExtraStats else {} do
 		if type(st) == "table" and type(st.Label) == "string" and st.Value ~= nil then
 			table.insert(list, {
-				Icon = if type(st.Icon) == "string" then st.Icon else "IconDice",
+				Icon = if type(st.Icon) == "string" then st.Icon else Sprites.Stat.Ability,
 				Label = st.Label,
 				Value = if type(st.Value) == "number" then num(st.Value, st.Suffix) else tostring(st.Value),
 				Color = if typeof(st.Color) == "Color3" then st.Color else nil,
@@ -277,11 +273,10 @@ function Dice.Detail(item)
 	local masCost = if masMode then DieMastery.Cost(item.Rarity, (item.Mas or 0) + 1) else nil
 	local masOk = masCost ~= nil and item.Copies >= masCost
 	local copies = if loaded and not locked
-		then (
-			if masMode and masCost then ("Copies %d / %d"):format(item.Copies, masCost)
+		then (if masMode and masCost
+			then ("Copies %d / %d"):format(item.Copies, masCost)
 			elseif atMax then ("Copies %d"):format(item.Copies)
-			else ("Copies %d / %d"):format(item.Copies, cost)
-		)
+			else ("Copies %d / %d"):format(item.Copies, cost))
 		else nil
 	local model = {
 		Name = item.Name,
@@ -294,7 +289,7 @@ function Dice.Detail(item)
 		ArtY = 20,
 		ArtH = 94,
 		NameY = 108,
-		Ys = { Sub = 150, Desc = 180, Extra = 240 }, -- the panel is shorter now (it sits under the action row)
+		Ys = { Sub = 150, Desc = 186 }, -- Desc: the stats, then the ability lines
 		Subline = if copies
 			then {
 				Kind = "Level",
@@ -302,10 +297,13 @@ function Dice.Detail(item)
 				Max = max,
 				Copies = copies,
 				FillColor = UPGRADE_YELLOW, -- the same amber as the UPGRADE button
-				Progress = if masCost then math.min(1, item.Copies / masCost) elseif atMax then 1 else math.min(1, item.Copies / cost), -- the bar: spare copies toward the next level (or mastery)
+				Progress = if masCost
+					then math.min(1, item.Copies / masCost)
+					elseif atMax then 1
+					else math.min(1, item.Copies / cost), -- the bar: spare copies toward the next level (or mastery)
 			}
 			else nil,
-		Tiers = if locked or type(item.Id) ~= "string" then nil else PipAbilities.rows(item.Id), -- replaces the paragraph; nil keeps it
+		Tiers = if locked or type(item.Id) ~= "string" then nil else PipAbilities.rows(item.Id), -- the ability lines replace the paragraph; nil keeps it
 		Description = if type(item.Ability) == "string" and item.Ability ~= ""
 			then item.Ability
 			elseif locked then item.Note
@@ -329,7 +327,10 @@ function Dice.Detail(item)
 					Label = "MASTER",
 					Style = "Yellow",
 					Enabled = masOk,
-					Hint = if masCost == nil then "Max mastery" elseif masOk then "Master" else ("Need %d copies"):format(masCost),
+					Hint = if masCost == nil
+						then "Max mastery"
+						elseif masOk then "Master"
+						else ("Need %d copies"):format(masCost),
 				}
 				else {
 					Id = "Upgrade",

@@ -1,5 +1,5 @@
 --!strict
--- R08 Bamboo: bamboo ring with cherry blossom, bamboo gag halves, pink flame shot, flame crown and bamboo spears
+-- R08 Nazuka: bamboo ring with cherry blossom, bamboo gag halves, pink flame shot, flame crown and bamboo spears
 -- (props: tools/dice_props/R08.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R08_Bamboo/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -20,7 +20,7 @@ end
 
 return PropBuild.die({
 	id = "R08",
-	name = "Bamboo",
+	name = "Nazuka",
 	palette = { cool = "#A83872", hot = "#FFC1E4", mid = "#E65C9E" },
 	muzzleOffset = { 0, 2.05, 0 },
 	moveBeats = { bite = { 1 }, bloodfire = { 4, 5 }, nap = { 6 }, rage = { 7, 8 }, spark = { 2, 3 } },

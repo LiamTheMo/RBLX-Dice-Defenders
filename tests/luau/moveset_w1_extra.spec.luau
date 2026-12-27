@@ -1,4 +1,4 @@
--- World 1 leftovers R04 Gate Hound (rewrite of the old wind kit) and S04 Sanguine (docs/DICE_MOVESETS_W1_EXTRA.md): every entry
+-- World 1 leftovers R04 Carberos (rewrite of the old wind kit) and S04 Agrys (docs/DICE_MOVESETS_W1_EXTRA.md): every entry
 -- validates, rows show their numbers inside the word limits with original wording, each ability fires at its pip on a small
 -- deterministic Match.Step scenario with the documented numbers, bosses get the reduced effect, and edge cases (one enemy, boss only,
 -- empty lane) do not crash.
@@ -206,7 +206,7 @@ test(
 	end
 )
 
--- R04 Gate Hound -------------------------------------------------------------------------------------------------------------------
+-- R04 Carberos -------------------------------------------------------------------------------------------------------------------
 
 test("R04 core: three bites on three different enemies when possible; the old wind effects are gone", function()
 	local base = Dice.Types.R04.base
@@ -356,7 +356,7 @@ test(
 	end
 )
 
--- S04 Sanguine ---------------------------------------------------------------------------------------------------------------------
+-- S04 Agrys ---------------------------------------------------------------------------------------------------------------------
 
 test("S04 core and oath: the slash pierces 2 for 40%, kills fill the oath up to 8, the meter survives", function()
 	local base = Dice.Types.S04.base

@@ -1,5 +1,5 @@
 --!strict
--- E04 Ardent: burning ring, flame flower, chasing flame arcs, fireball, lava pool, fire spiral, horned fire wave, flaming spears and nova
+-- E04 Rangoko: burning ring, flame flower, chasing flame arcs, fireball, lava pool, fire spiral, horned fire wave, flaming spears and nova
 -- (props: tools/dice_props/E04.py, mockup: Assets/Models/Dice/_overhaul_v3/W2/E04_Ardent/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -14,19 +14,15 @@ local function spear(x: number, z: number, at: number)
 	}, 0.08, 0.7)
 end
 local function launch(x: number, at: number)
-	return keys(
-		{
-			{ at, { x = x * 0.5, y = 1, z = 0, roll = math.pi, s = 0.7 } },
-			{ 1, { x = x * 1.6, y = 12, s = 1.1 }, "in" },
-		},
-		0.15,
-		0.7
-	)
+	return keys({
+		{ at, { x = x * 0.5, y = 1, z = 0, roll = math.pi, s = 0.7 } },
+		{ 1, { x = x * 1.6, y = 12, s = 1.1 }, "in" },
+	}, 0.15, 0.7)
 end
 
 return PropBuild.die({
 	id = "E04",
-	name = "Ardent",
+	name = "Rangoko",
 	palette = { cool = "#D73B00", hot = "#FFD33A", mid = "#FF8A00" },
 	muzzleOffset = { 0, 2.12, 0 },
 	moveBeats = { beast = { 6, 7 }, nova = { 10, 11 }, pool = { 4 }, sky = { 8, 9 }, spiral = { 5 } },
@@ -177,10 +173,23 @@ return PropBuild.die({
 			at = 0.38,
 		},
 		nova = {
-			{ "nova", "ArdNova", P.spread(FLOOR, 0.2, 1.5, { turn = 0.7 }) },
-			{ "arcs", "ArdArcs", P.spread(0.4, 0.5, 1.5, { lean = 1.1, turn = 2 }) },
-			seconds = 0.51,
-			at = 0.15,
+			{
+				"tiger",
+				"MrgTiger",
+				keys(
+					{
+						{ 0, { y = 1, z = 2, lean = 0.75, s = 0.3 } },
+						{ 0.35, { y = 4.2, z = -0.4, s = 1.1 }, "back" },
+						{ 0.6, { lean = 0.5 }, "line" },
+						{ 1, { y = 4.6, z = -2.6, s = 1.4 }, "in" },
+					},
+					0.08,
+					0.72
+				),
+			},
+			{ "nova", "ArdNova", P.spread(FLOOR, 0.2, 1.5, { at = 0.25, turn = 0.7 }) },
+			seconds = 0.9,
+			at = 0.3,
 		},
 		nova_burst = {
 			{ "flower", "ArdFlower", P.spread(0.05, 0.15, 0.7, { turn = 0.8 }), GROUND },

@@ -69,6 +69,13 @@ function DailyLogic.tomorrowText(catalog: any, meta: any): string?
 	return nil
 end
 
+-- The open day can be claimed from the results window: it is ready and draws no die (a drawn die has its own cutscene in the lobby).
+function DailyLogic.claimHere(catalog: any, meta: any): boolean
+	local days, login = catalog and catalog.Daily and catalog.Daily.Days, meta and meta.Login
+	local day = if type(days) == "table" and type(login) == "table" and login.NextDay then days[login.NextDay] else nil
+	return day ~= nil and DailyLogic.headline(day).Kind ~= "RandomDie"
+end
+
 -- "+1,000"; dice are counted with a multiplication sign: "×1".
 function DailyLogic.amountText(reward: { Kind: string, Amount: number }): string
 	if reward.Kind == "RollPotion" or reward.Kind == "TabletPotion" then

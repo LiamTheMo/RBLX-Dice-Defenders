@@ -12,6 +12,7 @@ local MAX_PER_STEM = 3
 local RETRY_SECONDS = 15
 local born = setmetatable({}, { __mode = "k" }) -- when each voice started loading
 local DICE_GAIN = 1.5 -- +3.5 dB over the cue table; bosses play at their own gains
+local MIX_GAIN = 1.25 -- +1.9 dB on each die's own sounds: the owner found them a bit quiet
 local pools = {}
 local active = {}
 local last = {}
@@ -181,13 +182,22 @@ local function available(asset, victim)
 	return nil
 end
 
-local function play(name, volume, pitch, priority, preferred, preferredPitch, windup)
+local takes = {}
+local function play(name, volume, pitch, priority, preferred, preferredPitch, windup, remaining, deadline)
 	local scale = gain()
 	if scale <= 0 or not refreshOutput() then
 		return false
 	end
 	local custom = preferred and Assets[preferred] ~= nil
 	local asset = Assets[if custom then preferred else name]
+	if custom and type(asset) == "table" and asset.takes then
+		local take = (takes[preferred] or 0) % asset.takes + 1
+		takes[preferred] = take
+		if take > 1 then
+			preferred ..= "_" .. take
+			asset = Assets[preferred]
+		end
+	end
 	if not asset then
 		return false
 	end
@@ -226,11 +236,10 @@ local function play(name, volume, pitch, priority, preferred, preferredPitch, wi
 	end
 	local level = math.clamp(volume, 0, 0.32)
 	player.Volume = level * scale
-	player.PlaybackSpeed = math.clamp(pitch, 0.5, 3)
-	-- At 3x or after a late packet a warning may need more than 3x pitch.
-	-- Skip only its quiet lead so the loud end still lands exactly on the cast.
-	if custom and windup and preferredPitch and pitch > 3 and type(asset) == "table" then
-		start = asset.finish - (asset.finish - start) * 3 / pitch
+	player.PlaybackSpeed = if remaining then 1 else math.clamp(pitch, 0.5, 3)
+	if remaining and type(asset) == "table" then
+		-- A late packet drops the quiet head. Never transpose the alarm.
+		start = math.max(start, asset.finish - remaining)
 	end
 	player.TimePosition = start
 	player:SetAttribute("CueName", name)
@@ -241,6 +250,7 @@ local function play(name, volume, pitch, priority, preferred, preferredPitch, wi
 		priority = priority,
 		volume = level,
 		windup = windup,
+		deadline = deadline,
 		startedAt = os.clock(),
 	}
 	return true, custom
@@ -309,13 +319,65 @@ local function layer(cue, accent, age, parent)
 	end)
 end
 
+-- A new enemy makes the whole board fire on one tick. Two dice types are heard per tick, the ones silent
+-- for longest first; otherwise the first die on the board hides all the others.
+local BURST = 2
+local bursts, heard = {}, {}
+local function flushBurst(phase)
+	local keys, now = bursts[phase], os.clock()
+	bursts[phase] = nil
+	table.sort(keys, function(a, b)
+		return (heard[a] or 0) < (heard[b] or 0)
+	end)
+	for i = 1, math.min(#keys, BURST) do
+		local key = keys[i]
+		if now - (heard[key] or -math.huge) >= 0.18 and play("Strike", Assets[key].gain * MIX_GAIN, 1, 1, key, 1) then
+			heard[key] = now
+		end
+	end
+end
+
 function CombatAudio.Dice(id, phase, beat, ctx)
+	if phase == "summon" then
+		return require(script.Parent.GameFeedbackAudio).Play("SummonDie", "sfxVolume", 0.62)
+	end
+	local region = Cues.Region(id, phase, ctx)
+	local key = region and "Mix/" .. region
+	local asset = key and Assets[key]
+	if asset then
+		-- Each move already contains the layered follow-through of its first marker.
+		if (ctx.markerDelayMs or 0) > 0 then
+			return true
+		end
+		if asset.priority == 1 then
+			if not bursts[phase] then
+				if not allowed("board:" .. phase, 0.046) then
+					return true
+				end
+				bursts[phase] = {}
+				task.defer(flushBurst, phase)
+			end
+			if not table.find(bursts[phase], key) then
+				table.insert(bursts[phase], key)
+			end
+			return true
+		end
+		if not allowed(key, math.clamp((asset.finish - asset.start) * 0.38, 0.13, 0.55)) then
+			return true
+		end
+		local timed = Cues.AtSpeed(key, MatchClock.Mult())
+		if not Assets[timed] then
+			timed = key
+		end
+		local ok = play("Strike", asset.gain * MIX_GAIN, 1, 3, timed, 1)
+		if ok then
+			return true
+		end
+	end
 	local cue = Cues.Dice(id, phase, beat, ctx)
 	if not cue then
 		return false
 	end
-	-- A rate-limited cue is handled. Do not replay a generic hit sound for it
-	-- through the impact receipt: that would defeat the combat mix limits.
 	if not allowed(cue.key, cue.gap) then
 		return true
 	end
@@ -349,6 +411,45 @@ local function stopWarning(source)
 	end
 end
 
+-- Called only when the snapshot changes speed. Re-anchor active warnings on the
+-- cast deadline. The shorter dice envelopes can finish without a new attack.
+function CombatAudio.Retime()
+	local mult = MatchClock.Mult()
+	for player, voice in active do
+		if voice.deadline and player.Parent and player.IsPlaying then
+			local left = (voice.deadline - MatchClock.Now()) / mult
+			if left <= 0 then
+				player:Stop()
+				active[player] = nil
+			else
+				local base = string.gsub(voice.name, "@%d$", "")
+				local key = Cues.AtSpeed(base, mult)
+				local target = Assets[key] or Assets[base]
+				if target and target.id ~= voice.id then
+					local replacement = available(target, nil)
+					if replacement then
+						player:Stop()
+						active[player] = nil
+						replacement.PlaybackRegion = NumberRange.new(target.start, target.finish)
+						replacement.TimePosition = math.max(target.start, target.finish - left)
+						replacement.PlaybackSpeed = 1
+						replacement.Volume = voice.volume * gain()
+						replacement:SetAttribute("CueName", key)
+						voice.id, voice.name = target.id, key
+						active[replacement] = voice
+						replacement:Play()
+						continue
+					end
+				end
+				local current = Assets[voice.name]
+				if type(current) == "table" then
+					player.TimePosition = math.max(current.start, current.finish - left)
+				end
+			end
+		end
+	end
+end
+
 function CombatAudio.Boss(variant, hook, info, modelName)
 	local op = info.Info and info.Info.Op
 	local source = tostring(info.Id or info.id or info.bossId or modelName or variant)
@@ -373,6 +474,16 @@ function CombatAudio.Boss(variant, hook, info, modelName)
 	if not allowed(key, 0.16) then
 		return
 	end
+	local model = Cues.BossRegion("", modelName, info) or variant
+	local life = ({ Spawned = "Spawn", Killed = "Death", Phase2 = "Phase2", Phase3 = "Phase3", Impact = "Contact" })[hook]
+	local lifeKey = life and model and "Mix/Boss" .. life .. model
+	if lifeKey and Assets[lifeKey] then
+		if hook == "Killed" or hook == "Spawned" then
+			stopWarning(source)
+		end
+		play("Impact", Assets[lifeKey].gain, 1, 4, lifeKey, 1, if hook == "Spawned" then source else nil)
+		return
+	end
 	if hook == "Phase2" or hook == "Phase3" then
 		local model = Cues.BossRegion("", modelName, info)
 		if model and Assets[model .. hook] then
@@ -388,17 +499,34 @@ function CombatAudio.Boss(variant, hook, info, modelName)
 	if hook == "Windup" then
 		local duration = if type(info.CastAt) == "number"
 			then (info.CastAt - MatchClock.Now()) / MatchClock.Mult()
-			else lead or 1
+			else (lead or 1) / MatchClock.Mult()
 		if duration <= 0.08 then
 			return
 		end
-		local rise, pitch = Cues.Rise(modelName, variant, duration, info.Ability)
-		local _, custom = play("Charge", 0.16, 0.82 / duration, 4, rise, pitch, source)
+		local base = "Mix/Warn" .. tostring(info.Ability)
+		local warning = Cues.AtSpeed(base, MatchClock.Mult())
+		if not Assets[warning] then
+			warning = base
+		end
+		local region = Assets[warning]
+		if region then
+			play("Charge", region.gain, 1, 4, warning, 1, source, duration, info.CastAt)
+			return
+		end
+		local rise = Cues.Rise(modelName, variant, duration, info.Ability)
+		local _, custom = play("Charge", 0.16, 1, 4, rise, 1, source, duration)
 		if not custom then
 			play(timbre, 0.08, 0.85, 3, nil, nil, source)
 		end
 	elseif hook == "Cast" then
-		play(if pair then pair.cast else timbre, 0.24, 0.9, 4, pair and pair.preferredCast)
+		local release = "Mix/Release" .. tostring(info.Ability)
+		play(
+			if pair then pair.cast else timbre,
+			0.246,
+			0.9,
+			4,
+			if Assets[release] then release else pair and pair.preferredCast
+		)
 	elseif hook == "Impact" then
 		local contact = bossRegion("BossContact", modelName, info, pair and pair.preferredImpact)
 		play(if pair then pair.impact else "Impact", 0.12, 0.85, 4, contact)

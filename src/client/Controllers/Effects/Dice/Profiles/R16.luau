@@ -1,5 +1,5 @@
 --!strict
--- R16 Vowcoin: big vow coin on a wine ribbon, two coin halves, golden scale and a wine seal
+-- R16 Mei Mou: big vow coin on a wine ribbon, two coin halves, golden scale and a wine seal
 -- (props: tools/dice_props/R16.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R16_Vowcoin/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -32,7 +32,7 @@ end
 
 return PropBuild.die({
 	id = "R16",
-	name = "Vowcoin",
+	name = "Mei Mou",
 	palette = { cool = "#6B1E2A", hot = "#F8DB8A", mid = "#C9A24A" },
 	moveBeats = { forfeit = { 4, 5 }, tithe = { 3 }, vow = { 1, 2, 6 } },
 	fx = { chip = "CoinRing", star = "Star4" },

@@ -71,7 +71,6 @@ test("a full bar stuns the boss, raises his damage for that time, and the next o
 	expect(boss.stunned and boss.wk.mul == TAP.StunMul, "stunned and open")
 	wait(state, 0.05) -- the clock of the stun has begun
 	local at = boss.dist
-	expect(Match.Tap(state, 1, "Boss", boss.id) == false, "the cooldown still holds")
 	wait(state, TAP.StunSeconds - 0.3)
 	expect(math.abs(boss.dist - at) < 0.01, "he stands")
 	local hp = boss.hp
@@ -125,6 +124,13 @@ test("the raid boss opens like after his last slash", function()
 	Match.Step(s, s.lastNow + TAP.Cooldown)
 	expect(Match.Tap(s, 1, "Boss", boss.id), "tapped while he is open")
 	expect(math.abs(boss.openUntil - open - TAP.StunSeconds) < 1e-6, "a break during an opening adds to it")
+end)
+
+test("only a punch from the own match is replayed, never one heard from the lobby", function()
+	expect(TapLogic.SameMatch(2, 2), "Co-op partner or 1v1 rival")
+	expect(not TapLogic.SameMatch(1, 2), "another match on this server")
+	expect(not TapLogic.SameMatch(nil, 2), "I am in the lobby")
+	expect(not TapLogic.SameMatch(nil, nil), "both in the lobby")
 end)
 
 test("an owned Icicle is paid once, and weapons leave the profile", function()

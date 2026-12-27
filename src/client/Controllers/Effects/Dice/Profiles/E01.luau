@@ -1,5 +1,5 @@
 --!strict
--- E01 Umbra: shadow crystals on a floor seal, curved blades, jagged half shells, spike ring, coil and vortex
+-- E01 Balion: shadow crystals on a floor seal, curved blades, jagged half shells, spike ring, coil and vortex
 -- (props: tools/dice_props/E01.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/E01_Umbra/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -19,7 +19,7 @@ end
 
 return PropBuild.die({
 	id = "E01",
-	name = "Umbra",
+	name = "Balion",
 	palette = { cool = "#331451", hot = "#E6CFFF", mid = "#C091F5" },
 	moveBeats = { echo = { 1 }, extract = { 4, 5 }, rise = { 2 }, surge = { 3 } },
 	fx = { chip = "W2ShardA", star = "Star4" },
@@ -62,7 +62,25 @@ return PropBuild.die({
 			seconds = 0.42,
 			at = 0.4,
 		},
-		rise = { { "spikes", "UmbSpikes", P.rise(-5, FLOOR, 1, { turn = 0.3 }) }, seconds = 0.68, fx = "rise" },
+		rise = {
+			{ "spikes", "UmbSpikes", P.rise(-5, FLOOR, 1, { turn = 0.3 }) },
+			{
+				"knight",
+				"MrgKnight",
+				keys(
+					{
+						{ 0.1, { y = -3, lean = 0.35, s = 0.6 } },
+						{ 0.4, { y = 2.1, s = 0.95 }, "back" },
+						{ 0.85, {}, "line" },
+						{ 1, { y = 2.7 } },
+					},
+					0.08,
+					0.8
+				),
+			},
+			seconds = 1.2,
+			fx = "rise",
+		},
 		surge = {
 			{
 				"coil",

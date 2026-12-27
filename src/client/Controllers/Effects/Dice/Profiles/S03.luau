@@ -1,5 +1,5 @@
 --!strict
--- S03 Revenant: broken crown, hanging daggers, rune portal with black crystals, gauntlet, chains, shadow knights, crescent cage
+-- S03 Monarch Jino: broken crown, hanging daggers, rune portal with black crystals, gauntlet, chains, shadow knights, crescent cage
 -- (props: tools/dice_props/S03.py, mockups: Assets/Models/Dice/_overhaul_v3/W1/S03_Revenant/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -27,7 +27,7 @@ end
 
 return PropBuild.die({
 	id = "S03",
-	name = "Revenant",
+	name = "Monarch Jino",
 	palette = { cool = "#291241", hot = "#E1C4F9", mid = "#8B3AEC" },
 	moveBeats = {
 		chainbolt = { 6, 7 },

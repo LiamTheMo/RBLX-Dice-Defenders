@@ -1,5 +1,5 @@
 --!strict
--- L01 Carapax: golden mandibles that snap shut, horn crown, closed shell, drill stinger, insect wings and a ring of claws
+-- L01 Borru: golden mandibles that snap shut, horn crown, closed shell, drill stinger, insect wings and a ring of claws
 -- (props: tools/dice_props/L01.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/L01_Carapax/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -48,7 +48,7 @@ end
 
 return PropBuild.die({
 	id = "L01",
-	name = "Carapax",
+	name = "Borru",
 	palette = { cool = "#7C2836", hot = "#FFE9A6", mid = "#F6C344" },
 	muzzleOffset = { 0, 2.55, 1.87 },
 	moveBeats = {

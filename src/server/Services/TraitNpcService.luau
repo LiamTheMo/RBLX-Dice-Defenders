@@ -8,7 +8,7 @@ local EvolverDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("S
 local REWARDS_NAME = "RewardsNpc" -- the client adds its hologram (TraitNpc)
 local REWARDS_SPOT = Vector3.new(-29, 0, -54) -- on the plaza across from the update pedestal, facing the bridge (-Z)
 -- Lobby props that open a menu when a player walks up. Each gets an invisible stand (a Model named Name with a HumanoidRootPart,
--- so the client finds it like the Rewards NPC); Out = studs in front of the prop's middle; Radius = studs around it that count as "there", read by the client.
+-- so the client finds it like the Rewards NPC). Spot = a place on the floor instead of a prop; Out = studs in front of the prop's middle; Radius = studs around it that count as "there", read by the client.
 local STANDS = {
 	{
 		Name = "TraitNpc",
@@ -46,9 +46,8 @@ local STANDS = {
 	},
 	{
 		Name = "RaidMarketNpc",
-		Prop = "MerchantC",
-		Out = 10,
-		Radius = 6,
+		Spot = CFrame.lookAt(Vector3.new(127, 21.4, 25.5), Vector3.new(112, 21.4, 27)), -- on the raid terrace, looking at who arrives; the client adds the Hex Emperor
+		Radius = 7,
 		Prompt = "RaidMarketPrompt",
 		Object = "Raid Shop",
 		Action = "Shop",
@@ -116,18 +115,22 @@ local function addPrompt(rig: Model, promptName: string, objectText: string, act
 end
 
 local function addStand(map: Instance, def)
-	local prop = map:WaitForChild(def.Prop, 30)
-	if not (prop and prop:IsA("PVInstance")) then
-		warn("[TraitNpcService] no " .. def.Prop .. " in the lobby")
-		return
+	local spot = def.Spot
+	if spot == nil then
+		local prop = map:WaitForChild(def.Prop, 30)
+		if not (prop and prop:IsA("PVInstance")) then
+			warn("[TraitNpcService] no " .. def.Prop .. " in the lobby")
+			return
+		end
+		local pivot = prop:GetPivot() -- on the floor
+		local at = pivot.Position + pivot.LookVector * (def.Out or 0)
+		spot = CFrame.lookAt(at, at - Vector3.zAxis) -- the props face the plaza (-Z)
 	end
-	local pivot = prop:GetPivot()
-	local at = pivot.Position + Vector3.yAxis * 3 + pivot.LookVector * (def.Out or 0) -- the prop's pivot is on the floor
 	local root = Instance.new("Part")
 	root.Name = "HumanoidRootPart"
 	root.Anchored, root.CanCollide, root.CanQuery, root.CanTouch = true, false, false, false
 	root.Transparency, root.Size = 1, Vector3.one
-	root.CFrame = CFrame.lookAt(at, at - Vector3.zAxis) -- the props face the plaza (-Z)
+	root.CFrame = spot + Vector3.yAxis * 3
 	root:SetAttribute("Radius", def.Radius)
 	local stand = Instance.new("Model")
 	stand.Name = def.Name

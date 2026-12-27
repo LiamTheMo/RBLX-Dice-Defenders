@@ -100,7 +100,12 @@ function RaidAudio.Sync(fight)
 			end
 			for _, cut in fight.Cuts or {} do
 				if not seen[cut.Id] then
-					play("CutWarn")
+					if cut.At then
+						local clock = require(script.Parent.Parent.MatchClock)
+						Feedback.PlayUntil("CutWarn", (cut.At - clock.Now()) / clock.Mult())
+					else
+						play("CutWarn")
+					end
 					break
 				end
 			end

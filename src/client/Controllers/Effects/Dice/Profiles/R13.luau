@@ -1,5 +1,5 @@
 --!strict
--- R13 Hemobow: ruby crystal bow, two limbs, feathered arrow, ruby pool and a comet arrow
+-- R13 Chazo: ruby crystal bow, two limbs, feathered arrow, ruby pool and a comet arrow
 -- (props: tools/dice_props/R13.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R13_Hemobow/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -27,7 +27,7 @@ end
 
 return PropBuild.die({
 	id = "R13",
-	name = "Hemobow",
+	name = "Chazo",
 	palette = { cool = "#530C21", hot = "#F1C5BF", mid = "#C42D42" },
 	moveBeats = { beam = { 1, 2 }, charge = { 3 }, comet = { 5, 6 }, pool = { 4 } },
 	fx = { chip = "BloodBead", star = "Star4" },

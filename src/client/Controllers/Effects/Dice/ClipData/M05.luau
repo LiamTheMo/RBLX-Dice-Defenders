@@ -1,5 +1,5 @@
 --!strict
--- M05 Joker: motion of the modelled cards, crown and card halves (mockups: Assets/Models/Dice/_overhaul_v3/W3/M05_Joker/vfx_concept*.png).
+-- M05 Hasoko: motion of the modelled cards, crown and card halves (mockups: Assets/Models/Dice/_overhaul_v3/W3/M05_Joker/vfx_concept*.png).
 -- Clip seconds match the beats of Profiles/M05.luau.
 local P = require(script.Parent.Parent.PropMotion)
 local span, out, back, fade, FLOOR = P.span, P.out, P.back, P.fade, P.FLOOR

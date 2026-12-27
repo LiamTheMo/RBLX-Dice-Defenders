@@ -1,5 +1,5 @@
 --!strict
--- S01 Abductor: gold saucer over the die, circling drones, tractor cone, crop circle; the ultimate parks the mothership over the lane
+-- S01 Sarpon: gold saucer over the die, circling drones, tractor cone, crop circle; the ultimate parks the mothership over the lane
 -- (props: tools/dice_props/S01.py, mockups: Assets/Models/Dice/_overhaul_v3/W3/S01_Abductor/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -29,7 +29,7 @@ end
 
 return PropBuild.die({
 	id = "S01",
-	name = "Abductor",
+	name = "Sarpon",
 	palette = { cool = "#0B5A3C", hot = "#E8FFF2", mid = "#7CFFB2" },
 	moveBeats = {
 		abduct = { 10, 11, 12, 13 },
@@ -147,7 +147,17 @@ return PropBuild.die({
 				GROUND,
 			},
 			{ "crop", "AbdCrop", P.spread(0.05, 0.3, 1.3, { at = 0.3, turn = 1 }), GROUND },
-			seconds = 0.8,
+			{
+				"saucer",
+				"AbdSaucer",
+				keys({
+					{ 0, { y = 13, s = 0.6 } },
+					{ 0.35, { y = 9, s = 1.5 }, "back" },
+					{ 1, { y = 10, yaw = 3 }, "line" },
+				}),
+				GROUND,
+			},
+			seconds = 1.1,
 			fx = "fall",
 		},
 		beam_zone = {

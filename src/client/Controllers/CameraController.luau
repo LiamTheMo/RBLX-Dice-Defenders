@@ -12,7 +12,6 @@ local Layout = require(ReplicatedStorage.Shared.Layout)
 local Worlds = require(ReplicatedStorage.Shared.Worlds)
 local BoardView = require(script.Parent.BoardView)
 local CameraFit = require(script.Parent.CameraFit)
-local DropCutscene = require(script.Parent.Play.DropCutscene.DropCutscene)
 local LoadingScreen = require(script.Parent.LoadingScreen)
 local MoveControls = require(script.Parent.MoveControls)
 local NetClient = require(script.Parent.NetClient)
@@ -106,11 +105,7 @@ local function apply()
 		end
 		camera.FieldOfView = fitted.FieldOfView
 		camera.CFrame = CFrame.lookAt(fitted.Position, fitted.LookAt)
-	elseif
-		camera.CameraType == Enum.CameraType.Scriptable
-		and not LoadingScreen.Active
-		and not DropCutscene.IsActive()
-	then -- the drop cutscene owns the camera (and its 35 degree FOV) while it runs
+	elseif camera.CameraType == Enum.CameraType.Scriptable and not LoadingScreen.Active then
 		camera.CameraType = Enum.CameraType.Custom
 		camera.FieldOfView = DEFAULT_FOV
 		local character = Players.LocalPlayer.Character

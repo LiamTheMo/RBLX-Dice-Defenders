@@ -1,5 +1,5 @@
 --!strict
--- M06 Growth (Mythic, World 3), schema 2: living seed. Two broad leaves beat behind the die, vines wind round it and grass and
+-- M06 Honamy (Mythic, World 3), schema 2: living seed. Two broad leaves beat behind the die, vines wind round it and grass and
 -- flowers grow at its foot (props: tools/gen_joker_growth_props.py, motion: ClipData/M06, mockups: Assets/Models/Dice/_overhaul_v3/
 -- W3/M06_Growth/vfx_concept*.png). `merge` is also the board transform beat (the 30 s sprout into a new die with one more pip).
 local B = require(script.Parent.Parent.W1CommonsBuild)
@@ -62,7 +62,7 @@ end
 M06.schema = 2
 M06.muzzleOffset = { 0, 1.6, -2.08 }
 M06.id = "M06"
-M06.name = "Growth"
+M06.name = "Honamy"
 M06.palette = { hot = PALE, mid = GREEN, cool = DEEP }
 M06.moveBeats = {
 	thorn = { 1 },

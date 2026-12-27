@@ -1,5 +1,5 @@
 --!strict
--- S02 Ruinshrine: red shrine gate over the die, relic posts, white-hot cuts, fire arrow, furnace; the ultimate raises the domain
+-- S02 Sokuno: red shrine gate over the die, relic posts, white-hot cuts, fire arrow, furnace; the ultimate raises the domain
 -- (props: tools/dice_props/S02.py, mockups: Assets/Models/Dice/_overhaul_v3/W4/S02_Ruinshrine/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -25,7 +25,7 @@ end
 
 return PropBuild.die({
 	id = "S02",
-	name = "Ruinshrine",
+	name = "Sokuno",
 	palette = { cool = "#6E0F10", hot = "#FFEDEA", mid = "#E83A3A" },
 	moveBeats = {
 		arrow = { 5, 6 },

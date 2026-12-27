@@ -1,5 +1,5 @@
 --!strict
--- S04 Sanguine: rose crown, longswords, heraldic seal, crest shield, ruby spikes, sword rain; the vow ends in a crystal rose
+-- S04 Agrys: rose crown, longswords, heraldic seal, crest shield, ruby spikes, sword rain; the vow ends in a crystal rose
 -- (props: tools/dice_props/S04.py, mockups: Assets/Models/Dice/_overhaul_v3/W1/S04_Sanguine/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -22,7 +22,7 @@ end
 
 return PropBuild.die({
 	id = "S04",
-	name = "Sanguine",
+	name = "Agrys",
 	palette = { cool = "#590216", hot = "#F3D7DE", mid = "#D81D3F" },
 	moveBeats = {
 		bladeoath = { 2 },

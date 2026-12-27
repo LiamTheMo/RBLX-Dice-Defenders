@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
 
 local NameTagLogic = require(ReplicatedStorage.Shared.NameTagLogic)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
@@ -111,6 +112,11 @@ function PlayerNameTags.Start()
 			return
 		end
 		sinceRefresh = 0
+		local showTags = SettingsLogic.get("nameTags")
+		local bubbles = TextChatService:FindFirstChildOfClass("BubbleChatConfiguration")
+		if bubbles then
+			bubbles.VerticalStudsOffset = NameTagLogic.bubbleOffset(showTags) -- chat never covers the tag
+		end
 		local camera = workspace.CurrentCamera
 		local owners, distances = {}, {}
 		for player, gui in tags do
@@ -128,7 +134,7 @@ function PlayerNameTags.Start()
 		end
 		local keep = NameTagLogic.visibleSet(distances)
 		for i, gui in owners do
-			gui.Enabled = keep[i] == true and SettingsLogic.get("nameTags")
+			gui.Enabled = keep[i] == true and showTags
 		end
 	end)
 end

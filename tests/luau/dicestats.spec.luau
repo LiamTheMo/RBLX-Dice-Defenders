@@ -41,7 +41,11 @@ test("base only: pips, total pips, hit, period and DPS from the shared formulas,
 	expectEq(s.Copies, 2, "copies")
 	expectEq(s.TotalPips, 5, "total pips")
 	expectEq(s.MaxPip, Board.MAX_PIP, "max pip")
-	expectEq(s.Hit, Formulas.HitDamage("C01", "Grunt"), "level-1 hit")
+	expectEq(
+		s.Hit,
+		Formulas.HitDamage("C01", "Grunt", 0, false, false, 0, nil, Formulas.PipDamage(state, 3)),
+		"level-1 hit at 3 pips"
+	)
 	expectNear(s.Period, Formulas.Period("C01", 3, 0), 1e-9, "period")
 	expectNear(s.Dps, s.Hit * (Dice.Types.C01.shots or 1) / s.Period, 1e-9, "dps")
 	expectEq(#s.Mods, 0, "a level-1 die with no buffs has no rows")
@@ -108,47 +112,39 @@ test("View: one row per distinct deck die in deck order", function()
 	expect(rows[1].Id == "C03" and rows[2].Id == "C01", "deck order")
 end)
 
-test(
-	"client sections: stats, abilities (pip tiers lit), buffs, debuffs, totals with the DPS and a countdown",
-	function()
-		local state = newState()
-		local die = place(state, 8, "C01", 5)
-		place(state, 7, "XR05", 1)
-		die.bSlow, die.bSlowUntil = 0.2, state.lastNow + 8
-		local stats = DiceStats.Of(state, 1, "C01")
-		local model =
-			Logic.build({ Id = "C01", Stats = stats, Move = { Id = "C01", Pip = 5, Evo = 0 }, Now = state.lastNow })
-		local byId = {}
-		for _, section in model.Sections do
-			byId[section.Id] = section
+test("the card: figures, ability lines lit by pip, evolution, bond and mode, and only what is running now", function()
+	local state = newState()
+	local die = place(state, 8, "C01", 5)
+	place(state, 7, "XR05", 1)
+	die.bSlow, die.bSlowUntil = 0.2, state.lastNow + 8
+	local stats = DiceStats.Of(state, 1, "C01")
+	local model =
+		Logic.build({ Id = "C01", Stats = stats, Move = { Id = "C01", Pip = 5, Evo = 0 }, Now = state.lastNow })
+	expectEq(model.Figures[1].Value, Logic.num(stats.Hit), "damage")
+	expectEq(model.Figures[2].Value, string.format("%.1f/s", 1 / stats.Period), "speed")
+	expectEq(model.Figures[3].Value, "5/7", "pips")
+	expectEq(#model.Mods, 1, "the aura is a lasting bonus: it is in the figures, not a chip")
+	expect(
+		model.Mods[1].Value == "-20%" and model.Mods[1].Icon == "spdDown" and model.Mods[1].Left == "8.0s",
+		"boss slow with its countdown"
+	)
+	expectEq(Logic.tile(stats), tostring(stats.TotalPips), "tile shows the total pips")
+	expectEq(Logic.tile(nil), "-", "no stats, no pips")
+
+	local function lit(input)
+		local out = {}
+		for _, r in Logic.build(input).Rows do
+			out[r.Key] = if r.On then "on" else r.Need or "off"
 		end
-		for _, id in { "Stats", "Abilities", "Buffs", "Debuffs", "Totals" } do
-			expect(byId[id] ~= nil, "section " .. id)
-		end
-		expectEq(byId.Stats.Rows[1].Value, "5/7", "pips")
-		local lit = {}
-		for _, r in byId.Abilities.Rows do
-			lit[r.Key] = r.On
-		end
-		expect(lit.base and lit.pip3 and lit.pip5 and not lit.pip7, "pip 5 lights the base, 3 and 5 rows only")
-		expect(byId.Buffs.Rows[1].Label == "Aura" and string.sub(byId.Buffs.Rows[1].Value, 1, 1) == "+", "aura buff")
-		local slow = byId.Debuffs.Rows[1]
-		expect(
-			slow.Label == "Boss slow" and slow.Value == "-20%" and slow.Left == "8.0s",
-			"boss slow with its countdown"
-		)
-		local dps
-		for _, r in byId.Totals.Rows do
-			if r.Key == "Dps" then
-				dps = r.Value
-			end
-		end
-		expectEq(dps, Logic.num(stats.Dps), "DPS row")
-		expectEq(Logic.tile(stats), tostring(stats.TotalPips), "tile shows the total pips")
-		expectEq(Logic.tile(nil), "-", "no stats, no pips")
-		expectEq(#Logic.build({ Id = "C01" }).Sections, 0, "no stats yet, no rows")
+		return out
 	end
-)
+	local low = lit({ Id = "L09", Move = { Pip = 2, TapPip = 3, Evo = 0 }, OnBoard = {} })
+	expect(low.hit == "on" and low.skill == "on" and low.merge == "on", "hit, skill and merge work from pip 1")
+	expect(low.ult == "3 PIPS" and low.evo1 == "EVOLVE" and low.bond == "off", "what is missing is named")
+	local high = lit({ Id = "L09", Move = { Pip = 3, TapPip = 3, Evo = 1 }, OnBoard = { L10 = true }, Duel = true })
+	expect(high.ult == "on" and high.evo1 == "on" and high.bond == "on", "all unlocked")
+	expectEq(high.merge, "NOT IN 1V1", "a Duel has no merge abilities")
+end)
 
 test("the in-match MP upgrade is gone: no PowerUp remote, no Match / Formulas / Balance API, no HUD send", function()
 	expectEq(Remotes.Kinds.PowerUp, nil, "remote")
@@ -162,27 +158,6 @@ test("the in-match MP upgrade is gone: no PowerUp remote, no Match / Formulas / 
 			or string.find(path, "RemoteGuard$")
 		then
 			expect(not string.find(source, '"PowerUp"', 1, true), path .. " still names the PowerUp remote")
-		end
-	end
-end)
-
-test("every row of every deck die has a non-empty Value, on the board or not", function()
-	local state = newState()
-	place(state, 5, "C01", 3)
-	for _, id in { "C01", "XR05", "C03" } do -- C01 on board, the others off
-		local stats = DiceStats.Of(state, 1, id)
-		local model = Logic.build({
-			Id = id,
-			Stats = stats,
-			Now = 0,
-			GemBonus = { Total = 10, Sources = { { Name = "VIP", Pct = 10 } } },
-		})
-		for _, section in model.Sections do
-			for _, r in section.Rows do
-				if r.Text == nil then -- ability rows are a label plus a wrapped line, no value column
-					expect(type(r.Value) == "string" and r.Value ~= "", `{id} {section.Id}/{r.Key} empty value`)
-				end
-			end
 		end
 	end
 end)

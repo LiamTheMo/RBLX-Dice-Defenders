@@ -95,9 +95,10 @@ def shots(rig, po, name, poses, times, fps, out):
         g.modifiers.new("w", "WIREFRAME").thickness = 0.05
         cam = bpy.data.objects.new("SheetCam", bpy.data.cameras.new("SheetCam"))
         sc.collection.objects.link(cam)
-        at_, eye = Vector((0, -0.8, 5.2)), Vector((9, -23, 13))
+        c = CAM or (9, -23, 13, 0, -0.8, 5.2, 14)
+        eye, at_ = Vector(c[:3]), Vector(c[3:6])
         cam.location, cam.rotation_euler = eye, (at_ - eye).to_track_quat("-Z", "Y").to_euler()
-        cam.data.type, cam.data.ortho_scale = "ORTHO", 14
+        cam.data.type, cam.data.ortho_scale = "ORTHO", c[6]
         sc.camera = cam
         sc.render.engine = "BLENDER_WORKBENCH"
         sc.display.shading.light, sc.display.shading.color_type = "STUDIO", "MATERIAL" if BONES else "TEXTURE"

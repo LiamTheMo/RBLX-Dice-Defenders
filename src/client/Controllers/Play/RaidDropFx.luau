@@ -1,4 +1,4 @@
--- The particles of the boss-drop cutscenes (RaidDropShow): named effects, each a stack of emitters, fired by the clock of the show.
+-- The particles of the drop films (DropFilms): named effects, each a stack of emitters, fired by the clock of the show.
 --   Fx.Build(stage, rows) -> step(t)
 --     row = { seconds, effect, at, Color, Scale?, N? = more or fewer, To? = a stream runs until then, Wide? = the box it comes from, Dir? = Enum.NormalId }
 --   Every emitter exists before the first frame; a phone draws half the particles.
@@ -550,14 +550,9 @@ Fx.Effects = {
 	Ignite = { "Flash", "Billow", { "Spray", 0.7 } },
 	Nova = { "Flash", "Spikes", "Halo", "Ring", "Billow", "Sparks", "Dome", "Chunks", "Dust" },
 	Crash = { "Bolts", "Forks", "Flash", "Spray" },
-	Slash = { "Cuts", "Sparks", "Spikes" },
-	Vanish = { "Billow", "Dome", "Halo" },
-	Jackpot = { "Coins", "Spikes", "Sparks" },
 	Tear = { "Scraps", "Threads", "Flash", "Halo" },
 	Fire = { "Flames", "Bed", { "Embers", 0.3 }, { "Smoke", 0.4 } },
 	Plume = { "Smoke", "Glow" },
-	Reveal = { "Flash", "Spikes", "Halo", { "Sparks", 2 }, "Billow" },
-	Aftermath = { "Ring", "Wave", { "Dust", 1.5 }, { "Chunks", 1.6 }, { "Dome", 1.6 } },
 }
 for name in LAYERS do
 	Fx.Effects[name] = Fx.Effects[name] or { name }

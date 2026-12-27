@@ -1,5 +1,5 @@
 --!strict
--- R09 Silkflip: two loops of pink silk, folding fans, silk whip, great bow and a tall spiral of silk
+-- R09 Eiru: two loops of pink silk, folding fans, silk whip, great bow and a tall spiral of silk
 -- (props: tools/dice_props/R09.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R09_Silkflip/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -19,7 +19,7 @@ end
 
 return PropBuild.die({
 	id = "R09",
-	name = "Silkflip",
+	name = "Eiru",
 	palette = { cool = "#7B3FA0", hot = "#F3E9FF", mid = "#FF8FD0" },
 	moveBeats = { ballet = { 6, 7 }, bind = { 3 }, flip = { 2 }, knot = { 4, 5 }, whip = { 1 } },
 	fx = { chip = "SilkBand", star = "Star4" },

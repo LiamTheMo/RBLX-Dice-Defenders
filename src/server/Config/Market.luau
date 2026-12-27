@@ -1,4 +1,4 @@
--- The lobby market's two shops. Gold = the Gold sink (the pink stall), Raid = the Raid Token shop (the front stall).
+-- The lobby market's two shops. Gold = the Gold sink (the pink stall), Raid = the Raid Token shop (the Hex Emperor beside the raid portal).
 -- Offer = { Id, Bundle (Rules/Rewards; its cost is taken from Price), Price, Limit (buys per UTC day; nil = as many as you like), Section (its heading
 -- in the menu) }. A shop may have a Pool: Picks of its offers, others every day, stand on the shelf after the fixed ones.
 -- Each shop has one deal a day: DealOff off the price of one fixed offer (Rules/Market picks it).

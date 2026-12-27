@@ -1,5 +1,5 @@
 --!strict
--- E02 Effigy: sun halo and praying stone hands, broken slabs, gold-edged shard, stone palm, mandala, tribute coins and pillars of judgement
+-- E02 Arkitex: sun halo and praying stone hands, broken slabs, gold-edged shard, stone palm, mandala, tribute coins and pillars of judgement
 -- (props: tools/dice_props/E02.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/E02_Effigy/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -27,7 +27,7 @@ end
 
 return PropBuild.die({
 	id = "E02",
-	name = "Effigy",
+	name = "Arkitex",
 	palette = { cool = "#332B3B", hot = "#FBF1C8", mid = "#B89349" },
 	muzzleOffset = { -1.7, 2.06, 0 },
 	moveBeats = { kneel = { 1 }, prostrate = { 5 }, reckoning = { 6, 7 }, threshold = { 2 }, tribute = { 3, 4 } },

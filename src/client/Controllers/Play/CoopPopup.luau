@@ -1,6 +1,7 @@
 -- Co-op window: the shared Shell (same window as every menu); the CO-OP button opens it over Play and opening makes a fresh
--- party (a new code). The code, a field to join a friend's code, the two members, invitable friends in this server,
--- QUEUE / CANCEL (random partner) or READY (two members), LEAVE PARTY.
+-- party (a new code). Left: the two players as big cards (blue = first, orange = second; an empty one invites), what playing together
+-- gives, and FIND A PARTNER / CANCEL (random partner) or READY (two members). Right: the code, a field to join a friend's code, the
+-- players of this server, LEAVE PARTY.
 -- CoopPopup.new(playShell, { toast = (string) -> () }) -> :Open() :Hide() :IsOpen() :Destroy()
 -- One fixed design size for every screen: the Shell scales it down. The Play window is hidden while this one is up.
 -- Closing it (X, B, the Roblox menu, the Play window closing) disbands the party; a match starting does not.
@@ -16,18 +17,26 @@ local CodesLogic = require(script.Parent.Parent.Codes.CodesLogic)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local CoopLogic = require(script.Parent.CoopLogic)
 local NetClient = require(script.Parent.Parent.NetClient)
+local RarityCell = require(script.Parent.Parent.RarityCell)
 local RankSprites = require(script.Parent.Parent.RankSprites)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 local HudSprites = require(script.Parent.Parent.Sprites)
+local SharedSprites = require(script.Parent.Parent.SharedSprites)
 local UiKit = require(script.Parent.Parent.UiKit)
+local PipText = require(game:GetService("ReplicatedStorage").Shared.PipText)
 
 local make = UiKit.make
 local Z = 22 -- the shell's Content slot
 local BW, BH = 1068, 582 -- the free Shell's content box, design px
-local TOP_H, FOOT_H = 42, 72
+local TOP_H, FOOT_H = 10, 72
+local GAP = 14
+local STAGE_W, CARD_W, CARD_H = 650, 296, 404 -- left column: the two player cards
+local SIDE_W = BW - GAP - STAGE_W -- right column
 local GREY = Color3.fromRGB(190, 190, 202)
 local GOLD = Color3.fromRGB(249, 199, 53)
+local SEAT = { Color3.fromRGB(64, 142, 255), Color3.fromRGB(255, 138, 40) } -- the blue and the orange die of the Duo emblem
+local EMPTY = Color3.fromRGB(112, 114, 132)
 local FREDOKA = Font.new("rbxasset://fonts/families/FredokaOne.json")
 
 local CoopPopup = {}
@@ -56,7 +65,7 @@ function CoopPopup.new(playShell, deps)
 	local searchStart: number? = nil -- os.clock() when this search began (client side; the party has no start time)
 	local function searchText(): string
 		local t = math.max(0, math.floor(os.clock() - (searchStart or os.clock())))
-		return string.format("Searching for a partner... %d:%02d", t // 60, t % 60)
+		return string.format("SEARCHING %d:%02d", t // 60, t % 60)
 	end
 
 	-- Widgets ---------------------------------------------------------------------------------------------------
@@ -65,6 +74,7 @@ function CoopPopup.new(playShell, deps)
 			Name = o.Name or "Text",
 			Text = o.Text,
 			AutoLocalize = o.AutoLocalize ~= false,
+			RichText = o.Rich ~= nil, -- o.Rich = the same text without its tags, to measure
 			TextSize = o.Size,
 			TextColor3 = o.Color or Color3.new(1, 1, 1),
 			TextXAlignment = o.Align or Enum.TextXAlignment.Center,
@@ -74,7 +84,7 @@ function CoopPopup.new(playShell, deps)
 			LayoutOrder = o.Order or 0,
 			ZIndex = o.Z or parent.ZIndex + 1,
 		}, o.Stroke or 2)
-		l.TextSize = Parts.fitSize(o.Text, (o.W or 400) * 0.95, o.Size, 12)
+		l.TextSize = Parts.fitSize(o.Rich or o.Text, (o.W or 400) * 0.95, o.Size, 12)
 		return l
 	end
 	local function button(parent, label: string, style: string, w: number, h: number, onClick, order: number?)
@@ -123,6 +133,20 @@ function CoopPopup.new(playShell, deps)
 				c:Destroy()
 			end
 		end
+	end
+
+	local function photo(userId: number, kind: string, px: number): string
+		return if userId > 0 then `rbxthumb://type={kind}&id={userId}&w={px}&h={px}` else "" -- Studio's test players have none
+	end
+	local function inviteFriends()
+		task.spawn(function()
+			local ok, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, me)
+			if ok and can then
+				pcall(SocialService.PromptGameInvite, SocialService, me)
+			else
+				deps.toast("Invites are unavailable right now.")
+			end
+		end)
 	end
 
 	-- Requests ---------------------------------------------------------------------------------------------------
@@ -186,15 +210,15 @@ function CoopPopup.new(playShell, deps)
 		if #list == 0 then
 			text(box, {
 				Name = "Empty",
-				Text = "No other players in this server",
-				Size = 24,
+				Text = "Nobody else is here yet",
+				Size = 22,
 				Color = GREY,
 				W = w,
 				Dims = UDim2.new(1, -6, 0, 70),
 			})
 			return
 		end
-		local rowH = 64
+		local rowH = 60
 		for i, p in list do
 			local row = Chrome.strip(box, {
 				Name = "Friend" .. i,
@@ -208,13 +232,24 @@ function CoopPopup.new(playShell, deps)
 				Name = "Name",
 				Text = p.Name,
 				AutoLocalize = false, -- a name
-				Size = 26,
+				Size = 24,
 				Align = Enum.TextXAlignment.Left,
-				Position = UDim2.fromOffset(14, 0),
-				Dims = UDim2.new(1, -170, 1, 0),
-				W = w - 170,
+				Position = UDim2.fromOffset(62, 0),
+				Dims = UDim2.new(1, -186, 1, 0),
+				W = w - 192,
 			})
-			local b = button(row, if recent then "INVITED" else "INVITE", "Green", 130, 48, function()
+			local face = make("ImageLabel", {
+				Name = "Face",
+				BackgroundColor3 = SEAT[2]:Lerp(Color3.new(), 0.55),
+				BorderSizePixel = 0,
+				Image = photo(p.UserId, "AvatarHeadShot", 150),
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 8, 0.5, 0),
+				Size = UDim2.fromOffset(44, 44),
+				ZIndex = row.ZIndex + 1,
+			}, row)
+			make("UICorner", { CornerRadius = UDim.new(0, 10) }, face)
+			local b = button(row, if recent then "INVITED" else "INVITE", "Green", 110, 44, function()
 				if CoopLogic.invitedRecently(invitedAt[p.UserId], os.clock()) then
 					return
 				end
@@ -280,92 +315,267 @@ function CoopPopup.new(playShell, deps)
 	local typed = "" -- the code field keeps what was typed across a re-render
 	local hide
 
+	-- One of the two big player cards; member = nil draws the empty seat.
+	local function seatCard(parent, i: number, member, party)
+		local color = if member then SEAT[i] else EMPTY
+		local card = make("Frame", {
+			Name = "Player" .. i,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset((i - 1) * (STAGE_W - CARD_W), 0),
+			Size = UDim2.fromOffset(CARD_W, CARD_H),
+			ZIndex = parent.ZIndex + 1,
+		}, parent)
+		RarityCell.glow(card, color, 0, card.ZIndex)
+		local face = make(
+			"Frame",
+			{ Name = "Face", BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = card.ZIndex + 1 },
+			card
+		)
+		make("UICorner", { CornerRadius = UDim.new(0, 18) }, face)
+		RarityCell.apply(face, color, 18, i * 0.4, 4)
+		local top = face.ZIndex + 1
+		if not member then
+			local mark = text(card, {
+				Name = "Mark",
+				Text = "?",
+				Size = 170,
+				Position = UDim2.fromOffset(0, 60),
+				Dims = UDim2.new(1, 0, 0, 180),
+				Stroke = 5,
+				Z = top,
+			})
+			if not SettingsLogic.get("reducedMotion") then
+				local info = TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+				TweenService:Create(make("UIScale", {}, mark), info, { Scale = 1.12 }):Play()
+			end
+			waitLabel = text(card, {
+				Name = "Waiting",
+				Text = if party.Searching then searchText() else "INVITE A FRIEND",
+				Size = 28,
+				W = CARD_W - 20,
+				Position = UDim2.fromOffset(0, 256),
+				Z = top,
+			})
+			if not party.Searching then
+				waitLabel = nil
+			end
+			local invite = button(card, "INVITE", "Green", CARD_W - 60, 62, inviteFriends)
+			invite.AnchorPoint, invite.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -22)
+			invite.ZIndex, invite.Face.ZIndex, invite.Label.ZIndex = top, top, top + 1
+			return
+		end
+		make("ImageLabel", {
+			Name = "Avatar",
+			BackgroundTransparency = 1,
+			Image = photo(member.UserId, "Avatar", 420),
+			ScaleType = Enum.ScaleType.Fit,
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -72),
+			Size = UDim2.fromOffset(CARD_W - 12, CARD_H - 104),
+			ZIndex = top,
+		}, card)
+		local plate = Chrome.strip(card, {
+			Name = "NamePlate",
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -12),
+			Size = UDim2.new(1, -24, 0, 60),
+			ZIndex = top + 1,
+			Radius = 12,
+		})
+		local emblem = RankSprites[CoopLogic.rankKey(member) or ""] -- DR rank, left of the name
+		local x = 14
+		if emblem then
+			local w = math.round(42 * emblem.W / emblem.H)
+			make("ImageLabel", {
+				Name = "Rank",
+				BackgroundTransparency = 1,
+				Image = emblem.Image,
+				ScaleType = Enum.ScaleType.Fit,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 10, 0.5, 0),
+				Size = UDim2.fromOffset(w, 42),
+				ZIndex = plate.ZIndex + 1,
+			}, plate)
+			x = w + 18
+		end
+		text(plate, {
+			Name = "Name",
+			Text = member.Name,
+			AutoLocalize = false, -- a name
+			Size = 28,
+			Align = Enum.TextXAlignment.Left,
+			Position = UDim2.fromOffset(x, 0),
+			Dims = UDim2.new(1, -x - 8, 1, 0),
+			W = CARD_W - 24 - x - 8,
+		})
+		local function tag(style: string, label: string, side: number)
+			local pill = Parts.Pill(card, style, label, { Name = label, H = 32, TextSize = 20, W = 108 })
+			pill.AnchorPoint, pill.Position =
+				Vector2.new(side, 0), UDim2.new(side, if side == 0 then 12 else -12, 0, 12)
+			pill.ZIndex, pill.Label.ZIndex = top + 1, top + 2
+		end
+		if member.Leader then
+			tag("Gold", "LEADER", 0)
+		end
+		if member.Ready then -- only READY is shown; an unready player has no tag
+			tag("Green", "READY", 1)
+		end
+	end
+
+	-- What playing together gives: an icon and a few words, the number in green.
+	local GIVES = {
+		{ HudSprites.Gem, "+15%", " GEMS" },
+		{ SharedSprites.Moment.Duo, "2x", " BOARDS" },
+		{ SharedSprites.Ability.Merge, "DUO", " MERGES" },
+	}
+
+	local feedback = require(script.Parent.Parent.Effects.GameFeedbackAudio)
+	local searchOwner, paired, readyCount, sounding = {}, false, 0, false
+	local function resetAudio()
+		feedback.StopShow(searchOwner)
+		paired, readyCount, sounding = false, 0, false
+	end
 	local function pageParty(snap)
 		local party = snap.Party
 		local members = CoopLogic.members(snap)
 		local two = #members == 2
-		local colH = BH - TOP_H - FOOT_H - 12
-		local leftW = math.floor((BW - 14) / 2) -- equal columns
-		local rightW = BW - 14 - leftW
+		if party.Searching and not two then
+			if not sounding then sounding = feedback.PlayShow(searchOwner, "CoopSearch", 0) end
+		elseif sounding then
+			feedback.StopShow(searchOwner)
+			sounding = false
+		end
+		if two and not paired then feedback.Play("CoopFound") end
+		local count = 0
+		for _, member in members do
+			if member.Ready then count += 1 end
+		end
+		if count > readyCount then feedback.Play(if count == 2 then "CoopReady_2" else "CoopReadyFirst") end
+		paired, readyCount = two, count
+		local colH = BH - TOP_H - FOOT_H - GAP
+		if not two and party.Searching and not searchStart then
+			searchStart = os.clock()
+		elseif two or not party.Searching then
+			searchStart = nil
+		end
 
-		-- Bonus line, with the HUD's gem
-		local bonus = text(body, {
-			Name = "Bonus",
-			Text = "+15% GEMS WITH A FRIEND",
-			Size = 28,
-			Color = GOLD,
-			W = BW,
-			Dims = UDim2.new(1, 0, 0, 34),
-		})
-		make("ImageLabel", {
-			Name = "Gem",
-			BackgroundTransparency = 1,
-			Image = HudSprites.Gem,
-			ScaleType = Enum.ScaleType.Fit,
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(0.5, -math.ceil(Parts.measure(bonus.Text, bonus.TextSize) / 2) - 8, 0.5, 0),
-			Size = UDim2.fromOffset(32, 32),
-			ZIndex = bonus.ZIndex,
-		}, bonus)
-
-		-- Left: code, join, members
-		local left = make("Frame", {
-			Name = "Left",
+		-- Left: the two players
+		local stage = make("Frame", {
+			Name = "Stage",
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(0, TOP_H),
-			Size = UDim2.fromOffset(leftW, colH),
+			Size = UDim2.fromOffset(STAGE_W, colH),
 			ZIndex = body.ZIndex + 1,
 		}, body)
-		make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, left)
-		local lw = leftW
-		local codeP = Chrome.panel(
-			left,
-			{ Name = "Code", Size = UDim2.new(1, 0, 0, 150), LayoutOrder = 1, ZIndex = left.ZIndex + 1, Radius = 14 }
-		)
-		text(
-			codeP,
-			{ Name = "Cap", Text = "PARTY CODE", Size = 22, Color = GREY, Position = UDim2.fromOffset(0, 8), W = lw }
-		)
-		local code = text(codeP, {
-			Name = "CodeText",
-			Text = CoopLogic.spaceCode(party.Code),
-			Size = 66,
-			Color = GOLD,
-			Position = UDim2.fromOffset(0, 36),
-			Dims = UDim2.new(1, 0, 0, 82),
-			W = lw - 10,
-			Stroke = 3,
-		})
-		code.TextTruncate = Enum.TextTruncate.None
-		text(codeP, {
-			Name = "Hint",
-			Text = "Friends on any server can enter this code",
-			Size = 19,
-			Color = GREY,
-			Position = UDim2.fromOffset(0, 120),
-			W = lw - 10,
-		})
+		waitLabel = nil
+		for i = 1, 2 do
+			seatCard(stage, i, members[i], party)
+		end
+		make("ImageLabel", {
+			Name = "Duo",
+			BackgroundTransparency = 1,
+			Image = SharedSprites.Moment.Duo,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(STAGE_W / 2, CARD_H * 0.47),
+			Size = UDim2.fromOffset(164, 164),
+			ZIndex = stage.ZIndex + 8,
+		}, stage)
+		local chipW, chipH = (STAGE_W - 2 * GAP) / 3, colH - CARD_H - GAP
+		for i, give in GIVES do
+			local chip = Chrome.strip(stage, {
+				Name = "Give" .. i,
+				Position = UDim2.fromOffset((i - 1) * (chipW + GAP), CARD_H + GAP),
+				Size = UDim2.fromOffset(chipW, chipH),
+				ZIndex = stage.ZIndex + 1,
+				Radius = 12,
+			})
+			make("ImageLabel", {
+				Name = "Icon",
+				BackgroundTransparency = 1,
+				Image = give[1],
+				ScaleType = Enum.ScaleType.Fit,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 10, 0.5, 0),
+				Size = UDim2.fromOffset(chipH - 14, chipH - 14),
+				ZIndex = chip.ZIndex + 1,
+			}, chip)
+			text(chip, {
+				Text = `<font color="{PipText.Green}">{give[2]}</font>{give[3]}`,
+				Rich = give[2] .. give[3],
+				Size = 25,
+				Align = Enum.TextXAlignment.Left,
+				Position = UDim2.fromOffset(chipH + 4, 0),
+				Dims = UDim2.new(1, -chipH - 8, 1, 0),
+				W = chipW - chipH - 8,
+			})
+		end
 
-		local joinH = 64
+		-- Right: the code as five tiles, a friend's code, the players here
+		local side = make("Frame", {
+			Name = "Side",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(STAGE_W + GAP, TOP_H),
+			Size = UDim2.fromOffset(SIDE_W, colH),
+			ZIndex = body.ZIndex + 1,
+		}, body)
+		local codeH, joinH = 128, 56
+		local codeP = Chrome.panel(side, {
+			Name = "Code",
+			Size = UDim2.fromOffset(SIDE_W, codeH),
+			ZIndex = side.ZIndex + 1,
+			Radius = 14,
+		})
+		text(codeP, {
+			Name = "Cap",
+			Text = "YOUR PARTY CODE",
+			Size = 22,
+			Color = GREY,
+			Position = UDim2.fromOffset(0, 8),
+			W = SIDE_W,
+		})
+		local tileW, tileGap = 66, 9
+		local letters = string.split(tostring(party.Code or ""), "")
+		local x0 = (SIDE_W - #letters * tileW - (#letters - 1) * tileGap) / 2
+		for i, letter in letters do
+			local tile = make("Frame", {
+				Name = "Tile" .. i,
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(x0 + (i - 1) * (tileW + tileGap), 40),
+				Size = UDim2.fromOffset(tileW, 74),
+				ZIndex = codeP.ZIndex + 1,
+			}, codeP)
+			make("UICorner", { CornerRadius = UDim.new(0, 12) }, tile)
+			RarityCell.apply(tile, GOLD, 12, i * 0.12, 3)
+			text(tile, {
+				Text = letter,
+				AutoLocalize = false,
+				Size = 52,
+				Dims = UDim2.fromScale(1, 1),
+				W = 200,
+				Stroke = 3,
+				Z = tile.ZIndex + 1,
+			})
+		end
+
 		local joinRow = make("Frame", {
 			Name = "Join",
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, joinH),
-			LayoutOrder = 2,
-			ZIndex = left.ZIndex + 1,
-		}, left)
-		local fieldW = lw - 130 - 8
-		local field = Chrome.field(
-			joinRow,
-			{ Name = "Field", Size = UDim2.fromOffset(fieldW, joinH), ZIndex = joinRow.ZIndex + 1 }
-		)
+			Position = UDim2.fromOffset(0, codeH + 10),
+			Size = UDim2.fromOffset(SIDE_W, joinH),
+			ZIndex = side.ZIndex + 1,
+		}, side)
+		local field = Chrome.field(joinRow, {
+			Name = "Field",
+			Size = UDim2.fromOffset(SIDE_W - 118, joinH),
+			ZIndex = joinRow.ZIndex + 1,
+		})
 		local box = make("TextBox", {
 			Name = "Box",
 			BackgroundTransparency = 1,
 			ClearTextOnFocus = false,
 			ClipsDescendants = true,
 			FontFace = FREDOKA,
-			TextSize = math.min(32, joinH - 16),
+			TextSize = 28,
 			TextColor3 = Color3.new(1, 1, 1),
 			PlaceholderText = "Friend's code",
 			PlaceholderColor3 = Color3.fromRGB(170, 168, 175),
@@ -401,121 +611,34 @@ function CoopPopup.new(playShell, deps)
 			end
 			updateLift()
 		end)
-		local jb = button(joinRow, "JOIN", "Green", 130, joinH, join) -- as tall as the code field
-		jb:SetAttribute("TextFixed", 34)
-		jb.Label.TextSize = 34
+		local jb = button(joinRow, "JOIN", "Green", 110, joinH, join) -- as tall as the code field
 		jb.AnchorPoint, jb.Position = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5)
 
-		text(left, {
-			Name = "MembersCap",
-			Text = "PARTY",
-			Size = 22,
-			Color = GREY,
-			W = lw,
-			Align = Enum.TextXAlignment.Left,
-			Order = 3,
-		})
-		for i, m in members do
-			local row = Chrome.panel(left, {
-				Name = "Member" .. i,
-				Size = UDim2.new(1, 0, 0, 64),
-				LayoutOrder = 3 + i,
-				ZIndex = left.ZIndex + 1,
-				Radius = 12,
-			})
-			text(row, {
-				Name = "Name",
-				Text = m.Name,
-				Size = 26,
-				Align = Enum.TextXAlignment.Left,
-				Position = UDim2.fromOffset(62, 0),
-				Dims = UDim2.new(1, -290, 1, 0),
-				W = lw - 290,
-			})
-			local emblem = RankSprites[CoopLogic.rankKey(m) or ""] -- DR rank prefix, left of the name
-			if emblem then
-				local h = 40
-				make("ImageLabel", {
-					Name = "Rank",
-					BackgroundTransparency = 1,
-					Image = emblem.Image,
-					ScaleType = Enum.ScaleType.Fit,
-					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.new(0, 12, 0.5, 0),
-					Size = UDim2.fromOffset(math.round(h * emblem.W / emblem.H), h),
-					ZIndex = row.ZIndex + 1,
-				}, row)
-			end
-			if m.Ready then -- only READY is shown; an unready player has no tag
-				local tag = Parts.Pill(row, "Green", "READY", { Name = "Ready", H = 28, TextSize = 18, W = 104 })
-				tag.AnchorPoint, tag.Position, tag.ZIndex =
-					Vector2.new(1, 0.5), UDim2.new(1, -10, 0.5, 0), row.ZIndex + 1
-			end
-			if m.Leader then
-				local lead = Parts.Pill(row, "Gold", "LEADER", { Name = "Leader", H = 28, TextSize = 18, W = 100 })
-				lead.AnchorPoint, lead.Position, lead.ZIndex =
-					Vector2.new(1, 0.5), UDim2.new(1, if m.Ready then -120 else -10, 0.5, 0), row.ZIndex + 1
-				row:FindFirstChild("Name").Size = UDim2.new(1, -300, 1, 0)
-			end
-		end
-		waitLabel = nil
-		if not two then
-			if party.Searching and not searchStart then
-				searchStart = os.clock()
-			end
-			waitLabel = text(left, {
-				Name = "Waiting",
-				Text = if party.Searching then searchText() else "Waiting for a partner...",
-				Size = 22,
-				Color = GREY,
-				W = lw,
-				Order = 9,
-			})
-			if not party.Searching then
-				waitLabel = nil
-			end
-		end
-		if not party.Searching or two then
-			searchStart = nil
-		end
-
-		-- Right: friends in this server, Roblox's own invite menu under them
-		local rightP = Chrome.panel(body, {
+		local listY = codeH + joinH + 20
+		local list = Chrome.panel(side, {
 			Name = "FriendsPanel",
-			Position = UDim2.fromOffset(leftW + 14, TOP_H),
-			Size = UDim2.fromOffset(rightW, colH),
-			ZIndex = body.ZIndex + 1,
+			Position = UDim2.fromOffset(0, listY),
+			Size = UDim2.fromOffset(SIDE_W, colH - listY),
+			ZIndex = side.ZIndex + 1,
 			Radius = 14,
 		})
-		text(rightP, {
+		text(list, {
 			Name = "Cap",
-			Text = "PLAYERS IN THIS SERVER",
+			Text = "PLAYERS HERE",
 			Size = 22,
 			Color = GREY,
 			Position = UDim2.fromOffset(0, 8),
-			W = rightW - 20,
+			W = SIDE_W - 20,
 		})
-		friendsBox = column(rightP, "Friends", UDim2.fromOffset(8, 40), UDim2.fromOffset(rightW - 16, colH - 116))
+		friendsBox = column(list, "Friends", UDim2.fromOffset(8, 40), UDim2.fromOffset(SIDE_W - 16, colH - listY - 48))
 		askFriends()
 		renderFriends()
-		local invite = button(rightP, "INVITE FRIENDS", "Purple", rightW - 24, 60, function()
-			task.spawn(function()
-				local ok, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, me)
-				if ok and can then
-					pcall(SocialService.PromptGameInvite, SocialService, me)
-				else
-					deps.toast("Invites are unavailable right now.")
-				end
-			end)
-		end)
-		invite.AnchorPoint, invite.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -10)
 
-		-- Footer
-		local fw = math.floor((BW - 14) / 2)
+		-- Footer: the one next step under the cards, the way out under the side column
 		local foot = make("Frame", {
 			Name = "Footer",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(0, TOP_H + colH + 12),
+			Position = UDim2.fromOffset(0, TOP_H + colH + GAP),
 			Size = UDim2.fromOffset(BW, FOOT_H),
 			ZIndex = body.ZIndex + 1,
 		}, body)
@@ -526,8 +649,8 @@ function CoopPopup.new(playShell, deps)
 				foot,
 				if ready then "CANCEL READY" else "READY",
 				if ready then "Grey" else "Green",
-				fw,
-				68,
+				STAGE_W,
+				70,
 				function()
 					if busy then
 						return
@@ -540,20 +663,20 @@ function CoopPopup.new(playShell, deps)
 				end
 			)
 		else
-			local searching = snap.Party.Searching == true
+			local searching = party.Searching == true
 			main = button(
 				foot,
-				if searching then "CANCEL" else "QUEUE",
+				if searching then "CANCEL" else "FIND A PARTNER",
 				if searching then "Grey" else "Purple",
-				fw,
-				68,
+				STAGE_W,
+				70,
 				function()
 					act("Search", not searching)
 				end
 			)
 		end
 		main.AnchorPoint, main.Position = Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5)
-		local leave = button(foot, "LEAVE PARTY", "Red", fw, 68, function()
+		local leave = button(foot, "LEAVE PARTY", "Red", SIDE_W, 70, function()
 			act("Leave", false)
 		end)
 		leave.AnchorPoint, leave.Position = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5)
@@ -579,6 +702,7 @@ function CoopPopup.new(playShell, deps)
 		if type(snap.Party) == "table" then
 			pageParty(snap)
 		else
+			resetAudio()
 			text(body, {
 				Name = "Creating",
 				Text = "Creating your party...",
@@ -594,6 +718,7 @@ function CoopPopup.new(playShell, deps)
 		if not isOpen then
 			return
 		end
+		resetAudio()
 		isOpen = false
 		if leave and NetClient.Last and NetClient.Last.Party then
 			task.spawn(NetClient.Request, "PartyAction", "Leave", false)

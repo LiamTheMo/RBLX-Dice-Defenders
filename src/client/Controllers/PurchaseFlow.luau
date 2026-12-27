@@ -7,6 +7,7 @@
 -- PurchaseFlow.start({ closeMenus = () -> (), hideUi = (hidden) -> (), target = (kind: "Coin"|"Gem"|"Crystal"|"Xp"|"Pass"|"Bag") -> GuiObject? })
 -- PurchaseFlow.Show(groups, { roll = { Results }?, drop = die id?, gift = string?, onDone = () -> ()? })   groups = RewardRevealLogic groups; onDone when the icons take off
 --   gift = the notice line of an admin gift: its show is headed ADMIN GIFT, in a match the line is a banner
+--   play = (done) -> (): a show of the caller's own takes this turn of the queue (LevelUpFx, UnlockFx); it may yield
 -- PurchaseFlow.IsBusy() -> boolean
 
 local Players = game:GetService("Players")
@@ -121,6 +122,10 @@ local function playRoll(result, done)
 end
 
 local function play(show, done)
+	if show.play then
+		show.play(done)
+		return
+	end
 	local function reveal()
 		local rolled = {}
 		for _, r in if show.roll then show.roll.Results else {} do
@@ -188,6 +193,7 @@ function PurchaseFlow.Show(groups: { any }, opts: any?)
 		roll = opts and opts.roll,
 		drop = opts and opts.drop,
 		gift = opts and opts.gift,
+		play = opts and opts.play,
 		onDone = opts and opts.onDone,
 	})
 	pump()

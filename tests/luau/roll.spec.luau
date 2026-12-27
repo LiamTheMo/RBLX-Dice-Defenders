@@ -111,8 +111,8 @@ test("featured: the Catalog ids with their rarity and Display name", function()
 end)
 
 test("result toasts", function()
-	expectEq(RollLogic.resultToast({ { Id = "R05", Rarity = "Rare", New = true } }), "+1 Haze (new)", "new")
-	expectEq(RollLogic.resultToast({ { Id = "C01", Rarity = "Common", New = false } }), "+1 Manacite", "owned")
+	expectEq(RollLogic.resultToast({ { Id = "R05", Rarity = "Rare", New = true } }), "+1 Maichiru (new)", "new")
+	expectEq(RollLogic.resultToast({ { Id = "C01", Rarity = "Common", New = false } }), "+1 Jouha", "owned")
 	local ten = {}
 	for i = 1, 10 do
 		ten[i] = { Id = "C01", Rarity = "Common", New = i <= 2 }

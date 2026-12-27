@@ -1,5 +1,7 @@
 # Five-die decks for Solo and Co-op
 
+> Dice were renamed and got new short kits on 2026-12-25: the names and pip rows below are the old ones. Current names and abilities: [DICE_CATALOG.md](DICE_CATALOG.md); the data: `src/shared/Movesets`.
+
 ## Solo
 
 **Mender · Shapeling · Swarmer · Ardent · Umbra**

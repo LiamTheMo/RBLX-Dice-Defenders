@@ -110,6 +110,14 @@ SettingsDefs.DEFS = table.freeze({
 		options = { "All", "Crits", "Off" },
 	},
 	{
+		id = "abilityTexts",
+		tab = "GAMEPLAY",
+		kind = "toggle",
+		name = "Ability Texts",
+		desc = "Show what merges, ultimates and lucky hits just did.",
+		default = true,
+	},
+	{
 		id = "healthBars",
 		tab = "GAMEPLAY",
 		kind = "select",

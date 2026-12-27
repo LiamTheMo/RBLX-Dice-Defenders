@@ -147,3 +147,23 @@ test("an admin clears the flag: the steps start over on the next run, never insi
 		"cleared right as a run starts"
 	)
 end)
+
+test("nudge: a pair left lying for six seconds in the first runs, also after a skip, never for a regular", function()
+	local pair = { { T = "C01", P = 1 }, { T = "C01", P = 1 } }
+	local function run(extra)
+		extra.RunsPlayed = extra.RunsPlayed or 1
+		extra.Onboarded = true
+		return snap(extra)
+	end
+	local state = {}
+	expect(not OnboardingSteps.Nudge(run({ Board = pair, Merges = 2 }), state, 10), "just matched")
+	expect(not OnboardingSteps.Nudge(run({ Board = pair, Merges = 2 }), state, 15), "five seconds")
+	expect(OnboardingSteps.Nudge(run({ Board = pair, Merges = 2 }), state, 16), "six seconds")
+	expect(not OnboardingSteps.Nudge(run({ Board = pair, Merges = 3 }), state, 17), "a merge starts the wait again")
+	expect(not OnboardingSteps.Nudge(run({ Board = {}, Merges = 3 }), state, 40), "no pair")
+	expect(not OnboardingSteps.Nudge(run({ Board = pair, Merges = 3 }), state, 41), "a new pair waits its own time")
+	for _, extra in { { RunsPlayed = 5 }, { Mode = "Duel" }, { Phase = "Ended" } } do
+		extra.Board, extra.Merges = pair, 3
+		expect(not OnboardingSteps.Nudge(run(extra), { since = 0, merges = 3 }, 99), "not here")
+	end
+end)

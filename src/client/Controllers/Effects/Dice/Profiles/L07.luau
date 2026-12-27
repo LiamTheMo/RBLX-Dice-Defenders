@@ -1,5 +1,5 @@
 --!strict
--- L07 Sealcube: cage corners with paper tags, unfolding panels, locking cage, floor lattice and the shattering seal
+-- L07 Kanjako: cage corners with paper tags, unfolding panels, locking cage, floor lattice and the shattering seal
 -- (props: tools/dice_props/L07.py, mockup: Assets/Models/Dice/_overhaul_v3/W4/L07_Sealcube/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -20,7 +20,7 @@ end
 
 return PropBuild.die({
 	id = "L07",
-	name = "Sealcube",
+	name = "Kanjako",
 	palette = { cool = "#2E63D2", hot = "#E8F4FF", mid = "#3A8CFF" },
 	muzzleOffset = { 0, 1.6, -2.08 },
 	moveBeats = { lattice = { 2 }, panic = { 3 }, realm = { 4, 5 }, seal = { 1 } },

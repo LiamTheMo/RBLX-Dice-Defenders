@@ -19,7 +19,7 @@ local CAP = 45 -- seconds (tune): download + warm-up; stop waiting even if eithe
 local LABEL_BATCH = 75 -- throwaway ImageLabels created per frame
 local MODEL_CHUNK = 3 -- dice models per PreloadAsync call: they load during play, so a few at a time
 local DECODE_WAIT = 3 -- seconds to wait for downloaded art to be decoded
-local HUD = { Sprites = true, SharedSprites = true, RankSprites = true } -- the sprite modules the main screen draws from
+local HUD = { Sprites = true, SharedSprites = true, RankSprites = true, ShowSprites = true } -- the main screen, and shows due at join
 
 local Preload =
 	{ Ready = false, Essentials = Signal.new(), Done = false, Finished = Signal.new(), Progress = Signal.new() }

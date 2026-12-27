@@ -66,14 +66,13 @@ test("two boards' rewards merge into one bundle", function()
 	expectEq(Rewards.Valid(m), true, "still valid")
 end)
 
-test("maps 1 to 3 have their own Wave board, the event map has none", function()
+test("every world has its own Wave board", function()
 	local seen = {}
-	for world = 1, 3 do
+	for world = 1, 4 do
 		local name = L.StoreName(L.WaveBoards[world], 2)
 		expect(not seen[name], "own store " .. name)
 		seen[name] = true
 	end
-	expectEq(L.WaveBoards[4], nil, "Cursed School")
 end)
 
 test("seasons end on a fixed clock and the next one starts by itself", function()

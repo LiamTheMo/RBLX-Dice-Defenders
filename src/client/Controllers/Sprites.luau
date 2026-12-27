@@ -40,6 +40,14 @@ return {
 	Gem = "rbxassetid://116462057129692", -- Shared_Gem.png
 	TraitCrystal = "rbxassetid://100050969314234", -- Assets/UI/new/icons/currency/Trait Crystal.png
 	RaidToken = "rbxassetid://97211708839135", -- Assets/UI/icons/currency/Raid Token.png
+	Stat = { -- a die's combat stats (Bag die page, DiceStatsPopup; Assets/UI/icons/status2, ChatGPT art)
+		Damage = "rbxassetid://105528931920767",
+		Speed = "rbxassetid://89704891758237",
+		Target = "rbxassetid://73213040679418",
+		Crit = "rbxassetid://79047316356098",
+		Mastery = "rbxassetid://79231410773367",
+		Ability = "rbxassetid://73374987837212",
+	},
 	Quest = { -- quest cards' faint art, Assets/UI/icons/quests
 		Runs = "rbxassetid://122484579867918",
 		Stages = "rbxassetid://139457041540557",

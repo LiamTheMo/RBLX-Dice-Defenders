@@ -57,7 +57,7 @@ OrnamentData.RARITY = table.freeze({
 
 -- One entry per die with a floating object (filled as dice pass review).
 local DATA: { [string]: Spec } = {}
--- W1 Commons batch 1 (C02 Flurry, C03 Mauler; C01 has no floating object): numbers from each orn/orn.json (rear = Blender +Y build).
+-- W1 Commons batch 1 (C02 E-Rank Jino, C03 Tonkuma; C01 has no floating object): numbers from each orn/orn.json (rear = Blender +Y build).
 DATA.C02 = { -- spectral dagger, tip to the rear, +-3 deg sway
 	model = "C02_orn",
 	size = 1.0,
@@ -77,7 +77,7 @@ DATA.C03 = { -- frost-hammer charm; the windup / slam is the recoil kick, the gl
 	baked = { main = "#C0D2E9", trim = "#455673", glow = "#E1EBF6" },
 	kicks = { recoil = { lift = 0.3, pitch = 8, ms = 330 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
 }
--- W1 Commons batch 2 (C04 Venomfang, C05 Deadeye): numbers from the built models' orn.json (docs/DICE_VFX_W1_COMMONS2_TEXTURES.md).
+-- W1 Commons batch 2 (C04 Kesako, C05 Tai-Gyo): numbers from the built models' orn.json (docs/DICE_VFX_W1_COMMONS2_TEXTURES.md).
 DATA.C04 =
 	{ -- venom drop cluster, rear-centre; the model builder asked for 90 deg/s, Common is capped at 30 (OrnamentData.RARITY)
 		model = "C04_orn",
@@ -102,7 +102,7 @@ DATA.C05 = { -- single slim arrow, left rear, along the lane axis
 	kicks = { recoil = { lift = 0.1, pitch = 2, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
 }
 
--- W1 Rares (R01 Verdict, R02 Bounty, R03 Swarmer, R04 Gate Hound): numbers from the built models' orn.json (docs/DICE_VFX_W1_RARES_TEXTURES.md).
+-- W1 Rares (R01 Go Gunho, R02 Yoo Janhu, R03 Mini Borru, R04 Carberos): numbers from the built models' orn.json (docs/DICE_VFX_W1_RARES_TEXTURES.md).
 DATA.R01 =
 	{ -- hex seal disc tilted at the right, slow spin; the model is 1.26 long, the validator caps size at 1.2 (the player scales it down 5%)
 		model = "R01_orn",
@@ -145,7 +145,7 @@ DATA.R04 = { -- keystone with three teeth and three eye notches, rear-left, gent
 	kicks = { recoil = { lift = 0.1, pitch = 2, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
 }
 
--- W1 Epics and Legendary (E01 Umbra, E02 Effigy, E03 Rimelord, L01 Carapax): numbers from each built orn/orn.json (docs/DICE_VFX_W1_EPICS_TEXTURES.md).
+-- W1 Epics and Legendary (E01 Balion, E02 Arkitex, E03 Berukka, L01 Borru): numbers from each built orn/orn.json (docs/DICE_VFX_W1_EPICS_TEXTURES.md).
 DATA.E01 = { -- two diamond cards swapping places at the rear (the yaw turn is the E01_idle clip)
 	model = "E01_orn",
 	size = 1.08,
@@ -190,7 +190,7 @@ DATA.L01 =
 		kicks = { recoil = { lift = 0.15, pitch = 4, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 600 } },
 	}
 
--- W1 Secrets (S03 Revenant, S04 Sanguine): numbers from each built orn/orn.json (docs/DICE_VFX_W1_SECRETS_TEXTURES.md). Sizes are the built
+-- W1 Secrets (S03 Monarch Jino, S04 Agrys): numbers from each built orn/orn.json (docs/DICE_VFX_W1_SECRETS_TEXTURES.md). Sizes are the built
 -- models' longest sides (the player scales the model to `size`); the halo turn is spin, the helm yaw sway is the S04_idle clip.
 DATA.S03 = { -- thin vertical halo ring with three shard blades, behind the die, turning 25 deg/s
 	model = "S03_orn",
@@ -214,7 +214,7 @@ DATA.S04 = { -- plumed knight helm tilted back, rear (hover x 1.0); the yaw sway
 	kicks = { recoil = { lift = 0.1, pitch = 6, ms = 300 }, cast = { lift = 0.15, glow = 1, ms = 500 } },
 }
 
--- W1 Legendary / Mythic (L02 Warchant, M01 Dreadwing): numbers from each built orn/orn.json (docs/DICE_VFX_W1_LEGMYTH_TEXTURES.md).
+-- W1 Legendary / Mythic (L02 Kargolan, M01 Komysh): numbers from each built orn/orn.json (docs/DICE_VFX_W1_LEGMYTH_TEXTURES.md).
 DATA.L02 =
 	{ -- shaman staff with a flame orb at the rear right; real size 1.52 (Legendary cap 1.8, 380 tris), the orb pulse and the dip are the L02 clips
 		model = "L02_orn",

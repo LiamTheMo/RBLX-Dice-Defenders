@@ -10,7 +10,6 @@ local TweenService = game:GetService("TweenService")
 
 local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
 local CurrencyPicker = require(script.Parent.CurrencyPicker)
-local LevelUpFx = require(script.Parent.LevelUpFx)
 local Scroller = require(script.Parent.Scroller)
 local Sprites = require(script.Parent.Sprites)
 local SharedSprites = require(script.Parent.SharedSprites)
@@ -19,6 +18,8 @@ local UiKit = require(script.Parent.UiKit)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local RarityCell = require(script.Parent.RarityCell)
 local TraitVisual = require(script.Parent.TraitVisual)
+local UnlockDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UnlockDefs"))
+local UnlockLooks = require(script.Parent.UnlockLooks)
 local Parts = require(script.Parent.Bag.Parts) -- RarityColor: the Bag's rarity palette
 
 local make = UiKit.make
@@ -79,6 +80,7 @@ local OPEN = { row = 182, deck = 84, slot = 100, pitch = 116 } -- 26 px higher t
 local CLOSED = OPEN
 -- The Shell window (1112x666) sits at y 86..752 at 941 tall: its region ends 103 design px above the bottom.
 local WINDOW_BOTTOM_GAP, WINDOW_LEFT = 103, 274
+local XP_PRIZE = 52 -- the next level's reward at the end of it (design px)
 local XP_W, XP_H, XP_GAP = 500, 12, 8 -- about the hotbar width; thin, as in the reference -- the XP bar along the bottom edge (design px): width, height, gap under it
 
 local LobbyHud = {}
@@ -807,6 +809,14 @@ function LobbyHud.build(parent, cb)
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 6,
 	}, xp)
+	self.XpPrize = make("Frame", {
+		Name = "Prize",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(1, 40, 1, 0),
+		Size = UDim2.fromOffset(XP_PRIZE, XP_PRIZE),
+		ZIndex = 4,
+	}, xp)
 	self.XpFraction = 0 -- until the first Meta (SetXp): 0 fill (hidden)
 
 	-- Coin / gem row (bottom centre): one hit box opens Profile.
@@ -1408,7 +1418,9 @@ function LobbyHud:Finish(kind: string)
 end
 
 -- Meta Level / XpInto / XpNeed; XpNeed = 0 at max level: full bar, "MAX".
-function LobbyHud:SetXp(level: number?, into: number?, need: number?)
+-- locked = Meta.Locked: what the levels to come still open (the cell at the end of the bar)
+function LobbyHud:SetXp(level: number?, into: number?, need: number?, locked: any?)
+	self.XpLocked = locked
 	into, need = into or 0, need or 0
 	level = level or 1
 	self.XpNeed, self.XpMaxed, self.XpMetaLevel = need, need <= 0, level
@@ -1423,7 +1435,7 @@ function LobbyHud:SetXp(level: number?, into: number?, need: number?)
 end
 
 -- The bar scrolls through one continuous progress number, (level - 1) + fraction, so a gain that crosses a level fills the
--- bar, passes the level (the level-up animation) and carries on, with no need to know the earlier levels' XP needs.
+-- bar, passes the level and carries on, with no need to know the earlier levels' XP needs. (The level-up show itself is Lobby's.)
 function LobbyHud:_paintXp(p: number)
 	self._lastP = p
 	local level = math.floor(p + 1e-9) + 1
@@ -1438,10 +1450,43 @@ function LobbyHud:_paintXp(p: number)
 		else ("LVL %d (%s/%s XP)"):format(level, formatGold(math.floor(frac * need + 0.5)), formatGold(need))
 	self.XpFraction = math.clamp(frac, 0, 1)
 	self:_layoutXp()
-	if self._lastLevel and level > self._lastLevel then
-		LevelUpFx.Play(level)
+	local goal = UnlockDefs.Next(level, self.XpLocked)
+	local prize = if goal and goal.Unlock then goal.Unlock else ""
+	if prize ~= self._prize then
+		self._prize = prize
+		self:_paintPrize(goal)
 	end
-	self._lastLevel = level
+end
+
+-- The cell at the end of the XP bar: what the next levels unlock, and at which one (Shared/UnlockDefs). Hidden once only titles are left.
+function LobbyHud:_paintPrize(goal: any?)
+	self.XpPrize:ClearAllChildren()
+	if not (goal and goal.Unlock) then
+		return
+	end
+	local art = make("ImageLabel", {
+		Name = "Art",
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 4,
+	}, self.XpPrize)
+	UnlockLooks.Square(art, goal.Unlock)
+	art.ImageColor3 = Color3.fromRGB(170, 166, 190) -- still locked
+	make("UICorner", { CornerRadius = UDim.new(0, 8) }, art)
+	make("UIStroke", {
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		Color = Color3.fromRGB(255, 214, 90),
+		Thickness = 2.5,
+	}, art)
+	text({
+		Name = "Level",
+		Text = `LVL {goal.Level}`,
+		TextSize = 19,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, 6),
+		Size = UDim2.new(1, 24, 0, 22),
+		ZIndex = 6,
+	}, self.XpPrize)
 end
 
 -- ids: array of up to 5 die ids. Dice with art use it; others show Icon.Roll tinted by their Display colour; no id = the "+" slot.

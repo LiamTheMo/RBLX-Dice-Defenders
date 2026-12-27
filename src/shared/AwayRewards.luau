@@ -4,11 +4,9 @@
 --   Away chest: fills from the last claim, online or not, and stops when full.
 --   AFK chamber: a lobby player idle for AfkAfter seconds is moved to a server of their own and paid every AfkEvery seconds.
 local AwayRewards = {
-	ChestSeconds = 12 * 3600,
+	ChestSeconds = 24 * 3600,
 	ChestMin = 3600, -- the soonest it can be opened
-	ChestGems = 150,
-	ChestShard = "TabletRare",
-	ChestShards = 4,
+	ChestPays = table.freeze({ Gems = 2500, TraitCrystals = 5, Gold = 5000 }), -- a full chest
 
 	AfkAfter = 15 * 60,
 	AfkEvery = 5 * 60,
@@ -18,10 +16,14 @@ local AwayRewards = {
 	AfkBonus = 0.2, -- each of VIP and Roblox Plus
 }
 
--- How full the chest is (0-1) and what it holds.
-function AwayRewards.Chest(at: number, now: number): (number, number, number)
+-- How full the chest is (0-1) and what it holds (a Rewards bundle).
+function AwayRewards.Chest(at: number, now: number): (number, { [string]: number })
 	local full = math.clamp((now - at) / AwayRewards.ChestSeconds, 0, 1)
-	return full, math.floor(AwayRewards.ChestGems * full), math.floor(AwayRewards.ChestShards * full)
+	local bundle = {}
+	for currency, n in AwayRewards.ChestPays do
+		bundle[currency] = math.floor(n * full)
+	end
+	return full, bundle
 end
 
 -- One AFK payment: Gems, Gold.

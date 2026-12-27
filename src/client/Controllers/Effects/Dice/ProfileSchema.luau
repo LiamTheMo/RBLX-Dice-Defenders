@@ -133,7 +133,8 @@ local ORIENTS = {
 	VelocityParallel = true,
 	VelocityPerpendicular = true,
 }
-local BEAT_FIELDS = { dur_ms = true, clip = true, loop = true, layers = true, name = true, flare = true }
+local BEAT_FIELDS =
+	{ dur_ms = true, impact_ms = true, clip = true, loop = true, layers = true, name = true, flare = true }
 
 ProfileSchema.MAX_BEAT_MS = 35000 -- the longest hold / loop any beat may declare (EmitterLayers.HOLD_MAX_S)
 ProfileSchema.MAX_BURST = 40

@@ -1,5 +1,5 @@
 --!strict
--- C07 Voltnap: lightning bolts round the die, meeting bolt wings, zigzag shot, sky strike and a jagged ring
+-- C07 Zanitzu: lightning bolts round the die, meeting bolt wings, zigzag shot, sky strike and a jagged ring
 -- (props: tools/dice_props/C07.py, mockup: Assets/Models/Dice/_overhaul_v3/W2/C07_Voltnap/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -22,7 +22,7 @@ end
 
 return PropBuild.die({
 	id = "C07",
-	name = "Voltnap",
+	name = "Zanitzu",
 	palette = { cool = "#FF8A00", hot = "#FFFFEE", mid = "#FFD400" },
 	moveBeats = { flash = { 5 }, jump = { 3 }, static = { 4 }, storm = { 7 }, thunder = { 6 } },
 	fx = { chip = "Bolt", star = "StarBurst" },

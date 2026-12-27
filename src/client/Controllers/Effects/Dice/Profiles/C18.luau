@@ -1,5 +1,5 @@
 --!strict
--- C18 Glaive: steel glaive, two crescent blades, crescent shot, green sweep and a circle sweep
+-- C18 Mekki: steel glaive, two crescent blades, crescent shot, green sweep and a circle sweep
 -- (props: tools/dice_props/C18.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/C18_Glaive/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -17,7 +17,7 @@ end
 
 return PropBuild.die({
 	id = "C18",
-	name = "Glaive",
+	name = "Mekki",
 	palette = { cool = "#2F7A4E", hot = "#EDE9DC", mid = "#8A9097" },
 	moveBeats = { momentum = { 2 }, spin = { 3, 4 }, throw = { 1 } },
 	fx = { chip = "W2ShardA", star = "Star4" },

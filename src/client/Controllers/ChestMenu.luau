@@ -5,6 +5,7 @@
 local AwayRewards = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("AwayRewards"))
 local Chrome = require(script.Parent.Bag.Chrome)
 local NetClient = require(script.Parent.NetClient)
+local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
 local Parts = require(script.Parent.Bag.Parts)
 local QuestLogic = require(script.Parent.QuestLog.QuestLogic)
 local RewardCell = require(script.Parent.RewardCell)
@@ -12,6 +13,11 @@ local SimpleMenu = require(script.Parent.SimpleMenu)
 
 local W, H = 656, 436
 local CELL, GAP = 150, 30
+local CHIPS = {
+	{ Kind = "Gem", Pay = "Gems" },
+	{ Kind = "TraitCrystal", Pay = "TraitCrystals" },
+	{ Kind = "Coin", Pay = "Gold" },
+}
 
 local ChestMenu = {}
 
@@ -41,10 +47,13 @@ function ChestMenu.new(parent, deps)
 				}, stroke)
 			end
 			line("Heading", 6, 36, 27, 3).Text = "Fills up while you are away!"
-			local x0, amounts = (W - 2 * CELL - GAP) / 2, {}
-			for i, chip in { { Kind = "Gem", Text = "0" }, { Kind = "Item", Id = AwayRewards.ChestShard, Text = "0" } } do
+			local x0, amounts = (W - #CHIPS * CELL - (#CHIPS - 1) * GAP) / 2, {}
+			for i, c in CHIPS do
+				local chip = { Kind = c.Kind, Text = "0" }
 				local _, amount = RewardCell.Build(root, chip, x0 + (i - 1) * (CELL + GAP), 58, CELL, Z + 1, i, true)
-				amounts[i] = amount
+				local most = NumberFormat.Commas(AwayRewards.ChestPays[c.Pay])
+				amount.TextSize = Parts.fitSize(`{most}/{most}`, CELL * 0.88, 24, 12)
+				amounts[c.Pay] = amount
 			end
 			local track, fill = Chrome.track(root, {
 				Name = "Bar",
@@ -76,8 +85,11 @@ function ChestMenu.new(parent, deps)
 					return
 				end
 				local now = workspace:GetServerTimeNow()
-				local full, gems, shards = AwayRewards.Chest(at, now)
-				amounts[1].Text, amounts[2].Text = tostring(gems), tostring(shards)
+				local full, holds = AwayRewards.Chest(at, now)
+				for pay, amount in amounts do
+					local most = NumberFormat.Commas(AwayRewards.ChestPays[pay])
+					amount.Text = if full >= 1 then most else `{NumberFormat.Commas(holds[pay])}/{most}`
+				end
 				fill.Size = UDim2.fromScale(math.max(full, 0.06), 1) -- shorter than this the round end pokes out
 				count.Text = `{math.floor(full * 100)}%`
 				local ready = now - at >= AwayRewards.ChestMin

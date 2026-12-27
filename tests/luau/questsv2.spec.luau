@@ -23,8 +23,10 @@ Quests.Rng = {
 local DAY = 86400
 local N = 20000 * DAY
 
-local function fresh()
-	return ProfileSchema.Default()
+local function fresh() -- a world is cleared: the day's set has no stand-ins for locked modes (stars.spec covers those)
+	local p = ProfileSchema.Default()
+	p.StagesCleared.W1S5, p.StagesCleared.W1S6 = true, true
+	return p
 end
 
 local function active(over)
@@ -298,7 +300,7 @@ test("dice quests: 247 quests for the 77 dice, original names, 56,300 gems in al
 	expectEq(quests, 247, "247 quests")
 	expectEq(gems, 56300, "56,300 gems across the roster")
 	expectEq(DiceQuestDefs.Name("M04", 1), "Void Walker", "per-die names follow the design table")
-	expect(string.find(DiceQuestDefs.Desc("M04", 3), "Awaken Twin Void", 1, true) ~= nil, "showcase wording")
+	expect(string.find(DiceQuestDefs.Desc("M04", 3), "Awaken Gajou", 1, true) ~= nil, "showcase wording")
 	expectEq(DiceQuestDefs.Parse("DQ_C01_0"), nil, "slot 0")
 	expectEq(DiceQuestDefs.Parse("DQ_C01_01"), nil, "written plainly")
 	expectEq(DiceQuestDefs.Parse("DQ_Z99_1"), nil, "unknown die")
@@ -309,7 +311,7 @@ end)
 test("dice quest progress: kills or boss hits, pip, level or evolve", function()
 	local P = DiceQuestDefs.Progress
 	expectEq(P("C01", 1, { Kills = 100 }), 100, "kills")
-	expectEq(P("C01", 1, { Kills = 9999 }), 250, "capped at the goal")
+	expectEq(P("C01", 1, { Kills = 9999 }), 125, "capped at the goal")
 	expectEq(P("M04", 1, { Kills = 9999, Boss = 2 }), 2, "Mythic reads boss last hits")
 	expectEq(P("C01", 2, { Pip = 3 }), 3, "pip")
 	expectEq(P("C01", 3, { Level = 4 }), 4, "level")
@@ -358,7 +360,7 @@ end)
 test("dice quest claims survive a refused bundle: Overflow changes nothing", function()
 	local p = fresh()
 	owned(p, "C01")
-	p.DiceQuests.C01 = { Kills = 250, Boss = 0, Pip = 0, Claimed = {} }
+	p.DiceQuests.C01 = { Kills = 125, Boss = 0, Pip = 0, Claimed = {} }
 	p.Gold = 1e9
 	local before = snap(p)
 	local ok, code = Quests.Claim(p, "DQ_C01_1", N)
@@ -386,38 +388,45 @@ test("View ships a compact DiceQuests row for owned dice only", function()
 	end
 end)
 
-test("Endless quests: progress never resets, a claim spends the goal and keeps the rest, over and over", function()
-	local p = fresh()
-	local q = Config.EndlessOf.Rolls
-	Quests.Bump(p, "Rolls", q.Goal - 1, N)
-	local before = snap(p)
-	local ok, code = Quests.Claim(p, q.Id, N)
-	expect(not ok and code == "NotComplete", "one short")
-	expectEq(snap(p), before, "a refusal changes nothing")
-	Quests.Bump(p, "Rolls", q.Goal + 4, N + 30 * DAY) -- a month later: the daily and weekly counts start again, this one does not
-	expectEq(p.Endless.C.Rolls, 2 * q.Goal + 3, "kept across periods")
-	local row = find(Quests.View(p, N + 30 * DAY), q.Id)
-	expect(row.Section == "Endless" and row.Progress == q.Goal and not row.Claimed, "row capped at the goal")
-	local gems, crystals = p.Gems, p.TraitCrystals
-	expect(Quests.Claim(p, q.Id, N) and Quests.Claim(p, q.Id, N), "two goals: two claims")
-	expectEq(p.Gems, gems + 2 * q.Reward.Gems, "gems paid twice")
-	expectEq(p.TraitCrystals, crystals + 2 * q.Reward.TraitCrystals, "crystals paid twice")
-	expectEq(p.Endless.C.Rolls, 3, "the rest counts for the next round")
-	ok, code = Quests.Claim(p, q.Id, N)
-	expect(not ok and code == "NotComplete", "no third claim")
-	expectEq(find(Quests.View(p, N), "G9").Progress, 1, "an Endless claim is a claimed quest for the Guidebook")
-	p.Gems = 1e9
-	p.Endless.C.Rolls = q.Goal
-	ok, code = Quests.Claim(p, q.Id, N)
-	expect(not ok and code == "Overflow" and p.Endless.C.Rolls == q.Goal, "a refused reward spends nothing")
-	local saved = ProfileSchema.Migrate(ProfileSchema.DeepCopy(p))
-	expect(saved.Endless.C.Rolls == q.Goal and saved.Endless.Claims == 2, "saved")
-	p.Endless = { C = { Rolls = -4, Junk = 9 }, Claims = "x" }
-	saved = ProfileSchema.Migrate(p)
-	expect(next(saved.Endless.C) == nil and saved.Endless.Claims == 0, "bad data cleaned")
-	p.Endless = nil
-	expect(next(ProfileSchema.Migrate(p).Endless.C) == nil, "an old save loads empty")
-end)
+test(
+	"Endless quests: progress never resets, and one claim starts the next round unfinished however much was saved up",
+	function()
+		local p = fresh()
+		local q = Config.EndlessOf.Rolls
+		Quests.Bump(p, "Rolls", q.Goal - 1, N)
+		local before = snap(p)
+		local ok, code = Quests.Claim(p, q.Id, N)
+		expect(not ok and code == "NotComplete", "one short")
+		expectEq(snap(p), before, "a refusal changes nothing")
+		Quests.Bump(p, "Rolls", q.Goal + 4, N + 30 * DAY) -- a month later: the daily and weekly counts start again, this one does not
+		expectEq(p.Endless.C.Rolls, 2 * q.Goal + 3, "kept across periods")
+		local row = find(Quests.View(p, N + 30 * DAY), q.Id)
+		expect(row.Section == "Endless" and row.Progress == q.Goal and not row.Claimed, "row capped at the goal")
+		local gems, crystals = p.Gems, p.TraitCrystals
+		p.Endless.C.Rolls = 40 * q.Goal
+		expect(Quests.Claim(p, q.Id, N), "forty goals saved up: one claim")
+		ok, code = Quests.Claim(p, q.Id, N)
+		expect(not ok and code == "NotComplete", "no second claim in a row")
+		expectEq(p.Gems, gems + q.Reward.Gems, "gems paid once")
+		expectEq(p.TraitCrystals, crystals + q.Reward.TraitCrystals, "crystals paid once")
+		expectEq(p.Endless.C.Rolls, q.Goal - 1, "the next round starts one short at most")
+		p.Endless.C.Rolls = q.Goal + 3
+		expect(Quests.Claim(p, q.Id, N), "the next round pays")
+		expectEq(p.Endless.C.Rolls, 3, "a small rest counts for the next round")
+		expectEq(find(Quests.View(p, N), "G9").Progress, 1, "an Endless claim is a claimed quest for the Guidebook")
+		p.Gems = 1e9
+		p.Endless.C.Rolls = q.Goal
+		ok, code = Quests.Claim(p, q.Id, N)
+		expect(not ok and code == "Overflow" and p.Endless.C.Rolls == q.Goal, "a refused reward spends nothing")
+		local saved = ProfileSchema.Migrate(ProfileSchema.DeepCopy(p))
+		expect(saved.Endless.C.Rolls == q.Goal and saved.Endless.Claims == 2, "saved")
+		p.Endless = { C = { Rolls = -4, Junk = 9 }, Claims = "x" }
+		saved = ProfileSchema.Migrate(p)
+		expect(next(saved.Endless.C) == nil and saved.Endless.Claims == 0, "bad data cleaned")
+		p.Endless = nil
+		expect(next(ProfileSchema.Migrate(p).Endless.C) == nil, "an old save loads empty")
+	end
+)
 
 test("a chest opens with four of the six quests; the bonus roll stays", function()
 	local day = 20000

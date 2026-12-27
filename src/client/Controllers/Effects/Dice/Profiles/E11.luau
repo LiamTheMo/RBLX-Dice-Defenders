@@ -1,5 +1,5 @@
 --!strict
--- E11 Soulmold: soul flames and a twisting ribbon, clay column, two souls joining, soul comet, stitched floor, soul pyre and burst
+-- E11 Mohido: soul flames and a twisting ribbon, clay column, two souls joining, soul comet, stitched floor, soul pyre and burst
 -- (props: tools/dice_props/E11.py, mockup: Assets/Models/Dice/_overhaul_v3/W4/E11_Soulmold/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -48,7 +48,7 @@ end
 
 return PropBuild.die({
 	id = "E11",
-	name = "Soulmold",
+	name = "Mohido",
 	palette = { cool = "#6A3CD0", hot = "#FFD0FF", mid = "#CD38FC" },
 	muzzleOffset = { 0, 2.1, 0 },
 	moveBeats = { remold = { 6, 7 }, stitch = { 4 }, touch = { 3 }, unmake = { 5 } },

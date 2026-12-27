@@ -1,5 +1,5 @@
 --!strict
--- L11 Framelock: a film ring and its reel; frames that lock, after-images, an unrolling film, lightning cuts, one giant still
+-- L11 Neoyo: a film ring and its reel; frames that lock, after-images, an unrolling film, lightning cuts, one giant still
 -- (props: tools/dice_props/L11.py, mockups: Assets/Models/Dice/_overhaul_v3/W4/L11_Framelock/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -33,7 +33,7 @@ end
 
 return PropBuild.die({
 	id = "L11",
-	name = "Framelock",
+	name = "Neoyo",
 	palette = { cool = "#0B4A7A", hot = "#E6FCFF", mid = "#4FC3F7" },
 	moveBeats = {
 		doubletake = { 5 },

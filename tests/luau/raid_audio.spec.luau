@@ -60,7 +60,7 @@ test("Only forward footfalls on the raid Sovereign play the step", function()
 end)
 
 test("Raid and tap feedback uses distinct guarded regions and a dedicated pulse", function()
-	local last = 0
+	local last = {}
 	for _, key in
 		{
 			"ScoreUp",
@@ -84,18 +84,30 @@ test("Raid and tap feedback uses distinct guarded regions and a dedicated pulse"
 			"BossBreak",
 			"ScoreUp2",
 			"ScoreUp3",
-			"PunchHit2",
-			"PunchHit3",
-			"PunchHit4",
+			"PunchHit_2",
+			"PunchHit_3",
+			"PunchHit_4",
 		}
 	do
 		local cue = assets[key]
-		expectEq(cue.id, assets.ScoreUp.id, key)
-		expectNear(cue.start - last, 0.2, 0.0001, key)
+		expect(cue.id > 0 and cue.start >= 0.2, key)
+		expect(not last[cue.id .. ":" .. cue.start], key)
 		expect(cue.finish > cue.start and cue.gain > 0, key)
-		last = cue.finish
+		last[cue.id .. ":" .. cue.start] = true
 	end
 	expect(assets.ClashPulse.looped and assets.ClashPulse.id ~= assets.ScoreUp.id)
+	expect(assets.ClashPulse.generated and not assets.ClashPulse.start and not assets.ClashPulse.finish)
+	expectEq(assets.ClashPulse.gain, 0.135)
+	for _, key in { "ScoreUp", "ScoreUp2", "ScoreUp3", "DieStep", "CircuitLink" } do
+		expect(assets[key].generated, key)
+		expect(assets[key].gain >= 0.116, key)
+	end
+	for _, key in
+		{ "TaskReels", "TaskLaws", "TaskCircuit", "DrumLit", "LawKept", "LawBroken", "SovereignStep", "ThrownBack" }
+	do
+		expect(assets[key].generated, key)
+		expect(assets[key].gain >= 0.1, key)
+	end
 	expect(assets.PunchSwing.gain < assets.PunchHit.gain)
 end)
 

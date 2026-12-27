@@ -2,19 +2,22 @@
 
 For authors writing the pip rows of a die. [MOVESET_FRAMEWORK.md](MOVESET_FRAMEWORK.md) covers the design and per-die drafts. [DICE_DECKS.md](DICE_DECKS.md) covers matching pairs, deck strategy and Studio simulation results.
 
-## 1. What a die gets at each pip (tower-defense upgrade tiers)
+## 1. What a die has (since 2026-12-25)
 
-| Pips | Tier | What it is |
+A die is a few named slots, each one ability with one short line (`txt`) a player reads in a second: at most 10 words (`PipText.MaxWords`), and every value of the ability is in it (the menus draw values in green):
+
+| Slot | When it works | Rule |
 |---|---|---|
-| 1-2 | Base | The die's own attack (`Config/Dice.luau`: kind, damage, speed). Its description is the base row and must show the numbers. |
-| 3-4 | `pip3` | One or more NEW ABILITIES: a distinct new move or proc, not a stat bump. |
-| 5-6 | `pip5` | A NEW PASSIVE (a `Passive` row) or a second ability, plus an upgrade of what the die already does. |
-| 7 | `pip7` | The CAPSTONE (`capstone` block): every earlier number scaled by a multiplier, plus one signature move (a Tap ultimate, or an automatic one). |
-| Evo | `evo1`, `evo2` | Legendary, Mythic and Secret only (`evo = 1 | 2` moves or effects). Evo 2 only for Mythic and Secret (`PipTiers.SecondEvo`). |
+| `hit` | always | The base attack; its numbers are in `Config/Dice.luau`. |
+| `skill` | from pip 1 | One simple thing: every N hits, every N seconds, on a kill, a chance. Shown as PASSIVE; with `on = "Tap"` the player presses it and it is shown as SKILL. |
+| `merge` | when two of this die merge (Solo and Co-op) | Every die has one. The two dice act with the pips they had; `perPip = "dmg" | "dur" | "pct"` grows with them; `name` is called out on the board. |
+| `ult` | Tap, from pip 3 (one tier earlier per evolution) | Legendary, Mythic and Secret. |
+| `bond` | while another named die is on the board | Optional pair bonus. |
+| `evo1`, `evo2` | once the die is evolved | Legendary and up; `evo2` for Mythic and Secret. |
 
-The table is the default, not a rule. A `Tap` row may sit at any pip (1, 3, 5 or 7); such a die has `capstone.moves = {}` and its Tap is its signature. Effects used by only a few dice: `per = "Sewn" | "Same" | "Empty" | "Types"` (a passive that counts something, up to `max`), `Eat` (removes one of your dice for a key), `Remold` (turns a lonely die into a match), `Spawn` with `own = true` (a copy of itself), `sprout` (Growth's timer) and `sews` (Patchwork).
-
-Rows stack: a die at pip 7 runs every row up to pip 7. A move's damage never triggers another move (no procs from procs).
+`tests/luau/kits.spec.luau` holds the rules: text length, every die has a merge, how many hit an area, no numbers a player cannot use.
+The header of `src/shared/Movesets/init.luau` lists every trigger and effect. The sections below still describe the engine, but the older
+`pip3` / `pip5` / `pip7` / `capstone` layout they show is gone.
 
 ## 2. Files (one file per rarity: authors never edit the same file)
 
@@ -22,13 +25,11 @@ Rows stack: a die at pip 7 runs every row up to pip 7. A move's damage never tri
 |---|---|
 | Your die's moves and numbers | `src/shared/Movesets/<Rarity>.luau` (Common C01-C20, Rare R01-R16, Epic E01-E12, Legendary L01-L08, Mythic M01-M06, Secret S01-S04). One entry per die id. **Edit only your own die's entry.** |
 | Tags, Duel budget, shared constants | `src/shared/Movesets/init.luau` (the loader: do not edit for one die) |
-| Pip text | **Generated** from your entry by `src/shared/PipText.luau`. Nothing to write. Only the base row lives in `src/shared/PipAbilities/<Rarity>.luau` (it is the die's `Config/Dice.luau` description; a spec keeps them equal). |
+| Ability text | The `txt` of each slot in your entry (`{every}`, `{fx1.count}` and so on fill in the numbers); `src/shared/PipText.luau` builds the rows. |
 | The engine | `src/server/Rules/Moveset.luau`, `MovesetFx.luau` (new effects), `MovesetDuel.luau` |
-| Specs | `tests/luau/moveset*.spec.luau` (engine), `tests/luau/piptext.spec.luau` (text) |
+| Specs | `tests/luau/moveset{,2,3}.spec.luau` (engine), `tests/luau/kits.spec.luau` (every die and its text) |
 
 Why `Shared`, not `Server/Config`: the client draws the pip rows, so the text generator has to read the same data the server runs. `Server/Config/Movesets.luau` re-exports the module, so server code and specs still `require` that path.
-
-A die with no entry is on the PLACEHOLDER (`Shared/PipTiers`: +6% / +8%, +4% speed / +10%, +6% speed per tier, every die the same). The moment you add an entry the placeholder stops for that die. The spec `piptext.spec.luau` prints the list of dice still on placeholder rows ("progress"). An entry for a Legendary, Mythic or Secret die with no Evo data keeps the placeholder Evo bonus until you add Evo moves or effects.
 
 ## 3. Entry schema
 
@@ -158,7 +159,7 @@ Every fired move adds one record to `out.F` (contract in MOVESET_FRAMEWORK.md se
 ```
 python tests/luau/run.py                                  # every spec (needs the `luau` CLI on PATH): all must pass
 python tests/luau/run.py --bundle moveset3 > b.luau && luau b.luau   # one spec at a time (prints cases)
-selene src                                                # 5 known errors (R06, BossM04, WhiteoutDive, PlayerSetup, DropCutscene), nothing new
+selene src                                                # 1 known error (PlayerSetup), nothing new
 C:\Users\asus\.aftman\tool-storage\JohnnyMorganz\StyLua\2.6.0\StyLua.exe <your files>   # format only your lines
 ```
 Specs that matter for your die: `piptext.spec.luau` (every pip row has numbers, numbers equal the data's, word limits, placeholder progress) and `moveset.spec.luau` / `moveset2.spec.luau` / `moveset3.spec.luau` (`Moveset.Validate()` must return no errors). Add a behaviour spec for your die's signature move in a NEW file `tests/luau/moveset_<die>.spec.luau` (copy the helpers of `moveset3.spec.luau`; inject entries with `Data.Dice[PROBE] = ...` only for engine tests, never for real dice).

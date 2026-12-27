@@ -1,5 +1,5 @@
 --!strict
--- C13 Paper Tag: three paper tags circling the die, paper dart, stuck tags and a vermilion floor seal
+-- C13 Saika: three paper tags circling the die, paper dart, stuck tags and a vermilion floor seal
 -- (props: tools/dice_props/C13.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/C13_PaperTag/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -26,7 +26,7 @@ end
 
 return PropBuild.die({
 	id = "C13",
-	name = "Paper Tag",
+	name = "Saika",
 	palette = { cool = "#1A4A38", hot = "#E0C88C", mid = "#AB382D" },
 	moveBeats = { rain = { 5, 6 }, scatter = { 3 }, scribe = { 2 }, seal = { 4 }, tag = { 1 } },
 	fx = { chip = "L04_Chip4", star = "Star4" },

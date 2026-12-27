@@ -146,3 +146,23 @@ test("fight: the raid's clock and the one thing to do now", function()
 	expectEq(HudLogic.fight(f, 38, 2).Text, "NEXT BOSS IN 3s")
 	expectEq(HudLogic.fight(f, 440, 1).Clock, "1:00", "the last minute shows the clock")
 end)
+
+test("the stage's third star is followed during a run", function()
+	local snap: any = { Phase = "Playing", World = 1, Stage = 2, StagesCleared = {}, StageStars = {} }
+	snap.StarGoal = { Kind = "Merges", Have = 4, N = 10, Ok = true }
+	expectEq(HudLogic.starGoal(snap), nil, "a player's first stage: merge freely")
+	snap.StagesCleared.W1S1 = true
+	local g = HudLogic.starGoal(snap)
+	expect(g.Text == "Merges 4/10" and g.Lit and not g.Lost, "still theirs")
+	snap.StarGoal = { Kind = "Merges", Have = 11, N = 10, Ok = false }
+	expect(HudLogic.starGoal(snap).Lost, "one too many")
+	snap.StarGoal = { Kind = "Pips", Have = 3, N = 5, Ok = false }
+	g = HudLogic.starGoal(snap)
+	expect(g.Text == "Best die 3/5 pips" and not g.Lit and not g.Lost, "not yet")
+	snap.StarGoal = { Kind = "Rarity", Have = 0, N = "Rare", Ok = true }
+	expectEq(HudLogic.starGoal(snap), nil, "a deck rule that is met")
+	snap.StarGoal.Ok = false
+	expect(HudLogic.starGoal(snap).Lost, "a deck rule that is not")
+	snap.StageStars.W1S2 = 5
+	expectEq(HudLogic.starGoal(snap), nil, "already won")
+end)

@@ -1,5 +1,5 @@
 --!strict
--- L12 Marionette: the die hangs from a control cross between two machine hands; rocket fists, a chest cannon, the great puppet's beam
+-- L12 Mechumaro: the die hangs from a control cross between two machine hands; rocket fists, a chest cannon, the great puppet's beam
 -- (props: tools/dice_props/L12.py, mockups: Assets/Models/Dice/_overhaul_v3/W4/L12_Marionette/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -18,7 +18,7 @@ end
 
 return PropBuild.die({
 	id = "L12",
-	name = "Marionette",
+	name = "Mechumaro",
 	palette = { cool = "#7A3E20", hot = "#E8FFF2", mid = "#5FE3B0" },
 	moveBeats = {
 		absolute = { 7, 8, 9 },

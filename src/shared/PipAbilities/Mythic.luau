@@ -12,13 +12,13 @@ return {
 	M02 = entry("Sun slash pierces 2 more enemies for 15% and burns all it hits 5s."),
 	M03 = entry("Slash 100%. Each hit +5% attack speed, max 12. Every 12th hit: next shot crits. Tap (45s cd): +33% speed 6.5s, 7 hits of 65%."),
 	M04 = entry(
-		"Singularity: With exactly one Twin Void on your board, it deals 10× damage and attacks 2× as fast. 10% of those hits deal 20× damage."
+		"Singularity: With exactly one Gajou on your board, it deals 10× damage and attacks 2× as fast. 10% of those hits deal 20× damage."
 	),
 	M05 = entry(
-		"Drag it onto any die with the same pips: Joker turns into that die and both stay. Joker on Joker merges for +1 pip."
+		"Drag it onto any die with the same pips: Hasoko turns into that die and both stay. Hasoko on Hasoko merges for +1 pip."
 	),
 	M06 = entry(
-		"Every 30s: +1 pip and it turns into a random die from your deck, even another Growth. Stops at pip 7."
+		"Every 30s: +1 pip and it turns into a random die from your deck, even another Honamy. Stops at pip 7."
 	),
 	M07 = entry("Spear hits the strongest enemy. +40% damage to bosses."),
 	M08 = entry("Spirit stream 100%. Every kill on your lane stores a spirit, max 20: each adds 2% damage."),

@@ -5,6 +5,7 @@ local Match = require(Server.Rules.Match)
 local ProfileSchema = require(Server.Rules.ProfileSchema)
 local Board = require(Server.Rules.Board)
 local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
+require(game:GetService("ServerStorage").TestSupport.PilotKits).Use(require(Server.Config.Movesets)) -- the test kits, not the live ones
 
 test("a reroll spends a crystal and stores a known trait on the die", function()
 	local p = ProfileSchema.Default()
@@ -24,6 +25,30 @@ test("a reroll is refused without crystals, for unknown or unowned dice, and cha
 	expectEq(select(2, Traits.Reroll(p, "ZZ", Random.new(1))), "UnknownDie", "unknown")
 	expectEq(select(2, Traits.Reroll(p, "M04", Random.new(1))), "NotOwned", "not owned")
 	expectEq(p.TraitCrystals, 5, "untouched")
+end)
+
+test("auto-reroll rolls a few at once, never past a selected trait or the last crystal", function()
+	local p = ProfileSchema.Default()
+	p.TraitCrystals = 100
+	expectEq(#string.split(select(2, Traits.RerollMany(p, "C01", Random.new(1), "")), ","), 1, "a click rolls once")
+	local ok, all = Traits.RerollMany(p, "C01", Random.new(1), ",")
+	all = string.split(all, ",")
+	expect(ok and #all == Traits.AUTO, "a full batch")
+	expectEq(p.Dice.C01.Trait, all[#all], "the last one is on the die")
+	expectEq(p.TraitCrystals, 99 - Traits.AUTO, "each roll is paid for")
+	-- the same rolls again with the second one selected: it stops there and keeps it
+	expect(all[1] ~= all[2], "this seed rolls two different traits first")
+	local _, cut = Traits.RerollMany(p, "C01", Random.new(1), `,{all[2]},`)
+	expectEq(cut, `{all[1]},{all[2]}`, "stops at the selected trait")
+	expectEq(p.Dice.C01.Trait, all[2], "and keeps it")
+	p.TraitCrystals = 2
+	expectEq(#string.split(select(2, Traits.RerollMany(p, "C01", Random.new(1), ",")), ","), 2, "only what can be paid")
+	expectEq(select(2, Traits.RerollMany(p, "C01", Random.new(1), ",")), "NoCrystals", "none left")
+	local n = 0
+	for _, trait in TraitDefs.List do
+		n += #trait.Id + 1
+	end
+	expect(n + 1 <= 512, "every trait selected still fits the request (RemoteGuard)")
 end)
 
 test("stored traits survive profile cleanup and swapping protects against stale requests", function()

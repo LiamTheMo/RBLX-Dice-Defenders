@@ -1,5 +1,5 @@
 --!strict
--- C04 Venomfang: two poison fangs, snapping fang jaws, venom drops and a ring of fangs
+-- C04 Kesako: two poison fangs, snapping fang jaws, venom drops and a ring of fangs
 -- (props: tools/dice_props/C04.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/C04_Venomfang/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -31,7 +31,7 @@ end
 
 return PropBuild.die({
 	id = "C04",
-	name = "Venomfang",
+	name = "Kesako",
 	palette = { cool = "#456218", hot = "#D6F060", mid = "#ABD920" },
 	muzzleOffset = { -2.235, 1.39, -0.95 },
 	moveBeats = { orbit = { 3, 4 }, pair = { 2 }, rend = { 1 } },
@@ -86,38 +86,34 @@ return PropBuild.die({
 		-- Ultimate: a ring of fangs spins open round the die and strikes every enemy.
 		orbit = {
 			{
-				"one",
-				"VenFang",
-				keys({
-					{ 0, { y = 1, z = -1.5, s = 0.6, yaw = 0 } },
-					{ 0.5, { z = -3.6, s = 1.1, x = 2.4 }, "back" },
-					{ 1, { z = -5, x = 4 } },
-				}, 0.1, 0.65),
+				"cloud",
+				"MrgVenom",
+				keys(
+					{
+						{ 0, { y = -3, s = 0.3 } },
+						{ 0.35, { y = -2, s = 1.05 }, "back" },
+						{ 1, { y = -1.2, s = 1.2, yaw = 0.25 }, "line" },
+					},
+					0.08,
+					0.7
+				),
 			},
-			{
-				"two",
-				"VenFang",
-				keys({
-					{ 0, { y = 1, z = -1.5, s = 0.6, yaw = 0 } },
-					{ 0.5, { z = -3.6, s = 1.1, x = -2.4 }, "back" },
-					{ 1, { z = -5, x = -4 } },
-				}, 0.1, 0.65),
-			},
-			seconds = 0.4,
+			seconds = 0.9,
+			fx = "rise",
 		},
 		orbit_motes = {
 			{
-				"fang",
-				"VenFang",
-				keys({
-					{ 0, { y = 4.5, z = 3, lean = -0.9, s = 0.8 } },
-					{ 0.5, { y = 0.5, z = 0, s = 1 }, "in" },
-					{ 1, { y = -0.4, z = -1 } },
-				}, 0.1, 0.6),
+				"cloud",
+				"MrgVenom",
+				keys(
+					{ { 0, { y = 0, s = 0.2 } }, { 0.3, { s = 0.6 }, "back" }, { 1, { y = 0.4, s = 0.7 }, "line" } },
+					0.08,
+					0.65
+				),
+				GROUND,
 			},
-			{ "drop", "VenDrop", P.rise(1, 3, 0.7, { at = 0.4 }) },
-			seconds = 0.4,
-			at = 0.4,
+			{ "drop", "VenDrop", P.rise(1, 4, 0.7, { at = 0.35 }) },
+			seconds = 0.9,
 		},
 		status = {
 			loop = {

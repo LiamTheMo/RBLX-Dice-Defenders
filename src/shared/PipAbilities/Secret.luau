@@ -17,6 +17,6 @@ return {
 	),
 	S06 = entry("Lava bomb 100%. Every hit burns the target for 25% per second for 5s."),
 	S07 = entry(
-		"Drag any die with the same pips onto it: it is sewn in, +1 pip, and Patchwork uses its abilities (last 2 dice)."
+		"Drag any die with the same pips onto it: it is sewn in, +1 pip, and True Mohido uses its abilities (last 2 dice)."
 	),
 }

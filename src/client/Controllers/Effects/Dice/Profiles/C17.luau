@@ -1,5 +1,5 @@
 --!strict
--- C17 Hushword: violet sound arcs over the die, meeting sound waves, sound rings, wave cone and a ringed field
+-- C17 Inamaky: violet sound arcs over the die, meeting sound waves, sound rings, wave cone and a ringed field
 -- (props: tools/dice_props/C17.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/C17_Hushword/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -17,7 +17,7 @@ end
 
 return PropBuild.die({
 	id = "C17",
-	name = "Hushword",
+	name = "Inamaky",
 	palette = { cool = "#2A2326", hot = "#EDE6DC", mid = "#F08A3C" },
 	moveBeats = { bellow = { 6, 7 }, heel = { 5 }, reverb = { 4 }, ring = { 1 }, shout = { 2, 3 } },
 	fx = { chip = "W2Facet", star = "Star4" },
@@ -104,29 +104,30 @@ return PropBuild.die({
 		-- Ultimate: the bellow rings out round the die and closes over everyone.
 		bellow_cast = {
 			{
-				"field",
-				"HswField",
-				keys({
-					{ 0, { y = FLOOR, s = 0.3 } },
-					{ 0.5, { s = 1.35, sy = 1.4, yaw = 0.8 }, "back" },
-					{ 1, { s = 1.6, yaw = 1.4 } },
-				}, 0.08, 0.7),
-			},
-			{ "arcs", "HswArcs", P.pop(2.8, 1.6) },
-			seconds = 0.55,
-		},
-		bellow_target = {
-			{ "field", "HswField", P.spread(-1.8, 0.3, 0.9, { turn = 0.8 }) },
-			{
-				"cone",
-				"HswCone",
+				"seal",
+				"MrgSeal",
 				keys(
-					{ { 0, { y = 5, lean = -math.pi / 2, s = 0.5 } }, { 0.45, { s = 1 }, "back" }, { 1, { y = 4.6 } } },
+					{ { 0, { y = FLOOR, s = 0.3 } }, { 0.35, { s = 1.25 }, "back" }, { 1, { s = 1.5 }, "line" } },
 					0.08,
-					0.6
+					0.65
 				),
 			},
-			seconds = 0.47,
+			{ "arcs", "HswArcs", P.pop(2.8, 1.6) },
+			seconds = 0.8,
+		},
+		bellow_target = {
+			{
+				"seal",
+				"MrgSeal",
+				keys(
+					{ { 0, { y = 0, s = 0.95 } }, { 0.35, { s = 0.64 }, "in" }, { 1, { s = 0.68 }, "line" } },
+					0.08,
+					0.7
+				),
+				GROUND,
+			},
+			seconds = 0.8,
+			at = 0.33,
 		},
 	},
 })

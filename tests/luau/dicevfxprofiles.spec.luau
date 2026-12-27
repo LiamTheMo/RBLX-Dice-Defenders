@@ -191,7 +191,7 @@ test("passthrough3: omitted stay nil, invalid rejected", function()
 	end
 end)
 
--- S03 Revenant and S04 Sanguine (overhaul profiles): tests/luau/dicevfx_w1_secrets.spec.luau
+-- S03 Monarch Jino and S04 Agrys (overhaul profiles): tests/luau/dicevfx_w1_secrets.spec.luau
 
 -- M04 idle (orbs on a figure-8 clip, Low / reduced rules): tests/luau/dicevfx_lms_mythic.spec.luau
 local Quality = require(Effects.Dice.Quality)

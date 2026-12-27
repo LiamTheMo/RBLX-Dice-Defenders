@@ -240,6 +240,7 @@ function SecretVoid.new(parent, L, S, id, shellTemplate, rich, count)
 		local from, to = vec(pos) + jolt, vec(aim) + jolt * 0.4
 		workspace.CurrentCamera.CFrame = C * CFrame.lookAt(from * S, to * S)
 		workspace.CurrentCamera.FieldOfView = fov
+		workspace.CurrentCamera.Focus = C -- the engine only draws near the Focus, which stays on the character (as ShowStage)
 		dark.Transparency, water.Transparency = 0, 0.45
 		dark.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(0, 0, -(vec(pos).Magnitude + V.sky + 80) * S)
 

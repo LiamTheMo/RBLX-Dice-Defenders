@@ -3,7 +3,9 @@
 -- Milestone states and the repeat payout come from the server's Catalog and Meta; the client only shows them (the server
 -- re-checks every claim).
 
-local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Display = require(Shared:WaitForChild("Display"))
+local UnlockDefs = require(Shared:WaitForChild("UnlockDefs"))
 
 local PlayLogic = {}
 
@@ -213,6 +215,19 @@ function PlayLogic.defaultStage(snap: any, world: number): number
 	return 0
 end
 
+-- Stage stars are a bit mask (Rules/Stars): star `k` of 1 cleared, 2 every heart, 3 the stage's goal.
+function PlayLogic.hasStar(mask: any, k: number): boolean
+	return type(mask) == "number" and bit32.btest(mask, 2 ^ (k - 1))
+end
+
+function PlayLogic.starCount(mask: any): number
+	local n = 0
+	for k = 1, 3 do
+		n += if PlayLogic.hasStar(mask, k) then 1 else 0
+	end
+	return n
+end
+
 function PlayLogic.stageRows(catalog: any, snap: any, world: number, selected: number?): { any }
 	local stages = catalog and catalog.Stages and catalog.Stages.Worlds and catalog.Stages.Worlds[world]
 	if type(stages) ~= "table" then
@@ -236,6 +251,8 @@ function PlayLogic.stageRows(catalog: any, snap: any, world: number, selected: n
 			Wave = s.Stage,
 			Stage = s.Stage,
 			Done = done,
+			Stars = if done and snap.StageStars then tonumber(snap.StageStars[`W{world}S{s.Stage}`]) or 0 else nil,
+			Goals = if s.Goal then { "Clear the stage", "Keep all 3 hearts", s.Goal } else nil, -- what each star asks
 			Chips = chips,
 			Open = open, -- a locked stage can still be picked to read its rewards; only an open one can be started
 			State = if picked then "Claimed" elseif not open then "Locked" else "Claimable",
@@ -619,7 +636,14 @@ function PlayLogic.raid(meta: any, snap: any?, index: number?)
 		local done = row.Done == true
 		local card = list[#list]
 		if card == nil or card.Id ~= row.Group then
-			card = { Index = row.Index, Id = row.Group, Name = tostring(row.Name), Cleared = 0, Of = row.Of }
+			card = {
+				Index = row.Index,
+				Id = row.Group,
+				Name = tostring(row.Name),
+				Cleared = 0,
+				Of = row.Of,
+				Need = row.Need,
+			}
 			table.insert(list, card)
 		end
 		if done then
@@ -645,10 +669,14 @@ function PlayLogic.raid(meta: any, snap: any?, index: number?)
 		Chips = chips,
 		CanCoop = not locked and snap ~= nil and snap.CanParty ~= false, -- as CoopLogic.canOpen
 		Locked = locked,
+		Need = r.Need,
 		Soon = soon,
 		State = if locked then "Locked" else "Ready",
 	}
 	out.Key = `{r.Index}|{out.CanCoop}|{out.State}|{soon}|{r.Done == true}|{r.Boss}`
+	for _, card in list do
+		out.Key ..= `|{card.Need or ""}`
+	end
 	return out
 end
 
@@ -744,6 +772,7 @@ function PlayLogic.challenges(meta: any, now: number, snap: any?)
 	end
 	local soon = snap == nil or not snap.FeatureAccess or snap.FeatureAccess.Challenges ~= true -- COMING SOON for non-admins
 	local out: any = { Soon = soon, Locked = soon or (snap ~= nil and snap.CanSolo == false) } -- the whole page: no Solo run here (a Duel server)
+	out.Need = UnlockDefs.Need(meta, "UChallenges")
 	out.Rows = { row(c.Half) }
 	for _, r in c.Daily :: { any } do
 		table.insert(out.Rows, row(r))
@@ -751,7 +780,7 @@ function PlayLogic.challenges(meta: any, now: number, snap: any?)
 	table.insert(out.Rows, row(c.Weekly))
 	out.Clocks = clocks
 	out.CanCoop = snap ~= nil and snap.CanParty ~= false -- as CoopLogic.canOpen
-	out.Key = `{table.concat(keys, ",")}|{out.Locked}|{soon}|{out.CanCoop}`
+	out.Key = `{table.concat(keys, ",")}|{out.Locked}|{soon}|{out.CanCoop}|{out.Need or ""}`
 	return out
 end
 
@@ -768,7 +797,6 @@ function PlayLogic.ranger(meta: any, snap: any?, world: number?)
 		return nil
 	end
 	local stories = PlayLogic.worlds(snap) -- index = world number
-	local storyNote = "CLEAR ALL STORY STAGES" -- what opens level 1 of a world, when the server has it shut
 	local keys, cards = {}, {}
 	for i, story in stories do
 		local list = r[i]
@@ -783,7 +811,7 @@ function PlayLogic.ranger(meta: any, snap: any?, world: number?)
 		local shut = first ~= nil and first.Locked == true
 		local sub = if story.Locked
 			then (if story.Soon then "COMING SOON" elseif story.Event then "EVENT" else `CLEAR {story.After} STAGES`)
-			elseif shut then storyNote
+			elseif shut then "CLEAR ALL STORY STAGES"
 			else `{done}/{#list} LEVELS`
 		table.insert(cards, {
 			World = i,
@@ -827,7 +855,7 @@ function PlayLogic.ranger(meta: any, snap: any?, world: number?)
 			Note = if not locked
 				then nil
 				elseif shut and stories[w].Soon then "COMING SOON"
-				elseif l.Level <= 1 or r[w][l.Level - 1].Cleared then storyNote
+				elseif l.Level <= 1 or r[w][l.Level - 1].Cleared then "CLEAR ALL STORY STAGES"
 				else `CLEAR LEVEL {l.Level - 1}`,
 			State = if locked then "Locked" elseif l.Cleared == true then "Cleared" else "Ready",
 		})
@@ -847,6 +875,7 @@ end
 -- Game-mode select page: one card per mode. Page = the View page the card opens (1 story, 2 1v1, 3 challenges, 4 raids, 5 ranger); Group = its
 -- heading; Tall = a full-height card, the others stack two to a column (in this order). Sub = the coloured subtitle line.
 -- Soon = the mode's server feature is off for this player (COMING SOON ribbon; the page still opens, its buttons stay off).
+-- Need = what still locks it (Shared/UnlockDefs Unlock): a padlock and those words on the card; its page opens as a preview.
 PlayLogic.MODES = table.freeze(({
 	table.freeze({
 		Id = "Story",
@@ -864,6 +893,7 @@ PlayLogic.MODES = table.freeze(({
 		Sub = "Elite Gamemode",
 		Tall = true,
 		Feature = "Ranger",
+		Unlock = "URanger",
 	}),
 	table.freeze({
 		Id = "Raids",
@@ -872,6 +902,7 @@ PlayLogic.MODES = table.freeze(({
 		Name = "RAIDS",
 		Sub = "Difficult Gamemode",
 		Feature = "Raids",
+		Unlock = "URaids",
 	}),
 	table.freeze({
 		Id = "Challenges",
@@ -880,6 +911,7 @@ PlayLogic.MODES = table.freeze(({
 		Name = "CHALLENGES",
 		Sub = "Reward Gamemode",
 		Feature = "Challenges",
+		Unlock = "UChallenges",
 	}),
 	table.freeze({
 		Id = "Duel",
@@ -919,6 +951,7 @@ function PlayLogic.modes(snap: any, meta: any, now: number, myUserId: number, ra
 		}
 		if m.Feature then
 			row.Soon = snap == nil or not snap.FeatureAccess or snap.FeatureAccess[m.Feature] ~= true
+			row.Need = UnlockDefs.Need(meta, m.Unlock)
 		end
 		if m.Id == "Story" then
 			local w = PlayLogic.worlds(snap)[1]
@@ -936,7 +969,7 @@ function PlayLogic.modes(snap: any, meta: any, now: number, myUserId: number, ra
 		elseif m.Id == "Challenges" then
 			local c = PlayLogic.challenges(meta, now, snap)
 			table.insert(row.Lines, "Rotating challenges")
-			if c then
+			if c and row.Need == nil then
 				local done, total = 0, #c.Rows
 				for _, d in c.Rows do
 					done += if d.State == "Done" then 1 else 0
@@ -955,7 +988,10 @@ function PlayLogic.modes(snap: any, meta: any, now: number, myUserId: number, ra
 			end
 		end
 		row.Key =
-			`{m.Id}|{row.Soon}|{row.Frac or ""}|{row.Rank or ""}|{row.Portrait or ""}|{table.concat(row.Lines, "|")}`
+			`{m.Id}|{row.Soon}|{row.Need or ""}|{row.Frac or ""}|{row.Rank or ""}|{row.Portrait or ""}|{table.concat(
+				row.Lines,
+				"|"
+			)}`
 		table.insert(out, row)
 	end
 	return out

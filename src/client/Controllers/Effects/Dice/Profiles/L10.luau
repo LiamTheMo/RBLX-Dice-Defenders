@@ -1,5 +1,5 @@
 --!strict
--- L10 Massfall: two tilted orbits with moons, a star core that gathers rocks, meteors, the black horizon and a collapsing star
+-- L10 Tsakuma: two tilted orbits with moons, a star core that gathers rocks, meteors, the black horizon and a collapsing star
 -- (props: tools/dice_props/L10.py, mockups: Assets/Models/Dice/_overhaul_v3/W4/L10_Massfall/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -13,7 +13,7 @@ end
 
 return PropBuild.die({
 	id = "L10",
-	name = "Massfall",
+	name = "Tsakuma",
 	palette = { cool = "#7E1B40", hot = "#FFE4F4", mid = "#FF5C9C" },
 	moveBeats = {
 		accrete = { 2 },

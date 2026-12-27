@@ -61,4 +61,26 @@ def CLIPS():
     melt = add(up(-1.6), body(1.8, 0, lean=6, chest=4, head=-16, tilt=-10), wide(0.4), hands(2.8, -1.0, 4.2), OPEN)
     pool = add(up(-6.5), body(2.2, 0.2, lean=10, chest=10, head=-20), wide(0.5), hands(2.9, -0.8, 5.4), OPEN)
     c["Death"] = Clip(1.7, key(0, rest, 0.18, hit, "out", 0.5, shrug, "s", 0.78, add(shrug, body(0.06, chest=-3)), "s", 1.16, melt, "s", 1.7, pool, "in"), [(1.1, "collapse"), (1.5, "fall")], beat=lambda t: {"Root": (0, 4 * math.sin(t * 11), 0)} if t > 0.8 else {})
+    # The drop film of his die (Play/DropFilms/S07). He sits in a cinema seat, boots on the row in front of him
+    sit = add(body(1.9, 0.1, lean=-16, chest=6, head=4), step("L", 0.1, -3.0, 2.95, -58), step("R", -0.55, -3.05, 3.6, -58), hand("R", 3.2, 0.7, 5.1, (0.4, 0.8, -0.4)), hand("L", 1.5, -1.0, 3.9, (1, 0.5, 0)), OPEN)
+    neck = lambda a, tilt=0: {HEAD: (0, tilt, a)}
+    c["FilmSeat"] = Clip(2.4, key(0, sit, 0.8, add(sit, neck(5, 5)), "s", 1.6, add(sit, neck(-5, -5)), "s", 2.4, sit, "s"), beat=lambda t: {"Foot_R": (9 * max(0, math.sin(t * math.tau / 0.8)), 0, 0)})
+    # his boot stops; the head comes round, too far, and he finds us funny
+    late, back = add(sit, neck(74, 4)), add(sit, body(-0.1, chest=-4), neck(180, 0))
+    glad = add(back, body(-0.1), {HEAD: (0, 20, 0)})
+    c["FilmTurn"] = Clip(3.8, key(0, sit, 0.7, sit, "s", 1.75, late, "s", 2.05, late, "s", 2.2, add(back, neck(6)), "hit", 2.4, back, "s", 2.75, back, "s", 3.05, glad, "back", 3.8, glad, "s"), shake=(0.9, 2.05, 1.6),
+                         beat=lambda t: body(0.07 * abs(math.sin(t * 17)), chest=3 * math.sin(t * 17)) if t > 3.15 else {})
+    # one hand flat on the wall, eyes on us
+    lean_ = add(body(0.2, 0, chest=-4, head=0, twist=30, tilt=-10), ft("L", 0.3, -0.5), ft("R", 0.3, 0.5), hand("L", 2.3, -0.4, 3.9), hand("R", 2.2, -1.5, 7.0, (1, 0.2, -0.8)), OPEN)
+    touch = add(body(0.35, 0.1, x=-0.5, chest=-2, head=-2, twist=36, tilt=-18), ft("L", 0.3, -0.5), ft("R", 0.3, 0.5), hand("L", 2.4, 0.2, 4.2), hand("R", 4.1, -1.0, 7.4, (0.2, 0.9, -0.6)), OPEN, flat("R", -84))
+    c["FilmTouch"] = Clip(1.6, key(0, lean_, 0.45, lean_, "s", 0.6, touch, "hit", 1.6, add(touch, body(0.05, chest=3)), "s"))
+    # bent over what he kneads; his own hands stay below the picture
+    bent = add(body(0.4, 0.1, chest=14, head=20), wide(0.4, 0.2), hands(1.9, -1.4, 3.3, (1, 0.4, 0)), OPEN)
+    c["FilmKnead"] = Clip(4.0, key(0, bent, 2.6, add(bent, body(0.1, chest=4, head=4)), "s", 3.3, add(bent, body(-0.1, chest=-10, head=-22, tilt=12)), "s", 4.0, add(bent, body(-0.1, chest=-10, head=-22, tilt=14)), "s"),
+                          beat=lambda t: {HEAD: (0, 7 * math.sin(t * math.tau / 1.6), 6 * math.sin(t * math.tau / 1.6)), "hips": (0.12 * math.sin(t * math.tau / 1.6), 0, 0)} if t < 2.6 else {})
+    # holds it out on his palm, tilts his head, turns the hand over
+    offer = add(body(0.3, 0.1, lean=4, chest=4, head=2, twist=16), ft("L", 0.3, 0.5), ft("R", 0.3, -0.7), hand("R", 1.5, -3.2, 6.3, (1, 0.3, -0.6)), hand("L", 1.6, 1.4, 5.0), OPEN, flat("R", 0, 0, 90))
+    drop = add(body(0.3, 0.1, lean=4, chest=2, head=4, twist=16, tilt=22), ft("L", 0.3, 0.5), ft("R", 0.3, -0.7), hand("R", 1.7, -3.2, 6.5, (1, 0.3, 0.4)), hand("L", 1.6, 1.4, 5.0), OPEN, flat("R", 0, 0, -80))
+    c["FilmGive"] = Clip(2.8, key(0, offer, 0.7, offer, "s", 1.05, add(offer, body(0, tilt=22)), "s", 1.35, add(offer, body(0, tilt=22)), "s", 1.55, drop, "out", 1.9, drop, "s", 2.3, add(drop, body(0.5, 0.2, lean=10, chest=8, head=-12)), "s", 2.8, add(drop, body(0.5, 0.2, lean=10, chest=8, head=-12)), "s"),
+                         beat=lambda t: body(0.06 * abs(math.sin(t * 17)), chest=2.5 * math.sin(t * 17)) if t > 2.2 else {})
     return c

@@ -60,12 +60,12 @@ local function apply(animate: boolean)
 	end
 end
 
-function RollMusicDuck.SetActive(player: AudioPlayer?, volume: number)
+function RollMusicDuck.SetActive(player: AudioPlayer?, volume: number, fadeIn: boolean?)
 	if player == active and volume == level then
 		return
 	end
 	active, level = player, volume
-	apply(false)
+	apply(fadeIn == true)
 end
 
 function RollMusicDuck.Duck(fullScore: boolean?)

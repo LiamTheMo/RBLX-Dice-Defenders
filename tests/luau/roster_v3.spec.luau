@@ -50,7 +50,7 @@ test(
 			expect(#row.Name <= 12, id .. " name length")
 			expect(names[row.Name:lower()] == nil, id .. " duplicate name " .. row.Name)
 			names[row.Name:lower()] = id
-			expect(PipAbilities.Dice[id] ~= nil, id .. " PipAbilities")
+			expect(PipAbilities.rows(id) ~= nil, id .. " ability lines")
 			expect(DiceVfx.Get(id) ~= nil, id .. " VFX profile")
 		end
 		for id in Display.Dice do

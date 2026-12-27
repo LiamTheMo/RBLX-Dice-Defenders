@@ -30,6 +30,10 @@
 --   Opponent: { Name, UserId: number?, DRText: string?, Winner: boolean, Silhouette: boolean }?   Duel only; Silhouette
 --             when no UserId (bot or id missing); Winner = own Outcome == "Loss"; false on a draw
 --   Next: { World, Stage }?                   the stage a cleared Solo Story stage just opened: the NEXT STAGE button
+--   Coach: { Kind, Text, Button, ... }?       a lost Solo Story stage: the one thing that helps most, with its button (Coach.afterLoss)
+--   Friend: string?                           a lost Solo stage or raid without a Coach: why a friend makes it easier, with BRING A FRIEND
+--   Stars: { Got: number, Line: string }?     a cleared Story stage: its stars (Rules/Stars) and what the next ones take
+--   Daily: boolean                            today's Daily can be claimed right here: the CLAIM DAILY button
 --   Tomorrow: string?                         "Come back tomorrow for a FREE Legendary Die!" while the next Daily day pays a die
 --   Restore: { Text = "RESTORE +25 DR", Price, ProductId }?   paid DR restore button, see ResultsLogic.restore (4th arg: catalog)
 --   Draw: boolean,                           DuelResult.Outcome == "Draw": neither side is Winner (Kind stays Defeat)
@@ -46,9 +50,10 @@
 local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local DailyLogic = require(script.Parent.Parent.Daily.DailyLogic)
-local RaidDropData = require(script.Parent.Parent.Play.RaidDropData)
+local FilmsReady = require(script.Parent.Parent.Play.DropFilms.Ready)
 local PlayLogic = require(script.Parent.Parent.Play.PlayLogic)
 local RANK = require(script.Parent.Parent.RewardRevealLogic).RANK
+local Coach = require(script.Parent.Parent.Coach)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local Worlds = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Worlds"))
 
@@ -162,7 +167,7 @@ function ResultsLogic.rewards(tiles: { any }?): ({ any }, any?, string?)
 			})
 			if t.Roll and Display.Dice[t.DieId] then
 				table.insert(rolled, { Id = t.DieId, Rarity = Display.Dice[t.DieId].Rarity })
-			elseif RaidDropData.Shows[t.DieId] then
+			elseif FilmsReady[t.DieId] then
 				drop = t.DieId
 			end
 		end
@@ -170,7 +175,8 @@ function ResultsLogic.rewards(tiles: { any }?): ({ any }, any?, string?)
 	return groups, if #rolled > 0 then { Results = rolled } else nil, drop
 end
 
--- The stage a won Solo Story stage leads to, or nil (Co-op starts through its READY buttons; the last stage opens Infinite instead).
+-- The stage a won Solo Story stage leads to, or nil (Co-op starts through its READY buttons). A world's last stage leads to the next
+-- world once that is open to players.
 function ResultsLogic.next(snap: any): { World: number, Stage: number }?
 	if
 		snap.Result ~= "Cleared"
@@ -178,35 +184,40 @@ function ResultsLogic.next(snap: any): { World: number, Stage: number }?
 		or snap.Mode == "Coop"
 		or type(snap.World) ~= "number"
 		or type(snap.Stage) ~= "number"
-		or snap.Stage >= PlayLogic.STAGE_COUNT
 	then
 		return nil
 	end
-	return { World = snap.World, Stage = snap.Stage + 1 }
+	if snap.Stage < PlayLogic.STAGE_COUNT then
+		return { World = snap.World, Stage = snap.Stage + 1 }
+	end
+	local open = type(snap.FeatureAccess) == "table" and snap.FeatureAccess[`World{snap.World + 1}`] == true
+	return if open then { World = snap.World + 1, Stage = 1 } else nil
 end
 
--- The deck with `id` in place of its lowest-rarity die, or nil when the deck is not full, has it already or holds nothing weaker.
-function ResultsLogic.deckWith(deck: { string }?, id: string): { string }?
-	local rank = RANK[Display.Dice[id] and Display.Dice[id].Rarity] or 0
-	local at, low = nil, rank
-	for i, own in deck or {} do
-		if own == id then
-			return nil
-		end
-		local r = RANK[Display.Dice[own] and Display.Dice[own].Rarity] or 0
-		if r < low then
-			at, low = i, r
-		end
-	end
-	if not at then
+-- A cleared Story stage's stars and one line about them.
+local function starsOf(snap: any, catalog: any?): any?
+	local s = snap.Stars
+	local rule = type(catalog) == "table" and type(catalog.Stages) == "table" and catalog.Stages.Stars
+	if type(s) ~= "table" or type(rule) ~= "table" then
 		return nil
 	end
-	local out = table.clone(deck :: { string })
-	out[at :: number] = id
-	return out
+	local all = PlayLogic.STAGE_COUNT * rule.Max
+	local stage = catalog.Stages.Worlds
+		and catalog.Stages.Worlds[snap.World]
+		and catalog.Stages.Worlds[snap.World][snap.Stage]
+	return {
+		Best = s.Best, -- a bit mask (PlayLogic.hasStar): this run's stars and the ones won before
+		Line = if s.Full
+			then `All {all} stars: a free {rule.Prize} Die!`
+			elseif not PlayLogic.hasStar(s.Best, 2) then "Next star: Keep all 3 hearts"
+			elseif not PlayLogic.hasStar(s.Best, 3) and stage and stage.Goal then `Next star: {stage.Goal}`
+			elseif s.World >= all then `All {all} stars in this world!`
+			else `{s.World} of {all} stars. All of them pay a {rule.Prize} Die!`,
+	}
 end
 
-function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
+-- levelUp = a deck die the player can level up now (Coach.afterLoss).
+function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?, levelUp: string?)
 	if type(snap) ~= "table" or snap.Phase ~= "Ended" then
 		return nil
 	end
@@ -296,6 +307,12 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?)
 	if d == nil then
 		view.Next = ResultsLogic.next(snap)
 		view.Tomorrow = DailyLogic.tomorrowText(catalog, meta)
+		view.Stars = starsOf(snap, catalog)
+		view.Daily = DailyLogic.claimHere(catalog, meta)
+		view.Coach = Coach.afterLoss(snap, meta, catalog, levelUp)
+		if mode == "Solo" and view.Failed and not view.Coach then
+			view.Friend = "Easier with a friend: 2 boards, Duo Merges, +15% gems!"
+		end
 	end
 	view.Restore = ResultsLogic.restore(snap, meta, catalog) or ResultsLogic.double(snap, meta, catalog) -- one paid button beside CONTINUE
 	local m = if type(meta) == "table" then meta else nil

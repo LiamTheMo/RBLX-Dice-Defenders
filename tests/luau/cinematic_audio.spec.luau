@@ -2,9 +2,8 @@ local Controllers = game:GetService("StarterPlayer").StarterPlayerScripts.Client
 local Cinema = require(Controllers.Effects.CinematicAudio)
 local Assets = require(Controllers.Effects.CinematicAudioAssets)
 local Roll = require(Controllers.Roll.Cutscene.RollCutsceneData)
-local Drop = require(Controllers.Play.DropCutscene.DropCutsceneAudioIds)
 
-test("all scheduled roll and drop sounds have distinct, non-overlapping regions", function()
+test("all scheduled roll sounds have distinct, non-overlapping regions", function()
 	local banks = {}
 	for name, region in Assets.Regions do
 		expect(region.id > 0 and region.start >= 0 and region.finish > region.start, name)
@@ -17,13 +16,6 @@ test("all scheduled roll and drop sounds have distinct, non-overlapping regions"
 		end)
 		for i = 2, #regions do
 			expect(regions[i - 1].finish <= regions[i].start)
-		end
-	end
-	for _, cues in Drop.Cues do
-		for _, cue in cues do
-			local region = Assets.Regions[cue.name]
-			expect(region, cue.name)
-			expect(cue.loop or math.abs(region.finish - region.start - cue.dur) < 0.001, cue.name)
 		end
 	end
 	local function check(cues)
@@ -102,4 +94,20 @@ test("a ready take discards its alternative and abort releases both pending play
 	expect(not Cinema.Ready(source))
 	Cinema.Discard(source)
 	expect(primary.removed and fallback.removed)
+end)
+
+test("Rolls keep the original scores the owner chose", function()
+	local original = {
+		Common = 73919184956697,
+		Rare = 91955075211193,
+		Epic = 77880916398426,
+		Legendary = 104215499813117,
+		Mythic = 124205372251541,
+		Secret = 93847320471264,
+	}
+	for rarity, id in original do
+		expectEq(Assets.RollTracks[rarity], id)
+	end
+	expectEq(Assets.Regions.Windup.id, 80793567232454)
+	expectEq(Assets.Regions.ShrineTwinkle1.id, 80793567232454)
 end)

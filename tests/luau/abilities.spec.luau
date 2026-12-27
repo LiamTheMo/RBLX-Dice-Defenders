@@ -5,6 +5,7 @@ local Server = game:GetService("ServerScriptService").Server
 local Match = require(Server.Rules.Match)
 local Board = require(Server.Rules.Board)
 local Dice = require(Server.Config.Dice)
+local Balance = require(Server.Config.Balance)
 local Enemies = require(Server.Config.Enemies)
 
 local DT = 0.1
@@ -100,19 +101,19 @@ test("slow caps at 60% on normal enemies and 50% on bosses", function()
 	expectNear(boss.slowMul, 0.7, 1e-9, "rift slows a boss 30%")
 end)
 
-test("Frost freezes a non-boss on its 8th hit and never a boss", function()
+test("Frost freezes a non-boss on every 6th hit and never a boss", function()
 	local state = newState()
 	openWave(state)
 	place(state, 5, "R05", 7)
 	local grunt = addEnemy(state, "Grunt", 1e9, 40)
-	state.board[5].hits = 7
+	state.board[5].hits = 5
 	runFor(state, 0.2)
 	expect(grunt.frozen == true or grunt.frozenUntil ~= nil, "frozen")
 	local state2 = newState()
 	openWave(state2)
 	place(state2, 5, "R05", 7)
 	local boss = addEnemy(state2, "Boss", 1e9, 40)
-	state2.board[5].hits = 7
+	state2.board[5].hits = 5
 	runFor(state2, 0.2)
 	expectEq(boss.frozen, nil, "bosses do not freeze")
 end)
@@ -133,7 +134,7 @@ test("Arc hits the front enemy for 90% and the two behind it for 40% and 20% on 
 	expectEq(d.maxHp - d.hp, 0, "a fourth enemy is untouched")
 end)
 
-test("Spark chains to one other enemy for 60% on every 4th attack", function()
+test("Spark chains to other enemies on every 4th attack", function()
 	local state = newState()
 	openWave(state)
 	place(state, 5, "C07")
@@ -142,7 +143,7 @@ test("Spark chains to one other enemy for 60% on every 4th attack", function()
 	state.board[5].hits = 3
 	runFor(state, 0.1)
 	expectEq(a.maxHp - a.hp, Dice.Types.C07.base, "front takes the full hit")
-	expectEq(b.maxHp - b.hp, math.floor(Dice.Types.C07.base * 0.6), "chain 60%")
+	expectEq(b.maxHp - b.hp, math.floor(Dice.Types.C07.base * Dice.Types.C07.chainMul), "chain")
 end)
 
 test("Wyvern pierces the next five enemies behind the target", function()
@@ -172,7 +173,7 @@ test("Venom stacks poison to a cap and passes it to the nearest enemy on death",
 		dot = d
 	end
 	expectEq(dot.stacks, Dice.Types.R06.poison.maxStacks, "capped at 4 stacks")
-	expectEq(dot.dps, 75 * 4, "dps = 75 per stack")
+	expectEq(dot.dps, 75 * 4 * Balance.PipDamage[7], "dps = 75 per stack, times the merge bonus")
 	local next = addEnemy(state, "Brute", 1e7, 60)
 	target.hp = 0
 	Match.Step(state, state.lastNow + DT)

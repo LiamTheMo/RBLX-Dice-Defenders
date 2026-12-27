@@ -1,5 +1,5 @@
 --!strict
--- C01 Manacite: floating mana crystal, crystal halves, shard shot and crystal bursts
+-- C01 Jouha: floating mana crystal, crystal halves, shard shot and crystal bursts
 -- (props: tools/dice_props/C01.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/C01_Manacite/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -21,7 +21,7 @@ end
 
 return PropBuild.die({
 	id = "C01",
-	name = "Manacite",
+	name = "Jouha",
 	palette = { cool = "#531F81", hot = "#ECD5F9", mid = "#C77EF8" },
 	muzzleOffset = { -1.42, 2.46, 1.46 },
 	moveBeats = { fill = { 3 }, fillBig = { 4 }, overflow = { 5, 6 }, splash = { 1, 2 } },

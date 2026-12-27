@@ -335,6 +335,7 @@ local function playClip(beat: DiceVfxLogic.Beat, q: Quality.Tier, reduced: boole
 	handle = (require(script.FxAnimPlayer) :: any).Play(clip, anchorFn, specs, {
 		speed = speed,
 		dieScale = (ctx.dieSize or Layers.EDGE) / Layers.EDGE,
+		reach = ctx.reach, -- a move down the lane ends at its target
 		parent = ctx.parent,
 		paused = reduced and beat.loop == true, -- reduced motion: an ambient loop (orbiting orbs) holds its first pose
 	})
@@ -475,12 +476,9 @@ local function playV2(profile: any, phaseName: string, ctx: any): (boolean, (() 
 	pcall(function()
 		local receipt = ctx.impactAudio
 		if receipt and receipt.closed then
-			return -- the mesh wait missed this impact and its original sound already played
+			return -- the mesh wait missed this impact, and its hit pop already played
 		end
-		local played = require(script.Parent.CombatAudio).Dice(profile.id, phaseName, beat, ctx)
-		if receipt then
-			receipt.played = played
-		end
+		require(script.Parent.CombatAudio).Dice(profile.id, phaseName, beat, ctx)
 	end)
 	if reduced then
 		beat = table.clone(beat)

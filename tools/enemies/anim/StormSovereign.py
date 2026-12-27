@@ -59,4 +59,17 @@ def CLIPS():
     sky = add(low, body(-0.2, -0.2, lean=-6, chest=-30, head=-46))
     sky.update({**staff(2.2, -0.4, 6.6, (0.5, 0.2, 1)), **hand("L", 2.5, -0.6, 6.4)})
     c["Death"] = Clip(1.9, key(0, rest, 0.16, hit, "out", 0.55, low, "s", 0.8, low, "s", 1.1, sky, "s", 1.45, add(sky, body(0, chest=-3)), "s", 1.9, add(sky, up(1.2)), "s"), [(1.1, "laugh"), (1.45, "fall")], beat=lambda t: body(0, chest=4 * math.sin(t * 22)) if 1.1 < t < 1.5 else {})
+    # Film clips (Play/DropFilms/S05): acting for the camera, slow, one thing at a time; no marks
+    # Head bowed, waiting; his skin crackles; the bolt goes through him; he lifts his face, grins and laughs
+    planted = staff(2.25, -0.8, 5.6, (0.04, 0, 1))
+    waits = add(body(0.3, 0, chest=12, head=30, twist=4), wide(0.5, 0.1), planted, hand("L", 2.1, -0.2, 4.2), FIST, cloth(4))
+    feels = add(body(0.15, 0, chest=4, head=20), wide(0.55, 0.1), planted, hand("L", 2.5, -0.5, 4.7), grip("L", -30), cloth(8, 12), {"HairB": (-26, 0, 0)})
+    struck = add(body(0.35, -0.35, lean=-8, chest=-26, head=-34), wide(0.75, 0.1), staff(2.9, -0.2, 7.4, (0.45, 0.05, 1)), hand("L", 3.0, -0.1, 7.2), OPEN, cloth(12, 34), {"HairB": (-40, 0, 0)})
+    face = add(body(0.5, 0.1, lean=2, chest=6, head=2), wide(0.7, 0.15), staff(2.5, -0.7, 6.0, (0.25, 0.05, 1)), hand("L", 2.6, -0.6, 5.2), FIST, cloth(10, 14), {"HairB": (-24, 0, 0)})
+    laughs = add(body(0.35, -0.2, lean=-4, chest=-18, head=-20, tilt=4), wide(0.75, 0.15), staff(2.7, -0.5, 6.8, (0.4, 0.05, 1)), hand("L", 2.9, -0.8, 6.6), OPEN, cloth(12, 26), {"HairB": (-30, 0, 0)})
+    c["FilmStorm"] = Clip(4.2, key(0, waits, 0.5, waits, "s", 1.25, feels, "s", 1.38, struck, "hit", 2.0, add(struck, body(-0.04, chest=-2)), "s", 2.5, face, "s", 2.95, face, "s", 3.2, laughs, "back", 4.2, laughs, "s"),
+                           shake=(1.38, 2.05, 2.6), beat=lambda t: body(0, chest=5 * math.sin(t * 20)) if t > 3.25 else {})
+    c["FilmRun"] = runner(lambda s: {**staff(2.3, 0.3 - 0.4 * s, 5.0, (0.35, 0.92, 0.3)), **hand("L", 1.4 + 0.8 * (s > 0), -0.3 + 1.8 * s, 5.8 - 0.5 * s), **grip("L", 20), **cloth(48, 14)}, seconds=0.48, stride=2.1, lean=26)
+    spear = add(up(1.5), body(0.2, 0.7, lean=36, chest=16, head=-46, twist=30), air((0.2, -1.0, 0.9, 30), (0.2, 2.0, 1.5, 72)), staff(0.7, -3.0, 6.3, (-0.04, -1, -0.02), (1, 0.4, 0)), hand("L", 2.4, 1.5, 6.0), OPEN, cloth(44, 18))
+    c["FilmLeap"] = Clip(1.0, key(0, add(crouch, body(-0.4, 0, twist=-20)), 0.4, spear, "out", 1.0, add(spear, body(0, 0.1)), "s"))
     return c

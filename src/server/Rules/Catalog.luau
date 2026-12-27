@@ -38,6 +38,7 @@ local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Formulas = require(script.Parent.Formulas)
 local Rewards = require(script.Parent.Rewards)
 local ShopRules = require(script.Parent.Shop)
+local Stars = require(script.Parent.Stars)
 
 local Catalog = {}
 
@@ -207,13 +208,14 @@ function Catalog.Build(now: number?)
 					table.insert(list, {
 						Stage = stage,
 						ClearWave = Stages.ClearWave(world, stage),
+						Goal = Stars.Text(Stages.Goals[world][stage]), -- the third star
 						FirstClear = first,
 						Repeat = Rewards.Lines(Stages.Reward(world, stage, false)),
 					})
 				end
 				worlds[world] = list
 			end
-			return { ClearWaves = Stages.ClearWaves, Worlds = worlds }
+			return { ClearWaves = Stages.ClearWaves, Stars = Stages.Stars, Worlds = worlds }
 		end)(),
 		Milestones = map(Milestones.List, function(m)
 			local lines = Rewards.Lines(m.Reward)

@@ -183,31 +183,14 @@ function EvolveLogic.requirements(state, names: { [string]: string }?)
 	return out
 end
 
--- What stage `stage` of `id` adds, as short lines for the "What's New" chips: the die's EVO row text (PipAbilities) split at sentence ends,
--- at most `maxLines` lines (the rest joins the last one). {} when the die has no such row.
-function EvolveLogic.whatsNew(id: string, stage: number, maxLines: number?): { string }
-	local out = {}
+-- What stage `stage` of `id` adds, for the "What's New" chips: its stat bonus (PipTiers.Evo) and its EVO line. {} when the die has no such stage.
+function EvolveLogic.whatsNew(id: string, stage: number): { string }
 	for _, row in PipAbilities.rows(id) or {} do
-		if row.Key == "evo" .. stage and row.Text ~= "" then
-			local text, start = row.Text, 1
-			while true do
-				local at = string.find(text, ". ", start, true)
-				if at == nil then
-					break
-				end
-				table.insert(out, string.sub(text, start, at))
-				start = at + 2
-			end
-			if start <= #text then
-				table.insert(out, string.sub(text, start))
-			end
+		if row.Key == "evo" .. stage then
+			return { PipTiers.Text(PipTiers.Evo[stage]), row.Text }
 		end
 	end
-	local cap = maxLines or 3
-	while #out > cap do
-		out[cap] = out[cap] .. " " .. table.remove(out, cap + 1)
-	end
-	return out
+	return {}
 end
 
 -- The toast for a disabled confirm (nil when Ready).

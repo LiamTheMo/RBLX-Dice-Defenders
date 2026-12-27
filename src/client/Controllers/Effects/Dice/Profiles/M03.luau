@@ -1,5 +1,5 @@
 --!strict
--- M03 Hellrush: three-finger claws, broken iron ring, crossing rakes, speed doubles, hooked chain, cracked floor (props:
+-- M03 Okoron: three-finger claws, broken iron ring, crossing rakes, speed doubles, hooked chain, cracked floor (props:
 -- tools/dice_props/M03.py, mockups: Assets/Models/Dice/_overhaul_v3/W3/M03_Hellrush/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -28,7 +28,7 @@ end
 
 return PropBuild.die({
 	id = "M03",
-	name = "Hellrush",
+	name = "Okoron",
 	palette = { cool = "#9A1020", hot = "#FFE5F1", mid = "#FF2A3A" },
 	muzzleOffset = { 0, 1.6, -2.08 },
 	moveBeats = {

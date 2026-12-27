@@ -79,7 +79,7 @@ local profiles = {
 	R04 = profile(),
 }
 
-local function setup(impactPlayed: boolean?)
+local function setup()
 	Wiring.Clear() -- first: its cancels must not land in the next test's call log
 	table.clear(calls)
 	cancels, now, clockNow, low = 0, 100, 0, false
@@ -88,9 +88,6 @@ local function setup(impactPlayed: boolean?)
 			return profiles[id]
 		end,
 		Play = function(id, phase, ctx)
-			if phase == "impact" and ctx.impactAudio then
-				ctx.impactAudio.played = impactPlayed == true
-			end
 			table.insert(calls, { id = id, phase = phase, ctx = ctx })
 			return true, handle(id .. "." .. phase)
 		end,
@@ -167,14 +164,13 @@ test("a die with no new profile returns false and plays nothing (old path keeps 
 	expectEq(#calls, 0, "nothing played")
 end)
 
-test("The original hit sound only stands in for a missing or throttled impact voice", function()
-	for _, ready in { true, false } do
-		setup(ready)
-		local rec, g = shot("R04")
-		expect(Wiring.Shot(rec, g))
-		Wiring.Step(0.5)
-		expectEq(calls.hit or 0, if ready then 0 else 1)
-	end
+test("Every impact plays the shared hit pop together with the die's own impact", function()
+	setup()
+	local rec, g = shot("R04")
+	expect(Wiring.Shot(rec, g))
+	Wiring.Step(0.5)
+	expectEq(calls.hit, 1)
+	expect(string.find(phases(), "R04.impact", 1, true), phases())
 end)
 
 test("shot identity follows seat and cell through launch, flight and impact", function()

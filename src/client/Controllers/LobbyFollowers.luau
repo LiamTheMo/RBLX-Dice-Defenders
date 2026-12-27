@@ -19,17 +19,6 @@ local RarityCell = require(script.Parent.RarityCell)
 local TraitVisual = require(script.Parent.TraitVisual)
 local TraitDefs = require(ReplicatedStorage.Shared.TraitDefs)
 
--- Same rarity colours as the bag cells (Bag/Parts.RarityColor), copied so the lobby does not load that large module.
-local RARITY_COLOR = {
-	Common = Color3.fromRGB(170, 170, 185),
-	Uncommon = Color3.fromRGB(90, 205, 125),
-	Rare = Color3.fromRGB(80, 150, 255),
-	Epic = Color3.fromRGB(170, 100, 240),
-	Legendary = Color3.fromRGB(249, 199, 53),
-	Mythic = Color3.fromRGB(247, 142, 236),
-	Secret = Color3.fromRGB(255, 111, 111),
-}
-
 local LobbyFollowers = {}
 
 local LOD_SECONDS = 0.25
@@ -87,7 +76,7 @@ end
 -- Clones do not share the template's animation: register each clone's gradient on the shared rarity clock.
 local function animateName(gui: BillboardGui, id: string)
 	local info = Display.Dice[id]
-	local base = RARITY_COLOR[if info then info.Rarity else ""] or RARITY_COLOR.Common
+	local base = Display.RarityColor[if info then info.Rarity else ""] or Display.RarityColor.Common
 	local pal = RarityCell.palette(base).Rim -- same moving diagonal stripes as the dice cells' rim
 	local label = gui:FindFirstChildOfClass("TextLabel")
 	local gradient = label and label:FindFirstChildOfClass("UIGradient")

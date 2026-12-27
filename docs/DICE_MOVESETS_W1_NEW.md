@@ -1,5 +1,7 @@
 # World 1 new movesets: R03, E02, E03, L01, L02, M01, S03
 
+> Dice were renamed and got new short kits on 2026-12-25: the names and pip rows below are the old ones. Current names and abilities: [DICE_CATALOG.md](DICE_CATALOG.md); the data: `src/shared/Movesets`.
+
 Status: IMPLEMENTED 2026-12-16 (headless: `luau` specs only, nothing run in Studio). Engine and data are in the repo, see section 8 for what changed from the design below; the design text is kept as written. Written under the owner's 2026-12-16 authorisation to invent missing movesets from research of the related anime. Anime names appear only in this design note (internal); every player line and move name is an original homage and says "shards", never "tablets".
 
 Format and vocabulary: [MOVESET_AUTHORING.md](MOVESET_AUTHORING.md) (pip 3 / 5 / 7 tiers, `capstone`, effects) and [MOVESET_FRAMEWORK.md](MOVESET_FRAMEWORK.md) section 13. Dice stats: `src/server/Config/Dice.luau`. Briefs (beat names): `Assets/Models/Dice/_overhaul_v3/W1/<Id>_<Name>/BRIEF.md`.

@@ -5,14 +5,14 @@ local MatchClock = require(script.Parent.Parent.MatchClock)
 local Settings = require(script.Parent.Parent.Settings.SettingsLogic)
 
 local BurnAudio = {}
-local BANK = 74335122796911
+local BANK = 118120336664279
 local CLIPS = {
-	BurnIgnite = { 0.2, 1.1, 0.13 },
-	BurnWarn = { 1.3, 2.9, 0.12 },
-	BurnPipLost = { 3.1, 3.9, 0.15 },
-	BurnDouse = { 4.1, 5, 0.15 },
+	BurnIgnite = { 0.24, 1.14, 0.13 },
+	BurnWarn = { 1.38, 2.98, 0.12 },
+	BurnPipLost = { 3.22, 4.02, 0.15 },
+	BurnDouse = { 4.26, 5.16, 0.15 },
 }
-local LOOP = 74780983692987
+local LOOP = 99625076221495
 local LENGTH = CLIPS.BurnWarn[2] - CLIPS.BurnWarn[1]
 local active
 
@@ -47,13 +47,14 @@ local function updateWarning(mix)
 		mix.warning = nil
 	elseif mix.warning ~= deadline then
 		player:Stop()
-		player.PlaybackSpeed = MatchClock.Mult()
-		player.TimePosition = CLIPS.BurnWarn[2] - left
+		mix.mult = MatchClock.Mult()
+		player.PlaybackSpeed = 1
+		player.TimePosition = CLIPS.BurnWarn[2] - left / mix.mult
 		player:Play()
 		mix.warning = deadline
-	elseif player.PlaybackSpeed ~= MatchClock.Mult() then
-		player.PlaybackSpeed = MatchClock.Mult()
-		player.TimePosition = CLIPS.BurnWarn[2] - left
+	elseif mix.mult ~= MatchClock.Mult() then
+		mix.mult = MatchClock.Mult()
+		player.TimePosition = CLIPS.BurnWarn[2] - left / mix.mult
 	end
 	if deadline == math.huge and mix.tick then
 		mix.tick:Disconnect()
@@ -71,7 +72,7 @@ local function levels(mix)
 		end
 	end
 	local loop = mix.loop
-	loop.Volume = volume * 0.1
+	loop.Volume = volume * 0.048
 	if mix.audible and mix.burning and loop.IsReady then
 		if not loop.IsPlaying then
 			loop:Play()

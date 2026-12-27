@@ -46,6 +46,12 @@ function TapLogic.IsTap(from: Point, to: Point, seconds: number): boolean
 	return seconds <= TAP_SECONDS and (to.X - from.X) ^ 2 + (to.Y - from.Y) ^ 2 <= TAP_PIXELS ^ 2
 end
 
+-- Do two players (their MatchPlot attributes) play the same match? Every match of a server stands on the same spot, so distance
+-- cannot tell, and the lobby (nil) is no match.
+function TapLogic.SameMatch(mine: any, theirs: any): boolean
+	return mine ~= nil and mine == theirs
+end
+
 -- How far the arm is out at t = 0..1 of a punch: snaps out, holds, eases back.
 function TapLogic.Swing(t: number): number
 	if t < 0.25 then

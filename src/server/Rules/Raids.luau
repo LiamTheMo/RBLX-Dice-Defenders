@@ -5,10 +5,12 @@ local Balance = require(script.Parent.Parent.Config.Balance)
 local Config = require(script.Parent.Parent.Config.Raids)
 local Stages = require(script.Parent.Parent.Config.Stages)
 local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
+local UnlockDefs = require(game:GetService("ReplicatedStorage").Shared.UnlockDefs)
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Burn = require(script.Parent.Burn)
 local RaidFight = require(script.Parent.RaidFight)
 local Rewards = require(script.Parent.Rewards)
+local Unlocks = require(script.Parent.Unlocks)
 local Validate = require(script.Parent.Validate)
 
 local Raids = {}
@@ -63,11 +65,11 @@ function Raids.IsKey(key: string): boolean
 	return false
 end
 
--- Needs the raid's Story stage open (every earlier stage of its world cleared) and the raid stage before it cleared.
+-- Needs the raid unlocked (its Unlock, Shared/UnlockDefs) and the raid stage before it cleared.
 function Raids.Locked(profile: any, index: number): boolean
 	local raid = Config.List[index]
 	return raid == nil
-		or not Stages.Open(profile.StagesCleared, raid.World, raid.Stage)
+		or not Unlocks.Open(profile, raid.Unlock)
 		or (raid.Level > 1 and (profile.Challenges or {})[keyOf(Config.List[index - 1])] ~= true)
 end
 
@@ -92,7 +94,7 @@ function Raids.Claim(profile: any, index: any, rng: any): (boolean, any)
 	return true, bundle
 end
 
--- Meta.Raids for the Play menu, one row per raid stage: { Locked, Index, Group, Level, Of, Name, Desc, Boss, BossName, Portrait, Done, Rewards (Rewards.Lines of its pay),
+-- Meta.Raids for the Play menu, one row per raid stage: { Locked, Need? (what unlocks it), Index, Group, Level, Of, Name, Desc, Boss, BossName, Portrait, Done, Rewards (Rewards.Lines of its pay),
 -- Dice = { { Id, Chance } } (the raid dice a clear may drop) }.
 -- Everything comes from the config and the profile.
 function Raids.View(profile: any)
@@ -106,6 +108,7 @@ function Raids.View(profile: any)
 		end
 		rows[index] = {
 			Locked = Raids.Locked(profile, index),
+			Need = if Unlocks.Open(profile, raid.Unlock) then nil else UnlockDefs.ById[raid.Unlock].Need,
 			Index = index,
 			Id = raid.Id,
 			Group = raid.Group,

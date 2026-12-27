@@ -1,5 +1,7 @@
 # World 4 new movesets: C16, C17, C18, C19, C20, R13, R14, R15, R16, E10, E12, L08, S02
 
+> Dice were renamed and got new short kits on 2026-12-25: the names and pip rows below are the old ones. Current names and abilities: [DICE_CATALOG.md](DICE_CATALOG.md); the data: `src/shared/Movesets`.
+
 Status: IMPLEMENTED 2026-12-16 (see section 9 for the deviations; section 1a is the E11 / L07 redesign). Original status: DESIGN ONLY. No `src` edits were made; every Lua block below is paste-ready for `src/shared/Movesets/<Rarity>.luau` but has NOT been run through `Moveset.Validate()` or any spec. Written under the owner's 2026-12-16 authorisation to invent missing movesets from research of the related anime. Anime names appear only in this design note (internal); every player line and move name is an original homage and says "shards", never "tablets".
 
 Format and vocabulary: [MOVESET_AUTHORING.md](MOVESET_AUTHORING.md) (pip 3 / 5 / 7 tiers, `capstone`, effects), [MOVESET_FRAMEWORK.md](MOVESET_FRAMEWORK.md) section 13 and the sibling note [DICE_MOVESETS_W1_NEW.md](DICE_MOVESETS_W1_NEW.md) (balance method, primitives N1 / N2 / N3, which this note reuses). Dice stats: `src/server/Config/Dice.luau`. World draft (abilities as first imagined): [DICE_V3_W4_JujutsuKaisen.md](_archive/DICE_V3_W4_JujutsuKaisen.md). Icons: `Assets/UI/icons/dice/_v2/<Id>_<Name>.png` (all 13 viewed).

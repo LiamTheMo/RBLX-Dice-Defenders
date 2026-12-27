@@ -14,6 +14,7 @@ return {
 	autoUltimate = "rbxassetid://131944416943844",
 	skipRollAnimation = "rbxassetid://84629297802202",
 	damageNumbers = "rbxassetid://88838188740398",
+	abilityTexts = "rbxassetid://88838188740398", -- stand-in: the damage numbers
 	healthBars = "rbxassetid://106383434811485",
 	lootPopups = "rbxassetid://91857786130719",
 	uiScale = "rbxassetid://111594884270702",

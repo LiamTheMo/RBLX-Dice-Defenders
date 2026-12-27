@@ -1,5 +1,5 @@
 --!strict
--- R05 Haze: frost ring, hexagon crystals, frost crescents, cold orb, ice case and a field of rime
+-- R05 Maichiru: frost ring, hexagon crystals, frost crescents, cold orb, ice case and a field of rime
 -- (props: tools/dice_props/R05.py, mockup: Assets/Models/Dice/_overhaul_v3/W2/R05_Haze/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -29,7 +29,7 @@ end
 
 return PropBuild.die({
 	id = "R05",
-	name = "Haze",
+	name = "Maichiru",
 	palette = { cool = "#6187A1", hot = "#BFF6FF", mid = "#00D9FF" },
 	muzzleOffset = { 0, 2.05, 0 },
 	moveBeats = { brittle = { 3 }, fog = { 6, 7 }, patch = { 5 }, rime = { 4 } },
@@ -99,14 +99,26 @@ return PropBuild.die({
 		patch = { { "field", "HzeField", hover({ y = 0.03, s = 1.15 }, {}), GROUND }, loop = true, seconds = 1 },
 		-- Ultimate: a frost ring rolls out of the die and keeps circling everyone it caught.
 		fog = {
-			{ "ring", "HzeRing", P.spread(-0.6, 0.4, 1.7, { turn = 1.5 }) },
+			{
+				"mist",
+				"MrgMist",
+				keys(
+					{
+						{ 0, { y = FLOOR, s = 0.3, sy = 0.4 } },
+						{ 0.4, { s = 1.15, sy = 1, yaw = 1.6 }, "back" },
+						{ 1, { s = 1.5, yaw = 4 }, "line" },
+					},
+					0.08,
+					0.6
+				),
+			},
 			{ "field", "HzeField", P.spread(FLOOR, 0.2, 1.4) },
-			seconds = 0.8,
+			seconds = 1,
 		},
 		fog_victim = {
-			{ "ring", "HzeRing", hover({ y = -0.4, s = 0.5 }, { turn = 1 }), { anchor = "enemy" } },
+			{ "ring", "MrgMist", hover({ y = -1.8, s = 0.5 }, { laps = 1 }), { anchor = "enemy" } },
 			loop = true,
-			seconds = 1,
+			seconds = 2,
 		},
 		status = {
 			start = {

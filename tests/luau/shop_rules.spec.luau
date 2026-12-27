@@ -53,12 +53,12 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		Gold5k = { "Robux", 49 },
 		Gold20k = { "Robux", 179 },
 		Gold60k = { "Robux", 499 },
-		TabCommon10 = { "Robux", 49 },
-		TabRare10 = { "Robux", 99 },
-		TabEpic5 = { "Robux", 149 },
-		TabLeg1 = { "Robux", 299 },
-		TabMyth1 = { "Robux", 2999 },
-		TabSecret1 = { "Robux", 24999 },
+		TabCommon10 = { "Robux", 25 },
+		TabRare10 = { "Robux", 49 },
+		TabEpic5 = { "Robux", 79 },
+		TabLeg1 = { "Robux", 99 },
+		TabMyth1 = { "Robux", 499 },
+		TabSecret1 = { "Robux", 4999 },
 		TabPot1 = { "Robux", 49 },
 		TabPot5 = { "Robux", 199 },
 		DrRestore = { "Robux", 25 },
@@ -200,7 +200,7 @@ test("raid bundles: each of the three purchases pays the whole card and is count
 		for i = 1, 3 do
 			expectEq(Shop.Process(p, o, id .. i, io), "PurchaseGranted", id)
 		end
-		expect(p.Gems == 75000 and p.TraitCrystals == 75 and p.RaidTokens == 300, id .. " currencies")
+		expect(p.Gems == 150000 and p.TraitCrystals == 225 and p.RaidTokens == 300, id .. " currencies")
 		expect(p.Items[want[2]] == 30 and p.Items[want[3]] == 12, id .. " evolution items")
 		expect(p.Dice[want[1]] ~= nil, id .. " die")
 		expectEq(p.Purchases[id], 3, id .. " purchases counted")

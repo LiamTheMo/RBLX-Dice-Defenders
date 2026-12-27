@@ -1,5 +1,5 @@
 --!strict
--- R01 Verdict: golden laurel, judge gavel, rank arrow, eye of the court, light bars and a floor seal
+-- R01 Go Gunho: golden laurel, judge gavel, rank arrow, eye of the court, light bars and a floor seal
 -- (props: tools/dice_props/R01.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/R01_Verdict/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -17,7 +17,7 @@ end
 
 return PropBuild.die({
 	id = "R01",
-	name = "Verdict",
+	name = "Go Gunho",
 	palette = { cool = "#421C63", hot = "#FFF3C4", mid = "#EFAF23" },
 	moveBeats = { exam = { 4, 5 }, judgement = { 6, 7 }, pass = { 3 }, rankup = { 1, 2 } },
 	fx = { chip = "W2Facet", star = "Star4" },

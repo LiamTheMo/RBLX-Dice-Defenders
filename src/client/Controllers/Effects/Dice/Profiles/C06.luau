@@ -1,5 +1,5 @@
 --!strict
--- C06 Ripple: water rings and drops, two wave crests, drop comet, wrapping ribbon and a whirlpool
+-- C06 Giryo: water rings and drops, two wave crests, drop comet, wrapping ribbon and a whirlpool
 -- (props: tools/dice_props/C06.py, mockup: Assets/Models/Dice/_overhaul_v3/W2/C06_Ripple/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -21,11 +21,11 @@ end
 
 return PropBuild.die({
 	id = "C06",
-	name = "Ripple",
+	name = "Giryo",
 	palette = { cool = "#14578F", hot = "#D4F6FF", mid = "#6CE0FF" },
 	moveBeats = { ribbon = { 2 }, squall = { 4 }, undertow = { 3 }, whirlpool = { 5 } },
 	fx = { chip = "Bubble", star = "Star4" },
-	ability = { "slow", "ribbon", "undertow", "squall", "whirlpool" },
+	ability = { "slow", "ribbon", "undertow", "squall", "whirlpool", "tidal" },
 	extra = {
 		statusMs = function(slowDuration: number?): number
 			local s = if type(slowDuration) == "number" and slowDuration > 0 then slowDuration else 1.5
@@ -62,15 +62,11 @@ return PropBuild.die({
 			{
 				"rings",
 				"RipRings",
-				keys(
-					{
-						{ 0, { y = 0.03, s = 0.1 } },
-						{ 0.15, { s = 0.5 }, "back" },
-						{ 1, { s = 0.55, yaw = 2 }, "line" },
-					},
-					0.04,
-					0.8
-				),
+				keys({
+					{ 0, { y = 0.03, s = 0.1 } },
+					{ 0.15, { s = 0.5 }, "back" },
+					{ 1, { s = 0.55, yaw = 2 }, "line" },
+				}, 0.04, 0.8),
 				GROUND,
 			},
 			seconds = 1.5,
@@ -119,6 +115,26 @@ return PropBuild.die({
 			{ "rings", "RipRings", hover({ y = 0.05, s = 1.5 }, { turn = 0.5 }), GROUND },
 			loop = true,
 			seconds = 1,
+		},
+		-- Merge: a breaking wave rolls down the lane.
+		tidal = {
+			{
+				"wave",
+				"MrgWave",
+				keys(
+					{
+						{ 0, { y = FLOOR, z = 2, s = 0.6, sy = 0.3 } },
+						{ 0.2, { z = -2, s = 1.5, sy = 1 }, "back" },
+						{ 0.85, { z = -22 }, "line" },
+						{ 1, { z = -25, sy = 0.15 }, "in" },
+					},
+					0.06,
+					0.85
+				),
+			},
+			kind = "lane",
+			seconds = 1.1,
+			fx = "none",
 		},
 		status = {
 			start = {

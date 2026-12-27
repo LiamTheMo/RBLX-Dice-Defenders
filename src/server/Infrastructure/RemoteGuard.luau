@@ -126,9 +126,13 @@ RemoteGuard.Specs = table.freeze({
 	ClaimRefund = table.freeze({ argc = 1 }),
 	FinishOnboarding = table.freeze({ argc = 1 }),
 	TraitReroll = table.freeze({
-		argc = 3,
-		check = function(id, active)
-			return Upgrade.Shape(id) and type(active) == "string" and #active <= 32
+		argc = 4,
+		check = function(id, active, stops)
+			return Upgrade.Shape(id)
+				and type(active) == "string"
+				and #active <= 32
+				and type(stops) == "string"
+				and #stops <= 512
 		end,
 	}),
 	TraitSwap = table.freeze({

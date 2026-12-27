@@ -1,5 +1,5 @@
 --!strict
--- R06 Papilio: violet butterflies, split wings, moth dart, dream flower, drifting petals and a lotus
+-- R06 Shanobo: violet butterflies, split wings, moth dart, dream flower, drifting petals and a lotus
 -- (props: tools/dice_props/R06.py, mockup: Assets/Models/Dice/_overhaul_v3/W2/R06_Papilio/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -33,7 +33,7 @@ end
 
 return PropBuild.die({
 	id = "R06",
-	name = "Papilio",
+	name = "Shanobo",
 	palette = { cool = "#224641", hot = "#F3B8FF", mid = "#D975DE" },
 	muzzleOffset = { 0, 2.05, 0 },
 	moveBeats = { bloom = { 15, 16 }, nightbloom = { 19, 20 }, numb = { 18 }, venom = { 17 } },

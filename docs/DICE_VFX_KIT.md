@@ -35,7 +35,7 @@ Schema 2 (tween):
 Other dice have old anim json (`C02`.. `R05` ... in `Assets/.../vfx/anim`) that was never baked; `--all` would create their ClipData files, which nothing loads. Run `--die` for a die once its profile references a clip.
 
 ## Limits
-- No Studio verification of anything here: no real emitter play, no look check, no pooling under load. Classification: headless-verified only (builders, validators, baker); visual and in-game checks are manual (Test Place, lab harness `tools/vfx_lab.luau` pattern, capture each builder at Full and at Low 844 x 390, Reduced setting on).
+- No Studio verification of anything here: no real emitter play, no look check, no pooling under load. Classification: headless-verified only (builders, validators, baker); visual and in-game checks are manual (Test Place, capture each builder at Full and at Low 844 x 390, Reduced setting on).
 - `orbitingMotes` follows the anchor but does not circle it (particles cannot orbit); use a clip track for a true orbit.
 - Texture choices (FxTex_RingThin, Shockwave, SoftGlow, Sparkle4, Streak, ThinStreak, CometTail, Crack, Dust, Ember, Flare, HardGlow, CurlSmoke1) resolve to the engine fallback until their uploads are Approved.
 - Streak orientation (VelocityParallel needle rule in memory `vfx-trail-orientation-rule`) is applied by construction only; check the beam and projectile trail in Studio.

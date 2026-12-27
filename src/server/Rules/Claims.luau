@@ -5,7 +5,7 @@
 -- after Apply succeeded, so a rejection changes nothing.
 -- Id spaces (disjoint, see claims.spec): quest ids (Config/Quests, and "DQ_<die>_<slot>" Dice quests), "LOGIN",
 -- milestone ids (Config/Milestones), achievement ids (Config/Achievements) and
--- mastery "<dieId>:<level>" for a milestone level of Progression.Mastery.
+-- mastery "<dieId>:<level>" for a milestone level of Progression.Mastery, "LEVELUP" and "UNLOCKS" (Rules/Unlocks).
 local Achievements = require(script.Parent.Parent.Config.Achievements)
 local Daily = require(script.Parent.Parent.Config.Daily)
 local Dice = require(script.Parent.Parent.Config.Dice)
@@ -18,6 +18,7 @@ local QuestConfig = require(script.Parent.Parent.Config.Quests)
 local Quests = require(script.Parent.Quests)
 local Rewards = require(script.Parent.Rewards)
 local Shop = require(script.Parent.Shop)
+local Unlocks = require(script.Parent.Unlocks)
 
 local Claims = {}
 
@@ -70,7 +71,7 @@ local function masteryId(id: string): (string?, number?)
 	return die, level
 end
 
--- "Quest", "Login", "Milestone", "RankReward", "Achievement", "Mastery", or nil for an unknown id.
+-- "Quest", "Login", "Unlock", "Milestone", "RankReward", "Achievement", "Mastery", or nil for an unknown id.
 function Claims.Kind(id: any): string?
 	if type(id) ~= "string" then
 		return nil
@@ -78,6 +79,8 @@ function Claims.Kind(id: any): string?
 		return "Quest"
 	elseif id == "LOGIN" then
 		return "Login"
+	elseif id == "LEVELUP" or id == "UNLOCKS" then
+		return "Unlock"
 	elseif Milestones.ById[id] then
 		return "Milestone"
 	elseif RankRewards.ById[id] then
@@ -150,11 +153,8 @@ function Claims.Chest(profile: any, now: number): (boolean, string?)
 	if now - profile.ChestAt < AwayRewards.ChestMin then
 		return false, "NotComplete"
 	end
-	local _, gems, shards = AwayRewards.Chest(profile.ChestAt, now)
-	local ok, code = Rewards.Apply(profile, {
-		Gems = gems,
-		Items = if shards > 0 then { [AwayRewards.ChestShard] = shards } else nil,
-	})
+	local _, bundle = AwayRewards.Chest(profile.ChestAt, now)
+	local ok, code = Rewards.Apply(profile, bundle)
 	if ok then
 		profile.ChestAt = math.floor(now)
 	end
@@ -163,7 +163,7 @@ end
 
 -- Routes one ClaimQuest id. Codes: BadTime, UnknownQuest, AlreadyClaimed,
 -- NotComplete, or a Rewards.Apply code (Overflow).
--- A paid milestone also returns the bundle it paid (its random dice resolved) as a third value.
+-- A paid milestone also returns the bundle it paid (its random dice resolved) as a third value. An Unlock pays nothing: it is marked as seen.
 function Claims.Claim(profile: any, id: any, now: any, isAdmin: boolean?): (boolean, string?, any?)
 	if not validNow(now) then
 		return false, "BadTime"
@@ -173,6 +173,8 @@ function Claims.Claim(profile: any, id: any, now: any, isAdmin: boolean?): (bool
 		return Quests.Claim(profile, id, now, isAdmin)
 	elseif kind == "Login" then
 		return claimLogin(profile, now)
+	elseif kind == "Unlock" then
+		return Unlocks.See(profile, id)
 	elseif kind == "Milestone" or kind == "RankReward" then
 		-- rank rewards (Config/RankRewards, paid at a DR) share the play milestones' flags; the ids never clash
 		local m = Milestones.ById[id] or RankRewards.ById[id]
@@ -223,6 +225,8 @@ end
 --     the current cycle already claimed, NextDay the calendar day a claim now pays
 --   Milestones, RankRewards = {{Id, Claimed, Claimable}}, Achievements = {{Id, Progress, Claimed}}
 --   Mastery = {{Id, Level, Xp, XpGoal, Claimed = {levels}}} for owned dice, by Id
+--   LevelSeen = the level last celebrated, Unlocks = {unlock ids due} (Rules/Unlocks): the client marks them as their shows start;
+--   Locked = { [unlock id] = true } of what progress has not opened yet
 function Claims.View(profile: any, now: number)
 	local login = profile.Login
 	local opensAt = Claims.LoginOpensAt(login)
@@ -298,6 +302,9 @@ function Claims.View(profile: any, now: number)
 		RankRewards = rankRewards,
 		Achievements = achievements,
 		Mastery = mastery,
+		LevelSeen = profile.LevelSeen,
+		Unlocks = Unlocks.Due(profile),
+		Locked = Unlocks.Locked(profile),
 	}
 end
 

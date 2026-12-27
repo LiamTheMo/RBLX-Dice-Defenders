@@ -177,7 +177,7 @@ test("identical dice keep separate repeat timers and replacements start fresh", 
 			perLaunch += 1
 		end
 	end
-	expect(perLaunch > 0, "Ardent launch has emitters")
+	expect(perLaunch > 0, "Rangoko launch has emitters")
 	for cell = 1, 15 do
 		expect(launch(1, cell) ~= nil, "same profile, unique cell")
 	end

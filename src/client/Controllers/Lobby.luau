@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local NetClient = require(script.Parent.NetClient)
+local UnlockFx = require(script.Parent.UnlockFx)
 local UiKit = require(script.Parent.UiKit)
 local LobbyHud = require(script.Parent.LobbyHud)
 local Chrome = require(script.Parent.Bag.Chrome)
@@ -39,7 +40,9 @@ local Profile = require(script.Parent.Profile.Profile)
 local Guide = require(script.Parent.Guide.Guide)
 local Walkthrough = require(script.Parent.Guide.Walkthrough)
 local Results = require(script.Parent.Results.Results)
-local ResultsLogic = require(script.Parent.Results.ResultsLogic)
+local Coach = require(script.Parent.Coach)
+local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
+local RollCutscene = require(script.Parent.Roll.Cutscene.RollCutscene)
 local RatingLogic = require(script.Parent.RatingLogic)
 local PurchaseFlow = require(script.Parent.PurchaseFlow)
 local LevelUpFx = require(script.Parent.LevelUpFx)
@@ -79,6 +82,7 @@ local TOASTS = {
 	BadDeck = "Equip five dice in your Bag to play.",
 	PartnerDeck = "Both players need five equipped dice to play Co-op.",
 	FinishStarterRolls = "Finish your starter rolls first.",
+	CoopLocked = "Finish your first run to unlock Co-op.",
 	NeedPartner = "Join the same server as your partner to play co-op.",
 	PartnerNotReady = "Your partner must press READY first.",
 	PartnerLocked = "Your partner has not cleared the earlier stages yet.",
@@ -134,7 +138,7 @@ local MENUS = {
 	{ Name = "StarterOffer", Key = "StarterOffer" }, -- once, when Guidebook chapter I is finished
 	{ Name = "BoardRewards", Key = "BoardRewards" }, -- the Leaderboard NPC: last season's Top Waves reward
 	{ Name = "GoldMarket", Key = "GoldMarket" }, -- the market's pink stall
-	{ Name = "RaidMarket", Key = "RaidMarket" }, -- the market's front stall: Raid Tokens
+	{ Name = "RaidMarket", Key = "RaidMarket" }, -- the Hex Emperor by the raid portal: Raid Tokens
 	{ Name = "UpdateLog", Key = "UpdateLog" }, -- the top bar's Update button
 }
 
@@ -275,11 +279,73 @@ local function maybeShowStarter()
 	end
 end
 
+-- Levels and unlocks not celebrated yet (Meta.LevelSeen, Meta.Unlocks; Rules/Unlocks). Their shows play in the lobby, once the
+-- screen is clear: the claim goes out as the show starts, so a player who leaves first sees it next time.
+local celebrated: { [string]: boolean } = {} -- tried this session: a refused claim is not shown again and again
+local clearSince = 0 -- since when nothing covers the lobby: the last show's icons get time to land
+local function dueNow(): (string?, string?)
+	local meta, snap = NetClient.LastMeta, NetClient.Last
+	if meta == nil or snap == nil or snap.InDuelServer then
+		return nil, nil
+	end
+	local level = if (meta.Level or 1) > (meta.LevelSeen or math.huge) then "L" .. meta.Level else nil
+	local unlocks = if #(meta.Unlocks or {}) > 0 then table.concat(meta.Unlocks, ",") else nil
+	return if level and not celebrated[level] then level else nil,
+		if unlocks and not celebrated[unlocks] then unlocks else nil
+end
+local function celebrationDue(): boolean
+	local level, unlocks = dueNow()
+	return level ~= nil or unlocks ~= nil
+end
+local function inMatch(): boolean
+	local phase = NetClient.Last and NetClient.Last.Phase
+	return phase ~= "Lobby" and phase ~= "Ended"
+end
+-- Queues the next thing due; true if there was one. A level comes first and alone, then what it unlocked.
+-- noGo: no GO button (a run is about to start).
+local function celebrate(noGo: boolean?): boolean
+	local level, unlocks = dueNow()
+	local meta = NetClient.LastMeta
+	local function queue(key: string?, claim: string, show: (opts: any) -> ())
+		if key == nil then
+			return
+		end
+		celebrated[key] = true
+		task.spawn(PurchaseFlow.Show, {}, {
+			play = function(done)
+				if inMatch() then
+					celebrated[key] = nil -- not lost: it plays after the match
+				elseif NetClient.Request("ClaimQuest", claim) then
+					closeMenus()
+					show({ reduced = SettingsLogic.get("reducedMotion") == true, stop = inMatch, onDone = done })
+					return
+				end
+				done()
+			end,
+		})
+	end
+	if level then
+		queue(level, "LEVELUP", function(opts)
+			opts.locked = meta.Locked
+			LevelUpFx.Show(meta.LevelSeen, meta.Level, opts)
+		end)
+		return true
+	end
+	queue(unlocks, "UNLOCKS", function(opts)
+		opts.onGo = if noGo then nil else showPanel
+		UnlockFx.Show(meta.Unlocks, opts)
+	end)
+	return unlocks ~= nil
+end
+
 -- CONTINUE after a run: a new player (Guidebook chapter I) is led to a waiting Guidebook reward; a step still in
 -- progress is not forced on them. Once per step and join, and the walkthrough's X ends it.
 local ledTo: { [string]: boolean } = {}
 local function leadOn()
-	task.delay(1.5, function() -- the reward icons fly into the HUD first
+	task.delay(1.5, function() -- the reward icons fly into the HUD first, then a level-up or an unlock is celebrated
+		while lobbyActive and (PurchaseFlow.IsBusy() or celebrationDue()) do
+			task.wait(0.5)
+		end
 		local meta = NetClient.LastMeta
 		local step = QuestLogic.guideReward(meta and meta.Quests)
 		if not (ui and step) or ledTo[step] or not lobbyActive then
@@ -297,12 +363,20 @@ end
 -- NEXT STAGE on the results window: a new player's free Epic goes into the deck, then the stage they just opened starts. The
 -- Guidebook's lead-on waits for the next CONTINUE (or shows now if the run could not start).
 local startingNext = false -- the Daily menu does not slip in while the requests are out
-local function playNext(next: { World: number, Stage: number }, won: string?)
+local function playNext(next: { World: number, Stage: number, Deck: { string }? }, won: string?)
 	startingNext = true
 	task.spawn(function()
-		local deck = won and ResultsLogic.deckWith(NetClient.LastMeta and NetClient.LastMeta.Deck, won)
+		if celebrationDue() then
+			task.wait(0.9) -- the run's reward icons land first
+		end
+		while celebrate(true) do
+			repeat
+				task.wait(0.1)
+			until not PurchaseFlow.IsBusy()
+		end
+		local deck = next.Deck or (won and Coach.deckWith(NetClient.LastMeta and NetClient.LastMeta.Deck, won))
 		if deck and NetClient.Request("EquipDeck", deck) then
-			toast("Your new Epic die is equipped!")
+			toast(if won then "Your new Epic die is equipped!" else "Your stronger dice are equipped!")
 		end
 		local ok = NetClient.Request("SetWorld", next.World, next.Stage) and NetClient.Request("Start")
 		startingNext = false
@@ -310,6 +384,45 @@ local function playNext(next: { World: number, Stage: number }, won: string?)
 			leadOn()
 		end
 	end)
+end
+
+-- The coach's button after a lost stage: the same stage again (with stronger dice), or the menu that makes the dice stronger.
+local function followCoach(coach)
+	if coach.Kind == "Level" then
+		showPanel("Bag", 1)
+	elseif coach.Kind == "Roll" then
+		showPanel("Roll")
+	else
+		playNext(coach)
+	end
+end
+
+-- A die the player just got (a roll, the Daily, a code, a quest) takes the place of a plain Common once the screen is clear: new players
+-- kept rolling Legendaries and fighting on with their starter dice.
+local ownedDice: { [string]: boolean }? = nil -- of the last Meta
+local gainedDice: { string } = {}
+local function noteDice(dice: { any })
+	local owned = {}
+	for _, die in dice do
+		owned[die.Id] = true
+		if ownedDice and not ownedDice[die.Id] then
+			table.insert(gainedDice, die.Id)
+		end
+	end
+	ownedDice = owned
+end
+local function equipGained()
+	local meta = NetClient.LastMeta
+	local deck, best = Coach.gained(meta and meta.Deck, meta and meta.Dice, gainedDice)
+	table.clear(gainedDice)
+	if deck and best then
+		task.spawn(function()
+			if NetClient.Request("EquipDeck", deck) then
+				local info = Display.Dice[best]
+				toast(`{if info then info.Name else best} joined your dice!`)
+			end
+		end)
+	end
 end
 
 local function renderState(snap)
@@ -350,6 +463,7 @@ local function renderMeta()
 	end
 	ui.LobbyHud:SetDeck(meta and meta.Deck, levels, traits)
 	if meta then
+		noteDice(meta.Dice or {})
 		ui.LobbyHud:SetGems(meta.Gems)
 		ui.LobbyHud:SetTraitCrystals(meta.TraitCrystals or 0)
 		ui.LobbyHud:SetRaidTokens(meta.RaidTokens or 0)
@@ -361,7 +475,7 @@ local function renderMeta()
 			end
 		end
 		ui.LobbyHud:SetStarterOffer(unbought)
-		ui.LobbyHud:SetXp(meta.Level, meta.XpInto, meta.XpNeed)
+		ui.LobbyHud:SetXp(meta.Level, meta.XpInto, meta.XpNeed, meta.Locked)
 		ui.LobbyHud:SetQuestBadge(QuestLogic.claimableCount(meta.Quests, meta.DiceQuests))
 		local dailyReady = DailyLogic.claimState(meta.Login) == "Ready"
 		ui.LobbyHud:SetDailyBadge(dailyReady)
@@ -444,7 +558,7 @@ local function build()
 	end)
 	ui.Hud = ui.LobbyHud.Hud
 	RewardFx.Sink = ui.LobbyHud -- gold / gems / XP numbers scroll as the reward icons land
-	LevelUpFx.Cue = UiSounds.LevelUp
+	LevelUpFx.Cue, UnlockFx.Cue = UiSounds.ShowBeat, UiSounds.ShowBeat
 	-- Sibling of Hud (so Hud.Visible never hides it); Toast lives on the gui and stays above.
 	ui.Bag = Bag.new(ui.Root, {
 		hud = ui.LobbyHud,
@@ -521,21 +635,21 @@ local function build()
 			ui.Walkthrough:Start(id)
 		end,
 	})
-	ui.Invites = InviteToast.new(gui, {
-		toast = toast,
-		openCoop = function()
-			if not ui.Play:IsOpen() then
-				showPanel("Play") -- closes the other menus
-			end
-			ui.Play:OpenCoop()
-		end,
-	})
+	local function openCoop()
+		if not ui.Play:IsOpen() then
+			showPanel("Play") -- closes the other menus
+		end
+		ui.Play:OpenCoop()
+	end
+	ui.Invites = InviteToast.new(gui, { toast = toast, openCoop = openCoop })
 	-- Unified results window (Summary / Victory / Defeat); CONTINUE dismisses locally, or runs LeaveDuel in a duel server.
 	ui.Results = Results.new(ui.Root, {
 		hud = ui.LobbyHud,
 		show = PurchaseFlow.Show,
 		onContinue = leadOn,
 		onNext = playNext,
+		onFriend = openCoop,
+		onCoach = followCoach,
 	})
 	table.insert(
 		connections,
@@ -654,6 +768,28 @@ local function watchZones(dt: number)
 		zoneArmed.Challenges, zoneArmed.Raids, zoneArmed.GoldMarket, zoneArmed.RaidMarket = true, true, true, true
 		return
 	end
+	local clear = not startingNext
+		and not anyMenuOpen()
+		and not ui.Results:IsOpen()
+		and not ui.Walkthrough:IsRunning()
+		and not RollCutscene.IsActive()
+	if not clear then
+		clearSince = os.clock()
+	elseif celebrationDue() then
+		if os.clock() - clearSince > 0.9 then
+			celebrate()
+		end
+		return -- the Daily, a walk-up menu and the rest wait for it
+	end
+	if
+		#gainedDice > 0
+		and not startingNext
+		and not anyMenuOpen()
+		and not ui.Results:IsOpen()
+		and not RollCutscene.IsActive()
+	then
+		equipGained()
+	end
 	local runs = NetClient.Last.RunsPlayed or 0
 	newcomer = newcomer or runs == 0
 	if
@@ -689,14 +825,8 @@ local function watchZones(dt: number)
 		UiSounds.MarketAmbience(math.huge)
 		return
 	end
-	local nearest = math.huge
-	for _, name in { "GoldMarketNpc", "RaidMarketNpc" } do
-		local at = walkRoots[name]
-		if alive(at) then
-			nearest = math.min(nearest, (at.Position - root.Position).Magnitude)
-		end
-	end
-	UiSounds.MarketAmbience(nearest)
+	local stall = walkRoots.GoldMarketNpc
+	UiSounds.MarketAmbience(if alive(stall) then (stall.Position - root.Position).Magnitude else math.huge)
 	local idle = not anyMenuOpen() and not ui.Results:IsOpen()
 	local heading = ui.Walkthrough and ui.Walkthrough.Walking -- the guide's arrows lead here: spots they cross stay shut
 	local function free(zone: string): boolean

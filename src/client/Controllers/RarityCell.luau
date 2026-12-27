@@ -56,7 +56,7 @@ local STEP_SECONDS = 1 / 20 -- as the hotbar's stripes; two colour sequences per
 local nextStep = 0
 
 -- On screen as far as the tree can tell: every GuiObject up to an enabled ScreenGui is visible (a closed menu's cells are not).
-local function shown(face: Instance): boolean
+function RarityCell.shown(face: Instance): boolean
 	local at: Instance? = face
 	while at do
 		if at:IsA("GuiObject") then
@@ -81,7 +81,7 @@ local function step()
 	for h in live do
 		if h.Face.Parent == nil then
 			live[h] = nil
-		elseif shown(h.Face) then
+		elseif RarityCell.shown(h.Face) then
 			h.Fill.Color = RarityCell.stripes(h.P.Fill[1], h.P.Fill[2], t + h.Phase)
 			h.Rim.Color = RarityCell.stripes(h.P.Rim[1], h.P.Rim[2], t + h.Phase)
 		end
@@ -89,7 +89,7 @@ local function step()
 	for gradient, colors in gradients do
 		if gradient.Parent == nil then
 			gradients[gradient] = nil
-		elseif shown(gradient.Parent) then
+		elseif RarityCell.shown(gradient.Parent) then
 			gradient.Color = RarityCell.stripes(colors[1], colors[2], t)
 		end
 	end

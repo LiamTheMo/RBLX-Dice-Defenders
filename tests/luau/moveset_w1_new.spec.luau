@@ -1,4 +1,4 @@
--- World 1 movesets R03 Swarmer, E02 Effigy, E03 Rimelord, L01 Carapax, L02 Warchant, M01 Dreadwing, S03 Revenant
+-- World 1 movesets R03 Mini Borru, E02 Arkitex, E03 Berukka, L01 Borru, L02 Kargolan, M01 Komysh, S03 Monarch Jino
 -- (docs/DICE_MOVESETS_W1_NEW.md): every entry validates, shows its rows in the word limits, each ability fires at its pip on a small
 -- deterministic Match.Step scenario with the documented numbers, the engine additions (Weak bossMul, `when` Weakened / Held, the
 -- `crosser` recipient and the `weakened` filter) behave, a boss only gets the reduced effect, and edge cases (empty lane, boss only,
@@ -286,7 +286,7 @@ test(
 	end
 )
 
--- R03 Swarmer -------------------------------------------------------------------------------------------------------------------------
+-- R03 Mini Borru -------------------------------------------------------------------------------------------------------------------------
 
 test("R03: core second ant, brood on a kill, gnaw every 5th hit, frenzy on a summon, colony every 10s", function()
 	-- core: every 3rd attack a second ant hits another enemy for 60%
@@ -324,10 +324,10 @@ test("R03: core second ant, brood on a kill, gnaw every 5th hit, frenzy on a sum
 	expect(math.abs(Moveset.Speed(d3, s3.lastNow) - 0.25) < 1e-9, "frenzy: +25%")
 	expect(Moveset.Speed(d3, s3.lastNow + 5) == 0, "it ends after 4s")
 	local _, spd = Moveset.Bonus(Match.Seat(s3, 1), d3)
-	expectEq(spd, 0, "chitin counts other Swarmers only")
+	expectEq(spd, 0, "chitin counts other Mini Beruhs only")
 	place(s3, 9, "R03", 1, true)
 	local _, spd2 = Moveset.Bonus(Match.Seat(s3, 1), d3)
-	expect(math.abs(spd2 - 0.06) < 1e-9, "chitin: +6% attack speed per other Swarmer")
+	expect(math.abs(spd2 - 0.06) < 1e-9, "chitin: +6% attack speed per other Mini Borru")
 	-- colony: 8 ants every 10s, and the capstone scales the pip 3 rows (+50% targets)
 	local s4, d4 = solo("R03", 7, 0, true)
 	for i = 1, 4 do
@@ -342,7 +342,7 @@ test("R03: core second ant, brood on a kill, gnaw every 5th hit, frenzy on a sum
 	expectEq(#lastRecord(s4, "R03.brood").Ids, 3, "pip 7: brood bites 3 (2 x 1.5)")
 end)
 
--- E02 Effigy -------------------------------------------------------------------------------------------------------------------------
+-- E02 Arkitex -------------------------------------------------------------------------------------------------------------------------
 
 test(
 	"E02: armored bonus, kneel, boss slowed not frozen, threshold cooldown, tribute (held kills only), reckoning",
@@ -421,7 +421,7 @@ test(
 	end
 )
 
--- E03 Rimelord -----------------------------------------------------------------------------------------------------------------------
+-- E03 Berukka -----------------------------------------------------------------------------------------------------------------------
 
 test("E03: core slow, spikes, rime, coldsnap, holdline (boss seal), ricochet, deepwinter", function()
 	local base = Dice.Types.E03.base
@@ -494,7 +494,7 @@ test("E03: core slow, spikes, rime, coldsnap, holdline (boss seal), ricochet, de
 	expect(not ok and code == "NoTarget", "an empty lane: NoTarget")
 end)
 
--- L01 Carapax ------------------------------------------------------------------------------------------------------------------------
+-- L01 Borru ------------------------------------------------------------------------------------------------------------------------
 
 test("L01: strongest target, dive and stun (not bosses), devour, molt, free dice, feast, wing slash, apex", function()
 	local base = Dice.Types.L01.base
@@ -616,7 +616,7 @@ test("L01: strongest target, dive and stun (not bosses), devour, molt, free dice
 	expect(Match.TryCast(s6b, "L01", 1) and lost(bossFront) > 0, "a lone boss takes the apex")
 end)
 
--- L02 Warchant -----------------------------------------------------------------------------------------------------------------------
+-- L02 Kargolan -----------------------------------------------------------------------------------------------------------------------
 
 test("L02: splash, crush, chant, pyre, collapse (boss only does not crash), Evo 1 lane burn", function()
 	local base = Dice.Types.L02.base
@@ -677,7 +677,7 @@ test("L02: splash, crush, chant, pyre, collapse (boss only does not crash), Evo 
 	expect(lane(1) and not lane(0), "the lane burns only at Evo 1")
 end)
 
--- M01 Dreadwing ----------------------------------------------------------------------------------------------------------------------
+-- M01 Komysh ----------------------------------------------------------------------------------------------------------------------
 
 test("M01: Dread markers name only affected enemies", function()
 	local state, die = solo("M01", 7, 2)
@@ -776,7 +776,7 @@ test("M01: breath and Dread, contagion on a Dread kill, terror, roar, Evo 1 and 
 	expect(lone.weak ~= nil and lone.slowMul ~= nil, "a lone boss: Dread and the terror slow")
 end)
 
--- S03 Revenant -----------------------------------------------------------------------------------------------------------------------
+-- S03 Monarch Jino -----------------------------------------------------------------------------------------------------------------------
 
 local function expectInstantKill(state, id, distance, owner, pip)
 	local batch = Match.TakeOut(state)
@@ -1052,7 +1052,7 @@ test(
 			if id == "R03" then
 				place(state, 13, id, 3)
 				place(state, 14, id, 3)
-				expect(Match.TryMerge(state, 13, 14, 1), "Swarmer pair")
+				expect(Match.TryMerge(state, 13, 14, 1), "Mini Borru pair")
 			end
 			fireEvents(state, def)
 			runFor(state, 2)

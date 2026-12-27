@@ -53,8 +53,8 @@ local list = {
 		Limit = 3,
 		ProductId = 3752339648, -- created via Open Cloud 2026-12-25
 		Grant = {
-			Gems = 25000,
-			TraitCrystals = 25,
+			Gems = 50000,
+			TraitCrystals = 75,
 			RaidTokens = 100,
 			Items = table.freeze({ HexEmber = 10, RelicM09 = 4 }),
 			Dice = table.freeze({ M09 = 1 }),
@@ -69,8 +69,8 @@ local list = {
 		Limit = 3,
 		ProductId = 3752339679, -- created via Open Cloud 2026-12-25
 		Grant = {
-			Gems = 25000,
-			TraitCrystals = 25,
+			Gems = 50000,
+			TraitCrystals = 75,
 			RaidTokens = 100,
 			Items = table.freeze({ ColonySeal = 10, RelicM07 = 4 }),
 			Dice = table.freeze({ M07 = 1 }),
@@ -164,7 +164,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "10 Common Shards",
 		Currency = "Robux",
-		Price = 49, -- *tune*; Gems/Gold purchases are planned for a later merchant
+		Price = 25, -- *tune*; Gems/Gold purchases are planned for a later merchant
 		ProductId = 3740224431, -- created via Open Cloud 2026-12-05
 		Grant = { Items = table.freeze({ TabletCommon = 10 }) },
 	}),
@@ -173,7 +173,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "10 Rare Shards",
 		Currency = "Robux",
-		Price = 99, -- *tune*
+		Price = 49, -- *tune*
 		ProductId = 3738128967, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletRare = 10 }) },
 	}),
@@ -182,7 +182,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "5 Epic Shards",
 		Currency = "Robux",
-		Price = 149, -- *tune*
+		Price = 79, -- *tune*
 		ProductId = 3738128995, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletEpic = 5 }) },
 	}),
@@ -191,7 +191,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "Legendary Shard",
 		Currency = "Robux",
-		Price = 299, -- *tune*
+		Price = 99, -- *tune*
 		ProductId = 3738129094, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletLegendary = 1 }) },
 	}),
@@ -200,7 +200,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "Mythic Shard",
 		Currency = "Robux",
-		Price = 2999, -- *tune*
+		Price = 499, -- *tune*
 		ProductId = 3738129112, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletMythic = 1 }) },
 	}),
@@ -209,7 +209,7 @@ local list = {
 		Tab = "Tablets",
 		Name = "Secret Shard",
 		Currency = "Robux",
-		Price = 24999, -- *tune*
+		Price = 4999, -- *tune*
 		ProductId = 3738129136, -- created via Open Cloud 2026-12-01
 		Grant = { Items = table.freeze({ TabletSecret = 1 }) },
 	}),

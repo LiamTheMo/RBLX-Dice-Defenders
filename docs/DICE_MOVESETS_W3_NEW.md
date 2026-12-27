@@ -1,5 +1,7 @@
 # World 3 new movesets: C11, C12, C13, R09, R10, R11, R12, E08, E09, L05, L06, M03, S01
 
+> Dice were renamed and got new short kits on 2026-12-25: the names and pip rows below are the old ones. Current names and abilities: [DICE_CATALOG.md](DICE_CATALOG.md); the data: `src/shared/Movesets`.
+
 Status: IMPLEMENTED 2026-12-16 (section 8 lists the deviations). Original status: DESIGN ONLY. No `src` edits were made; every Lua block below is paste-ready for `src/shared/Movesets/<Rarity>.luau` but has NOT been run through `Moveset.Validate()` or any spec. Written under the owner's 2026-12-16 authorisation to invent missing movesets from research of the related anime. Anime names appear only in this design note (internal); every player line and move name is an original homage and says "shards", never "tablets".
 
 Same format and vocabulary as [DICE_MOVESETS_W1_NEW.md](DICE_MOVESETS_W1_NEW.md), [MOVESET_AUTHORING.md](MOVESET_AUTHORING.md) and [MOVESET_FRAMEWORK.md](MOVESET_FRAMEWORK.md) section 13. Dice stats: `src/server/Config/Dice.luau`. World draft (numbers seed): [DICE_V3_W3_Dandadan.md](_archive/DICE_V3_W3_Dandadan.md). Final ids and names: [DICE_ROSTER_V3.md](DICE_ROSTER_V3.md).

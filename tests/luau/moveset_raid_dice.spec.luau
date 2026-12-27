@@ -1,4 +1,4 @@
--- The raid-season dice (S05 Soulbound, M07 Nullblade, M08 Maelstrom, L10 Massfall; S06 Caldera, M09 Sevensplit, L12 Marionette): the Tap
+-- The raid-season dice (S05 Yotta, M07 Tajii, M08 Gatoh, L10 Tsakuma; S06 Jagu, M09 Nonamin, L12 Mechumaro): the Tap
 -- that works from pip 1, the S05 + M07 and S06 + M09 pacts, burns, the meters, and Ruinshrine's raid evolution.
 local Server = game:GetService("ServerScriptService").Server
 local Match = require(Server.Rules.Match)
@@ -61,7 +61,7 @@ test("every moveset still validates", function()
 	expectEq(#Moveset.Validate(), 0, "no errors")
 end)
 
-test("Soulbound: the Tap works at pip 1, empowers every die and strikes the strongest enemy", function()
+test("Yotta: the Tap works at pip 1, empowers every die and strikes the strongest enemy", function()
 	local state = newState()
 	local front, strong = enemy(state, "Grunt", 80), enemy(state, "Brute", 40)
 	strong.hp, strong.maxHp = HUGE * 2, HUGE * 2
@@ -89,7 +89,7 @@ test("Raid pacts: a die hits harder while its partner is on the board", function
 	end
 end)
 
-test("Maelstrom stores a spirit per kill up to 20 and the spiral spends them; Massfall gathers mass", function()
+test("Gatoh stores a spirit per kill up to 20 and the spiral spends them; Tsakuma gathers mass", function()
 	local state = newState()
 	local e = enemy(state, "Brute", 60)
 	place(state, 5, "M08", 7)
@@ -110,7 +110,7 @@ test("Maelstrom stores a spirit per kill up to 20 and the spiral spends them; Ma
 	expect((Match.Seat(s2, 1).meters.L10.mass or 0) >= 1, "mass gathers")
 end)
 
-test("Ruinshrine: the raid evolution is a big step over evolution 1", function()
+test("Sokuno: the raid evolution is a big step over evolution 1", function()
 	local function at(evo)
 		return dealt(function(state)
 			Match.SetEvo(state, 1, { S02 = evo })
@@ -120,7 +120,7 @@ test("Ruinshrine: the raid evolution is a big step over evolution 1", function()
 	expect(HUGE - at(2) < (HUGE - at(1)) / 4, "a brute is left with under a quarter of the health")
 end)
 
-test("Caldera: every hit burns; Marionette: attacks store energy and the Tap spends it", function()
+test("Jagu: every hit burns; Mechumaro: attacks store energy and the Tap spends it", function()
 	local state = newState()
 	local e = enemy(state, "Brute", 60)
 	local die = place(state, 5, "S06", 1)
@@ -139,7 +139,7 @@ test("Caldera: every hit burns; Marionette: attacks store energy and the Tap spe
 	expectEq(seat.meters.L12.energy, 0, "all spent")
 end)
 
-test("Sevensplit: seven tenths cuts only the strongest enemy", function()
+test("Nonamin: seven tenths cuts only the strongest enemy", function()
 	local state = newState()
 	Match.SetEvo(state, 1, { M09 = 2 })
 	local weak, strong = enemy(state, "Brute", 60), enemy(state, "Brute", 50)

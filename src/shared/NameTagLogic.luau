@@ -11,6 +11,7 @@ NameTagLogic.TITLE_ATTRIBUTE = "Title" -- the equipped Shared/TitleDefs id, "" o
 NameTagLogic.MAX_DISTANCE = 200 -- studs: far enough for the match camera (same reach the Humanoid tag had)
 NameTagLogic.MAX_TAGS = 24 -- nearest tags drawn at once; the rest stay hidden
 NameTagLogic.MAX_NAME_CHARS = 20
+NameTagLogic.BUBBLE_LIFT = 1.3
 
 NameTagLogic.Style = {
 	Font = Enum.Font.FredokaOne,
@@ -24,6 +25,13 @@ NameTagLogic.Style = {
 	LevelHeight = 14,
 	TitleHeight = 12,
 }
+
+-- BubbleChatConfiguration.VerticalStudsOffset that puts chat bubbles just above the tag, or just above the head while tags
+-- are off. Roblox itself already starts them BUBBLE_LIFT studs over the Head's centre (measured, less a small gap).
+function NameTagLogic.bubbleOffset(tagShown: boolean): number
+	local style = NameTagLogic.Style
+	return if tagShown then style.StudsOffset.Y + style.StudSize.Y / 2 - NameTagLogic.BUBBLE_LIFT else 0
+end
 
 -- "Level 36"; nil, 0 or garbage clamps to 1.
 function NameTagLogic.levelText(level: any): string

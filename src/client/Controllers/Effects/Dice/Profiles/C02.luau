@@ -1,5 +1,5 @@
 --!strict
--- C02 Flurry: three darts circling the die, crossed darts, darts stuck in the target and a dart storm
+-- C02 E-Rank Jino: three darts circling the die, crossed darts, darts stuck in the target and a dart storm
 -- (props: tools/dice_props/C02.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/C02_Flurry/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -17,7 +17,7 @@ end
 
 return PropBuild.die({
 	id = "C02",
-	name = "Flurry",
+	name = "E-Rank Jino",
 	palette = { cool = "#6A5396", hot = "#F1EBFA", mid = "#A593CC" },
 	moveBeats = { echo = { 1 }, flurry = { 4, 5, 6 }, rush = { 2, 3 } },
 	fx = { chip = "Star4", star = "Star4" },

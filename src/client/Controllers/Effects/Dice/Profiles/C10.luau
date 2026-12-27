@@ -1,5 +1,5 @@
 --!strict
--- C10 Ribbonlash: swallow-tailed rose ribbon round the die, ribbon curls, ribbon bolt and a tall ribbon spiral
+-- C10 Matsury: swallow-tailed rose ribbon round the die, ribbon curls, ribbon bolt and a tall ribbon spiral
 -- (props: tools/dice_props/C10.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/C10_Ribbonlash/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -25,7 +25,7 @@ end
 
 return PropBuild.die({
 	id = "C10",
-	name = "Ribbonlash",
+	name = "Matsury",
 	palette = { cool = "#8B285D", hot = "#FFE2EE", mid = "#FF5E98" },
 	moveBeats = { bounce = { 2 }, carry = { 3 }, heartstring = { 4, 5 }, sweep = { 1 } },
 	fx = { chip = "SilkBand", star = "Star4" },
@@ -83,30 +83,46 @@ return PropBuild.die({
 			{
 				"right",
 				"RbnCurlR",
-				keys(
-					{
-						{ 0, { x = -2.6, y = -0.4, s = 0.6 } },
-						{ 0.45, { x = -0.6, s = 0.8 }, "in" },
-						{ 1, { y = 1.6 } },
-					},
-					0.08,
-					0.6
-				),
+				keys({
+					{ 0, { x = -2.6, y = -0.4, s = 0.6 } },
+					{ 0.45, { x = -0.6, s = 0.8 }, "in" },
+					{ 1, { y = 1.6 } },
+				}, 0.08, 0.6),
 			},
 			seconds = 0.4,
 		},
 		-- Ultimate: the ribbon winds up round the die and lashes through everyone.
 		heartstring_cast = {
 			{
+				"heart",
+				"MrgHeart",
+				keys(
+					{
+						{ 0, { y = 1, lean = 0.5, s = 0.2 } },
+						{ 0.3, { y = 4, s = 1.05 }, "back" },
+						{ 0.45, { s = 0.9 } },
+						{ 0.6, { s = 1.12 }, "back" },
+						{ 1, { y = 4.7, s = 1.05 }, "line" },
+					},
+					0.08,
+					0.75
+				),
+			},
+			{
 				"spiral",
 				"RbnSpiral",
-				keys({
-					{ 0, { y = FLOOR, s = 0.7, sy = 0.2 } },
-					{ 0.5, { s = 1.15, sy = 1.15, yaw = 5 }, "back" },
-					{ 1, { s = 1.05, yaw = 10 } },
-				}, 0.08, 0.7),
+				keys(
+					{
+						{ 0, { y = FLOOR, s = 0.7, sy = 0.2 } },
+						{ 0.5, { s = 1.15, sy = 1.15, yaw = 5 }, "back" },
+						{ 1, { s = 1.05, yaw = 10 } },
+					},
+					0.08,
+					0.7
+				),
 			},
-			seconds = 0.55,
+			seconds = 0.9,
+			y = 4,
 		},
 		heartstring_sweep = {
 			{ "ribbon", "RbnBolt", lash(1.7, -1) },

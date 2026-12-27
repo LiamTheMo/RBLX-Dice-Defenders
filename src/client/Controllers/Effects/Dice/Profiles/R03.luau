@@ -1,5 +1,5 @@
 --!strict
--- R03 Swarmer: a ring of crimson drones, spiked mandibles, stinger dart, biting jaws and a glowing hive floor
+-- R03 Mini Borru: a ring of crimson drones, spiked mandibles, stinger dart, biting jaws and a glowing hive floor
 -- (props: tools/dice_props/R03.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/R03_Swarmer/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -44,7 +44,7 @@ end
 
 return PropBuild.die({
 	id = "R03",
-	name = "Swarmer",
+	name = "Mini Borru",
 	palette = { cool = "#6E212C", hot = "#F9C9CB", mid = "#E74D51" },
 	muzzleOffset = { 0, 2, -1.98 },
 	moveBeats = { brood = { 1, 2 }, colony = { 5, 6 }, frenzy = { 4 }, gnaw = { 3 }, hatch = { 7 } },

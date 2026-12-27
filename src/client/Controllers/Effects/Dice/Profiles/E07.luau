@@ -1,5 +1,5 @@
 --!strict
--- E07 Grasp: energy hand with a ringed orb, tilted rings, ring funnel, clapping hands, gravity well and crossed-ring cages
+-- E07 Ayosei: energy hand with a ringed orb, tilted rings, ring funnel, clapping hands, gravity well and crossed-ring cages
 -- (props: tools/dice_props/E07.py, mockup: Assets/Models/Dice/_overhaul_v3/W3/E07_Grasp/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -19,7 +19,7 @@ end
 
 return PropBuild.die({
 	id = "E07",
-	name = "Grasp",
+	name = "Ayosei",
 	palette = { cool = "#105668", hot = "#D3FCFF", mid = "#40F0FF" },
 	muzzleOffset = { 0, 2.1, 0 },
 	moveBeats = { grip = { 6 }, rescue = { 5 }, throw = { 9 }, well = { 7, 8 } },

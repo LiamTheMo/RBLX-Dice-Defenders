@@ -1,5 +1,5 @@
 --!strict
--- S04 Sanguine oath blades: up to 8 blades fanned around the floating helm, one per oath held (the server meter
+-- S04 Agrys oath blades: up to 8 blades fanned around the floating helm, one per oath held (the server meter
 -- `Mt.oath` of every S04 marker). Brighten on oathedge, go dark and re-form on crimsonvow. Each blade is the
 -- modelled longsword of the die's own effects (PropMeshes.SangSword), one shared Heartbeat while any blade lives, anchored to the die
 -- anchor (so they follow its scale and vanish with it). Low quality and reduced motion: no bob, 20 updates per second.

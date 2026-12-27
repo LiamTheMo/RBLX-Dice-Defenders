@@ -1,5 +1,5 @@
 --!strict
--- L13 Reefmaw: toothy fish circle the die over a ring of water; bites, a shoal, a riptide, a lagoon and the maw that closes on the lane
+-- L13 Dogan: toothy fish circle the die over a ring of water; bites, a shoal, a riptide, a lagoon and the maw that closes on the lane
 -- (props: tools/dice_props/L13.py, mockups: Assets/Models/Dice/_overhaul_v3/W4/L13_Reefmaw/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -29,7 +29,7 @@ end
 
 return PropBuild.die({
 	id = "L13",
-	name = "Reefmaw",
+	name = "Dogan",
 	palette = { cool = "#0B4F4C", hot = "#E0FFFA", mid = "#2BD6C6" },
 	moveBeats = {
 		frenzy = { 3 },

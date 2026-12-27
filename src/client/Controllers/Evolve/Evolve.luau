@@ -23,6 +23,7 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local EvolveLogic = require(script.Parent.EvolveLogic)
 local EvolveShow = require(script.Parent.EvolveShow)
 local Display = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Display"))
+local PipText = require(ReplicatedStorage.Shared.PipText)
 
 local make = UiKit.make
 local ACTION = "EvolveClose"
@@ -492,7 +493,8 @@ function Evolve.new(parent, deps)
 			local textW = NEWS_W - 14 - 34 - 14
 			local label = Parts.text(news, {
 				Name = "Line" .. i,
-				Text = text,
+				RichText = true,
+				Text = PipText.rich(text), -- its values in green, as on the ability lines
 				TextSize = 16,
 				TextWrapped = true,
 				TextXAlignment = Enum.TextXAlignment.Left,
@@ -582,7 +584,7 @@ function Evolve.new(parent, deps)
 	}, 3)
 	Parts.text(empty, {
 		Name = "Hint",
-		Text = "Legendary and higher dice evolve here",
+		Text = "Get a Legendary die to unlock evolutions",
 		TextSize = 28,
 		TextWrapped = true,
 		AnchorPoint = Vector2.new(0.5, 0),

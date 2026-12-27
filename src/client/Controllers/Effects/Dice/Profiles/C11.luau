@@ -1,5 +1,5 @@
 --!strict
--- C11 Hustle: pink rimmed lightning, meeting chevrons, zigzag shot and a giant bolt star
+-- C11 Turbo Gram: pink rimmed lightning, meeting chevrons, zigzag shot and a giant bolt star
 -- (props: tools/dice_props/C11.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/C11_Hustle/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -17,7 +17,7 @@ end
 
 return PropBuild.die({
 	id = "C11",
-	name = "Hustle",
+	name = "Turbo Gram",
 	palette = { cool = "#1B1F3B", hot = "#FFD23F", mid = "#FF4FA3" },
 	moveBeats = { dash = { 2 }, lap = { 5, 6 }, relay = { 3 }, scramble = { 4 }, surge = { 1 } },
 	fx = { chip = "L04_Chip4", star = "StarBurst" },
@@ -98,15 +98,23 @@ return PropBuild.die({
 		-- Ultimate: the giant bolt star flares, then races through every enemy.
 		lap_cast = {
 			{
-				"star",
-				"HusStar",
-				keys({
-					{ 0, { y = 2.4, z = -2, s = 0.3, roll = -2 } },
-					{ 0.45, { s = 1.3, roll = 0 }, "back" },
-					{ 1, { y = 3.2, s = 1.15, roll = 0.4 } },
-				}, 0.08, 0.7),
+				"gauge",
+				"MrgTurbo",
+				keys(
+					{
+						{ 0, { y = 0.5, lean = 0.6, s = 0.3 } },
+						{ 0.3, { y = 1.6, s = 0.85 }, "back" },
+						{ 0.5, { roll = 0.1 }, "line" },
+						{ 0.65, { roll = -0.1 }, "line" },
+						{ 0.8, { roll = 0.08 }, "line" },
+						{ 1, { y = 2.4, roll = 0, s = 0.95 }, "line" },
+					},
+					0.08,
+					0.78
+				),
 			},
-			seconds = 0.55,
+			seconds = 0.95,
+			y = 4,
 		},
 		lap_hit = {
 			{

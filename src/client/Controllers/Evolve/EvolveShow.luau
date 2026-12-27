@@ -11,6 +11,7 @@ local RollOrbit = require(script.Parent.Parent.Roll.Cutscene.RollOrbit)
 local ShowStage = require(script.Parent.Parent.Effects.ShowStage)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Display = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Display"))
+local PipText = require(ReplicatedStorage.Shared.PipText)
 
 local make = UiKit.make
 local ease = FxCore.Easing
@@ -173,11 +174,12 @@ local function build(stage, info)
 	local lines = {
 		{ "EVOLVED!", 0.115, 0.1, GOLD, BURST + 0.2 },
 		{ string.upper(die and die.Name or info.Id), 0.82, 0.075, WHITE, STARS },
-		{ info.News[1] or "", 0.885, 0.036, C(205, 214, 235), STARS + 0.55 },
-		{ info.News[2] or "", 0.928, 0.036, C(205, 214, 235), STARS + 0.65 },
+		{ PipText.rich(info.News[1] or ""), 0.885, 0.036, C(205, 214, 235), STARS + 0.55 },
+		{ PipText.rich(info.News[2] or ""), 0.928, 0.036, C(205, 214, 235), STARS + 0.65 },
 	}
 	for _, l in lines do
 		local label = stage.text({
+			RichText = true,
 			Text = l[1],
 			TextColor3 = l[4],
 			Position = UDim2.fromScale(0.5, l[2]),

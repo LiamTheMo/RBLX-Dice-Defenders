@@ -1,5 +1,5 @@
 --!strict
--- S07 Patchwork: bone needles, magenta thread and torn slate cloth; every sewn die is pulled in by thread
+-- S07 True Mohido: bone needles, magenta thread and torn slate cloth; every sewn die is pulled in by thread
 -- (props: tools/dice_props/S07.py, mockup: Assets/Models/Dice/_overhaul_v3/W4/S07_Patchwork/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -8,7 +8,7 @@ local GROUND = { anchor = "ground" }
 
 return PropBuild.die({
 	id = "S07",
-	name = "Patchwork",
+	name = "True Mohido",
 	palette = { cool = "#33407A", hot = "#FFE4F4", mid = "#FF4FA3" },
 	moveBeats = {
 		crown = { 5 },

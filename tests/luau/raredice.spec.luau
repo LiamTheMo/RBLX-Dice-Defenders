@@ -125,7 +125,7 @@ test("Tithe pays 25% extra MP to the killer's owner only when its hit lands the 
 	local mp = state.mp
 	local e = addEnemy(state, "Grunt", 1, 40)
 	runFor(state, 0.2)
-	local base = require(Server.Rules.Formulas).KillMp("Grunt", state.wave)
+	local base = require(Server.Rules.Formulas).KillMp("Grunt", state.wave) * require(Server.Config.Balance).PveMobMpMul
 	local extra = math.floor(base * 0.25 + 0.5)
 	expectEq(state.mp - mp, base + extra, "kill MP + 25%")
 	local rec

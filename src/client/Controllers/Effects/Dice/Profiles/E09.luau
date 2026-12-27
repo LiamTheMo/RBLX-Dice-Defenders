@@ -1,5 +1,5 @@
 --!strict
--- E09 Snapfist: spring boxing gloves, launch spring, lattice bubble, crystal shards, impact stars and a cracked crater
+-- E09 Mr. Shrumpy: spring boxing gloves, launch spring, lattice bubble, crystal shards, impact stars and a cracked crater
 -- (props: tools/dice_props/E09.py, mockup: Assets/Models/Dice/_overhaul_v3/W3/E09_Snapfist/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -27,7 +27,7 @@ end
 
 return PropBuild.die({
 	id = "E09",
-	name = "Snapfist",
+	name = "Mr. Shrumpy",
 	palette = { cool = "#146B75", hot = "#FDFCDC", mid = "#2EC4B6" },
 	muzzleOffset = { 0, 2.12, 0 },
 	moveBeats = { bubble = { 1 }, burst = { 2, 3 }, dent = { 5 }, quake = { 6, 7 }, rush = { 4 } },

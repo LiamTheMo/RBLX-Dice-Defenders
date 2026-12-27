@@ -1,5 +1,5 @@
 --!strict
--- M02 Solstice: sun disc with burning rays, sun lotus, flame crescents, floor sun wheel, flame loop (props: tools/dice_props/M02.py,
+-- M02 Tenjiru: sun disc with burning rays, sun lotus, flame crescents, floor sun wheel, flame loop (props: tools/dice_props/M02.py,
 -- mockups: Assets/Models/Dice/_overhaul_v3/W2/M02_Solstice/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -26,7 +26,7 @@ end
 
 return PropBuild.die({
 	id = "M02",
-	name = "Solstice",
+	name = "Tenjiru",
 	palette = { cool = "#E8590C", hot = "#FFF1B8", mid = "#FFB300" },
 	muzzleOffset = { 0, 1.6, -2.08 },
 	moveBeats = {

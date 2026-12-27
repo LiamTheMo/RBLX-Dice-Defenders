@@ -57,7 +57,7 @@ The first needs the `luau` CLI on your PATH; it runs every spec, or only the one
 - [FUTURE_UPDATES](docs/FUTURE_UPDATES.md), [GROWTH_PLAN](docs/GROWTH_PLAN.md): ideas and retention notes. [REVAMP_PLAN](docs/REVAMP_PLAN.md): the decisions behind the 2026-12 revamp.
 
 **Systems**
-- [WORLD_REPLACEMENT](docs/WORLD_REPLACEMENT.md) (worlds), [DICE_RATING](docs/DICE_RATING.md) (Duels), [QUESTS_V2](docs/QUESTS_V2.md), [EVO_MATERIALS](docs/EVO_MATERIALS.md) (evolution, Challenges, Ranger), [TITLES](docs/TITLES.md), [PLAYER_NAMETAGS](docs/PLAYER_NAMETAGS.md), [LOBBY_FOLLOWERS](docs/LOBBY_FOLLOWERS.md), [ICONS_TODO](docs/ICONS_TODO.md) (icons still to draw), [DICE_STATS_POPUP](docs/DICE_STATS_POPUP.md), [FLASH_STEP](docs/FLASH_STEP.md)
+- [WORLD_REPLACEMENT](docs/WORLD_REPLACEMENT.md) (worlds), [DICE_RATING](docs/DICE_RATING.md) (Duels), [QUESTS_V2](docs/QUESTS_V2.md), [STAGE_STARS](docs/STAGE_STARS.md) (stars, advice after a run, first week), [EVO_MATERIALS](docs/EVO_MATERIALS.md) (evolution, Challenges, Ranger), [TITLES](docs/TITLES.md), [PLAYER_NAMETAGS](docs/PLAYER_NAMETAGS.md), [LOBBY_FOLLOWERS](docs/LOBBY_FOLLOWERS.md), [ICONS_TODO](docs/ICONS_TODO.md) (icons still to draw), [DICE_STATS_POPUP](docs/DICE_STATS_POPUP.md), [FLASH_STEP](docs/FLASH_STEP.md)
 - [REVAMP_REFUND](docs/REVAMP_REFUND.md), [REFUND_TRAIT_CRYSTALS](docs/REFUND_TRAIT_CRYSTALS.md), [ANALYTICS_PLAN](docs/ANALYTICS_PLAN.md)
 
 **Dice**

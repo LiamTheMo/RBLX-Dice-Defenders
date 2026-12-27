@@ -1,5 +1,5 @@
 --!strict
--- R02 Bounty: big coins, a gilded violet chest that opens, a coin spill and a coin fountain
+-- R02 Yoo Janhu: big coins, a gilded violet chest that opens, a coin spill and a coin fountain
 -- (props: tools/dice_props/R02.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/R02_Bounty/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -44,7 +44,7 @@ end
 
 return PropBuild.die({
 	id = "R02",
-	name = "Bounty",
+	name = "Yoo Janhu",
 	palette = { cool = "#351949", hot = "#F9E9AF", mid = "#F9BC20" },
 	moveBeats = { bounty = { 2, 3 }, freebie = { 4 }, jackpot = { 6, 7 }, spoils = { 5 }, stipend = { 1 } },
 	fx = { chip = "M05_Coin", star = "Star4" },

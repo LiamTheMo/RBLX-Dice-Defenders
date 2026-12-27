@@ -104,41 +104,34 @@ for class, count in COUNT do
 		)
 
 		test(id .. ": every move beat exists and is routed", function()
-			local def, moves = Movesets.Dice[id], {}
-			for _, list in { def.moves, def.capstone.moves } do
-				for _, m in list do
-					moves[m.id] = true
+			local kinds = {}
+			for _, m in Movesets.Dice[id].moves do
+				kinds[m.id] = m.on
+				if m.on ~= "Passive" then
+					expect(DiceMoves.steps(id, m.id) ~= nil, "no visual for " .. m.id)
 				end
 			end
-			local routed = {}
 			for move, steps in DiceMoves.MAP[id] do
-				expect(moves[move], "DiceMoves names the unknown move " .. move)
+				expect(kinds[move] ~= nil, "DiceMoves names the unknown move " .. move)
 				for _, step in steps do
-					routed[step.idx] = true
-					if step.boss then
-						routed[step.boss] = true
-					end
-				end
-			end
-			for move, list in profile.moveBeats do
-				expect(moves[move], "unknown move " .. move)
-				for _, i in list do
-					expect(profile.beats.ability[i], move .. ": no ability beat " .. i)
-					expect(
-						routed[i] or (DiceMoves.SKIPPED[id] and DiceMoves.SKIPPED[id][i]),
-						("%s: beat %d is never played"):format(move, i)
-					)
+					expect(profile.beats.ability[step.idx], move .. ": no ability beat " .. step.idx)
 				end
 			end
 		end)
 	end
 end
 
-test("every uploaded prop mesh is used by a die, a boss or a drop cutscene", function()
+test("every uploaded prop mesh is used by a die, a boss, a drop cutscene or a shared moment", function()
 	local bosses = ""
+	local shared = { "BurnFx", "DuoMergeFx", "BondFx", "BoardView" }
 	for path, source in __sources do
-		if path:find("/Effects/Boss/", 1, true) or path:find("RaidDropData", 1, true) then
+		if path:find("/Effects/Boss/", 1, true) then
 			bosses ..= source
+		end
+		for _, name in shared do
+			if path:find(name, 1, true) then
+				bosses ..= source
+			end
 		end
 	end
 	for mesh in PropMeshes do

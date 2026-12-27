@@ -13,6 +13,13 @@ local active = {}
 local last = {}
 local output
 local NAVIGATION = { UiClick = true, UiOpen = true, UiClose = true }
+local whole = {} -- full cutscene tracks: each has a single voice
+for _, asset in Assets do
+	if not asset.start and (asset.warm or 1) == 1 then
+		whole[asset.id] = true
+	end
+end
+local retryStuck
 
 local function refreshOutput()
 	local current = SoundService:FindFirstChild("UiAudio")
@@ -41,12 +48,25 @@ local function makeVoice(id, pool)
 	wire.Parent = player
 	table.insert(pool, player)
 	born[player] = os.clock()
+	if whole[id] then
+		-- The engine can unload an idle sound when memory is short. Found only at the next show, its track joined late or stayed silent.
+		player:GetPropertyChangedSignal("IsReady"):Connect(function()
+			if not player.IsReady then
+				local age = os.clock() - (born[player] or 0)
+				task.delay(math.max(1, RETRY_SECONDS + 0.1 - age), function()
+					if pools[id] == pool then
+						retryStuck(id, pool)
+					end
+				end)
+			end
+		end)
+	end
 	return player
 end
 
 -- A failed download never becomes ready and is not retried by the engine: swap such a voice for a fresh one, or its whole
 -- bank stays silent for the session.
-local function retryStuck(id, pool)
+function retryStuck(id, pool)
 	for i, player in pool do
 		if not player.IsReady and os.clock() - (born[player] or 0) > RETRY_SECONDS then
 			born[player] = nil
@@ -94,14 +114,22 @@ Settings.onChanged(function(setting)
 	end
 end)
 
+local function isPop(key)
+	return string.match(key, "^DiceHit") ~= nil
+end
+
 local function reserve(priority, key)
+	-- Hit pops have their own voices, at most five at once by their gap and length: they never cut off another sound.
+	if isPop(key) then
+		return true
+	end
 	local count, victim = 0, nil
 	local oldest -- the longest-playing voice of the same priority
 	local navigationVoice
 	for player, voice in active do
 		if not player.Parent or not player.IsPlaying then
 			active[player] = nil
-		else
+		elseif not isPop(voice.key) then
 			count += 1
 			if NAVIGATION[key] and NAVIGATION[voice.key] then
 				navigationVoice = player
@@ -158,14 +186,18 @@ end
 
 -- Multiple variants share a short gate so large reward batches remain readable.
 local function gate(key)
-	if key == "RewardBurst" or key == "RewardScatter" then
+	if string.match(key, "^Status") then
+		return "Status", 0.094
+	elseif key == "EnemyDown" then
+		return key, 0.09
+	elseif key == "RewardBurst" or key == "RewardScatter" then
 		-- Reward groups can start just 60 ms apart. Give the scatter a shared gap
 		-- across currencies, dice, and items so their departure cues do not stack.
 		return "RewardScatterBatch", 0.30
 	elseif string.match(key, "^RewardCollect") then
 		return "RewardCollect", 0.04
-	elseif string.match(key, "^DiceHit") then
-		return "DiceHit", 0.10
+	elseif isPop(key) then
+		return "DiceHit", 0.025
 	elseif string.match(key, "^TraitClick") then
 		return "TraitClick", 0.06
 	elseif string.match(key, "^UiPop") then
@@ -178,8 +210,16 @@ local function gate(key)
 	return key, 0.045
 end
 
+local takes = {}
 local function play(key, setting, volumeMultiplier, pitch, show, age)
 	local asset = Assets[key]
+	if asset and asset.takes then
+		local take = (takes[key] or 0) % asset.takes + 1
+		takes[key] = take
+		if take > 1 then
+			asset = Assets[key .. "_" .. take]
+		end
+	end
 	setting = setting or "interfaceVolume"
 	if not asset or (not show and gain(setting) <= 0) or not refreshOutput() then
 		return false
@@ -205,7 +245,7 @@ local function play(key, setting, volumeMultiplier, pitch, show, age)
 		id, start, finish = asset.fallback, nil, nil
 		player = available(id, victim)
 	end
-	if not player or (age and age >= player.TimeLength) then
+	if not player or (age and age >= (if start and finish then finish - start else player.TimeLength)) then
 		return false
 	end
 	last[gateKey] = now
@@ -233,6 +273,15 @@ local function play(key, setting, volumeMultiplier, pitch, show, age)
 	return true
 end
 
+function GameFeedbackAudio.PlayUntil(key, remaining)
+	local region = Assets[key]
+	if not region or remaining <= 0 then
+		return false
+	end
+	local age = math.max(0, region.finish - region.start - remaining)
+	return play(key, "sfxVolume", 0.65, 1, nil, age)
+end
+
 function GameFeedbackAudio.Play(key, setting, volumeMultiplier, pitch)
 	return play(key, setting, volumeMultiplier, pitch)
 end
@@ -243,13 +292,29 @@ function GameFeedbackAudio.PrepareShow(score, scene)
 	if not score or not refreshOutput() then
 		return
 	end
+	-- A score and scene can occupy two regions of the same bank. Count
+	-- separate idle players so both layers are ready on the first frame.
+	local required = {}
+	for _, key in { score, scene } do
+		local asset = Assets[key]
+		if asset then
+			required[asset.id] = (required[asset.id] or 0) + 1
+		end
+	end
 	local deadline = os.clock() + 1.25
 	repeat
 		local ready = true
-		for _, key in { score, scene } do
-			local asset = Assets[key]
-			if asset and not available(asset.id, nil, true) then
+		for id, count in required do
+			local free = 0
+			local pool = poolFor(id, count)
+			for _, player in pool do
+				if player.IsReady and not player.IsPlaying then
+					free += 1
+				end
+			end
+			if free < count then
 				ready = false
+				retryStuck(id, pool)
 			end
 		end
 		if ready then

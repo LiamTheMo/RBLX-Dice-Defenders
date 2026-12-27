@@ -1,5 +1,6 @@
 -- Raids (docs/GROWTH_PLAN.md "Raid mode"). A raid is one long fight against its boss, for one or two players, on its own map; its
--- Modifier holds the Match fields (Rules/Match.SetModifier: Lives, BossVariant, Fight, Burn). Stage names the stage whose pay and lock it shares. Pay is flat on purpose: no HP
+-- Modifier holds the Match fields (Rules/Match.SetModifier: Lives, BossVariant, Fight, Burn). Stage names the stage whose pay it shares, Unlock
+-- what opens it (Shared/UnlockDefs). Pay is flat on purpose: no HP
 -- term, no per-wave term. Every number is *tune*. Rules/Raids owns the cleared key (profile.Challenges "R_<id>", opens the next stage); a raid may be played any time, any number of times.
 local Raids = {}
 
@@ -16,7 +17,8 @@ local RAIDS = {
 		Desc = "One long fight with the Hex Emperor. Move your dice out of his red cuts, then strike while he reels.",
 		World = 1, -- the run's enemies, HP and stage rules
 		Map = 5, -- its own street (Shared/Worlds.RaidMaps, ReplicatedStorage.Maps.World5)
-		Stage = 3, -- World 1 stage 3: his whole health is worth its 20 waves of pay (both players need stages 1-2 cleared)
+		Stage = 3, -- World 1 stage 3: his whole health is worth its 20 waves of pay
+		Unlock = "URaids", -- both players need it
 		Modifier = table.freeze({
 			Lives = 3,
 			BossVariant = "HexEmperor",
@@ -25,7 +27,7 @@ local RAIDS = {
 				Kit = "HexEmperor", -- Shared/BossKits: where the openers and the slash come from
 				-- 2026-12-24 sim (merging, dodging, tapping bots at one action per 0.9 s): a maxed Mythic / Secret duo clears in 6 to 8 minutes,
 				-- one alone mostly falls 20% short, five Secrets need 3.
-				Hp = 2.5e9,
+				Hp = 3.25e9,
 				CoopHpMul = 1.8, -- both boards take every attack, so a pair gets a little less than twice his health
 				PctMul = 0.1, -- share of "cuts x% health" moves he takes: at full strength one Secret took 2.5% a cast at any health
 				LookWorld = 4, -- his curses wear the Cursed School models
@@ -87,7 +89,7 @@ local RAIDS = {
 				Hp = 0.12,
 				Slack = 1,
 				Guests = false,
-				Pay = { TraitCrystals = 1, Gems = 30, RaidTokens = 4 },
+				Pay = { Gems = 150, RaidTokens = 4 },
 				Dice = {
 					{ Id = "L12", Chance = 0.03 },
 					{ Id = "L13", Chance = 0.03 },
@@ -96,7 +98,7 @@ local RAIDS = {
 			{
 				Hp = 0.4,
 				Slack = 0.5,
-				Pay = { TraitCrystals = 1, Gems = 50, RaidTokens = 7 },
+				Pay = { Gems = 400, RaidTokens = 7 },
 				Dice = {
 					{ Id = "M09", Chance = 0.012 },
 					{ Id = "L12", Chance = 0.045 },
@@ -106,7 +108,7 @@ local RAIDS = {
 			{
 				Hp = 1,
 				Slack = 0,
-				Pay = { TraitCrystals = 2, Gems = 75, RaidTokens = 10 },
+				Pay = { Gems = 1000, RaidTokens = 10 },
 				Dice = {
 					{ Id = "S06", Chance = 0.01 },
 					{ Id = "M09", Chance = 0.025 },
@@ -123,11 +125,12 @@ local RAIDS = {
 		World = 1,
 		Map = 6, -- the city arena (Shared/Worlds.RaidMaps, ReplicatedStorage.Maps.World6)
 		Stage = 3,
+		Unlock = "UCulling",
 		Modifier = table.freeze({
 			Lives = 3,
 			BossVariant = "HighRoller",
 			Fight = table.freeze({
-				Hp = 3.5e9, -- of all three together
+				Hp = 4.55e9, -- of all three together
 				CoopHpMul = 1.8,
 				PctMul = 0.1,
 				Seconds = 900,
@@ -280,7 +283,7 @@ local RAIDS = {
 				Hp = 0.12,
 				Slack = 0,
 				Score = 0.5,
-				Pay = { TraitCrystals = 1, Gems = 60, RaidTokens = 8 },
+				Pay = { Gems = 300, RaidTokens = 8 },
 				Dice = {
 					{ Id = "L09", Chance = 0.045 },
 					{ Id = "L10", Chance = 0.045 },
@@ -290,7 +293,7 @@ local RAIDS = {
 				Hp = 0.4,
 				Slack = 0,
 				Score = 0.75,
-				Pay = { TraitCrystals = 2, Gems = 100, RaidTokens = 14 },
+				Pay = { Gems = 800, RaidTokens = 14 },
 				Dice = {
 					{ Id = "M07", Chance = 0.02 },
 					{ Id = "L09", Chance = 0.065 },
@@ -301,7 +304,7 @@ local RAIDS = {
 				Hp = 1,
 				Slack = 0,
 				Score = 1,
-				Pay = { TraitCrystals = 4, Gems = 150, RaidTokens = 20 },
+				Pay = { Gems = 2000, RaidTokens = 20 },
 				Dice = {
 					{ Id = "S05", Chance = 0.015 },
 					{ Id = "M07", Chance = 0.04 },

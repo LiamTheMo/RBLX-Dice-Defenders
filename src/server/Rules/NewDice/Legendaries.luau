@@ -246,7 +246,7 @@ function Legendaries.Timers(_env, state, die, ab, now: number, _reach)
 	if rift then
 		die.riftFx = nil
 		local cell, index = locate(state, die)
-		marker(state, die, cell, index, { Rf = rift })
+		marker(state, die, cell, index, { Rf = rift, Did = "Barrier" })
 	end
 	local relay = ab.relay
 	if not relay then

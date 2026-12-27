@@ -227,15 +227,15 @@ end)
 
 test("Config patches: descriptions without the old inflated numbers, E09 keeps the Epic anchor", function()
 	local T = Dice.Types
-	expect(T.E09.base == 7280 and T.E09.rate == 0.40, "Snapfist: 7280 at 0.40/s")
-	expect(near(T.E09.base * T.E09.rate, 2912), "Snapfist DPS stays 2912")
-	expect(T.R10.description:find("^Gaze 100%%") ~= nil and not T.R10.description:find("130"), "Maleye: 100%, no 130%")
-	expect(T.R11.description:find("^Note 100%%") ~= nil, "Bassline: 100%")
-	expect(T.R12.description:find("55%%") ~= nil, "Brolly: 55% to the next")
-	expect(T.L05.description:find("100%%") ~= nil and not T.L05.description:find("130"), "Gigabot: 100% / 30%")
+	expect(T.E09.base == 7280 and T.E09.rate == 0.40, "Mr. Shrumpy: 7280 at 0.40/s")
+	expect(near(T.E09.base * T.E09.rate, 2912), "Mr. Shrumpy DPS stays 2912")
+	expect(T.R10.description:find("^Gaze 100%%") ~= nil and not T.R10.description:find("130"), "Jejo: 100%, no 130%")
+	expect(T.R11.description:find("^Note 100%%") ~= nil, "Ren Sawa: 100%")
+	expect(T.R12.description:find("55%%") ~= nil, "Zuumo: 55% to the next")
+	expect(T.L05.description:find("100%%") ~= nil and not T.L05.description:find("130"), "Vemora: 100% / 30%")
 	expect(T.S01.description:find("^Beam 100%%") ~= nil, "Abductor: 100%")
-	expect(T.M03.description:find("Every 12th hit") ~= nil, "Hellrush: the crit is on the 12th hit")
-	expect(T.E08.description:find("50%%") ~= nil, "Dissonance: ghosts strike for 50%")
+	expect(T.M03.description:find("Every 12th hit") ~= nil, "Okoron: the crit is on the 12th hit")
+	expect(T.E08.description:find("50%%") ~= nil, "Beetavin: ghosts strike for 50%")
 	expect(T.C11.base == 150 and T.C12.base == 150 and T.C13.base == 130, "Commons keep their bases")
 	expect(
 		T.R09.base == 500 and T.L05.base == 16000 and T.M03.base == 26000 and T.S01.base == 48000,
@@ -264,7 +264,7 @@ test("Haste slots: a named slot keeps its own stacks and timer next to the defau
 	expect(speedOf(e, de) < 1e-9, "the burst ends on its own timer")
 end)
 
--- C11 Hustle ----------------------------------------------------------------------------------------------------------------------------
+-- C11 Turbo Gram ----------------------------------------------------------------------------------------------------------------------------
 
 test(
 	"C11: surge stacks, dash every 7th hit, relay on kill, pace, scramble on a lost life, lap every 10s; capstone scales",
@@ -314,7 +314,7 @@ test(
 	end
 )
 
--- C12 Telekin ---------------------------------------------------------------------------------------------------------------------------
+-- C12 Mamu ---------------------------------------------------------------------------------------------------------------------------
 
 test(
 	"C12: shove every 5th hit (boss 1%), slam marks, rescue at 75%, snatch the strongest, crush on a chosen enemy",
@@ -370,7 +370,7 @@ test(
 	end
 )
 
--- C13 Paper Tag -------------------------------------------------------------------------------------------------------------------------
+-- C13 Saika -------------------------------------------------------------------------------------------------------------------------
 
 test("C13: tag every hit, scatter every 4th, scribe only on a kill of an ALREADY tagged enemy, seal, rain", function()
 	local base = Dice.Types.C13.base
@@ -412,7 +412,7 @@ test("C13: tag every hit, scatter every 4th, scribe only on a kill of an ALREADY
 	expectEq(stat(s5, "C13.rain").dmg, 2 * math.floor(base * 0.35 * 1.5), "35% x1.5 (capstone) to all")
 end)
 
--- R09 Silkflip --------------------------------------------------------------------------------------------------------------------------
+-- R09 Eiru --------------------------------------------------------------------------------------------------------------------------
 
 test("R09: whip chain, flip every 4th attack, bind every 7th, knot links three, agile, ballet", function()
 	local base = Dice.Types.R09.base
@@ -462,7 +462,7 @@ test("R09: whip chain, flip every 4th attack, bind every 7th, knot links three, 
 	expectEq(stat(s4, "R09.ballet").dmg, 7 * math.floor(base * 0.85 * 1.5), "seven strikes of 85% x1.5")
 end)
 
--- R10 Maleye ----------------------------------------------------------------------------------------------------------------------------
+-- R10 Jejo ----------------------------------------------------------------------------------------------------------------------------
 
 test("R10: stacked gaze, scald on a burning enemy, steam burns the blast, grudge keeps its store, omen", function()
 	local base = Dice.Types.R10.base
@@ -512,7 +512,7 @@ test("R10: stacked gaze, scald on a burning enemy, steam burns the blast, grudge
 	expect(small.curse == nil, "only the strongest")
 end)
 
--- R11 Bassline --------------------------------------------------------------------------------------------------------------------------
+-- R11 Ren Sawa --------------------------------------------------------------------------------------------------------------------------
 
 test("R11: heavy note every 4th shot, gravity well, weight, crescendo on spawn, rhythm, finale", function()
 	local base = Dice.Types.R11.base
@@ -558,7 +558,7 @@ test("R11: heavy note every 4th shot, gravity well, weight, crescendo on spawn, 
 	expectEq(lost(grunt), 2 * base, "200% to all")
 end)
 
--- R12 Brolly ----------------------------------------------------------------------------------------------------------------------------
+-- R12 Zuumo ----------------------------------------------------------------------------------------------------------------------------
 
 test("R12: throw pierces one, skewer three, the umbrella returns on a kill, shelter, canopy, ghosts", function()
 	local base = Dice.Types.R12.base
@@ -603,7 +603,7 @@ test("R12: throw pierces one, skewer three, the umbrella returns on a kill, shel
 	expectEq(#(s4.zones or {}), 1, "and a rain zone")
 end)
 
--- E08 Dissonance ------------------------------------------------------------------------------------------------------------------------
+-- E08 Beetavin ------------------------------------------------------------------------------------------------------------------------
 
 test(
 	"E08: six notes make a recital of six portraits and empty the meter; verse, haunt, duet, encore, finale",
@@ -660,7 +660,7 @@ test(
 	end
 )
 
--- E09 Snapfist --------------------------------------------------------------------------------------------------------------------------
+-- E09 Mr. Shrumpy --------------------------------------------------------------------------------------------------------------------------
 
 test("E09: bubble around each punch, burst every 3rd, rush after a Brute, dent, brawn, quake; DPS anchor", function()
 	local base = Dice.Types.E09.base
@@ -702,7 +702,7 @@ test("E09: bubble around each punch, burst every 3rd, rush after a Brute, dent, 
 	expect(near(Dice.Types.E09.base * Dice.Types.E09.rate, 2912), "the Epic DPS anchor is kept")
 end)
 
--- L05 Gigabot ---------------------------------------------------------------------------------------------------------------------------
+-- L05 Vemora ---------------------------------------------------------------------------------------------------------------------------
 
 test(
 	"L05: stomp splash, tremor every 5th hit (no boss knock-back), roar, aftershock, muster, plating; evo missiles; rampage",
@@ -769,7 +769,7 @@ test(
 	end
 )
 
--- L06 Phantom ---------------------------------------------------------------------------------------------------------------------------
+-- L06 Raikashi ---------------------------------------------------------------------------------------------------------------------------
 
 test("L06: echo, slip every 6s, strike every 6th hit, pact boon, evo twin and mate buff, out of body", function()
 	local base = Dice.Types.L06.base
@@ -823,7 +823,7 @@ test("L06: echo, slip every 6s, strike every 6th hit, pact boon, evo twin and ma
 	expect(speedOf(c, die) >= 0.3 - 1e-9, "slip stacks on top while the window runs: " .. speedOf(c, die))
 end)
 
--- M03 Hellrush --------------------------------------------------------------------------------------------------------------------------
+-- M03 Okoron --------------------------------------------------------------------------------------------------------------------------
 
 test("M03: stacks, crit on the 12th hit, lane dash, feed, leash, fury, overdrive; evo claws and cross", function()
 	local base = Dice.Types.M03.base
@@ -880,7 +880,7 @@ test("M03: stacks, crit on the 12th hit, lane dash, feed, leash, fury, overdrive
 	expect(stat(e2, "M03.cross").n == 1 and lost(t2) > base, "Evo 2: a second cross slash")
 end)
 
--- S01 Abductor --------------------------------------------------------------------------------------------------------------------------
+-- S01 Sarpon --------------------------------------------------------------------------------------------------------------------------
 
 test("S01: tug, lift on the 12th hit, beam zone that gathers, warden, tithe, escort, hull; evo rows; abduct", function()
 	local len, base = laneLen(), Dice.Types.S01.base

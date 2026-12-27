@@ -285,20 +285,20 @@ test(
 			return table.concat(out, ",")
 		end
 		local needle = detail(catalog, "C02")
-		expectEq(values(needle), "9,0.57s,Front,15.75", "Damage, Attack Speed (s), Targeting (Front by default), DPS")
+		expectEq(values(needle), "9,0.57s,Front", "Damage, Attack Speed (s), Targeting (Front by default)")
 		expectEq(needle.Description, "placeholder desc", "owned Common: the default description")
 		local frost = detail(catalog, "R05")
-		expectEq(values(frost), "19,1s,Front,19", "1.0 shows as 1")
+		expectEq(values(frost), "19,1s,Front", "1.0 shows as 1")
 		expectEq(frost.Description, "placeholder desc", "owned Rare: the default description")
 		expectEq(detail(nil, "C02").Stats[1].Value, D, "no Catalog yet: dash")
 		meta = { Dice = { { Id = "R03", Level = 1 } }, Deck = {} }
 		local rows = detail(catalog, "R03").Stats
 		expectEq(
 			values(detail(catalog, "R03")),
-			"5,1.25s,Front,4,12.5%,3 / s",
+			"5,1.25s,Front,12.5%,3 / s",
 			"extra stats follow in order; Aura is not a row; a row without a label is skipped"
 		)
-		expectEq(rows[5].Label, "Crit Chance", "label kept")
+		expectEq(rows[4].Label, "Crit Chance", "label kept")
 	end
 )
 
@@ -526,10 +526,10 @@ test("dice detail: ability stats by level, with the green +N an UPGRADE adds", f
 	expectEq(chill["Slow Time"].Value, "1.55s", "Chill's duration at level 2")
 	expectEq(chill["Slow Time"].Gain, "+0.05s", "next level adds 0.05 s")
 	expect(chill.Damage.Gain ~= nil and string.sub(chill.Damage.Gain, 1, 1) == "+", "damage grows each level")
-	expect(chill.DPS.Gain ~= nil, "so does DPS")
+	expect(chill.DPS == nil, "no DPS row")
 	expect(rows("E01")["Pull Every"] == nil, "Mirror has no ability numbers to show")
 	local void = rows("M04") -- level 5 is its cap
-	expectEq(void["Solo Damage"].Value, "10x", "Twin Void's singularity at the cap")
+	expectEq(void["Solo Damage"].Value, "10x", "Gajou's singularity at the cap")
 end)
 
 test("only owned Config dice are listed; removed ids are not", function()
@@ -545,8 +545,5 @@ test("only owned Config dice are listed; removed ids are not", function()
 	expect(find({ Dice = { { Id = "E07", Level = 3 } } }, "E07") ~= nil, "owned die listed")
 	expect(find({ Dice = {} }, "E05") == nil, "retired Gravity ID never listed")
 	local chill = find({ Dice = { { Id = "C06", Level = 1 } } }, "C06")
-	expect(
-		chill ~= nil and DiceTab.Detail(chill).Description == "Hits slow enemies by 15% for 1.5s.",
-		"Chill ability visible"
-	)
+	expect(chill ~= nil and #(DiceTab.Detail(chill).Description or "") > 0, "Chill ability visible")
 end)

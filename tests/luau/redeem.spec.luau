@@ -258,6 +258,7 @@ test("no module under src/shared or src/client holds a code or a code table", fu
 			local display = string.find(path, "UpdateLog/UpdateLogData", 1, true) ~= nil
 				or string.find(path, "Controllers/UpdatePedestal", 1, true) ~= nil -- the lobby sign lists the public codes
 				or string.find(path, "Shared/TitleDefs", 1, true) ~= nil -- the BETA title is a title name, not a code
+				or string.find(path, "Controllers/TitleFxLogic", 1, true) ~= nil -- its look
 			expect(display or not string.find(source, "BETA", 1, true), path .. " contains BETA")
 			expect(not string.find(source, "ByCode", 1, true), path .. " has a code lookup")
 			for _, entry in Codes.List do
@@ -266,7 +267,13 @@ test("no module under src/shared or src/client holds a code or a code table", fu
 					and string.find(path, "Guide/WalkthroughLogic", 1, true) ~= nil
 				-- SPIRAL is also in the world name SPIRAL TOWN, RAIDS is also the game mode's name
 				local worldName = (entry.Code == "SPIRAL" and string.find(path, "Play/PlayLogic", 1, true) ~= nil)
-					or (entry.Code == "RAIDS" and string.find(path, "Controllers/Play/", 1, true) ~= nil)
+					or (
+						entry.Code == "RAIDS"
+						and (
+							string.find(path, "Controllers/Play/", 1, true) ~= nil
+							or string.find(path, "Shared/UnlockDefs", 1, true) ~= nil
+						)
+					)
 				expect(
 					display or guideCode or worldName or not string.find(source, entry.Code, 1, true),
 					path .. " contains " .. entry.Code

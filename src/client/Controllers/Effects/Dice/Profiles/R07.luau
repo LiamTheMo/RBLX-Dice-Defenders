@@ -1,5 +1,5 @@
 --!strict
--- R07 Taiko: festival drum, tasselled sticks that strike it, golden sound discs and waves of sound
+-- R07 Tengar: festival drum, tasselled sticks that strike it, golden sound discs and waves of sound
 -- (props: tools/dice_props/R07.py, mockup: Assets/Models/Dice/_overhaul_v3/W2/R07_Taiko/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -38,7 +38,7 @@ end
 
 return PropBuild.die({
 	id = "R07",
-	name = "Taiko",
+	name = "Tengar",
 	palette = { cool = "#C93D26", hot = "#FFD36D", mid = "#F2A347" },
 	muzzleOffset = { 0, 2.05, 0 },
 	moveBeats = { bomb = { 1 }, cadence = { 4 }, encore = { 5 }, finale = { 2, 3 }, score = { 7, 8 }, tempo = { 6 } },

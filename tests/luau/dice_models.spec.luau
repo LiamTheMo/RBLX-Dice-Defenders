@@ -117,23 +117,20 @@ test("wired L/M dice carry complete model data", function()
 	end
 end)
 
-test(
-	"L07 (Sealcube) is the v2 Legendary base (no creature): Trim and Gem colours, no Snake part, every tier",
-	function()
-		for tier = 1, 7 do
-			local colours = Assets.Colors.L07[tier]
-			expect(
-				string.match(colours.Trim or "", "^#%x%x%x%x%x%x$") ~= nil
-					and string.match(colours.Gem or "", "^#%x%x%x%x%x%x$") ~= nil
-					and colours.Snake == nil,
-				"L07 tier " .. tier
-			)
-		end
+test("L07 (Kanjako) is the v2 Legendary base (no creature): Trim and Gem colours, no Snake part, every tier", function()
+	for tier = 1, 7 do
+		local colours = Assets.Colors.L07[tier]
+		expect(
+			string.match(colours.Trim or "", "^#%x%x%x%x%x%x$") ~= nil
+				and string.match(colours.Gem or "", "^#%x%x%x%x%x%x$") ~= nil
+				and colours.Snake == nil,
+			"L07 tier " .. tier
+		)
 	end
-)
+end)
 
 test(
-	"M04 (Twin Void) uses the v2 Mythic base (no creature): pip, trim and jewel colours (the body is the textured top), own tier ids",
+	"M04 (Gajou) uses the v2 Mythic base (no creature): pip, trim and jewel colours (the body is the textured top), own tier ids",
 	function()
 		for tier = 1, 7 do
 			local colours = Assets.Colors.M04[tier]

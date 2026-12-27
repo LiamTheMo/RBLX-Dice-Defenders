@@ -1,5 +1,5 @@
 --!strict
--- C15 Shapeling: clay ball, cube and pyramid that change places, clay shot, clay hammer and a violet splat
+-- C15 Kindo: clay ball, cube and pyramid that change places, clay shot, clay hammer and a violet splat
 -- (props: tools/dice_props/C15.py, mockup: Assets/Models/Dice/_overhaul_v3/W3/C15_Shapeling/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -29,7 +29,7 @@ end
 
 return PropBuild.die({
 	id = "C15",
-	name = "Shapeling",
+	name = "Kindo",
 	palette = { cool = "#5E1F3B", hot = "#A8FAE9", mid = "#20CEB1" },
 	moveBeats = { gift = { 3 }, hot = { 2 }, imprint = { 5 }, reroll = { 1 }, sevens = { 4 } },
 	fx = { chip = "KA_GooSplat", star = "Star4" },
@@ -88,10 +88,34 @@ return PropBuild.die({
 			add = { PropBuild.label("roll", 350, nil, "#F0DEC4", "enemy") },
 		},
 		imprint = {
-			{ "ball", "ShaBall", shift(0, 3.8, 1) },
-			{ "cube", "ShaCube", shift(0.28, 3.8, 1.1) },
-			{ "pyramid", "ShaPyramid", shift(0.56, 3.8, 1.2) },
-			seconds = 0.6,
+			{
+				"mirror",
+				"MrgMirror",
+				keys(
+					{
+						{ 0, { y = FLOOR, z = 3.2, s = 0.4, sy = 0.2 } },
+						{ 0.3, { s = 1.15, sy = 1 }, "back" },
+						{ 1, {}, "line" },
+					},
+					0.08,
+					0.8
+				),
+			},
+			{
+				"copy",
+				"MrgEcho",
+				keys(
+					{
+						{ 0.2, { y = 2.4, z = 2.8, s = 0.2, a = 0.9 } },
+						{ 0.65, { y = 0.2, z = 0, s = 1.22 }, "inout" },
+						{ 1, { s = 1.32, a = 0.8 }, "line" },
+					},
+					0.1,
+					0.7
+				),
+			},
+			seconds = 1,
+			at = 0.6,
 		},
 	},
 })

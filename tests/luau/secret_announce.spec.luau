@@ -58,10 +58,10 @@ test("text for each Secret die", function()
 		)
 	end
 	expectEq(Text.Rich("<b>&"), '<font color="#DC143C">Someone rolled a SECRET &lt;b&gt;&amp; DICE!</font>', "escaped")
-	expectEq(Text.Text("Ruinshrine", "Mxty"), "Mxty rolled a SECRET Ruinshrine DICE!", "names the player")
+	expectEq(Text.Text("Sokuno", "Mxty"), "Mxty rolled a SECRET Sokuno DICE!", "names the player")
 	expectEq(
-		Text.Rich("Ruinshrine", "<i>"),
-		'<font color="#DC143C">&lt;i&gt; rolled a SECRET Ruinshrine DICE!</font>',
+		Text.Rich("Sokuno", "<i>"),
+		'<font color="#DC143C">&lt;i&gt; rolled a SECRET Sokuno DICE!</font>',
 		"player name escaped"
 	)
 end)

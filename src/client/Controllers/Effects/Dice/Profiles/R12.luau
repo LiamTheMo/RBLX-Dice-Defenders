@@ -1,5 +1,5 @@
 --!strict
--- R12 Brolly: open umbrella over the die, umbrella spear, two umbrella shields and a golden splash
+-- R12 Zuumo: open umbrella over the die, umbrella spear, two umbrella shields and a golden splash
 -- (props: tools/dice_props/R12.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/R12_Brolly/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -38,7 +38,7 @@ end
 
 return PropBuild.die({
 	id = "R12",
-	name = "Brolly",
+	name = "Zuumo",
 	palette = { cool = "#1B263B", hot = "#FFDD57", mid = "#2D6A4F" },
 	moveBeats = { ghosts = { 5, 6, 7 }, ["return"] = { 3 }, shelter = { 4 }, skewer = { 2 }, throw = { 1 } },
 	fx = { chip = "Leaf", star = "Star4" },

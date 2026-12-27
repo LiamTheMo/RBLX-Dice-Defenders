@@ -66,7 +66,7 @@ local scale = {
 	R05 = function(c)
 		return {
 			slowChance = ramp(c, 3, 0.20, 0.015),
-			freezeEvery = pick(c, 8, { { 7, 7 }, { 11, 6 }, { 15, 5 } }),
+			freezeEvery = pick(c, 6, { { 11, 5 }, { 15, 4 } }),
 		}
 	end,
 	XR02 = function(c)
@@ -114,7 +114,7 @@ local scale = {
 	-- E11..XE14 ramps are *tune* guesses (no owner class table yet), Epic class 5..15.
 	E11 = function(c)
 		local p = table.clone(Dice.Types.E11.pctHit)
-		p.pct = ramp(c, 5, 0.03, 0.002)
+		p.pct = ramp(c, 5, p.pct, 0.002)
 		return { pctHit = p }
 	end,
 	XE12 = function(c)

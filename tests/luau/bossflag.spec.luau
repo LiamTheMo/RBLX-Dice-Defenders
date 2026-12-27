@@ -39,7 +39,7 @@ local function winning()
 	return keep
 end
 
-test("S04 Sanguine: the Crimson Knight (variant CourtJester) flags and stores the drop on a winning roll", function()
+test("S04 Agrys: the Crimson Knight (variant CourtJester) flags and stores the drop on a winning roll", function()
 	local keep = winning()
 	local state = Match.New(1, Random.new(11), 0, Dice.Deck)
 	local rec = spawnBoss(state, 60, "CourtJester")
@@ -48,7 +48,7 @@ test("S04 Sanguine: the Crimson Knight (variant CourtJester) flags and stores th
 	expectEq(state.bossDropByWave[60][1], "S04", "S04 is the seat's drop") -- the drop id comes from Balance.BossDice
 end)
 
-test("S04 Sanguine: never from Hard worlds, never from a stage run, and a losing roll drops nothing", function()
+test("S04 Agrys: never from Hard worlds, never from a stage run, and a losing roll drops nothing", function()
 	local keep = winning()
 	local hard = Match.New(1, Random.new(11), 0, Dice.Deck, nil, nil, nil, nil, nil, nil, nil, 2)
 	expectEq((spawnBoss(hard, 60, "CourtJester") or {}).Special, false, "World 2 rolls no boss dice")
@@ -88,7 +88,7 @@ test("S04 chance rises 0.025 points a wave and caps at 1% on wave 40", function(
 	Quests.Rng = keep
 end)
 
-test("S04 Sanguine is boss-only: in no roll pool, never featured, never in a Shop random pool", function()
+test("S04 Agrys is boss-only: in no roll pool, never featured, never in a Shop random pool", function()
 	local Roll = require(Server.Config.Roll)
 	local Shop = require(Server.Rules.Shop)
 	for _, pool in Roll.Pools do

@@ -14,11 +14,14 @@
 local Router = require(script.Parent.Dice.DiceRouter)
 local MatchClock = require(script.Parent.Parent.MatchClock)
 local HitCounter = require(script.Parent.HitCounter)
+local AbilityText = require(script.Parent.AbilityText)
 local DiceMoves = require(script.Parent.Dice.DiceMoves)
 local DiceMovePlayer = require(script.Parent.Dice.DiceMovePlayer)
 local PipTier = require(script.Parent.Dice.W1PipTier)
 local IdleRegistry = require(script.Parent.Dice.IdleRegistry)
-local DiceOverhaul = require(game:GetService("ReplicatedStorage").Shared.DiceOverhaul)
+local Shared = game:GetService("ReplicatedStorage").Shared
+local DiceOverhaul = require(Shared.DiceOverhaul)
+local Display = require(Shared.Display)
 
 local Wiring = {}
 
@@ -79,7 +82,6 @@ local idle = IdleRegistry.new(function()
 end)
 local sets = {} -- link sets (XE12 tether, XL09 web, XR05 links): key -> { members, cancels, expireAt, nextAt, refresh, fade }
 local seenBoard = {} -- side -> cell -> die id, last Board sync
-local bossLock = {} -- "side:cell" -> true while the padlock for a boss lock plays
 local growth = {} -- key -> { gw, gp, density } (XL08 server multiplier / per-wave gain)
 local mintPeriod, doom, forgeAt, lastWave = {}, {}, {}, nil
 local copyFrom = {} -- E01: die key -> { cell, at } of the last server CopiedCell source (the merge beam reads it)
@@ -689,9 +691,8 @@ local function land(id: string, profile, rec, g, ageMs: number, gem: number?)
 	elseif not v2 and id == "XL08" and (g.enemy.kind == "Brute" or g.enemy.kind == "Boss") then
 		h.Play(id, if g.enemy.kind == "Boss" then "impact_boss" else "impact_heavy", ctx)
 	else
-		-- Dice.Play clones the context. Share this receipt so the generic impact
-		-- plays if the new voice is unavailable. A rate-limited cue is handled.
-		ctx.impactAudio = { played = false }
+		-- Dice.Play clones the context: this shared receipt silences a visual whose mesh loads after the impact.
+		ctx.impactAudio = {}
 		h.Play(id, "impact", ctx)
 	end
 	local receipt = ctx.impactAudio
@@ -699,8 +700,8 @@ local function land(id: string, profile, rec, g, ageMs: number, gem: number?)
 		receipt.closed = true
 		ctx.impactAudio = nil
 	end
-	if g.onImpact and not (receipt and receipt.played) then
-		g.onImpact()
+	if g.onImpact then
+		g.onImpact() -- the shared hit pop, together with the die's own sound
 	end
 	if rec.ImpactOnly then
 		return
@@ -1078,6 +1079,9 @@ local function moveEnv()
 			end,
 			setStatus = setStatus,
 			ornament = ornament,
+			impact = function(id, move)
+				return DiceMoves.impact(H().Get(id), DiceMoves.steps(id, move) or {})
+			end,
 			-- Ultimate accents of the two Secrets (Tap only): a short heavy shake and a 2-frame freeze; Feel gates both off on Reduced Motion.
 			feel = function(name)
 				local Feel = require(script.Parent.Feel)
@@ -2351,9 +2355,37 @@ end
 
 -- One F record (shot or marker) from EnemyView. Returns true when a marker was drawn by the new profile (the old
 -- Projectiles.Marker flight / vortex then must not run).
+-- The text over a die that merged, cast or procced (AbilityText). Procs only over your own dice, and never a flood of them.
+local procAt = {}
+local function sayWhatItDid(rec)
+	local text = AbilityText.of(rec, function(id)
+		local e = world.enemy(id)
+		return if e then e.kind else nil
+	end)
+	local proc = text ~= nil and text.kind == "proc"
+	if
+		text == nil
+		or rec.Cell == nil
+		or world.cellCf == nil
+		or (
+			proc
+			and not (world.own and world.own(rec.Seat) and AbilityText.due(procAt, text.key, os.clock(), text.line))
+		)
+	then
+		return
+	end
+	local side = sideOf(rec)
+	local at = dieCf(rec.Type, side, rec.Cell, arenaOf(rec))
+	local color = Display.RarityColor[Display.Dice[rec.Type].Rarity]
+	require(script.Parent.MergeCallout).Show(text.name, color, at, sizeOf(rec.Type), reducedNow(), text.line, proc)
+end
+
 function Wiring.Record(rec): boolean
 	if not Wiring.Ready() or rec.Type == nil then
 		return false
+	end
+	if rec.Mv or rec.Did or rec.Chunk then
+		sayWhatItDid(rec)
 	end
 	if rec.Id == 0 then
 		return marker(rec)
@@ -2725,7 +2757,7 @@ local function ascended(side: number, board, arena, firstSync: boolean)
 	end
 end
 
--- M04 Twin Void singularity: no server field; the client counts them on a board. The die that becomes the only one gathers its
+-- M04 Gajou singularity: no server field; the client counts them on a board. The die that becomes the only one gathers its
 -- orbs once (ability[1]); its idle and larger shots carry the rest. Not on the first sync.
 local function singularity(side: number, board, arena, firstSync: boolean)
 	local profile = H().Get("M04")
@@ -2794,7 +2826,6 @@ function Wiring.Board(side: number, board, g)
 		local k = keyOf(side, cell)
 		if seen[cell] ~= id then
 			dropKey(k)
-			bossLock[k] = nil
 			if id then
 				boardAdd(
 					k,
@@ -2822,31 +2853,6 @@ function Wiring.Board(side: number, board, g)
 			if id then entry.LH else nil,
 			require(game:GetService("ReplicatedStorage").Shared.Bosses).Ability.CursedKing.LockHits
 		)
-		-- A boss's Hammer Lock (server LB flag): the same padlock the Gavel puts on a die, for as long as the lock holds.
-		local bossLocked = id ~= nil and entry.LB == true and H().Get("XM03") ~= nil
-		if bossLocked and not bossLock[k] then
-			bossLock[k] = true
-			local cf, size = topCf(side, cell, arena, "XM03"), sizeOf("XM03")
-			play("XM03", "proc", { cf = cf, dieSize = size, abilityIndex = 3 })
-			play("XM03", "status", { cf = cf, dieSize = size, statusStage = "start" })
-			later(0.3, function()
-				if bossLock[k] and mayHold(k) then
-					holdStart(k, "m03lock", function()
-						return play("XM03", "status", { cf = cf, dieSize = size, statusStage = "loop", holdS = 35 })
-					end)
-				end
-			end)
-		elseif bossLock[k] and not bossLocked then
-			bossLock[k] = nil
-			if holds[k] and holds[k].m03lock then
-				holdStop(k, "m03lock")
-				play(
-					"XM03",
-					"status",
-					{ cf = topCf(side, cell, arena, "XM03"), dieSize = sizeOf("XM03"), statusStage = "stop" }
-				)
-			end
-		end
 		if id == "XL08" and waveUp then -- wave clear: the server grows the die; the pop shows the server's per-wave gain
 			local st = growth[k] or {}
 			growth[k] = st
@@ -2922,7 +2928,7 @@ local function stepDoom()
 end
 
 -- Board merge flourish for the dice whose old cue is in CommonsFx / RareFx / MythicSecretFx. True = played, skip the old one.
-function Wiring.Merge(id: string, cf, reduced: boolean, size: number, key: string?): boolean
+function Wiring.Merge(id: string, cf, reduced: boolean, size: number, key: string?, audioPips: number?): boolean
 	local profile = H().Get(id)
 	if profile == nil or not (MERGE_OWNED[id] or Router.isV2(profile)) then
 		return false
@@ -2947,7 +2953,16 @@ function Wiring.Merge(id: string, cf, reduced: boolean, size: number, key: strin
 				world.dieAt(tonumber(side) :: number, tonumber(cell) :: number)
 		end
 	end
+	ctx.audioPips = audioPips
 	return (H().Play(id, "merge", ctx))
+end
+
+-- Seconds until the blow of a move marker lands on screen (0 when it has no effect of its own).
+function Wiring.ImpactDelay(rec): number
+	local id, move = DiceMoves.parse(rec.Mv)
+	local profile = if id and Wiring.Ready() then H().Get(id) else nil
+	local steps = if id and move then DiceMoves.steps(id, move) else nil
+	return if profile and steps and overhaul(id, profile) then DiceMoves.impact(profile, steps) else 0
 end
 
 -- EnemyView timestamps displayed damage on this same render clock. Simulation
@@ -3021,7 +3036,6 @@ function Wiring.Clear()
 		end
 	end
 	table.clear(pending)
-	table.clear(bossLock)
 	for part, list in statuses do
 		for _, s in list do
 			stop(s)

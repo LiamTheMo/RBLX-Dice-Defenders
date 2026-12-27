@@ -18,8 +18,7 @@ local KEY = "R_CrimsonSiege"
 
 local function fresh()
 	local p = ProfileSchema.Default()
-	p.StagesCleared.W1S1 = true
-	p.StagesCleared.W1S2 = true
+	p.Xp = 4500 -- level 10: both raids (Shared/UnlockDefs)
 	p.Challenges = { R_CrimsonSiege1 = true, R_CrimsonSiege2 = true } -- up to the last stage
 	return p
 end
@@ -53,7 +52,7 @@ test("find and keys", function()
 	end
 end)
 
-test("locked: stage 3 needs stages 1-2 cleared", function()
+test("locked until its account level", function()
 	expect(Raids.Locked(ProfileSchema.Default(), 1) and not Raids.Locked(fresh(), 1), "locked, then open")
 end)
 
@@ -112,7 +111,7 @@ test("raid dice only drop, their relics are only sold in the token shop", functi
 end)
 
 test(
-	"raid dice: each drops by its own chance, only from the raid, and the Heart pays Ruinshrine's second evolution",
+	"raid dice: each drops by its own chance, only from the raid, and the Heart pays Sokuno's second evolution",
 	function()
 		local Balance = require(game:GetService("ServerScriptService").Server.Config.Balance)
 		local EvoMats = require(game:GetService("ServerScriptService").Server.Config.EvoMats)

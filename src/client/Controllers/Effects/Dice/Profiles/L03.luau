@@ -1,5 +1,5 @@
 --!strict
--- L03 Lunaris: pearl crescent and sapphire slivers, full-moon star, moon dial, crescent fan and the crimson eclipse
+-- L03 Kakushido: pearl crescent and sapphire slivers, full-moon star, moon dial, crescent fan and the crimson eclipse
 -- (props: tools/dice_props/L03.py, mockup: Assets/Models/Dice/_overhaul_v3/W2/L03_Lunaris/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -28,7 +28,7 @@ end
 
 return PropBuild.die({
 	id = "L03",
-	name = "Lunaris",
+	name = "Kakushido",
 	palette = { cool = "#1A417C", hot = "#EFF8FF", mid = "#74B9FF" },
 	muzzleOffset = { 0, 1.83, -2.08 },
 	moveBeats = {

@@ -86,7 +86,7 @@ test("story HP: each world's stages carry the world's own difficulty, and a run'
 			t += 0.1
 			Match.Step(s, t)
 		end
-		return s.queue[20].hp
+		return s.queue[10].hp
 	end
 	expectNear(firstHp(2, 6) / firstHp(1, 6), 4, 0.05, "the match uses the same numbers")
 end)

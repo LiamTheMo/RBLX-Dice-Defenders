@@ -1,6 +1,6 @@
 -- @release XL02 XR02 XS01
 -- Moveset engine (Rules/Moveset, Config/Movesets): every trigger, stacking pip rows, meters that survive a merge, tap-to-cast,
--- Auto Ultimate, the pilot data (C01-C05), determinism and a full-match smoke with the pilot dice.
+-- Auto Ultimate, the fixture kits (TestSupport/PilotKits: C01-C05), determinism and a full-match smoke with the pilot dice.
 
 local Server = game:GetService("ServerScriptService").Server
 local Match = require(Server.Rules.Match)
@@ -9,8 +9,10 @@ local Moveset = require(Server.Rules.Moveset)
 local Data = require(Server.Config.Movesets)
 local Dice = require(Server.Config.Dice)
 local Enemies = require(Server.Config.Enemies)
+local Balance = require(Server.Config.Balance)
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
-local PipAbilities = require(game:GetService("ReplicatedStorage").Shared.PipAbilities)
+
+require(game:GetService("ServerStorage").TestSupport.PilotKits).Use(Data)
 
 local DT = 0.1
 local STILL = 0.001 -- an enemy that stays where it was put
@@ -78,36 +80,6 @@ local function shots(state, typeId: string)
 end
 
 local HUGE = 1e12
-
-test("the move data is sound and the pilot dice have all three rows", function()
-	local errors = Moveset.Validate()
-	expectEq(#errors, 0, table.concat(errors, "; "))
-	for _, id in { "C01", "C02", "C03", "C04", "C05" } do
-		local pips = {}
-		for _, move in Data.Dice[id].moves do
-			pips[move.pip] = true
-		end
-		expect(pips[3] and pips[5] and pips[7], id .. " has Pip 3+, 5+ and 7 moves")
-	end
-end)
-
-test(
-	"pilot texts: rows 2-4 written, within the 30-word tier limit (14 per move line: piptext.spec), and the base row matches the Dice description",
-	function()
-		for _, id in { "C01", "C02", "C03", "C04", "C05" } do
-			local rows = PipAbilities.rows(id)
-			expectEq(rows[1].Text, Dice.Types[id].description, id .. " core")
-			for i = 1, 4 do
-				expect(not rows[i].Locked, id .. " row " .. i .. " is written")
-				local words = 0
-				for _ in string.gmatch(rows[i].Text, "%S+") do
-					words += 1
-				end
-				expect(words <= 30, ("%s row %d has %d words"):format(id, i, words))
-			end
-		end
-	end
-)
 
 test("Nth: Gate Maul's quake fires on every 4th hit, hurts and slows the zone around the target", function()
 	local state = newState()
@@ -476,7 +448,7 @@ end)
 
 local function smoke()
 	local state = Match.New(7, Random.new(7), 0, Dice.Deck)
-	state.infiniteHpMul = 0.2
+	state.infiniteHpMul = 2
 	state.critChance = 8
 	local cell = 1
 	for _, id in { "C01", "C02", "C03", "C04", "C05" } do
@@ -573,14 +545,14 @@ test(
 	function()
 		local PipTiers = require(game:GetService("ReplicatedStorage").Shared.PipTiers)
 		withoutEntry("C14", function()
-			local base = firstHit("C14", 2)
+			local base = firstHit("C14", 1)
 			expect(base >= 20, "a base hit big enough to see 6%: " .. base)
-			expectEq(firstHit("C14", 1), base, "pips 1 and 2 do the same damage")
+			expect(math.abs(firstHit("C14", 2) - base * Balance.PipDamage[2]) <= 1, "pip 2: only the pip damage")
 			for _, pip in { 3, 5, 7 } do
-				local dmg = PipTiers.Bonus(pip, 0)
+				local dmg = (1 + PipTiers.Bonus(pip, 0)) * Balance.PipDamage[pip] - 1
 				local got = firstHit("C14", pip)
 				expect(
-					math.abs(got - base * (1 + dmg)) <= 1 + base * 0.02,
+					math.abs(got / (base * (1 + dmg)) - 1) <= 0.02,
 					("pip %d: %d vs %.1f"):format(pip, got, base * (1 + dmg))
 				)
 			end
@@ -613,13 +585,10 @@ test("evolution: a placeholder Evo row adds damage only to an evolved die; Evo m
 	withoutEntry("XL02", function()
 		local plain, evo1, evo2 = firstHit("XL02", 7), firstHit("XL02", 7, 1), firstHit("XL02", 7, 2)
 		expect(evo1 > plain, "stage 1 hits harder")
-		local base = firstHit("XL02", 2)
+		local base = firstHit("XL02", 1) * Balance.PipDamage[7]
 		for stage, got in { evo1, evo2 } do
 			local want = base * (1 + PipTiers.Bonus(7, stage))
-			expect(
-				math.abs(got - want) <= 1 + base * 0.02,
-				("stage %d matches the data: %d vs %.1f"):format(stage, got, want)
-			)
+			expect(math.abs(got / want - 1) <= 0.02, ("stage %d matches the data: %d vs %.1f"):format(stage, got, want))
 		end
 		expect(evo2 > evo1, "stage 2 hits harder than stage 1")
 		expect(firstHit("XL02", 5, 1) > firstHit("XL02", 5), "evolution is permanent: it adds its row below pip 7 too")

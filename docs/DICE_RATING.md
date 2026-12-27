@@ -1,5 +1,7 @@
 # 1v1 Duel and Dice Rating (DR)
 
+> Dice were renamed and got new short kits on 2026-12-25: the names and pip rows below are the old ones. Current names and abilities: [DICE_CATALOG.md](DICE_CATALOG.md); the data: `src/shared/Movesets`.
+
 How the ranked 1v1 mode works as built. Numbers are in `src/server/Config/Balance.luau` (`Duel`, `DuelReward`), `Config/Rating.luau`, `Config/Matchmaking.luau` and `Config/Bots.luau`; all are tuned values unless marked as the owner's Random Dice spec. This file replaces the old DUEL_SCALING.md, which is only in git history.
 
 Source for the Random Dice shape: NamuWiki "Random Dice: PvP Defense". It publishes the boss rule, the round timer, the death and berserk phases and the win-streak shape. It does not publish base trophies, class thresholds, the class-gap formula, season reset or matchmaking; those values here are our own.

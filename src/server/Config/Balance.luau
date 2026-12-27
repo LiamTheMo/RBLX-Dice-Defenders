@@ -17,13 +17,19 @@ Balance.TickHz = 10
 
 -- Attacks per second = Dice rate x PipRate[pip] (each pip is its own shooter); per-hit damage has no pip term (*tune*).
 Balance.PipRate = table.freeze({ 1, 2, 3, 4, 5, 6, 7 })
+-- Damage per hit by pip (Solo, Co-op, raids; a Duel has none). With PipRate every merge at least doubles a die's damage, so one merged
+-- die beats the two it was made of: pip x this = 1, 2.2, 4.8, 10, 20, 40.2, 80.5 (*tune*, kits.spec holds the rule).
+Balance.PipDamage = table.freeze({ 1, 1.1, 1.6, 2.5, 4, 6.7, 11.5 })
+-- Enemy walking speed outside Duels, x Config/Enemies (*tune*). Owner, 2026-12-26: twice what it was, 1x should feel like 2x did.
+Balance.PveSpeed = table.freeze({ Grunt = 1.2, Runner = 1.2, Brute = 1.2, Boss = 1.6 })
 -- Most attack-speed bonus (fraction) one die receives from adjacent aura dice combined (Dice `aura`) (*tune*).
 Balance.AuraCap = 0.30
 -- Account-wide crit (every die, every player): Chance is a percent per shot; Damage the starter multiplier (a crit hits for
 -- 2x) before the crit damage earned from die levels (Upgrade.CritBonus). Astral's Singularity keeps its own, higher chance.
 Balance.Crit = table.freeze({ Chance = 3, Damage = 2 })
 -- Seconds a new enemy cannot be hit, so a strong board never kills it before the player sees it spawn and walk in (*tune*).
-Balance.SpawnGrace = 0.5
+Balance.SpawnGrace = 1
+Balance.DuelSpawnGrace = 0.5 -- a Duel keeps its own pace
 -- No enemy can be held for good: one that needs more than HoldLimit seconds to get HoldStep further along the route than it has ever
 -- been cannot be frozen, stunned or pulled back until it got there (slows still work). Each time, its next stretch is twice as long (*tune*).
 Balance.HoldStep = 12.4 -- balance studs, a tenth of the route
@@ -109,6 +115,8 @@ Balance.ChallengeTiers = table.freeze({
 	table.freeze({ from = 1001, GemMul = 4, HpMul = 1.0, SpeedMul = 1.0, CooldownMul = 1.0 }), -- Tier 3 (1001-1500)
 	table.freeze({ from = 1501, GemMul = 5, HpMul = 1.0, SpeedMul = 1.0, CooldownMul = 1.0 }), -- Max tier (1501+)
 })
+-- Duo Merge (Co-op): both players merge within Window seconds and every enemy loses this share of its full health. *tune*
+Balance.DuoMerge = table.freeze({ Window = 8, Cooldown = 10, Mob = 0.12, Brute = 0.06, Boss = 0.03, RaidBoss = 0.004 })
 Balance.CoopFriendGemBonus = 0.15 -- extra run gems when the two Co-op players are Roblox friends
 Balance.VipGemBonus = 0.10 -- extra run gems for a VIP pass holder; additive with the friend bonus (together +25%)
 Balance.PremiumGemBonus = 0.10 -- extra run gems for a Roblox Premium member (player.MembershipType); additive with the others
@@ -122,6 +130,7 @@ Balance.KillMp = table.freeze({
 	table.freeze({ maxWave = 20, mp = 40 }),
 	table.freeze({ maxWave = math.huge, mp = 50 }),
 })
+Balance.PveMobMpMul = 2 -- Solo / Co-op waves have half the mobs of the model's doubled ones (CoopWaves.CountMul): each pays double
 Balance.BruteMpMul = 5
 Balance.BossMpMul = 10
 

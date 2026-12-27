@@ -32,7 +32,7 @@ local function tag(group: string, value: any): any
 	return value
 end
 
--- The entry of a die (normalised: capstone moves joined, passives cached), or nil. A spec may inject an entry into Data.Dice.
+-- The entry of a die (normalised: slots joined, passives cached), or nil. A spec may inject an entry into Data.Dice.
 local function defOf(typeId: string)
 	local def = Data.Dice[typeId]
 	if def and not def.ready then
@@ -41,26 +41,10 @@ local function defOf(typeId: string)
 	return def
 end
 
--- A number of a move, resolved from its tag and scaled by the die's capstone (ctx.sc = the capstone scale while a pip < 7 move runs
--- on a pip 7 die): T for a tagged number (counts stay whole numbers), R for a radius, N for a plain count.
+-- A number of a move, resolved from its tag. An effect's `perPip` names the group that also grows with the caster's pips (merge moves).
 local function T(ctx, group: string, value: any): any
 	local v = tag(group, value)
-	local s = ctx.sc and ctx.sc[group]
-	if s and type(v) == "number" then
-		v *= s
-		if group == "count" then
-			v = math.max(1, math.floor(v + 0.5))
-		end
-	end
-	return v
-end
-
-local function R(ctx, value: number): number
-	return value * (ctx.sc and ctx.sc.radius or 1)
-end
-
-local function N(ctx, value: number): number
-	return if ctx.sc and ctx.sc.count then math.max(1, math.floor(value * ctx.sc.count + 0.5)) else value
+	return if ctx.per == group and type(v) == "number" then v * ctx.die.pip else v
 end
 
 -- A move is on when the die has its pip row and, for an Evo move (`evo` = 1 or 2), that evolution stage. An Evo move is a permanent
@@ -70,12 +54,6 @@ local function active(seat, die, move): boolean
 	local stage = seat.evo and seat.evo[die.type] or 0
 	return (move.evo ~= nil or die.pip >= (if move.on == "Tap" then Data.TapPip(move, stage) else move.pip))
 		and (move.evo or 0) <= stage
-end
-
--- The capstone scale that applies to `move` for `die` (a pip 7 die scales every earlier row), or nil.
-local function scaleOf(def, die, move)
-	local cap = def and def.capstone
-	return if cap and cap.scale and die.pip >= 7 and move.pip < 7 then cap.scale else nil
 end
 
 -- The cell of `die` on the seat's board (nil when it is not on it).
@@ -91,7 +69,7 @@ end
 -- Bonus (damage, attack speed fractions) of a die from rows that are not moves: the generic PLACEHOLDER tiers of a die with NO entry in
 -- Config/Movesets (PipTiers rows at pips 3 / 5 / 7 and its evolution stage); the evolution stat rows for every evolved die, entry or
 -- not; every Passive row that reaches the die (its own and other dice's: who = Nei / Row / Col / All, when = a standing condition,
--- scaled by the capstone's `buff`); and a running Emp buff. Pure; Match reads it per attack (`cell` optional, found when omitted).
+-- and a running Emp buff. Pure; Match reads it per attack (`cell` optional, found when omitted).
 function Moveset.Bonus(seat, die, now: number?, cell: number?): (number, number)
 	local def = defOf(die.type)
 	local dmg, spd = 0, 0
@@ -120,7 +98,7 @@ function Moveset.Bonus(seat, die, now: number?, cell: number?): (number, number)
 						and More.Applies(p.who, src, cell)
 						and (p.when == nil or More.Cond(seat, src, p.when))
 					then
-						local k = ((scaleOf(sdef, from, p) or {}).buff or 1) * More.Per(seat, src, p)
+						local k = More.Per(seat, src, p)
 						dmg += (p.dmg or 0) * k
 						spd += (p.spd or 0) * k
 					end
@@ -145,7 +123,7 @@ function Moveset.Vs(seat, die, kind: string, cell: number?): number
 			and active(seat, die, p)
 			and (p.when == nil or More.Cond(seat, cell or cellOf(seat, die) or 1, p.when))
 		then
-			sum += p.vs[kind] * ((scaleOf(def, die, p) or {}).buff or 1) * More.Per(seat, cell or 1, p)
+			sum += p.vs[kind] * More.Per(seat, cell or 1, p)
 		end
 	end
 	return 1 + sum
@@ -221,7 +199,8 @@ local function ref(ctx, enemy): number
 		return ctx.amount
 	end
 	local id = ctx.die.type
-	return Formulas.HitDamage(id, enemy.kind, 0, false, false, 0, ctx.cfg, ctx.classMul)
+	local mul = ctx.classMul * Formulas.PipDamage(ctx.state, ctx.die.pip)
+	return Formulas.HitDamage(id, enemy.kind, 0, false, false, 0, ctx.cfg, mul)
 end
 
 -- The one place a move hurts an enemy. Never fires a trigger. Records the enemy as a victim of the move.
@@ -236,6 +215,12 @@ local function deal(ctx, enemy, amount: number)
 	end
 	bump(ctx.seat, ctx.die.type .. "." .. ctx.move.id, 0, amount)
 	table.insert(ctx.victims, enemy)
+	if ctx.hurt then -- what the marker tells the client (run)
+		if ctx.hurt[enemy] == nil then
+			table.insert(ctx.hurtList, enemy)
+		end
+		ctx.hurt[enemy] = (ctx.hurt[enemy] or 0) + before - enemy.hp
+	end
 end
 
 local function pickOne(ctx, shape: string, list: { any })
@@ -321,11 +306,7 @@ function FX.Dmg(ctx, e)
 	elseif shape == "Zone" then
 		local at = ctx.target or ctx.enemy
 		for _, enemy in if at then lane(ctx) else {} do
-			if
-				(enemy ~= at or e.self)
-				and enemy.seat == at.seat
-				and math.abs(enemy.dist - at.dist) <= R(ctx, e.radius)
-			then
+			if (enemy ~= at or e.self) and enemy.seat == at.seat and math.abs(enemy.dist - at.dist) <= e.radius then
 				deal(ctx, enemy, ref(ctx, enemy) * mul)
 			end
 		end
@@ -387,6 +368,9 @@ function FX.Dmg(ctx, e)
 				break
 			end
 			deal(ctx, enemy, ref(ctx, enemy) * mul)
+			if e.spread then -- `count` different enemies instead of `count` hits on the same one
+				table.remove(list, table.find(list, enemy) :: number)
+			end
 		end
 	end
 	if e.spend then
@@ -402,7 +386,7 @@ end
 
 function FX.Pierce(ctx, e)
 	if ctx.target then
-		for _, enemy in behind(ctx, ctx.target, N(ctx, e.count)) do
+		for _, enemy in behind(ctx, ctx.target, e.count) do
 			deal(ctx, enemy, ctx.amount * e.mul)
 		end
 	end
@@ -430,14 +414,6 @@ function FX.Haste(ctx, e)
 			local die = entry.die
 			if die.boonUntil == nil or ctx.now >= die.boonUntil or add > (die.boon or 0) then
 				die.boon, die.boonUntil = add, at
-				if ctx.die.type == "R07" and ctx.move.id == "tempo" then
-					ctx.extra = ctx.extra or {}
-					local cells = ctx.extra.Cl or {}
-					ctx.extra.Cl = cells
-					if #cells < Balance.BoardCells and not table.find(cells, entry.cell) then
-						table.insert(cells, entry.cell)
-					end
-				end
 			end
 		end
 		return
@@ -473,13 +449,8 @@ function FX.Weak(ctx, e)
 			w.at = math.max(w.at, at)
 		end
 		ctx.env.updateEnemy(ctx.state, enemy)
-		if ctx.die.type == "M01" and (ctx.move.id == "wyrm" or ctx.move.id == "sovereign") then
-			More.VisualEnemy(ctx, enemy)
-		elseif
-			(ctx.die.type == "C09" and ctx.move.id == "mark") or (ctx.die.type == "L03" and ctx.move.id == "moonmark")
-		then
-			ctx.extra = ctx.extra or {}
-			ctx.extra.VisualIds = { enemy.id } -- the cooldown mark has no shot target or damage victims
+		if #ctx.victims == 0 then
+			More.VisualEnemy(ctx, enemy) -- a status-only move still shows whom it touched
 		end
 	end
 end
@@ -489,12 +460,6 @@ function FX.Slow(ctx, e)
 		if enemy.hp > 0 then
 			Abilities.Slow(ctx.env, ctx.state, enemy, T(ctx, "buff", e.amount), T(ctx, "dur", e.secs), ctx.now)
 			ctx.env.updateEnemy(ctx.state, enemy)
-			if ctx.die.type == "M01" and ctx.move.id == "terror" then
-				More.VisualEnemy(ctx, enemy)
-			elseif ctx.die.type == "C17" and ctx.move.id == "shout" then
-				ctx.extra = ctx.extra or {}
-				ctx.extra.VisualIds = { enemy.id } -- cooldown shout has no shot target or damage victims
-			end
 		end
 	end
 end
@@ -519,13 +484,7 @@ function FX.Bleed(ctx, e)
 				endsAt = ctx.now + T(ctx, "dur", e.secs),
 			}
 			if ctx.die.type == "L03" and ctx.move.id == "crimson" then
-				-- Bleed applies a status without dealing an immediate hit.
-				ctx.extra = ctx.extra or {}
-				local ids = ctx.extra.VisualIds or {}
-				ctx.extra.VisualIds = ids
-				if #ids < Data.MaxMarkerIds and not table.find(ids, enemy.id) then
-					table.insert(ids, enemy.id)
-				end
+				More.VisualEnemy(ctx, enemy) -- a status without an immediate hit
 			end
 			ctx.env.updateEnemy(ctx.state, enemy)
 		end
@@ -584,7 +543,7 @@ function FX.Gather(ctx, e)
 	for _, enemy in lane(ctx) do
 		if
 			enemy.seat == seatIndex
-			and (e.shape ~= "Zone" or ctx.target == nil or math.abs(enemy.dist - ctx.target.dist) <= R(ctx, e.radius))
+			and (e.shape ~= "Zone" or ctx.target == nil or math.abs(enemy.dist - ctx.target.dist) <= e.radius)
 		then
 			table.insert(group, enemy)
 			sum += enemy.dist
@@ -664,7 +623,12 @@ function FX.MP(ctx, e)
 	local seat = if e.mate then mateOf(ctx) else ctx.seat
 	if seat then
 		-- Economy only takes whole numbers, so a fraction of a summon is rounded (0.15 of 10 is 2, never silently dropped)
-		local ok = Economy.TryChange(seat, "mp", math.round(T(ctx, "mp", e.cost) * Formulas.SummonCost(seat.summons)))
+		local gain = math.round(T(ctx, "mp", e.cost) * Formulas.SummonCost(seat.summons))
+		local ok = Economy.TryChange(seat, "mp", gain)
+		if ok and gain > 0 then
+			ctx.extra = ctx.extra or {}
+			ctx.extra.Mg = gain -- client: "+N MP"
+		end
 		if not ok and e.cost < 0 then
 			ctx.aborted = true -- a payment that fails stops the move: nothing after it runs (run, Cast)
 		end
@@ -742,7 +706,7 @@ local function run(ctx, move)
 	-- caster owns the move and its visual profile, even after copying a neighbour.
 	local casterType = ctx.die.type
 	ctx.move, ctx.victims, ctx.extra = move, {}, nil
-	ctx.sc = scaleOf(defOf(ctx.die.type), ctx.die, move) -- a pip 7 die: the capstone scales every earlier row
+	ctx.hurt, ctx.hurtList = {}, {}
 	if not ctx.mimic and not move.pvePair then
 		ctx.seat.lastRun = ctx.seat.lastRun or {}
 		ctx.seat.lastRun[ctx.cell] = {
@@ -762,6 +726,7 @@ local function run(ctx, move)
 	ctx.aborted = nil
 	for _, e in move.effects do
 		if e.evo == nil or evo >= e.evo then
+			ctx.per = e.perPip
 			FX[e.fx](ctx, e)
 			if ctx.aborted then
 				return -- an unpaid MP cost: the rest of the move and its marker are skipped
@@ -788,35 +753,31 @@ local function run(ctx, move)
 		Type = casterType,
 		Damage = 0,
 		Mv = casterType .. "." .. move.id,
-		-- Unmake can remove its only victim before the client receives the marker.
-		-- An above-threshold hit has no victim and must not show an execution.
-		ExecAt = if ctx.die.type == "E11"
-				and move.id == "unmake"
-				and ctx.victims[1]
-			then { { At = ctx.victims[1].dist, Seat = ctx.victims[1].seat } }
-			else nil,
 		Pp = ctx.die.pip, -- the caster's pip count (presentation only: the client picks the VFX pip tier from it)
 		Ids = ids,
 		Tg = if ctx.target then ctx.target.id elseif ctx.enemy then ctx.enemy.id else nil,
-		-- Keep the bounty's enemy kind after its target has been removed by the killing blow.
-		Tk = if ctx.die.type == "R02" and move.id == "bounty" and ctx.target then ctx.target.kind else nil,
 		FxFrom = if ctx.target
-				and (
-					(ctx.die.type == "C07" and move.id == "jump")
-					or (ctx.die.type == "R06" and move.id == "bloom")
-					or (ctx.die.type == "R08" and move.id == "bloodfire")
-					or (ctx.die.type == "L05" and move.id == "aftershock")
-					or (ctx.die.type == "E02" and move.id == "tribute")
-					or (ctx.die.type == "S01" and move.id == "tithe")
-					or (ctx.die.type == "S03" and move.id == "rise")
-					or (ctx.die.type == "M01" and move.id == "contagion")
-				)
+				and ctx.die.type == "R06"
+				and move.id == "bloom"
 			then { At = ctx.target.dist, Seat = ctx.target.seat }
 			else nil, -- the defeated source may be gone by the time the client renders the jump
 		Mt = if ctx.seat.meters and ctx.seat.meters[ctx.die.type]
 			then table.clone(ctx.seat.meters[ctx.die.type])
 			else nil,
 	}
+	-- What the move did: Hi / Ha = the enemies it damaged and the hit points each lost (the client lands them with the effect), and
+	-- over all of them Hn = how many, Hd = the damage, Hk = the defeated.
+	if #ctx.hurtList > 0 then
+		rec.Hi, rec.Ha, rec.Hn, rec.Hd, rec.Hk = {}, {}, #ctx.hurtList, 0, 0
+		for i, enemy in ctx.hurtList do
+			local loss = math.floor(ctx.hurt[enemy] + 0.5)
+			rec.Hd += loss
+			rec.Hk += if enemy.hp <= 0 then 1 else 0
+			if i <= Data.MaxMarkerHits then
+				rec.Hi[i], rec.Ha[i] = enemy.id, loss
+			end
+		end
+	end
 	if ctx.extra then
 		for k, v in ctx.extra do
 			rec[k] = v
@@ -828,7 +789,7 @@ end
 
 -- The gates of a triggered move (row, filters, counter, cooldown, wave stamp, spend). True when it fires.
 -- What Rules/MovesetFx needs from this module (run and newCtx exist from here on).
-H.deal, H.lane, H.ref, H.T, H.R, H.N, H.pickOne = deal, lane, ref, T, R, N, pickOne
+H.deal, H.lane, H.ref, H.T, H.pickOne = deal, lane, ref, T, pickOne
 H.recipients, H.rng, H.mateOf, H.mvOf, H.defOf, H.run = recipients, rngOf, mateOf, mvOf, defOf, run
 H.metersOf, H.locked = metersOf, locked
 H.bump = bump
@@ -1289,7 +1250,7 @@ local function tickShadows(env, state, index: number, seat, now: number)
 				false,
 				0,
 				env.cfgOf(seat, s.type),
-				env.classMul(seat, s.type) * s.mul
+				env.classMul(seat, s.type) * s.mul * Formulas.PipDamage(state, s.pip)
 			)
 			local before = front.hp
 			deal(ctx, front, amount)
@@ -1585,17 +1546,6 @@ local TAGGED = {
 	frac = "frac",
 	cost = "mp",
 }
-local SCALE_KEYS = {
-	dmg = true,
-	buff = true,
-	dur = true,
-	count = true,
-	radius = true,
-	pct = true,
-	share = true,
-	frac = true,
-	cd = true,
-}
 local WHO = {
 	Self = true,
 	Nei = true,
@@ -1698,6 +1648,12 @@ function Moveset.ValidateDef(typeId: string, def: any): { string }
 			if e.copyResult and not (move.pvePair and e.fx == "Spawn") then
 				bad("copyResult requires Spawn on a PvE pair")
 			end
+			if
+				e.perPip ~= nil
+				and not (move.on == "Merged" and (e.perPip == "dmg" or e.perPip == "dur" or e.perPip == "pct"))
+			then
+				bad("perPip belongs to a merge move: dmg | dur | pct")
+			end
 			if e.evo ~= nil and not (e.evo == 1 or e.evo == 2) then
 				bad("effect evo must be 1 or 2")
 			end
@@ -1712,17 +1668,6 @@ function Moveset.ValidateDef(typeId: string, def: any): { string }
 			if e.fx == "Charge" and not (def.meters and def.meters[e.key]) then
 				bad("Charge on an undeclared meter " .. tostring(e.key))
 			end
-		end
-	end
-	for key, x in if def.capstone then (def.capstone.scale or {}) else {} do
-		if not SCALE_KEYS[key] or type(x) ~= "number" or x <= 0 then
-			table.insert(
-				errors,
-				typeId
-					.. ": capstone scale "
-					.. tostring(key)
-					.. " must be a positive multiplier of dmg, buff, dur, count, radius, pct, share, frac or cd"
-			)
 		end
 	end
 	return errors

@@ -1,5 +1,5 @@
 --!strict
--- C09 Corvid: black feathers with a violet edge, two wings, a stabbing feather ring and a feather whirl
+-- C09 Kesugo: black feathers with a violet edge, two wings, a stabbing feather ring and a feather whirl
 -- (props: tools/dice_props/C09.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/C09_Corvid/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -26,9 +26,18 @@ local function dive(x: number, at: number)
 	}, 0.08, 0.6)
 end
 
+-- A crow swoops through the enemy from one side to the other.
+local function swoop(side: number, at: number): P.Motion
+	return keys({
+		{ at, { x = side * 6, y = 7, z = 3, yaw = side * 0.7, lean = 0.4, s = 0.4 } },
+		{ at + 0.45, { x = side * 0.5, y = 0.9, z = -0.3, s = 0.52 }, "in" },
+		{ 1, { x = -side * 3.6, y = 5, s = 0.42 } },
+	}, 0.1, 0.7)
+end
+
 return PropBuild.die({
 	id = "C09",
-	name = "Corvid",
+	name = "Kesugo",
 	palette = { cool = "#1E1E2B", hot = "#E9DCFF", mid = "#8F7FD0" },
 	moveBeats = { caw = { 3 }, flock = { 5, 6 }, mark = { 1 }, peck = { 2 }, warn = { 4 } },
 	fx = { chip = "PipFeathers", star = "Star4" },
@@ -100,19 +109,35 @@ return PropBuild.die({
 			{
 				"whirl",
 				"CorWhirl",
-				keys({
-					{ 0, { y = FLOOR, s = 0.4 } },
-					{ 0.5, { y = -0.6, s = 1.25, yaw = 5 }, "back" },
-					{ 1, { y = 1.5, s = 1.1, yaw = 10 } },
-				}, 0.08, 0.7),
+				keys(
+					{
+						{ 0, { y = FLOOR, s = 0.4 } },
+						{ 0.5, { y = -0.6, s = 1.25, yaw = 5 }, "back" },
+						{ 1, { y = 1.5, s = 1.1, yaw = 10 } },
+					},
+					0.08,
+					0.7
+				),
 			},
-			seconds = 0.55,
+			{
+				"crow",
+				"MrgCrow",
+				keys(
+					{
+						{ 0, { y = 0.5, lean = 0.55, s = 0.3 } },
+						{ 0.45, { y = 3.6, s = 0.9 }, "back" },
+						{ 1, { y = 7, z = -2, s = 0.75 }, "in" },
+					},
+					0.08,
+					0.75
+				),
+			},
+			seconds = 0.7,
 		},
 		flock_dive = {
-			{ "one", "CorFeather", dive(3, 0) },
-			{ "two", "CorFeather", dive(-3, 0.1) },
-			{ "ring", "CorRing", P.pull(-0.4, 1, 0.5, { at = 0.25 }) },
-			seconds = 0.45,
+			{ "one", "MrgCrow", swoop(1, 0) },
+			{ "two", "MrgCrow", swoop(-1, 0.12) },
+			seconds = 0.6,
 			at = 0.45,
 		},
 	},

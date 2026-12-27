@@ -1,5 +1,5 @@
 --!strict
--- M09 Sevensplit: a wrapped cleaver over a measuring ring; marks, clean seven-to-three cuts, falling concrete, the closing-time chop
+-- M09 Nonamin: a wrapped cleaver over a measuring ring; marks, clean seven-to-three cuts, falling concrete, the closing-time chop
 -- (props: tools/dice_props/M09.py, mockups: Assets/Models/Dice/_overhaul_v3/W4/M09_Sevensplit/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -18,7 +18,7 @@ end
 
 return PropBuild.die({
 	id = "M09",
-	name = "Sevensplit",
+	name = "Nonamin",
 	palette = { cool = "#26324A", hot = "#FFF4CF", mid = "#FFC02E" },
 	moveBeats = {
 		closing = { 7, 8 },
@@ -30,7 +30,17 @@ return PropBuild.die({
 		seventenths = { 5 },
 	},
 	fx = { chip = "Chip", star = "Star4", mote = "Sparkle4" },
-	ability = { "measure", "ratio", "point", "collapse", "seventenths", "grid", "closing_clock", "closing_chop" },
+	ability = {
+		"measure",
+		"ratio",
+		"point",
+		"collapse",
+		"seventenths",
+		"grid",
+		"closing_clock",
+		"closing_chop",
+		"overtime",
+	},
 	beats = {
 		idle = {
 			{
@@ -220,6 +230,28 @@ return PropBuild.die({
 			seconds = 1.3,
 			at = 0.3,
 			y = 1.5,
+		},
+		-- Merge: the office clock strikes midnight.
+		overtime = {
+			{
+				"clock",
+				"MrgClock",
+				keys(
+					{
+						{ 0, { y = 1.5, lean = 0.6, s = 0.3 } },
+						{ 0.3, { y = 4.8, s = 1.05 }, "back" },
+						{ 0.45, { roll = 0.12 } },
+						{ 0.6, { roll = -0.12 }, "inout" },
+						{ 0.75, { roll = 0.06 }, "inout" },
+						{ 1, { y = 5.2, roll = 0 }, "line" },
+					},
+					0.08,
+					0.78
+				),
+			},
+			{ "ring", "SevRing", P.spread(FLOOR, 0.3, 1.35, { turn = 1.5 }) },
+			seconds = 1.1,
+			y = 4,
 		},
 	},
 })

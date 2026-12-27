@@ -398,7 +398,7 @@ local function tracer()
 	return t
 end
 
-local HIT_SOUND_GAP_MIN, HIT_SOUND_GAP_MAX = 0.10, 0.15 -- random space between hit sounds
+local HIT_SOUND_GAP_MIN, HIT_SOUND_GAP_MAX = 0.025, 0.05 -- random space between hit sounds
 local hitSoundGap = HIT_SOUND_GAP_MAX
 local lastHitSoundAt = 0
 
@@ -408,7 +408,7 @@ local function playHitSoundNow()
 	Feedback.Play("DiceHit" .. math.random(4), "sfxVolume")
 end
 
--- Debounce: a hit sound plays only if a random 0.10-0.15s has passed since the last one.
+-- Debounce: a hit sound plays only if a random 0.025-0.05s has passed since the last one.
 -- Hits inside the gap are skipped, never delayed, so every sound lines up with its impact.
 local function playHitSound()
 	if os.clock() - lastHitSoundAt >= hitSoundGap then
@@ -426,7 +426,28 @@ end
 local function noteStatus(e, record, authoritative: boolean?)
 	local st = e.st or {}
 	if EnemyStatus.Apply(st, record, authoritative) then
+		local now = MatchClock.Now()
+		local heard = e.audioUntil or {}
+		for _, stamp in EnemyStatus.Active(st, now, 11) do
+			if (heard[stamp.id] or 0) <= now then
+				Feedback.Play("Status" .. stamp.id:sub(1, 1):upper() .. stamp.id:sub(2), "sfxVolume")
+			end
+			heard[stamp.id] = now + (stamp.left or math.huge)
+		end
+		e.audioUntil = heard
 		e.st = st
+	end
+end
+
+-- The damage a record did to other enemies than its target (Hi / Ha) shows on each of them `delay` seconds from now, with the effect.
+local function landOthers(record, delay: number)
+	for i, id in record.Hi or {} do
+		local e, amount = enemies[id], record.Ha[i]
+		if e and delay > 0 then
+			table.insert(e.flying, { at = DiceWiring.FlightClock() + delay, amount = amount, hpDamage = amount })
+		elseif e then
+			DamageText.Add(id, e.part.Position, amount)
+		end
 	end
 end
 
@@ -437,6 +458,7 @@ local function fire(record)
 	end
 	noteStatus(e, record)
 	local effectsEnabled = showsEffects(record.Seat)
+	landOthers(record, if effectsEnabled then record.Flight or 0 else 0)
 	if record.Damage then
 		if effectsEnabled and record.Flight then
 			-- The old mesh player advances in simulation seconds. Profile
@@ -497,6 +519,8 @@ end
 -- record.Type, so a marker reaches exactly one: XL10/XL11 Pq Pr Va (LegendaryFx), XM02/XS02 Ec0 Dm (MythicSecretFx). XE13 Mp and
 -- XE14 Su markers are drawn by EpicCues' own Enemies listener, which also ignores every other type.
 local function onMarker(record)
+	-- The damage of an ability shows on each enemy when the effect hits it, like a shot (before the bar learns the new hp).
+	landOthers(record, if record.Hi and showsEffects(record.Seat) then DiceWiring.ImpactDelay(record) else 0)
 	LegendaryFx.OnRecord(record, nil)
 	if showsEffects(record.Seat) then
 		MythicSecretFx.Marker(record, SettingsLogic.get("reducedMotion"), enemies)
@@ -557,6 +581,9 @@ local function onBatch(batch)
 	for _, record in batch.R or {} do
 		local e = enemies[record.Id]
 		if e and record.Why == "Kill" then
+			if e.kind ~= "Boss" then
+				Feedback.Play(if e.kind == "Brute" then "EliteDown" else "EnemyDown", "sfxVolume")
+			end
 			RareFx.Kill(e, record, NetClient.Last and NetClient.Last.Seat or 1, SettingsLogic.get("reducedMotion")) -- R02 Tithe
 			if SettingsLogic.get("projectileEffects") then
 				Projectiles.Kill(
@@ -650,14 +677,7 @@ local function onFrame(dt: number)
 			local pose = BossClips.Pose(e.rig.model)
 			local override = if still then nil else pose
 			if crowd <= CROWD or e.kind == "Boss" or (frameNo + id) % 2 == 0 then -- the motor writes are the cost of a crowd
-				EnemyRig.Step(
-					e.rig,
-					dist,
-					ground,
-					ahead,
-					still or stands or BossClips.Holding(e.rig.model),
-					override
-				)
+				EnemyRig.Step(e.rig, dist, ground, ahead, still or stands or BossClips.Holding(e.rig.model), override)
 			end
 		end
 	end
@@ -699,6 +719,17 @@ function EnemyView.Any(): boolean
 		end
 	end
 	return false
+end
+
+-- How much of the road (0..1) the enemy closest to the base has walked; `seat` = only that side (Duel). A raid's boss does not count.
+function EnemyView.Front(seat: number?): number
+	local front, now = 0, MatchClock.Now()
+	for _, e in enemies do
+		if not e.dead and not e.standsSince and (seat == nil or e.seat == seat) then
+			front = math.max(front, e.speed * (now - e.spawnAt))
+		end
+	end
+	return front / Layout.PathLength
 end
 
 -- The living bosses on screen: fn(entry).
@@ -751,6 +782,13 @@ function EnemyView.Start()
 		end,
 		lookAt = function(a: BasePart | Vector3, b: BasePart | Vector3)
 			return CFrame.lookAt(DiceVfxLogic.pointOf(a), DiceVfxLogic.pointOf(b))
+		end,
+		own = function(seat: number?): boolean
+			local own = NetClient.Last and NetClient.Last.Seat or 1
+			return (seat or own) == own
+		end,
+		apart = function(a: BasePart | Vector3, b: BasePart | Vector3)
+			return (DiceVfxLogic.pointOf(a) - DiceVfxLogic.pointOf(b)).Magnitude
 		end,
 		centroid = function(parts)
 			local sum = Vector3.zero

@@ -1,549 +1,374 @@
--- Mythic dice movesets (data only; schema and vocabulary: docs/MOVESET_AUTHORING.md). One entry per die id.
--- Edit ONLY your own die entries: every rarity has its own file so parallel authors never collide.
--- Mythic = the four anime-homage domains: M04 red/blue/purple orbs, XM02 a domain trap, XM03 binding vows, XM04 a trickster, XM05 a perfect strike.
+-- Mythic dice kits (data only; slots and vocabulary: Movesets/init and docs/MOVESET_AUTHORING.md).
 return {
-	M04 = {
-		moves = {
-			-- blue shot (odd shots) gathers, red shot (even) bursts; a red shot within 2 s of a blue one detonates purple (5+)
-			{
-				id = "gather",
-				pip = 3,
-				on = "Nth",
-				every = 2,
-				phase = 1,
-				effects = { { fx = "Gather", shape = "Zone", radius = 8, frac = 0.35 } },
-			},
-			{
-				id = "red",
-				pip = 3,
-				on = "Nth",
-				every = 2,
-				effects = { { fx = "Dmg", shape = "Target", mul = 5 } },
-			},
-			{
-				id = "purple",
-				pip = 5,
-				on = "Nth",
-				every = 2,
-				after = { id = "gather", within = 2, consume = true },
-				effects = { { fx = "Dmg", shape = "Zone", mul = 5, radius = 10, self = true } },
-			},
-			{ id = "focus", pip = 5, on = "Passive", dmg = 0.2, spd = 0.1 },
-			-- Evo 1: every 12th shot the void tears open on the strongest enemy and slows what stands near it
-			{
-				id = "rift",
-				pip = 7,
-				evo = 1,
-				on = "Nth",
-				every = 8,
-				effects = { { fx = "Zone", at = "Front", radius = 12, secs = 5, dps = 2.5 } },
-			},
-		},
-		capstone = {
-			scale = { dmg = 1.5, radius = 1.25 },
-			moves = {
-				{
-					id = "collapse",
-					on = "Tap",
-					cooldown = 45,
-					auto = { enemies = 8, boss = true },
-					effects = {
-						{ fx = "Gather", shape = "All", frac = 1, evo = 1 }, -- Evo 1: the beam hits stacked enemies
-						{ fx = "PctMax", shape = "All", pct = 0.04, bossMul = 0.1 },
-						{ fx = "Zone", at = "Front", radius = 12, secs = 6, dps = 2.5, evo = 2 }, -- Evo 2: a purple scar stays
-						{ fx = "DHaste", amount = 0.1, secs = 1.5, evo = 2 }, -- Evo 2, Duel: speed pressure on their lane
-					},
-				},
-			},
-		},
-	},
-
-	-- M01 Dreadwing (Rift Dungeon): fear as a mark. Dread = Weak (damage taken only, never a stun); bosses take half of it (Weak bossMul).
-	-- Core (Config/Dice): the pip 1 `breath` hits the front enemy and 2 behind for 50% and marks all three with Dread.
 	M01 = {
-		moves = {
-			{
-				id = "breath",
-				pip = 1,
-				on = "Hit",
-				txt = "Every hit: {fx1.count:num} behind for {fx1.mul:pct}, Dread +{fx2.amount:pct} for {fx2.secs:secs}.",
-				effects = {
-					{ fx = "Dmg", shape = "Behind", count = 2, mul = 0.5 },
-					{ fx = "Weak", amount = 0.15, secs = 4, bossMul = 0.5 },
-					{ fx = "Weak", to = "victims", amount = 0.15, secs = 4, bossMul = 0.5 },
-				},
-			},
-			{
-				id = "contagion",
-				pip = 3,
-				on = "KillA",
-				when = { Weakened = true },
-				txt = "A Dread enemy dies: {fx1.count:num} nearest take {fx1.mul:pct}, Dread jumps on.",
-				effects = {
-					{ fx = "Dmg", shape = "Chain", count = 2, mul = 0.6 },
-					{ fx = "Weak", to = "victims", amount = 0.15, secs = 4, bossMul = 0.5 },
-				},
-			},
-			{
-				id = "terror",
-				pip = 5,
-				on = "Hit",
-				txt = "Dread enemies move {fx1.amount:pct} slower for {fx1.secs:secs}.",
-				effects = { { fx = "Slow", to = "all", weakened = true, amount = 0.15, secs = 4 } },
-			},
-			{ id = "dominion", pip = 5, on = "Passive", dmg = 0.15 },
-			-- Evo 1 Wyrmlord / Evo 2 Dread Sovereign raise the Dread already on the lane (the strongest Weak wins).
-			{
-				id = "wyrm",
-				pip = 7,
-				evo = 1,
-				on = "Hit",
-				txt = "Dread rises to +{fx1.amount:pct} damage taken for {fx1.secs:secs}.",
-				effects = { { fx = "Weak", to = "all", weakened = true, amount = 0.25, secs = 5, bossMul = 0.5 } },
-			},
-			{
-				id = "sovereign",
-				pip = 7,
-				evo = 2,
-				on = "Hit",
-				txt = "Dread rises to +{fx1.amount:pct} damage taken for {fx1.secs:secs}.",
-				effects = { { fx = "Weak", to = "all", weakened = true, amount = 0.35, secs = 6, bossMul = 0.5 } },
-			},
-
-			{
-				id = "wail",
-				pip = 3,
-				on = "Tap",
-				cooldown = 45,
-				auto = { enemies = 6, boss = true },
-				txt = "Tap ({cooldown:secs} cd): freeze all {fx1.secs:secs}, Dread on all +{fx2.amount:pct}, hit {fx3.mul:pct}",
-				effects = {
-					{ fx = "Freeze", to = "all", secs = 1.5, bossSlow = 0.4 },
-					{ fx = "Weak", to = "all", amount = 0.25, secs = 5, bossMul = 0.5 },
-					{ fx = "Dmg", shape = "All", mul = 2 },
-				},
-			},
-			{
-				id = "reign",
-				pip = 7,
-				evo = 1,
-				on = "Cd",
-				every = 7,
-				effects = { { fx = "Dmg", shape = "All", mul = 4 } },
-			},
-			{
-				id = "nightmare",
-				pip = 7,
-				evo = 2,
-				on = "Cd",
-				every = 5,
-				effects = { { fx = "Dmg", shape = "All", mul = 5 } },
+		hit = { txt = "Fire hits 3 enemies: 100%, then {x1.fx1.mul:pct} damage." },
+		extra = { { id = "breath", on = "Hit", effects = { { fx = "Dmg", shape = "Behind", count = 2, mul = 0.5 } } } },
+		skill = {
+			id = "roar",
+			on = "Nth",
+			every = 6,
+			txt = "Every {every:ord} hit: all enemies take +{fx2.amount:pct} damage for {fx2.secs:secs}.",
+			effects = {
+				{ fx = "Dmg", shape = "All", mul = 0.8 },
+				{ fx = "Weak", amount = 0.3, bossMul = 0.5, secs = 5, to = "all" },
 			},
 		},
-		capstone = {
-			scale = { dmg = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "roar",
-					on = "Nth",
-					every = 8,
-					txt = "Every {every:ord} hit: all enemies +{fx1.amount:pct} damage taken {fx1.secs:secs}, take {fx2.mul:pct}.",
-					effects = {
-						{ fx = "Weak", to = "all", amount = 0.3, secs = 5, bossMul = 0.5 },
-						{ fx = "Dmg", shape = "All", mul = 1 },
-					},
-				},
+		merge = {
+			id = "contagion",
+			name = "Dragon Breath",
+			txt = "Blasts all enemies: {fx1.mul:pct} damage per pip, {fx2.secs:secs} burn.",
+			effects = {
+				{ fx = "Dmg", shape = "All", mul = 2.4, perPip = "dmg" },
+				{ fx = "Burn", dps = 0.4, secs = 4, to = "victims", perPip = "dmg" },
 			},
+		},
+		ult = {
+			id = "wail",
+			txt = "Roar freezes all enemies {fx1.secs:secs}: {fx2.mul:pct} damage.",
+			effects = {
+				{ fx = "Freeze", secs = 1.5, bossSlow = 0.4, to = "all" },
+				{ fx = "Dmg", shape = "All", mul = 7 },
+			},
+		},
+		evo1 = {
+			id = "reign",
+			on = "Cd",
+			every = 7,
+			txt = "Every {every:secs}: scorches all enemies, {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "All", mul = 2.5 } },
+		},
+		evo2 = {
+			id = "nightmare",
+			on = "Cd",
+			every = 5,
+			txt = "Every {every:secs}: bigger blast on all enemies, {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "All", mul = 3.5 } },
 		},
 	},
-
-	-- M02 Solstice (Infinite Rooms): a twelve-step dance. Burn under everything, a four-fold strike every 3rd attack, the full dance every 12th, the Tap is the dawn.
 	M02 = {
-		moves = {
+		hit = { txt = "Sun slash hits 3 enemies: 100%, then {x1.fx1.mul:pct}." },
+		extra = {
 			{
 				id = "slash",
-				txt = "Every hit: pierce {fx1.count:num} for {fx1.mul:pct}, burn {fx2.dps:pct}/s for {fx2.secs:secs}",
-				pip = 1,
 				on = "Hit",
 				effects = {
-					{ fx = "Pierce", count = 2, mul = 0.15 },
-					{ fx = "Burn", dps = 0.06, secs = 5 },
-					{ fx = "Burn", to = "victims", dps = 0.06, secs = 5 },
-				},
-			},
-			{
-				id = "step",
-				txt = "Every {every:ord} attack: {fx1.count:num} front slashes {fx1.mul:pct}, burn {fx2.dps:pct}/s",
-				pip = 3,
-				on = "Atk",
-				every = 3,
-				effects = {
-					{ fx = "Dmg", shape = "Front", count = 4, mul = 0.2 },
-					{ fx = "Burn", to = "victims", dps = 0.3, secs = 4 },
-				},
-			},
-			{
-				id = "kindle",
-				txt = "On kill: +{fx1.add:pct} attack speed for {fx1.secs:secs}",
-				pip = 3,
-				on = "Kill",
-				effects = { { fx = "Haste", who = "Self", add = 0.08, secs = 3, stacks = 1 } },
-			},
-			{ id = "twelve", pip = 7, on = "Atk", every = 12, effects = { { fx = "Dmg", shape = "All", mul = 1.8 } } },
-			{ id = "radiance", pip = 5, on = "Passive", dmg = 0.15, spd = 0.05 },
-			-- Evo 1 Marked Dance: a second, shorter cycle. Evo 2 Clear Dance: the weak point is seen, hits repeat, the Tap executes.
-			{
-				id = "eight",
-				pip = 7,
-				evo = 1,
-				on = "Atk",
-				every = 8,
-				effects = { { fx = "Dmg", shape = "All", mul = 1.2 }, { fx = "Burn", to = "all", dps = 0.4, secs = 4 } },
-			},
-			{ id = "clear", pip = 7, evo = 2, on = "Hit", chance = 0.6, effects = { { fx = "Repeat", mul = 1 } } },
-			{
-				id = "dawn",
-				pip = 5,
-				txt = "Tap ({cooldown:secs} cd): stun {fx1.secs:secs}, -{fx2.pct:pct} max health, burn {fx3.secs:secs}",
-				on = "Tap",
-				cooldown = 45,
-				auto = { enemies = 6, boss = true },
-				effects = {
-					{ fx = "Stun", to = "all", secs = 1.5 },
-					{ fx = "PctMax", shape = "All", pct = 0.08, bossMul = 0.125 },
-					{ fx = "Burn", to = "all", dps = 0.55, secs = 4 },
-					{ fx = "Life", n = 1, cap = 1, evo = 1 },
-					{ fx = "Exec", to = "all", pct = 0.2, bossPct = 0.05, evo = 2 },
+					{ fx = "Pierce", count = 2, mul = 0.3 },
+					{ fx = "Burn", dps = 0.1, secs = 5 },
+					{ fx = "Burn", dps = 0.1, secs = 5, to = "victims" },
 				},
 			},
 		},
-		capstone = {
-			scale = { dmg = 1.5, dur = 1.25 },
-			moves = {},
+		skill = {
+			id = "twelve",
+			on = "Atk",
+			every = 8,
+			txt = "Every {every:ord} attack slashes all enemies: {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "All", mul = 1.2 } },
+		},
+		merge = {
+			id = "step",
+			name = "Sun Dance",
+			txt = "Slashes {fx1.count} front enemies: {fx1.mul:pct} damage per pip.",
+			effects = { { fx = "Dmg", shape = "Front", count = 6, spread = true, mul = 5.5, perPip = "dmg" } },
+		},
+		ult = {
+			id = "dawn",
+			txt = "Sunrise: {fx2.mul:pct} damage and {fx1.secs:secs} stun to all enemies.",
+			effects = {
+				{ fx = "Stun", secs = 1.5, to = "all" },
+				{ fx = "Dmg", shape = "All", mul = 6 },
+				{ fx = "Burn", dps = 0.6, secs = 4, to = "all" },
+			},
+		},
+		evo1 = {
+			id = "eight",
+			on = "Atk",
+			every = 4,
+			txt = "Every {every:ord} attack also hits all enemies: {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "All", mul = 0.9 } },
+		},
+		evo2 = {
+			id = "clear",
+			on = "Hit",
+			chance = 0.6,
+			txt = "{chance:pct} chance to hit again for {fx1.mul:pct} damage.",
+			effects = { { fx = "Repeat", mul = 1 } },
 		},
 	},
-
-	-- M03 Hellrush: speed as power. Own speed stacks to a guaranteed crit and a lane dash; a leash steadies the team; Evo 1 claws, Evo 2 a cross.
-	-- Core: every hit +5% attack speed (12 stacks, 3s), every 12th hit the next shot crits (the pip 1 `rush` and `peak` moves).
 	M03 = {
-		moves = {
+		hit = { txt = "Each hit: +{x1.fx1.add:pct} attack speed, stacks {x1.fx1.stacks} times." },
+		extra = {
 			{
 				id = "rush",
-				pip = 1,
 				on = "Hit",
 				effects = { { fx = "Haste", who = "Self", add = 0.05, secs = 3, stacks = 12 } },
-			},
-			{ id = "peak", pip = 1, on = "Nth", every = 12, effects = { { fx = "CritNext" } } },
-			{ id = "lane", pip = 7, on = "Nth", every = 12, effects = { { fx = "Dmg", shape = "All", mul = 1.5 } } },
-			-- a kill is one more stack (same +5% as a hit): a bigger add would re-price every stack at once
-			{
-				id = "feed",
-				txt = "On kill: +{fx1.add:pct} attack speed for {fx1.secs:secs}, up to {fx1.stacks:num} stacks",
-				pip = 3,
-				on = "Kill",
-				effects = { { fx = "Haste", who = "Self", add = 0.05, secs = 3, stacks = 12 } },
-			},
-			{
-				id = "leash",
-				txt = "Every {every:secs}: teammate +{fx1.add:pct} speed {fx1.secs:secs}, you +{fx2.add:pct} damage {fx2.secs:secs}",
-				pip = 5,
-				on = "Cd",
-				every = 12,
-				effects = {
-					{ fx = "Boon", add = 0.2, secs = 8 },
-					{ fx = "Emp", who = "Self", add = 0.2, secs = 5 },
-					{ fx = "Emp", who = "Self", add = 0.3, secs = 5, evo = 2 },
-				},
-			},
-			{ id = "fury", pip = 5, on = "Passive", dmg = 0.12, spd = 0.05 },
-			-- Evo 1 Cursed Full Form, Evo 2 Spirit Overdrive: raise numbers, never double-hit the same enemy
-			{
-				id = "rake",
-				pip = 7,
-				evo = 1,
-				on = "Hit",
-				effects = { { fx = "Dmg", shape = "Behind", count = 2, mul = 0.2 } },
-			},
-			{ id = "cross", pip = 7, evo = 2, on = "Hit", effects = { { fx = "Repeat", mul = 0.3 } } },
-			{
-				id = "overdrive",
-				pip = 1,
-				txt = "Tap ({cooldown:secs} cd): +{fx1.add:pct} speed for {fx1.secs:secs}, {fx2.count:num} random hits of {fx2.mul:pct}",
-				on = "Tap",
-				cooldown = 45,
-				auto = { enemies = 5, boss = true },
-				effects = {
-					{ fx = "Haste", who = "Self", add = 0.33, secs = 6.5, stacks = 1, slot = "overdrive" },
-					{ fx = "Dmg", shape = "Rand", count = 7, mul = 0.65 },
-				},
 			},
 		},
-		capstone = {
-			scale = { dmg = 1.5, buff = 1.5, dur = 1.25 },
-			moves = {},
+		skill = {
+			id = "lane",
+			on = "Nth",
+			every = 12,
+			txt = "Every {every:ord} hit charges through all enemies: {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "All", mul = 1.5 } },
+		},
+		merge = {
+			id = "feed",
+			name = "Full Throttle",
+			txt = "Rams {fx1.count} random enemies: {fx1.mul:pct} damage per pip.",
+			effects = { { fx = "Dmg", shape = "Rand", count = 7, mul = 4.8, perPip = "dmg" } },
+		},
+		ult = {
+			id = "overdrive",
+			txt = "Turbo: +{fx1.add:pct} attack speed for {fx1.secs:secs}.",
+			effects = {
+				{ fx = "Haste", who = "Self", add = 0.8, secs = 8, slot = "overdrive", stacks = 1 },
+				{ fx = "Dmg", shape = "Rand", count = 7, mul = 2 },
+			},
+		},
+		evo1 = {
+			id = "rake",
+			on = "Hit",
+			txt = "Each hit also claws {fx1.count} more enemies: {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "Behind", count = 2, mul = 0.4 } },
+		},
+		evo2 = {
+			id = "cross",
+			on = "Hit",
+			txt = "Each hit strikes again for {fx1.mul:pct} damage.",
+			effects = { { fx = "Repeat", mul = 0.5 } },
 		},
 	},
-
-	-- M05 Joker: its real ability is the board one (Dice.Types.M05.joker). In a fight: a card trick every few hits, then the whole deck.
+	M04 = {
+		hit = { txt = "Only one on your board? 10x damage!" }, -- Config/Dice `singularity`
+		skill = {
+			id = "purple",
+			on = "Nth",
+			every = 4,
+			txt = "Every {every:ord} hit: Hollow Purple, {fx2.mul:pct} area damage.",
+			effects = {
+				{ fx = "Gather", shape = "Zone", radius = 8, frac = 0.35 },
+				{ fx = "Dmg", shape = "Zone", mul = 2.5, radius = 10, self = true },
+			},
+		},
+		merge = {
+			id = "gather",
+			name = "Infinity",
+			txt = "Stops all enemies for {fx2.secs:secs}: {fx1.mul:pct} damage per pip.",
+			effects = {
+				{ fx = "Dmg", shape = "All", mul = 12, perPip = "dmg" },
+				{ fx = "Stun", secs = 2, to = "victims" },
+			},
+		},
+		ult = {
+			id = "collapse",
+			txt = "Infinite Void: {fx1.mul:pct} damage to all, {fx2.secs:secs} stun.",
+			effects = { { fx = "Dmg", shape = "All", mul = 50 }, { fx = "Stun", secs = 2, to = "all" } },
+		},
+		evo1 = {
+			id = "rift",
+			on = "Nth",
+			every = 8,
+			txt = "Every {every:ord} hit opens a void: {fx1.dps:pct} damage/s for {fx1.secs:secs}.",
+			effects = { { fx = "Zone", at = "Front", radius = 12, dps = 1.5, secs = 5 } },
+		},
+		evo2 = {
+			id = "red",
+			on = "Nth",
+			every = 2,
+			txt = "Every {every:ord} hit: Red deals +{fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "Target", mul = 2 } },
+		},
+	},
 	M05 = {
-		moves = {
-			{
-				id = "trick",
-				pip = 3,
-				on = "Nth",
-				every = 5,
-				effects = { { fx = "Dmg", shape = "Target", mul = 2.5 } },
-			},
-			{ id = "poker", pip = 5, on = "Passive", dmg = 0.15, spd = 0.1 },
-			{
-				id = "cards",
-				pip = 7,
-				evo = 1,
-				on = "Hit",
-				effects = { { fx = "Dmg", shape = "Rand", count = 3, mul = 0.5 } },
-			},
-			{ id = "encore", pip = 7, evo = 2, on = "Hit", chance = 0.5, effects = { { fx = "Repeat", mul = 1 } } },
+		hit = { txt = "Razor cards deal 100% damage." },
+		skill = {
+			id = "trick",
+			on = "Nth",
+			every = 5,
+			txt = "Every {every:ord} card deals +{fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "Target", mul = 2.5 } },
 		},
-		capstone = {
-			scale = { dmg = 1.5 },
-			moves = {
-				{ id = "finale", on = "Nth", every = 15, effects = { { fx = "Dmg", shape = "All", mul = 2 } } },
-			},
+		merge = { name = "Joker", txt = "Drag onto a same-pip die to copy it." }, -- Config/Dice `joker`, Board.Merge
+		ult = {
+			id = "finale",
+			txt = "Card storm hits all enemies: {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "All", mul = 7 } },
+		},
+		evo1 = {
+			id = "cards",
+			on = "Hit",
+			txt = "Each hit throws {fx1.count} more cards: {fx1.mul:pct} damage each.",
+			effects = { { fx = "Dmg", shape = "Rand", count = 3, mul = 0.35 } },
+		},
+		evo2 = {
+			id = "encore",
+			on = "Hit",
+			chance = 0.5,
+			txt = "{chance:pct} chance to hit again for {fx1.mul:pct} damage.",
+			effects = { { fx = "Repeat", mul = 1 } },
 		},
 	},
-
-	-- M06 Growth: its real ability is the timer (`sprout`). At pip 7 it stops growing and stays, so its pip 7 is a fighter's.
 	M06 = {
-		sprout = { 30, 23, 17 }, -- match seconds until it grows: plain, Evo 1, Evo 2 (Rules/Match.grow)
-		moves = {
-			{
-				id = "thorn",
-				pip = 3,
-				on = "Nth",
-				every = 4,
-				effects = { { fx = "Dmg", shape = "Zone", mul = 1, radius = 8 } },
-			},
-			{ id = "roots", pip = 5, on = "Passive", dmg = 0.15, spd = 0.1 },
-			{
-				id = "spore",
-				pip = 7,
-				evo = 1,
-				on = "Nth",
-				every = 4,
-				effects = { { fx = "Dmg", shape = "Zone", mul = 3.5, radius = 10, self = true } },
-			},
-			{
-				id = "wildbloom",
-				pip = 7,
-				evo = 2,
-				on = "Cd",
-				every = 8,
-				effects = { { fx = "Dmg", shape = "All", mul = 6 } },
-			},
+		sprout = { 30, 23, 17 },
+		hit = { txt = "Roots deal 100% damage." },
+		skill = { txt = "Every 30s: +1 pip, becomes a random die." }, -- `sprout`, Match
+		merge = {
+			id = "thorn",
+			name = "Flower Field",
+			txt = "Roots stab all enemies: {fx1.mul:pct} damage per pip.",
+			effects = { { fx = "Dmg", shape = "All", mul = 3, perPip = "dmg" } },
 		},
-		capstone = {
-			scale = { dmg = 1.5 },
-			moves = {
-				{ id = "harvest", on = "Nth", every = 12, effects = { { fx = "Dmg", shape = "All", mul = 2.5 } } },
-			},
+		ult = {
+			id = "harvest",
+			txt = "Giant flower blasts all enemies: {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "All", mul = 7 } },
+		},
+		evo1 = {
+			id = "spore",
+			on = "Nth",
+			every = 4,
+			txt = "Grows every 23s. Every {every:ord} hit: {fx1.mul:pct} area damage.",
+			effects = { { fx = "Dmg", shape = "Zone", mul = 2, radius = 10, self = true } },
+		},
+		evo2 = {
+			id = "wildbloom",
+			on = "Cd",
+			every = 8,
+			txt = "Grows every 17s. Every {every:secs}: {fx1.mul:pct} damage to all.",
+			effects = { { fx = "Dmg", shape = "All", mul = 3.5 } },
 		},
 	},
-	-- M07 Nullblade (raid drop, Cursed School): the boss killer. A spear that cancels casts, a lone hunter's bonus, a pact with S05.
 	M07 = {
-		moves = {
-			{ id = "edge", pip = 1, on = "Passive", vs = { Boss = 0.4 } },
-			{
-				id = "nullify",
-				txt = "Boss spawns: seal it {fx1.secs:secs}, +{fx2.amount:pct} damage taken for {fx2.secs:secs}",
-				pip = 3,
-				on = "Spawn",
-				kinds = { Boss = true },
-				effects = { { fx = "Seal", secs = 8 }, { fx = "Weak", amount = 0.4, secs = 12 } },
-			},
-			{ id = "chain", pip = 3, on = "Nth", every = 4, effects = { { fx = "Dmg", shape = "Strong", mul = 3 } } },
-			{
-				id = "opening",
-				txt = "Hits on a weakened enemy: +{fx1.mul:pct}",
-				pip = 3,
-				on = "Hit",
-				when = { Weakened = true },
-				effects = { { fx = "Dmg", shape = "Target", mul = 0.5 } },
-			},
-			{ id = "restriction", pip = 7, on = "Passive", dmg = 0.5, spd = 0.3, when = { Alone = true } },
-			{ id = "pact", pip = 5, on = "Passive", dmg = 0.8, spd = 0.4, when = { With = "S05" } },
-			{
-				id = "soulcut",
-				pip = 7,
-				evo = 1,
-				on = "Hit",
-				effects = { { fx = "PctCur", shape = "Target", pct = 0.04, bossMul = 0.5 } },
-			},
-			{
-				id = "threepart",
-				pip = 7,
-				evo = 2,
-				on = "Nth",
-				every = 3,
-				effects = { { fx = "Dmg", shape = "Strong", mul = 2.5 } },
-			},
-			{
-				id = "reaper",
-				pip = 7,
-				evo = 2,
-				on = "Kill",
-				effects = { { fx = "Haste", who = "Self", add = 0.12, secs = 4, stacks = 4 } },
-			},
-			{
-				id = "heavenfall",
-				pip = 5,
-				txt = "Tap ({cooldown:secs} cd): toughest takes {fx1.mul:pct}, foes under {fx2.pct:pct} health fall",
-				on = "Tap",
-				cooldown = 40,
-				auto = { enemies = 5, boss = true },
-				effects = {
-					{ fx = "Dmg", shape = "Strong", mul = 9.5 },
-					{ fx = "Exec", pct = 0.12, bossPct = 0.04 },
-				},
-			},
+		hit = { txt = "Hits the toughest enemy, +40% damage to bosses." },
+		extra = { { id = "edge", on = "Passive", vs = { Boss = 0.4 } } },
+		skill = {
+			id = "chain",
+			on = "Nth",
+			every = 4,
+			txt = "Every {every:ord} hit deals +{fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "Strong", mul = 3 } },
 		},
-		capstone = {
-			scale = { dmg = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "behead",
-					on = "Nth",
-					every = 4,
-					effects = { { fx = "Exec", to = "target", pct = 0.2, bossPct = 0.015 } },
-				},
-			},
+		merge = {
+			id = "opening",
+			name = "Heaven Spear",
+			txt = "Pierces the {fx1.count} toughest enemies: {fx1.mul:pct} damage per pip.",
+			effects = { { fx = "Dmg", shape = "Strong", count = 3, spread = true, mul = 10, perPip = "dmg" } },
+		},
+		ult = {
+			id = "heavenfall",
+			txt = "Gigantic hit: {fx1.mul:pct} damage to the toughest enemy.",
+			effects = { { fx = "Dmg", shape = "Strong", mul = 26 } },
+		},
+		bond = {
+			id = "pact",
+			when = { With = "S05" },
+			dmg = 0.8,
+			spd = 0.4,
+			txt = "With Yotta: +{dmg:pct} damage, +{spd:pct} attack speed.",
+		},
+		evo1 = {
+			id = "soulcut",
+			on = "Hit",
+			txt = "Hits remove {fx1.pct:pct} of enemy health.",
+			effects = { { fx = "PctCur", shape = "Target", pct = 0.04, bossMul = 0.35 } },
+		},
+		evo2 = {
+			id = "threepart",
+			on = "Nth",
+			every = 3,
+			txt = "Every {every:ord} hit cuts {fx1.count} enemies: {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "Strong", count = 3, spread = true, mul = 2 } },
 		},
 	},
-
-	-- M08 Maelstrom (roll and banner, Cursed School): every kill on the lane is a stored spirit; the spiral spends them all at once.
 	M08 = {
 		meters = { spirits = { max = 20 } },
-		moves = {
-			{ id = "absorb", pip = 1, on = "KillA", effects = { { fx = "Charge", key = "spirits", add = 1 } } },
+		hit = { txt = "Each kill: +{x2.fx1.perMul:pct} damage, stacks 20 times." },
+		extra = {
+			{ id = "absorb", on = "KillA", effects = { { fx = "Charge", key = "spirits", add = 1 } } },
 			{
 				id = "flow",
-				pip = 1,
 				on = "Hit",
-				effects = { { fx = "Dmg", shape = "Target", mul = 0, perKey = "spirits", perMul = 0.02 } },
-			},
-			{
-				id = "swarm",
-				pip = 3,
-				on = "Nth",
-				every = 5,
-				effects = { { fx = "Dmg", shape = "Rand", count = 4, mul = 0.6 } },
-			},
-			{
-				id = "tide",
-				pip = 3,
-				on = "Cd",
-				every = 8,
-				effects = {
-					{ fx = "Gather", shape = "All", frac = 0.3, maxShift = 10 },
-					{ fx = "Slow", to = "all", amount = 0.3, secs = 3 },
-				},
-			},
-			{
-				id = "possess",
-				txt = "Boss spawns: seal it {fx1.secs:secs}, +{fx2.amount:pct} damage taken for {fx2.secs:secs}",
-				pip = 7,
-				on = "Spawn",
-				kinds = { Boss = true },
-				effects = { { fx = "Seal", secs = 5 }, { fx = "Weak", amount = 0.2, secs = 10 } },
-			},
-			{ id = "vessel", pip = 5, on = "Passive", dmg = 0.15, spd = 0.1 },
-			{
-				id = "legion",
-				pip = 7,
-				evo = 1,
-				on = "Nth",
-				every = 2,
-				effects = { { fx = "Dmg", shape = "Rand", count = 3, mul = 1.8 } },
-			},
-			{
-				id = "eye",
-				pip = 7,
-				evo = 2,
-				on = "Cd",
-				every = 6,
-				effects = { { fx = "Zone", at = "Front", radius = 12, secs = 5, dps = 2.5, slow = 0.4 } },
-			},
-			{
-				id = "spiral",
-				pip = 5,
-				txt = "Tap ({cooldown:secs} cd): all take {fx1.mul:pct} +{fx1.perMul:pct} per spirit, lose {fx2.pct:pct} max health",
-				on = "Tap",
-				cooldown = 45,
-				auto = { enemies = 6, boss = true },
-				effects = {
-					{ fx = "Dmg", shape = "All", mul = 1.35, perKey = "spirits", perMul = 0.15, spend = "spirits" },
-					{ fx = "PctMax", shape = "All", pct = 0.03, bossMul = 0.3 },
-				},
+				effects = { { fx = "Dmg", shape = "Target", mul = 0, perKey = "spirits", perMul = 0.03 } },
 			},
 		},
-		capstone = {
-			scale = { dmg = 1.5, dur = 1.25 },
-			moves = {},
+		skill = {
+			id = "swarm",
+			on = "Nth",
+			every = 5,
+			txt = "Every {every:ord} hit: spirits bite {fx1.count} enemies, {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "Rand", count = 4, mul = 0.9 } },
+		},
+		merge = {
+			id = "tide",
+			name = "Spirit Flood",
+			txt = "Hits all enemies: {fx1.mul:pct} damage per pip, {fx2.amount:pct} slow.",
+			effects = {
+				{ fx = "Dmg", shape = "All", mul = 2.6, perPip = "dmg" },
+				{ fx = "Slow", amount = 0.4, secs = 4, to = "all" },
+			},
+		},
+		ult = {
+			id = "spiral",
+			txt = "Uzumaki blasts all enemies: {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "All", mul = 8 } },
+		},
+		evo1 = {
+			id = "legion",
+			on = "Nth",
+			every = 2,
+			txt = "Every {every:ord} hit: {fx1.count} more spirits bite, {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "Rand", count = 3, mul = 0.8 } },
+		},
+		evo2 = {
+			id = "eye",
+			on = "Cd",
+			every = 6,
+			txt = "Every {every:secs}: spirit storm, {fx1.dps:pct} damage/s, {fx1.slow:pct} slow.",
+			effects = { { fx = "Zone", at = "Front", radius = 12, dps = 2, secs = 5, slow = 0.4 } },
 		},
 	},
-	-- M09 Sevensplit (raid drop, Shibuya): every enemy has a weak point at seven to three. Mark it, cut it; past closing time it works harder.
 	M09 = {
-		moves = {
-			{ id = "measure", pip = 1, on = "Nth", every = 3, effects = { { fx = "Weak", amount = 0.2, secs = 4 } } },
-			{ id = "ratio", pip = 3, on = "Nth", every = 7, effects = { { fx = "Dmg", shape = "Strong", mul = 4.9 } } },
-			{
-				id = "point",
-				txt = "Hits on a measured enemy: +{fx1.mul:pct}",
-				pip = 3,
-				on = "Hit",
-				when = { Weakened = true },
-				effects = { { fx = "Dmg", shape = "Target", mul = 0.6 } },
-			},
-			{ id = "overtime", pip = 5, on = "Passive", dmg = 0.2, spd = 0.2 },
-			{ id = "contract", pip = 5, on = "Passive", who = "All", dmg = 0.6, spd = 0.25, when = { With = "S06" } },
-			{
-				id = "collapse",
-				pip = 7,
-				evo = 1,
-				on = "Cd",
-				every = 7,
-				effects = { { fx = "Dmg", shape = "All", mul = 2 }, { fx = "Stun", to = "victims", secs = 1 } },
-			},
-			{
-				id = "seventenths",
-				pip = 7,
-				evo = 2,
-				on = "Nth",
-				every = 7,
-				effects = { { fx = "PctCur", shape = "Strong", pct = 0.15, bossMul = 0.1 } },
-			},
-			{
-				id = "grid",
-				pip = 7,
-				evo = 2,
-				on = "Cd",
-				every = 9,
-				effects = { { fx = "Weak", to = "all", amount = 0.3, secs = 6 } },
-			},
+		hit = { txt = "Blunt blade deals 100% damage." },
+		skill = {
+			id = "ratio",
+			on = "Nth",
+			every = 7,
+			txt = "Every {every:ord} hit: {fx1.mul:pct} damage to the toughest enemy.",
+			effects = { { fx = "Dmg", shape = "Strong", mul = 7 } },
 		},
-		capstone = {
-			scale = { dmg = 1.5, dur = 1.25 },
-			moves = {
-				{
-					id = "closing",
-					txt = "Tap ({cooldown:secs} cd): toughest takes {fx1.mul:pct}, all lose {fx2.pct:pct} max health",
-					on = "Tap",
-					cooldown = 42,
-					auto = { enemies = 5, boss = true },
-					effects = {
-						{ fx = "Dmg", shape = "Strong", mul = 13 },
-						{ fx = "PctMax", shape = "All", pct = 0.07, bossMul = 0.25 },
-					},
-				},
+		merge = {
+			id = "grid",
+			name = "Overtime",
+			txt = "All dice: +{fx1.add:pct} damage for {fx1.secs:secs} per pip.",
+			effects = { { fx = "Emp", who = "All", add = 0.5, secs = 3, perPip = "dur" } },
+		},
+		ult = {
+			id = "closing",
+			txt = "Gigantic cut: {fx1.mul:pct} damage to the toughest enemy.",
+			effects = { { fx = "Dmg", shape = "Strong", mul = 26 } },
+		},
+		bond = {
+			id = "contract",
+			when = { With = "S06" },
+			who = "All",
+			dmg = 0.6,
+			txt = "With Jagu: all dice deal +{dmg:pct} damage.",
+		},
+		evo1 = {
+			id = "collapse",
+			on = "Cd",
+			every = 7,
+			txt = "Every {every:secs}: stuns all enemies {fx2.secs:secs}, {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "All", mul = 2.2 }, { fx = "Stun", secs = 1, to = "victims" } },
+		},
+		evo2 = {
+			id = "seventenths",
+			on = "Nth",
+			every = 7,
+			txt = "Every {every:ord} hit: {fx2.mul:pct} damage, removes {fx1.pct:pct} health.",
+			effects = {
+				{ fx = "PctCur", shape = "Strong", pct = 0.2, bossMul = 0.15 },
+				{ fx = "Dmg", shape = "Strong", mul = 5 },
 			},
 		},
 	},

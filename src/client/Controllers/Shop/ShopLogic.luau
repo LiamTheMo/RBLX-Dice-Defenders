@@ -334,9 +334,8 @@ local function descOf(offer: any, data: any): string?
 	return `x1.5 {what}\nfor {seconds // 60} min`
 end
 
--- "+300% VALUE": the currency per Robux of a Robux offer against the cheapest pack of that currency (the base
--- rate). Only that currency counts, so a bundle reads as its Gems alone are worth; nil for the base pack, an offer with none of
--- it or less than +5%.
+-- "+300% VALUE" on a pack: its currency per Robux against the cheapest pack of that currency (the base rate); nil for the base
+-- pack, an offer with no currency or less than +5%. A bundle counts everything in it instead (bundleTag).
 local VALUE_TABS = { Gems = "Gems", TraitCrystals = "Crystals", Gold = "Gold" } -- currency -> the shop tab of its packs
 local function amountOf(offer: any, kind: string): number
 	local n = 0

@@ -5,16 +5,24 @@ A title is a short line shown above the level on the overhead name tag and under
 
 ## Flow
 
-1. Profile menu -> TITLES button (top right of the header) opens the Titles popup: every title as a row with its unlock hint
-   and an EQUIP / UNEQUIP / LOCKED button. The equipped title has a gold rim; a click outside or X closes the popup (it also
-   closes when the Profile menu closes).
+1. Profile menu -> TITLES button (top right of the header) opens the Titles window: a grid of title cards (locked ones dark with a
+   padlock and a progress bar) and, on the right, the picked title as others see it over your head, how it is earned, your
+   progress and an EQUIP / UNEQUIP / LOCKED button. Locked titles can be picked too, to see their effects.
 2. EQUIP sends `EquipTitle(seq, titleId)` ("" takes it off). Server (`Rules/Titles.Equip`) refuses `UnknownTitle` and `Locked`,
-   else saves `profile.Titles.Equipped` and pushes Meta (`Meta.Titles = { Equipped, Earned }`), which redraws the popup and header.
+   else saves `profile.Titles.Equipped` and pushes Meta (`Meta.Titles = { Equipped, Earned, Stats }`), which redraws the window and header.
 3. `Services/PlayerLevelService` (2 s poll, like Level) copies the equipped id to the Player attribute `Title` (an id that is no
    longer earned reads as none). `Controllers/PlayerNameTags` draws it in a 14 px line above Level, in the title's rarity colour.
 
+## Looks
+
+Every title flows through its own colours with a soft shine; from Uncommon up most have small sprites round the text (leaves, bubbles,
+stars, embers, confetti, slashes), and from Epic up a glow behind it. The looks are one table, `TitleFxLogic.Looks`; `TitleFx.apply(label, id)`
+draws them on any TextLabel (name tag, Profile header, player card, Titles window). Reduce Motion leaves only still colours. A new
+title needs a row in `TitleDefs.List` and one in `Looks` (the spec fails without it).
+
 ## Files
 
+- `src/client/Controllers/TitleFxLogic.luau`, `TitleFx.luau`: the looks and motion (pure), and their drawing.
 - `src/shared/TitleDefs.luau`: registry (id, text, colour, stat, goal, hint), `clean`, `Shape` (EquipTitle guard: "" or <= 8 bytes).
 - `src/server/Rules/Titles.luau`: `Stats`, `Earned`, `Equipped`, `Equip`, `View` (pure).
 - `src/server/Rules/ProfileSchema.luau`: `Titles = { Equipped = "" }`, cleaned on load (no version bump: a missing field defaults).
@@ -54,6 +62,10 @@ A title is a short line shown above the level on the overhead name tag and under
 | T23 | Hoarder | Epic | DiceOwned >= 40: Own 40 different dice. |
 | T24 | Lucky Hand | Uncommon | Rolls >= 100: Roll 100 times. |
 | T25 | Verdant Victor | Rare | TrialCleared >= 1: Clear the Verdant Trial. |
+| T26 | Graduate | Uncommon | GuideDone >= 1: Finish the Guidebook. |
+| T27 | Gold Hand | Legendary | Legendary >= 1: Own a Legendary die. |
+| T28 | Mythbound | Mythic | Mythic >= 1: Own a Mythic die. |
+| T29 | Secret Keeper | Secret | Secret >= 1: Own a Secret die. |
 
 Stats: Level = account level; RunsPlayed; BestWave (Dice Kingdom); DuelWins = ranked 1v1 wins; Kills = Stats.Kills;
 PlaySeconds (36000 = 10 h); DiceOwned = different dice in the collection; Rolls = Stats.Rolls; TrialCleared = Verdant Trial.

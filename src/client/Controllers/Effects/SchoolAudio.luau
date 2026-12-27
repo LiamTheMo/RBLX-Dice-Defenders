@@ -5,15 +5,15 @@ local Settings = require(script.Parent.Parent.Settings.SettingsLogic)
 
 local SchoolAudio = {}
 local WORLDS = {
-	{ name = "Rift", bed = { "RiftAmbience", 135893327008811, 0.068 } },
-	{ name = "Rooms", bed = { "RoomsAmbience", 91556159104518, 0.06 } },
-	{ name = "Spiral", bed = { "SpiralAmbience", 134845816741251, 0.058 } },
+	{ name = "Rift", bed = { "RiftAmbience", 130255022667799, 0.068 } },
+	{ name = "Rooms", bed = { "RoomsAmbience", 137580537145134, 0.06 } },
+	{ name = "Spiral", bed = { "SpiralAmbience", 140516921918312, 0.058 } },
 }
 local SCHOOL = {
 	name = "School",
 	group = "SchoolPortals",
-	bed = { "SchoolAmbience", 135015833153916, 0.135 },
-	hum = { "SchoolGatePortal", 82634801616157, 0.105 },
+	bed = { "SchoolAmbience", 87048072118116, 0.135 },
+	hum = { "SchoolGatePortal", 128360806855694, 0.105 },
 	emitter = "SchoolGateEmitter",
 	container = "Vfx",
 	marker = "PortalSuck",
@@ -24,8 +24,8 @@ local SCHOOL = {
 local STREET = {
 	name = "Shibuya",
 	group = "ShibuyaMetro",
-	bed = { "ShibuyaAmbience", 112513745474369, 0.085 },
-	hum = { "MetroHum", 99576972887756, 0.082 },
+	bed = { "ShibuyaAmbience", 79274575676461, 0.085 },
+	hum = { "MetroHum", 79346249607134, 0.082 },
 	emitter = "MetroEmitter",
 	container = "Props",
 	marker = "Glow_blue",
@@ -36,8 +36,8 @@ local STREET = {
 local CULLING = {
 	name = "Culling",
 	group = "CullingBarrier",
-	bed = { "CullingAmbience", 128383904418449, 0.09 },
-	hum = { "BarrierGate", 103897929585608, 0.095 },
+	bed = { "CullingAmbience", 75502578700440, 0.09 },
+	hum = { "BarrierGate", 102398444130678, 0.095 },
 	emitter = "BarrierEmitter",
 	container = "Props",
 	marker = "BarrierBreach",
@@ -80,9 +80,9 @@ local function start(map, config)
 
 	local function levels()
 		local volume = Settings.get("masterVolume") * Settings.get("ambienceVolume") / 10000
-		bed.Volume = volume * config.bed[3]
+		bed.Volume = volume * config.bed[3] * 0.45
 		if hum then
-			hum.Volume = volume * config.hum[3] / math.max(1, #emitters)
+			hum.Volume = volume * config.hum[3] * 0.5 / math.max(1, #emitters)
 		end
 		for _, player in { bed, hum } do
 			local audible = output and volume > 0 and (player == bed or (listener and #emitters > 0))

@@ -1,5 +1,5 @@
 --!strict
--- M06 Growth: motion of the modelled leaves, vines, flowers and thorns (mockups: Assets/Models/Dice/_overhaul_v3/W3/M06_Growth/vfx_concept*.png).
+-- M06 Honamy: motion of the modelled leaves, vines, flowers and thorns (mockups: Assets/Models/Dice/_overhaul_v3/W3/M06_Growth/vfx_concept*.png).
 -- Clip seconds match the beats of Profiles/M06.luau.
 local P = require(script.Parent.Parent.PropMotion)
 local span, out, back, fade, FLOOR = P.span, P.out, P.back, P.fade, P.FLOOR

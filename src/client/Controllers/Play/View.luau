@@ -22,6 +22,7 @@ local Draw = require(script.Parent.Parent.QuestLog.Draw)
 local Shared = require(script.Parent.Parent.SharedSprites)
 local Sprites = require(script.Parent.Parent.Sprites)
 local PlaySprites = require(script.Parent.PlaySprites)
+local StarArt = require(script.Parent.Parent.Roll.RollSprites).StarCommon -- white: a stage star, tinted
 local PlayLogic = require(script.Parent.PlayLogic)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local RankSprites = require(script.Parent.Parent.RankSprites)
@@ -207,11 +208,12 @@ local function pillHeight(sc: (number) -> number): number
 	return math.max(sc(35), math.min(math.ceil(26 / K), 28))
 end
 
--- "+15% WITH A FRIEND" and the gem to the right of a live CO-OP button: playing with a friend pays more gems (Balance.CoopFriendGemBonus).
-local function coopTag(btn: GuiObject, h: number)
+-- To the right of a CO-OP button: "EASIER TOGETHER! +15%" and the gem (playing with a friend pays more gems, Balance.CoopFriendGemBonus), or a
+-- padlock and what opens Co-op (need).
+local function coopTag(btn: GuiObject, h: number, need: string?)
 	local th = math.max(round(h * 0.75), math.ceil(18 / K))
 	local size = math.floor(th * 0.62)
-	local str = "+15% WITH A FRIEND"
+	local str = need or "EASIER TOGETHER! +15%"
 	local tw = round(Parts.measure(str, size) + th + 18)
 	local tag = Chrome.panel(btn, {
 		Name = "FriendBonus",
@@ -222,7 +224,7 @@ local function coopTag(btn: GuiObject, h: number)
 		Radius = math.floor(th / 2),
 		Rim = 2,
 	})
-	icon(tag, GEM, 4 + th / 2, th / 2, th * 0.8, th * 0.8, btn.ZIndex + 3)
+	icon(tag, if need then Shared.Padlock else GEM, 4 + th / 2, th / 2, th * 0.8, th * 0.8, btn.ZIndex + 3)
 	Parts.text(tag, {
 		Name = "Label",
 		Text = str,
@@ -651,6 +653,7 @@ end
 
 -- Stage track: diamonds 1..n on one rail that fills with gold up to the last cleared stage, then INFINITE when `inf` is given (sizes
 -- from the slot, not from the shell scale). Story stages and Ranger levels. Returns the y under them.
+local STAR_ON, STAR_OFF = Color3.fromRGB(255, 208, 64), Color3.fromRGB(58, 62, 88)
 local NODE_TONE = { -- top, bottom, rim
 	Picked = { Color3.fromRGB(255, 196, 64), Color3.fromRGB(240, 108, 16), Color3.fromRGB(255, 240, 170) },
 	Done = { Color3.fromRGB(88, 170, 255), Color3.fromRGB(30, 78, 205), Color3.fromRGB(170, 212, 255) },
@@ -667,8 +670,12 @@ local function nodeStrip(M, sc: (number) -> number, y: number, stages, inf, onPi
 	local pitch = math.min(sc(76), math.floor((colW - 8) / #rows))
 	local d = math.max(math.min(sc(60), pitch - 6), math.min(math.ceil(24 / K), 32)) -- corner to corner; a small touch floor
 	pitch = math.max(pitch, d + 4)
-	local nodesH = d + 12 -- room for the picked node, which stands larger
-	local cy = nodesH / 2
+	local cy = (d + 12) / 2 -- room for the picked node, which stands larger
+	local starred = false -- Story: a cleared stage carries its stars instead of the check
+	for _, row in stages do
+		starred = starred or row.Stars ~= nil
+	end
+	local nodesH = d + 12 + (if starred then round(d * 0.16) else 0)
 	local nodes = scroll(body, "Nodes", pad - 4, y, colW + 4, nodesH) -- the first node lines up with the title
 	nodes.ScrollingDirection = Enum.ScrollingDirection.X
 	nodes.ScrollBarThickness = 0
@@ -765,7 +772,15 @@ local function nodeStrip(M, sc: (number) -> number, y: number, stages, inf, onPi
 				Z = bz + 3,
 			})
 		end
-		if done then -- on the lower right edge, clear of the number
+		if row.Stars then -- three across the lower corner, the middle one lower and larger
+			for k = 1, 3 do
+				local b = math.max(10, round(d * (if k == 2 then 0.36 else 0.3)))
+				local sx, sy = size / 2 + (k - 2) * d * 0.3, size / 2 + d * (if k == 2 then 0.46 else 0.38)
+				local star = icon(btn, StarArt, sx, sy, b, b, bz + 4)
+				star.Name = `Star{k}`
+				star.ImageColor3 = if PlayLogic.hasStar(row.Stars, k) then STAR_ON else STAR_OFF
+			end
+		elseif done then -- on the lower right edge, clear of the number
 			local b = round(size * 0.36)
 			local badge = make("Frame", {
 				Name = "ClearedBadge",
@@ -852,6 +867,29 @@ local function effectsCard(body, o)
 		Stroke = 2,
 		Z = o.Z,
 	})
+	if o.Goals then -- a Story stage: what each of its stars asks, the ones already won in gold
+		local rh = (o.H - 8) / #o.Goals
+		local b = math.floor(math.min(rh, 22))
+		for k, str in o.Goals do
+			local cy = 4 + (k - 0.5) * rh
+			local on = PlayLogic.hasStar(o.Stars, k)
+			local star = icon(card, StarArt, 10 + b / 2, cy, b, b, card.ZIndex + 1)
+			star.Name = `GoalStar{k}`
+			star.ImageColor3 = if on then STAR_ON else STAR_OFF
+			local row = label(card, {
+				Name = `Goal{k}`,
+				Text = str,
+				Size = sc(15),
+				AX = 0,
+				X = 16 + b,
+				Y = cy,
+				W = o.W - b - 24,
+				Stroke = 2,
+			})
+			row.TextColor3 = if on then STAR_ON else Color3.new(1, 1, 1)
+		end
+		return card
+	end
 	local ic = math.clamp(cell - 16, 24, 40)
 	make("ImageLabel", { -- the wave icons are bare asset ids, not icon records
 		Name = "EffectIcon",
@@ -1014,8 +1052,9 @@ function View:_buildWorlds()
 		end
 	end
 	inf = inf or { Id = "INFINITE", Name = "INFINITE", State = "Claimed" }
-	local picked, cleared = nil, 0
+	local picked, cleared, stars = nil, 0, 0
 	for _, r in stages do
+		stars += PlayLogic.starCount(r.Stars)
 		cleared += if r.Done then 1 else 0
 		picked = if r.State == "Claimed" then r else picked
 	end
@@ -1025,6 +1064,7 @@ function View:_buildWorlds()
 	local pills = {}
 	if #stages > 0 then
 		table.insert(pills, { Name = "StagesCleared", Text = `{cleared} OF {#stages} STAGES`, Edge = BLUE })
+		table.insert(pills, { Name = "Stars", Text = `{stars} OF {#stages * 3} STARS`, Edge = GOLD })
 	end
 	if not picked then -- the best wave is an Infinite mode number: it only shows there, after the stages pill
 		table.insert(
@@ -1068,8 +1108,8 @@ function View:_buildWorlds()
 	local mode = self._coopState
 	local coop, setCoop = bigButton(body, if soon then "LOCKED" else "CO-OP", btnW, sh, cx2, cy2, z + 5)
 	setCoop(mode == "Ready")
-	if mode == "Ready" and not soon then
-		coopTag(coop, sh)
+	if (mode == "Ready" or self._coopNeed) and not soon then
+		coopTag(coop, sh, self._coopNeed)
 	end
 	coop.Activated:Connect(function()
 		if self._onCoop and mode == "Ready" then
@@ -1113,7 +1153,9 @@ function View:_buildWorlds()
 			sc = sc,
 			hb = hb,
 			Cell = cell,
-			Heading = "ENEMIES & EFFECTS",
+			Heading = if picked and picked.Goals then "STARS" else "ENEMIES & EFFECTS",
+			Goals = picked and picked.Goals,
+			Stars = picked and picked.Stars,
 			Icon = Sprites.Wave.Boss,
 			Text = "BOSS EVERY 5 WAVES",
 			Wrap = true,
@@ -2384,7 +2426,7 @@ function View:_buildChallenges()
 	local text = if done
 		then "DONE"
 		elseif data.Soon then "COMING SOON"
-		elseif row.State == "Locked" then row.Note
+		elseif row.State == "Locked" then data.Need or row.Note
 		elseif data.Locked then "LOCKED"
 		else "SOLO"
 	local ready = row.State == "Ready" and not data.Locked
@@ -2669,7 +2711,7 @@ function View:_buildRaid()
 		Text = `{if string.find(data.BossName, ",") then "BOSSES" else "BOSS"}: {string.upper(data.BossName)}`,
 		Wrap = true,
 	})
-	local text = if data.Soon then "COMING SOON" elseif data.State == "Locked" then "LOCKED" else "SOLO"
+	local text = if data.Soon then "COMING SOON" elseif data.State == "Locked" then data.Need or "LOCKED" else "SOLO"
 	local ready = data.State == "Ready"
 	local hit = startButton(M, S, text, ready, "RaidStart")
 	hit.Activated:Connect(function()
@@ -2689,7 +2731,8 @@ function View:_buildRaid()
 			Index = raid.Index,
 			Name = raid.Name,
 			Image = raidBanner(raid.Id),
-			Sub = if raid.Cleared >= raid.Of then "CLEARED" else `{raid.Cleared} OF {raid.Of} STAGES`,
+			Locked = raid.Need ~= nil,
+			Sub = raid.Need or (if raid.Cleared >= raid.Of then "CLEARED" else `{raid.Cleared} OF {raid.Of} STAGES`),
 		})
 	end
 	self:_carousel(M, {
@@ -2816,11 +2859,12 @@ function View:_buildModes()
 	closeGroup(ox + gridW)
 end
 
--- One mode card at (x, y) in `host`: art under a bottom fade, (i) badge, COMING SOON ribbon, then name / subtitle / info lines /
+-- One mode card at (x, y) in `host`: art under a bottom fade, (i) badge, COMING SOON or what-unlocks-it ribbon, then name / subtitle / info lines /
 -- progress bar / "click to play" stacked up from the bottom.
 function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number, z: number)
 	local look = MODE_LOOK[row.Id] or MODE_LOOK.Story
 	local tall = row.Tall
+	local shut = row.Soon or row.Need ~= nil
 	local c = make("ImageButton", {
 		Name = "Mode_" .. row.Id,
 		BackgroundColor3 = look.Color:Lerp(Color3.new(0, 0, 0), 0.75),
@@ -2846,7 +2890,7 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 			Name = "Art",
 			BackgroundTransparency = 1,
 			Image = PlaySprites[look.Art].Image,
-			ImageTransparency = if row.Soon then 0.55 else 0.1,
+			ImageTransparency = if shut then 0.55 else 0.1,
 			ScaleType = Enum.ScaleType.Crop,
 			Size = UDim2.fromScale(1, 1),
 			ZIndex = cz,
@@ -2858,7 +2902,7 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 			Name = "Boss",
 			BackgroundTransparency = 1,
 			Image = BossPortraits[row.Portrait].Image,
-			ImageTransparency = if row.Soon then 0.5 else 0,
+			ImageTransparency = if shut then 0.5 else 0,
 			ScaleType = Enum.ScaleType.Fit,
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromOffset(cw - 6, 16),
@@ -2951,7 +2995,7 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 	end
 	label(c, {
 		Name = "Play",
-		Text = "PRESS TO PLAY >",
+		Text = if shut then "PRESS TO LOOK >" else "PRESS TO PLAY >",
 		Size = 16,
 		AX = 1,
 		X = cw - 14,
@@ -2965,7 +3009,10 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 	local heroH = nameY - nameSize * 0.6 - 40
 	local hs = math.min(cw * 0.5, heroH)
 	local hasBossArt = row.Id == "Raids" and BossPortraits[row.Portrait or ""] ~= nil -- the "Boss" layer already shows it
-	if hs >= 40 and not hasBossArt then
+	if row.Need then
+		local lk = math.clamp(round(heroH), 34, 84) -- between the ribbon and the name
+		icon(c, Shared.Padlock, cw / 2, 44 + math.max(heroH, lk) / 2, lk, lk, bz + 1).Name = "Padlock"
+	elseif hs >= 40 and not hasBossArt then
 		local cy = 40 + (heroH - 40) / 2
 		if row.Id == "Duel" and RankSprites[row.Rank or ""] then
 			local glow = Draw.img(c, { Name = "Glow", ZIndex = bz })
@@ -3003,6 +3050,9 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 	label(badge, { Name = "I", Text = "i", Size = 18, Fixed = true, X = 14, Y = 14, W = 24, Stroke = 2, Z = bz + 1 })
 	if row.Soon then
 		local _, ribbon = pill(c, "SoonRibbon", "COMING SOON", 10, 10, 26, bz + 2, ORANGE, ORANGE)
+		ribbon.Position = UDim2.fromOffset(10, 10)
+	elseif row.Need then
+		local _, ribbon = pill(c, "NeedRibbon", row.Need, 10, 10, 32, bz + 2, GOLD, GOLD)
 		ribbon.Position = UDim2.fromOffset(10, 10)
 	end
 	Parts.interact(c)
@@ -3346,9 +3396,9 @@ function View:OnStart(cb)
 	self._onStart = cb
 end
 
-function View:SetCoopState(state: string)
-	if self._coopState ~= state then
-		self._coopState = state
+function View:SetCoopState(state: string, need: string?)
+	if self._coopState ~= state or self._coopNeed ~= need then
+		self._coopState, self._coopNeed = state, need
 		self:_queue()
 	end
 end

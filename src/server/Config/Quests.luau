@@ -7,6 +7,7 @@
 --   Period = "Endless": always open and claimable again and again; progress is Endless.C[Counter], and a claim spends Goal of it
 --   Chest = true: the Daily / Weekly Chest, claimable once Goal quests of the day's (week's) set are claimed (not all of them: a new
 --            player cannot do Ranger, Infinite or Evolve quests yet)
+--   Early = true: the group's stand-in for a player whose modes are still locked (Rules/Quests setFor); never part of the day's pick
 --   At most four reward kinds a quest (the menu's reward cells fit four)
 --   Retired = true: a removed quest. Its id stays here forever so saved flags never index nil; it is never shown or claimable
 --   Reward = Rules/Rewards bundle paid once (+ RandomDie = rarity: one random die of it, drawn at claim; + Title = Shared/TitleDefs id:
@@ -265,9 +266,9 @@ local List = table.freeze({
 	retired("WS1"),
 	retired("WS2"),
 	-- Daily pool: one per slot is shown each UTC day. A Fight, B Build, C Story, D Dice, E Infinite, F Modes.
-	daily("A", "DA1", "Pest Control", "Defeat 300 enemies", "Kills", 300, { Gold = 300, Gems = 150 }),
-	daily("A", "DA2", "Exterminator", "Defeat 600 enemies", "Kills", 600, { Gold = 500, Gems = 200 }),
-	daily("A", "DA6", "Horde Breaker", "Defeat 1,000 enemies", "Kills", 1000, { Gold = 800, Gems = 250 }),
+	daily("A", "DA1", "Pest Control", "Defeat 150 enemies", "Kills", 150, { Gold = 300, Gems = 150 }),
+	daily("A", "DA2", "Exterminator", "Defeat 300 enemies", "Kills", 300, { Gold = 500, Gems = 200 }),
+	daily("A", "DA6", "Horde Breaker", "Defeat 500 enemies", "Kills", 500, { Gold = 800, Gems = 250 }),
 	daily("A", "DA3", "Boss Hunter", "Defeat 5 bosses", "BossKills", 5, { Gems = 200, Items = { TabletRare = 1 } }),
 	daily("A", "DA7", "Giant Slayer", "Defeat 10 bosses", "BossKills", 10, { Gems = 250, TraitCrystals = 1 }),
 	daily("B", "DB1", "Summon Rush", "Summon 60 dice", "Summons", 60, { Gold = 300, Gems = 150 }),
@@ -346,7 +347,29 @@ local List = table.freeze({
 	),
 	daily("F", "DD3", "Duel Win", "Win a duel against a player", "DuelWins", 1, { Gems = 200, TraitCrystals = 1 }),
 	daily("F", "DC4", "Co-op Day", "Play 1 Co-op run", "CoopRuns", 1, { Gold = 400, Gems = 150 }),
-	daily("F", "DA4", "Team Sweep", "Defeat 150 enemies in Co-op", "CoopKills", 150, { Gold = 500, Gems = 200 }),
+	daily("F", "DA4", "Team Sweep", "Defeat 75 enemies in Co-op", "CoopKills", 75, { Gold = 500, Gems = 200 }),
+	quest({
+		Id = "DE0",
+		Name = "Wave Rider",
+		Desc = "Clear 25 waves in Story",
+		Goal = 25,
+		Counter = "StageWaves",
+		Period = "Daily",
+		Group = "E",
+		Early = true,
+		Reward = { Gold = 400, Gems = 150 },
+	}),
+	quest({
+		Id = "DF0",
+		Name = "Flawless",
+		Desc = "Clear a stage with all 3 hearts",
+		Goal = 1,
+		Counter = "Flawless",
+		Period = "Daily",
+		Group = "F",
+		Early = true,
+		Reward = { Gems = 150, TraitCrystals = 1 },
+	}),
 	quest({
 		Id = "DCH",
 		Name = "Daily Chest",
@@ -361,18 +384,18 @@ local List = table.freeze({
 		"Grind",
 		"WG1",
 		"Weed Out",
-		"Defeat 3,000 enemies",
+		"Defeat 1,500 enemies",
 		"Kills",
-		3000,
+		1500,
 		{ Gold = 2500, Gems = 900, Items = { TabletRare = 3 } }
 	),
 	weekly(
 		"Grind",
 		"WG2",
 		"Bug Season",
-		"Defeat 8,000 enemies",
+		"Defeat 4,000 enemies",
 		"Kills",
-		8000,
+		4000,
 		{ Gold = 4000, Gems = 1400, Items = { TabletEpic = 2 } }
 	),
 	weekly("Grind", "WG3", "Run Marathon", "Finish 20 runs", "Runs", 20, { Gold = 3000, Gems = 1000 }),
@@ -474,9 +497,9 @@ local List = table.freeze({
 		Chest = true,
 		Reward = { Gems = 2000, TraitCrystals = 10, RandomDie = "Epic", Items = { TabletLegendary = 1 } },
 	}),
-	-- Endless quests: always open; a claim spends the Goal from Endless.C[Counter] and the quest starts again. One quest per counter.
+	-- Endless quests: always open; a claim spends the Goal from Endless.C[Counter] and the quest starts again, never already finished. One quest per counter.
 	-- A quest never pays back more of a currency than its own action costs (50 rolls cost 5,000 Gems, 25 rerolls 25 Trait Crystals).
-	endless("EN1", "Endless Hunt", "Defeat 1,000 enemies", "Kills", 1000, { Gold = 500, Gems = 150 }),
+	endless("EN1", "Endless Hunt", "Defeat 500 enemies", "Kills", 500, { Gold = 500, Gems = 150 }),
 	endless("EN2", "Boss Breaker", "Defeat 20 bosses", "BossKills", 20, { Gems = 200, Items = { TabletRare = 1 } }),
 	endless("EN3", "Always Playing", "Finish 10 runs", "Runs", 10, { Gold = 600, Gems = 200 }),
 	endless("EN4", "Stage Runner", "Clear 5 stages", "StageClears", 5, { Gems = 200, Items = { TabletRare = 1 } }),
@@ -532,6 +555,8 @@ for _, name in
 		"InfWave20",
 		"InfWave30",
 		"InfWaves", -- waves cleared in Infinite mode, all runs together
+		"StageWaves", -- waves cleared in stages (Story, Ranger, Challenge, raids), all runs together
+		"Flawless", -- Story stages cleared with every heart
 		"Summons",
 		"Merges",
 		"Pip5",
@@ -550,7 +575,7 @@ do
 	Counters[name] = true
 end
 
-local ById, Pools, Endless, EndlessOf = {}, {}, {}, {}
+local ById, Pools, Endless, EndlessOf, Early = {}, {}, {}, {}, {}
 for period, groups in Groups do
 	Pools[period] = {}
 	for _, group in groups do
@@ -562,7 +587,9 @@ for _, q in List do
 	assert(q.Counter == nil or Counters[q.Counter], "Config/Quests: unknown counter " .. tostring(q.Counter))
 	ById[q.Id] = q
 	local feature = FEATURE[q.Counter or ""]
-	if q.Counter and not (feature and FeatureLocks.Definitions[feature].Locked) then
+	if q.Early then
+		Early[q.Group] = q
+	elseif q.Counter and not (feature and FeatureLocks.Definitions[feature].Locked) then
 		if q.Period == "Endless" then
 			assert(EndlessOf[q.Counter] == nil, "Config/Quests: two endless quests spend " .. q.Counter)
 			EndlessOf[q.Counter] = q
@@ -598,6 +625,7 @@ return table.freeze({
 	Pools = Pools,
 	Endless = table.freeze(Endless), -- the open Endless quests, in order
 	EndlessOf = table.freeze(EndlessOf), -- [counter] = its open Endless quest
+	Early = table.freeze(Early), -- [Daily group] = its Early quest
 	Counters = table.freeze(Counters),
 	Gate = Gate,
 })

@@ -1,5 +1,5 @@
 --!strict
--- E12 Black Spark: ring of black lightning, bolt strike on a jagged floor star, spear, black flash star, floor cracks and a calm halo
+-- E12 Itodory: ring of black lightning, bolt strike on a jagged floor star, spear, black flash star, floor cracks and a calm halo
 -- (props: tools/dice_props/E12.py, mockup: Assets/Models/Dice/_overhaul_v3/W4/E12_Black_Spark/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -19,7 +19,7 @@ end
 
 return PropBuild.die({
 	id = "E12",
-	name = "Black Spark",
+	name = "Itodory",
 	palette = { cool = "#5A146D", hot = "#FFF5A8", mid = "#FF3D9A" },
 	muzzleOffset = { 0, 2.12, 0 },
 	moveBeats = { calm = { 5, 6 }, deep = { 1 }, flash = { 2 }, quake = { 4 }, rush = { 3 } },

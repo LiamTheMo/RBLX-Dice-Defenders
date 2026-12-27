@@ -1,5 +1,5 @@
 --!strict
--- C19 Mender: healing plus and clock ring, half clocks, plus shot, a clock that runs backwards and healing circles
+-- C19 Shakko: healing plus and clock ring, half clocks, plus shot, a clock that runs backwards and healing circles
 -- (props: tools/dice_props/C19.py, mockup: Assets/Models/Dice/_overhaul_v3/W4/C19_Mender/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -17,7 +17,7 @@ end
 
 return PropBuild.die({
 	id = "C19",
-	name = "Mender",
+	name = "Shakko",
 	palette = { cool = "#2E5A46", hot = "#F4FFF8", mid = "#6FD6A0" },
 	moveBeats = { mend = { 3 }, patch = { 1 }, reversal = { 4 }, reverse = { 2 }, stitch = { 5 } },
 	fx = { chip = "Sparkle4", star = "Star4" },

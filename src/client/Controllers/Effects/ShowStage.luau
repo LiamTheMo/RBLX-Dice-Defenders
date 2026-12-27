@@ -4,6 +4,7 @@
 --       opts = { black = 0.55, skipAfter = seconds?, score = key?, origin = CFrame? }   score starts at the first frame of the blackout
 --         skipTo = seconds?, onSkip = fn?   a tap before skipTo jumps there instead of ending the show
 --         scene = key?   paired effects track with the same scene clock as the score
+--         enter = fn?, leave = fn?   run under the black, when the stage takes the camera and when it gives it back (own lighting)
 --   stage.reduced, .folder (3D), .gui (2D, over it), .origin (CFrame, the middle of the set; the camera looks down -Z)
 --   stage.at(time, fn)                       runs once at that time
 --   stage.sound(key)                         plays a variable layer owned by this show
@@ -36,7 +37,7 @@ local UiKit = require(script.Parent.Parent.UiKit)
 local make = UiKit.make
 local TEX = FxCore.EMITTER_TEXTURES
 local BLACK, WHITE = Color3.new(0, 0, 0), Color3.new(1, 1, 1)
-local ORIGIN = CFrame.new(0, 800, 0) -- 3000 is too far: in the first half minute after joining the engine draws nothing new there
+local ORIGIN = CFrame.new(0, 800, 0) -- out of sight of the lobby
 local FADE_IN, FADE_OUT, BACK = 0.15, 0.25, 0.3 -- to black, to black at the end, back to the menu
 local SKY = 160 -- studs from the camera to the black sheet
 
@@ -316,8 +317,14 @@ local function run(name, seconds, build, opts, undo)
 		if air then
 			air.Density = 0 -- haze would grey the black sheet
 		end
+		if opts.enter then
+			opts.enter()
+		end
 		function giveBack()
 			giveBack, onStage = nil, false
+			if opts.leave then
+				opts.leave()
+			end
 			UserInputService.MouseIconEnabled = pointer
 			for _, g in hidden do
 				g.Enabled = true
@@ -420,6 +427,7 @@ local function run(name, seconds, build, opts, undo)
 			jolt *= math.exp(-7 * dt)
 			cam.CFrame = ORIGIN * CFrame.lookAt(view[1] + off, view[2] + off * 0.4) * CFrame.Angles(0, 0, view[4])
 			cam.FieldOfView = view[3]
+			cam.Focus = ORIGIN -- the engine only draws near the Focus, and the lobby camera keeps it on the character: the set stayed black on some devices
 			sheet.CFrame = cam.CFrame * CFrame.new(0, 0, -SKY)
 		end
 	end

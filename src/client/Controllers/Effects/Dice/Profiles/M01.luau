@@ -1,5 +1,5 @@
 --!strict
--- M01 Dreadwing: iron wings, flame crown, winged-flame marks, fire comet, talon trap, blaze wheel, fire whirl
+-- M01 Komysh: iron wings, flame crown, winged-flame marks, fire comet, talon trap, blaze wheel, fire whirl
 -- (props: tools/dice_props/M01.py, mockups: Assets/Models/Dice/_overhaul_v3/W1/M01_Dreadwing/vfx_concept*.png).
 local G = require(script.Parent.Parent.W1GrandBuild)
 local M = require(script.Parent.Parent.MythicBuild)
@@ -32,7 +32,7 @@ end
 
 return PropBuild.die({
 	id = "M01",
-	name = "Dreadwing",
+	name = "Komysh",
 	palette = { cool = "#DD4501", hot = "#FAD684", mid = "#F8730C" },
 	muzzleOffset = { -2.15, 1.66, 1.93 },
 	moveBeats = {
@@ -56,6 +56,7 @@ return PropBuild.die({
 		"roar_mark",
 		"roar_mark_boss",
 		"roar_howl",
+		"dragon",
 	},
 	beats = {
 		idle = pair(function(side)
@@ -246,6 +247,41 @@ return PropBuild.die({
 			{ "whirl", "DreadWhirl", keys({ { 0, { y = 0, s = 0.7 } }, { 1, { y = 5, yaw = 9, s = 1.8 } } }) },
 			seconds = 0.8,
 			add = { G.flat("rh_ring", "RingThick", "full", 0, 700, 13, FIRE, 3, 0, { att_offset = { 0, -1.8, 0 } }) },
+		},
+		-- Merge: a dragon head rises over the die and breathes down the lane.
+		dragon = {
+			{
+				"dragon",
+				"MrgDragon",
+				keys(
+					{
+						{ 0, { y = 2, z = 2.5, s = 0.4 } },
+						{ 0.25, { y = 4.6, z = 0, pitch = -0.12, s = 1.25 }, "back" },
+						{ 0.9, {}, "line" },
+						{ 1, { y = 3, s = 0.9 } },
+					},
+					0.06,
+					0.85
+				),
+			},
+			{
+				"breath",
+				"MrgBreath",
+				keys(
+					{
+						{ 0.25, { y = 4.2, z = -4.6, pitch = -0.14, s = 0.6, sz = 0.6 } },
+						{ 0.55, { y = 3.8, s = 1.4, sz = 2.8 } },
+						{ 0.85, { roll = 0.5, s = 1.6, sz = 3.2 }, "line" },
+						{ 1, { s = 1.8 } },
+					},
+					0.1,
+					0.72
+				),
+			},
+			kind = "lane",
+			seconds = 1.2,
+			at = 0.25,
+			y = 4,
 		},
 	},
 })

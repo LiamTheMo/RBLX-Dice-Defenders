@@ -1,7 +1,7 @@
 -- Phase 3 vocabulary of the Moveset engine (docs/MOVESET_AUTHORING.md): board geometry and conditions for Passive rows, and the
 -- effects Freeze, Root, Seal, Link, Curse, Exec, Pull, Burn, Poison, Zone, Emp, Recoil, Free, Life, Pip, Spawn, Swap, Rotate, Morph,
 -- Wild, Reset, Mimic. Pure and deterministic like Rules/Moveset (random picks use its own stream); every effect is data-driven.
--- `H` = the helper table Rules/Moveset passes in: { deal, lane, ref, T, R, N, pickOne, recipients, rng, mateOf, mvOf, newCtx, run, ... }.
+-- `H` = the helper table Rules/Moveset passes in: { deal, lane, ref, T, pickOne, recipients, rng, mateOf, mvOf, newCtx, run, ... }.
 -- Marker extras (state.out.F record of the move): Cl = {cells touched}, Sw = {A, B} swapped cells, Zn = {Id, At, Radius, Until} a ground
 -- zone (End = true when it ends), Mo = {Cell, From, To} a morph.
 local Abilities = require(script.Parent.Abilities)
@@ -254,9 +254,7 @@ function FX.Freeze(ctx, e, H)
 				Abilities.Freeze(ctx.env, ctx.state, enemy, H.T(ctx, "dur", e.secs), ctx.now)
 			end
 			ctx.env.updateEnemy(ctx.state, enemy)
-			local trackFreeze = (ctx.die.type == "R05" and ctx.move.id == "fog")
-				or (ctx.die.type == "L07" and ctx.move.id == "panic")
-			if trackFreeze and (enemy.kind ~= "Boss" or e.bossSlow) then
+			if #ctx.victims == 0 and (enemy.kind ~= "Boss" or e.bossSlow) then
 				More.VisualEnemy(ctx, enemy)
 			end
 		end
@@ -303,7 +301,7 @@ function FX.Link(ctx, e, H)
 		return if da == db then a.id < b.id else da < db
 	end)
 	local link = { at = ctx.now + H.T(ctx, "dur", e.secs), share = H.T(ctx, "share", e.share), members = { first } }
-	for i = 1, math.min(H.N(ctx, e.count or 2) - 1, #list) do
+	for i = 1, math.min((e.count or 2) - 1, #list) do
 		table.insert(link.members, list[i])
 	end
 	for _, enemy in link.members do
@@ -355,6 +353,9 @@ function FX.Exec(ctx, e, H)
 			end
 		end
 	end
+	if e.shape == "Target" and #ctx.victims == 0 then
+		ctx.aborted = true -- an on-hit execute that did not fire has nothing to show
+	end
 end
 
 -- Pull: pushes enemies back along the lane by `frac` of its length (a rewind); a boss only moves by `bossMul` of that (default: not at all).
@@ -386,10 +387,7 @@ local function dot(flag: string)
 					stacks = e.stacks,
 				}
 				ctx.env.updateEnemy(ctx.state, enemy)
-				if
-					(ctx.die.type == "R06" and ctx.move.id == "nightbloom" and flag == "poison")
-					or (ctx.die.type == "R08" and ctx.move.id == "rage" and flag == "burn")
-				then
+				if #ctx.victims == 0 then
 					More.VisualEnemy(ctx, enemy)
 				end
 			end
@@ -419,7 +417,7 @@ function FX.Zone(ctx, e, H)
 		index = ctx.index,
 		lane = anchor.seat,
 		at = anchor.dist,
-		radius = H.R(ctx, e.radius),
+		radius = e.radius,
 		untilAt = ctx.now + H.T(ctx, "dur", e.secs),
 		hit = if e.dps then H.ref(ctx, anchor) * H.T(ctx, "dmg", e.dps) else 0,
 		slow = if e.slow then H.T(ctx, "buff", e.slow) else nil,

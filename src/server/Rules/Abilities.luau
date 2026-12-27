@@ -4,6 +4,7 @@
 -- Guardrails: slows cap at 60% (bosses 50%), bosses never freeze or rewind, one enemy rewinds at most `maxRewinds`
 -- times, and a proc never triggers another proc (chains and pierce only deal damage).
 local Dice = require(script.Parent.Parent.Config.Dice)
+local Formulas = require(script.Parent.Formulas)
 
 local Abilities = {}
 
@@ -86,23 +87,38 @@ function Abilities.OnHit(env, state, die, ab, target, now: number): boolean
 	then
 		Abilities.Slow(env, state, target, ab.slow, ab.slowDuration, now)
 		slowed = true
+		die.did = if ab.slowChance then "Slow" else nil -- client info: a proc to name (Match: the shot's Did)
 	end
 	if ab.freezeEvery and die.hits % ab.freezeEvery == 0 then
+		die.did = "Freeze"
 		Abilities.Freeze(env, state, target, ab.freezeFor, now)
 	end
 	if ab.poison then
 		local key = "p" .. die.id
 		local dot = target.dots and target.dots[key]
 		local stacks = math.min(ab.poison.maxStacks, (if dot then dot.stacks else 0) + 1)
-		addDot(target, key, ab.poison.dps * stacks, now + ab.poison.duration, die)
+		addDot(target, key, ab.poison.dps * stacks * Formulas.PipDamage(state, die.pip), now + ab.poison.duration, die)
 		target.dots[key].stacks = stacks
 		target.dots[key].poison = true
 	end
 	if ab.burn then
-		addDot(target, "burn", ab.burn.dps, now + ab.burn.duration, die)
+		addDot(target, "burn", ab.burn.dps * Formulas.PipDamage(state, die.pip), now + ab.burn.duration, die)
 		target.dots.burn.burn = true
 	end
 	return slowed
+end
+
+-- client info only: the extra enemies a shot hurt (Hi) and what each lost (Ha), shown when the shot lands, and `Did` = the proc's name
+-- for the text over the die (client AbilityText).
+local function also(env, state, rec, enemy, amount: number, did: string?)
+	local before = enemy.hp
+	env.damage(state, enemy, amount)
+	if rec then
+		rec.Hi, rec.Ha = rec.Hi or {}, rec.Ha or {}
+		table.insert(rec.Hi, enemy.id)
+		table.insert(rec.Ha, math.floor(before - enemy.hp + 0.5))
+		rec.Did = rec.Did or did
+	end
 end
 
 -- Called once per attack after its shots: chain lightning and piercing damage.
@@ -117,7 +133,7 @@ function Abilities.OnAttack(env, state, die, ab, first, amount: number, reach, r
 		end
 		for _ = 1, math.min(ab.chainCount, #pool) do
 			local at = state.rng:NextInteger(1, #pool)
-			env.damage(state, pool[at], math.max(1, math.floor(amount * ab.chainMul)))
+			also(env, state, rec, pool[at], math.max(1, math.floor(amount * ab.chainMul)), "Chain")
 			if rec and rec.ChainTo == nil then -- client info only: the chained enemy's id; Boosted rides along when the shot is not otherwise flagged
 				rec.ChainTo, rec.Boosted = pool[at].id, true
 			end
@@ -136,7 +152,7 @@ function Abilities.OnAttack(env, state, die, ab, first, amount: number, reach, r
 			return a.dist > b.dist
 		end)
 		for i = 2, math.min(#ab.cascade, #behind + 1) do
-			env.damage(state, behind[i - 1], math.max(1, math.floor(amount * ab.cascade[i])))
+			also(env, state, rec, behind[i - 1], math.max(1, math.floor(amount * ab.cascade[i])))
 			if rec then -- client info only: where the lightning lands (path distance), for the Arc chain beams
 				rec.ChainDistances = rec.ChainDistances or {}
 				table.insert(rec.ChainDistances, behind[i - 1].dist)
@@ -156,7 +172,7 @@ function Abilities.OnAttack(env, state, die, ab, first, amount: number, reach, r
 			return a.dist > b.dist
 		end)
 		for i = 1, math.min(ab.pierce, #behind) do
-			env.damage(state, behind[i], amount)
+			also(env, state, rec, behind[i], amount)
 			if rec then -- client info only: the pierced victims, front to back (XS01 pierce bursts)
 				rec.PierceIds = rec.PierceIds or {}
 				table.insert(rec.PierceIds, behind[i].id)
@@ -193,11 +209,11 @@ end
 
 function Abilities.Timers(env, state, die, ab, now: number, reach)
 	if ab.detonate and due(die, "detonate", ab.detonate.every, now) then
-		local blasted, ignited = {}, {}
+		local blasted, ignited, hurt = {}, {}, {}
 		for _, e in lane(state, reach) do
 			local burn = e.dots and e.dots.burn
 			if burn then
-				env.damage(state, e, math.floor(burn.dps * math.max(0, burn.endsAt - now)))
+				also(env, state, hurt, e, math.floor(burn.dps * math.max(0, burn.endsAt - now)))
 				e.dots.burn = nil
 				table.insert(blasted, e.dist)
 			end
@@ -223,6 +239,7 @@ function Abilities.Timers(env, state, die, ab, now: number, reach)
 				pos = math.max(table.unpack(blasted)),
 				ids = ignited,
 				burnUntil = now + burn.duration,
+				hurt = hurt,
 			}
 		end
 	end

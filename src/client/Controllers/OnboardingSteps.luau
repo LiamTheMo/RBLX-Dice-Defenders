@@ -45,6 +45,8 @@ local function hasPair(snap: any): boolean
 	return false
 end
 
+OnboardingSteps.HasPair, OnboardingSteps.Castable = hasPair, castable -- TenseMoments asks the same two questions
+
 OnboardingSteps.Steps = table.freeze({
 	table.freeze({
 		Id = "Summon",
@@ -154,6 +156,26 @@ function OnboardingSteps.Pick(snap: any, state: any, now: number): (any?, boolea
 	end
 	state.over = true -- every step done
 	return nil, unsaved
+end
+
+-- A new player with two matching dice left lying for a while: the finger shows the drag, without a word, whether or not they closed the
+-- steps. `state` is its own table.
+local NUDGE_RUNS, NUDGE_AFTER = 5, 6 -- the first runs only; seconds a pair waits
+function OnboardingSteps.Nudge(snap: any, state: any, now: number): boolean
+	if
+		type(snap) ~= "table"
+		or snap.Phase ~= "Playing"
+		or snap.Mode == "Duel"
+		or (snap.RunsPlayed or NUDGE_RUNS) >= NUDGE_RUNS
+		or not hasPair(snap)
+	then
+		state.since = nil
+		return false
+	end
+	if state.since == nil or state.merges ~= snap.Merges then
+		state.since, state.merges = now, snap.Merges
+	end
+	return now - state.since >= NUDGE_AFTER
 end
 
 return OnboardingSteps

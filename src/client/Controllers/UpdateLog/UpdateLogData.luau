@@ -16,17 +16,17 @@ local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Share
 local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Secret = 6 }
 -- Dice of the Cursed School update: listed in their own release, not in the beta's.
 local raidDice = {
-	{ Id = "L09", Name = "Gavel", Tag = "NEW" },
-	{ Id = "L10", Name = "Massfall", Tag = "NEW" },
-	{ Id = "L11", Name = "Framelock", Tag = "NEW" },
-	{ Id = "L12", Name = "Marionette", Tag = "NEW" },
-	{ Id = "L13", Name = "Reefmaw", Tag = "NEW" },
-	{ Id = "M07", Name = "Nullblade", Tag = "NEW" },
-	{ Id = "M08", Name = "Maelstrom", Tag = "NEW" },
-	{ Id = "M09", Name = "Sevensplit", Tag = "NEW" },
-	{ Id = "S05", Name = "Soulbound", Tag = "NEW" },
-	{ Id = "S06", Name = "Caldera", Tag = "NEW" },
-	{ Id = "S07", Name = "Patchwork", Tag = "NEW" },
+	{ Id = "L09", Name = "Hagurama", Tag = "NEW" },
+	{ Id = "L10", Name = "Tsakuma", Tag = "NEW" },
+	{ Id = "L11", Name = "Neoyo", Tag = "NEW" },
+	{ Id = "L12", Name = "Mechumaro", Tag = "NEW" },
+	{ Id = "L13", Name = "Dogan", Tag = "NEW" },
+	{ Id = "M07", Name = "Tajii", Tag = "NEW" },
+	{ Id = "M08", Name = "Gatoh", Tag = "NEW" },
+	{ Id = "M09", Name = "Nonamin", Tag = "NEW" },
+	{ Id = "S05", Name = "Yotta", Tag = "NEW" },
+	{ Id = "S06", Name = "Jagu", Tag = "NEW" },
+	{ Id = "S07", Name = "True Mohido", Tag = "NEW" },
 }
 local isNew = {}
 for _, d in raidDice do
@@ -107,6 +107,38 @@ return table.freeze({
 			},
 			enemySection(Worlds.Info[4]),
 			{
+				Kind = "Notes",
+				Title = "Merging matters now",
+				Desc = "Every die has a new, short kit: one hit, one skill and one merge ability. Select a die to see it at a glance.",
+				Items = {
+					"Every die does something when you merge it, like exploding, freezing the front enemy or speeding up your board.",
+					"Many more dice hit groups: blasts, chains, piercing hits and attacks on every enemy. Look for the orange AOE tag.",
+					"Higher pips are worth much more, and a merge never gives you a die of a lower rarity in Solo or Co-op.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Tougher enemies, closer fights",
+				Items = {
+					"Waves have half as many enemies, and each one is much tougher, so you can see who you are fighting.",
+					"DANGER! The screen turns red when an enemy gets near your base, and shows you what can save you.",
+					"Quests that count defeated enemies now need half as many.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Better with a friend",
+				Items = {
+					"New Duo Merge in Co-op: merge within 8 seconds of your friend to hit every enemy on the map.",
+					"Two boards, shared fights and 15% more Gems. Lost a stage? Press BRING A FRIEND and try it together.",
+				},
+			},
+			{
+				Kind = "Text",
+				Title = "New dice names",
+				Desc = "All 77 dice have new names. Your dice, levels, traits and teams are exactly as you left them.",
+			},
+			{
 				Kind = "Enemies",
 				Title = "Raid: Shibuya",
 				Banner = "BannerShibuya",
@@ -140,7 +172,7 @@ return table.freeze({
 				Items = {
 					"Each raid has three stages. Clear one to open the next, harder one.",
 					"Legendary raid dice drop from the first stage, Mythics from the second and the Secret from the third.",
-					"Every clear pays Raid Tokens, Trait Crystals and Gems, as often as you like.",
+					"Every clear pays Raid Tokens and Gems, as often as you like.",
 					"Shibuya pays 4, 7 or 10 Raid Tokens a clear. The Culling is harder and pays 8, 14 or 20.",
 				},
 			},
@@ -151,13 +183,12 @@ return table.freeze({
 				Items = {
 					{ Kind = "RaidToken", Text = "x20" },
 					{ Kind = "Gem", Text = "x150" },
-					{ Kind = "TraitCrystal", Text = "x4" },
 				},
 			},
 			{
 				Kind = "Text",
 				Title = "Raid Tokens",
-				Desc = "A new currency. Raids pay them, and the Raid Shop takes them. Ruinshrine's second evolution now needs them too, and it is much stronger.",
+				Desc = "A new currency. Raids pay them, and the Raid Shop takes them. Sokuno's second evolution now needs them too, and it is much stronger.",
 			},
 			{
 				Kind = "Notes",
@@ -166,7 +197,7 @@ return table.freeze({
 				Desc = "Two stalls in the lobby Market are open.",
 				Items = {
 					"Gold Shop: spend Gold on potions, essences, shards, Trait Crystals and Gems.",
-					"Raid Shop: spend Raid Tokens on everything raid dice need to evolve, as much as you like.",
+					"Raid Shop: the Hex Emperor beside the raid portal takes Raid Tokens for everything raid dice need to evolve, as much as you like.",
 					"It also has 10 Trait Crystals every day, and nine offers that change daily.",
 					"Everything else has a daily limit and restocks each day.",
 					"Each shop has a Deal of the Day at 25% off.",
@@ -177,8 +208,8 @@ return table.freeze({
 				Title = "Two raid bundles",
 				Desc = "New in the Shop, up to three of each.",
 				Items = {
-					"Shibuya Bundle: the Mythic die Sevensplit, Gems, Trait Crystals, Raid Tokens, Hex Embers and Spotted Wraps.",
-					"Culling Bundle: the Mythic die Nullblade, Gems, Trait Crystals, Raid Tokens, Colony Seals and Broken Chain Links.",
+					"Shibuya Bundle: the Mythic die Nonamin, Gems, Trait Crystals, Raid Tokens, Hex Embers and Spotted Wraps.",
+					"Culling Bundle: the Mythic die Tajii, Gems, Trait Crystals, Raid Tokens, Colony Seals and Broken Chain Links.",
 				},
 			},
 			{
@@ -212,28 +243,28 @@ return table.freeze({
 			{
 				Kind = "Dice",
 				Title = "Eleven new dice",
-				Desc = "Marionette, Reefmaw, Sevensplit and the Secret Caldera drop in the Shibuya raid. Gavel, Massfall, Nullblade and the Secret Soulbound drop in The Culling. Framelock and Maelstrom join the rolls. The Secret Patchwork drops from Seam Shifter in Cursed School Infinite: merge other dice into it and it keeps their abilities. Soulbound can be cast from pip 1.",
+				Desc = "Mechumaro, Dogan, Nonamin and the Secret Jagu drop in the Shibuya raid. Hagurama, Tsakuma, Tajii and the Secret Yotta drop in The Culling. Neoyo and Gatoh join the rolls. The Secret True Mohido drops from Seam Shifter in Cursed School Infinite: merge other dice into it and it keeps their abilities. Yotta can be cast from pip 1.",
 				Items = raidDice,
 			},
 			{
 				Kind = "Dice",
 				Title = "New decks to build",
-				Desc = "Raid dice now power each other up. Sevensplit and Caldera boost your whole board together, and so do Gavel with Massfall and Marionette with Reefmaw. Soulbound and Nullblade boost each other. Nullblade, Massfall and Marionette hit weakened enemies harder, and Reefmaw hits burning ones harder.",
+				Desc = "Raid dice now power each other up. Nonamin and Jagu boost your whole board together, and so do Hagurama with Tsakuma and Mechumaro with Dogan. Yotta and Tajii boost each other. Tajii, Tsakuma and Mechumaro hit weakened enemies harder, and Dogan hits burning ones harder.",
 				Items = {
-					{ Id = "S05", Name = "Soulbound", Tag = "NEW" },
-					{ Id = "M07", Name = "Nullblade", Tag = "NEW" },
-					{ Id = "S06", Name = "Caldera", Tag = "NEW" },
-					{ Id = "M09", Name = "Sevensplit", Tag = "NEW" },
-					{ Id = "L09", Name = "Gavel", Tag = "NEW" },
-					{ Id = "L10", Name = "Massfall", Tag = "NEW" },
-					{ Id = "L12", Name = "Marionette", Tag = "NEW" },
-					{ Id = "L13", Name = "Reefmaw", Tag = "NEW" },
+					{ Id = "S05", Name = "Yotta", Tag = "NEW" },
+					{ Id = "M07", Name = "Tajii", Tag = "NEW" },
+					{ Id = "S06", Name = "Jagu", Tag = "NEW" },
+					{ Id = "M09", Name = "Nonamin", Tag = "NEW" },
+					{ Id = "L09", Name = "Hagurama", Tag = "NEW" },
+					{ Id = "L10", Name = "Tsakuma", Tag = "NEW" },
+					{ Id = "L12", Name = "Mechumaro", Tag = "NEW" },
+					{ Id = "L13", Name = "Dogan", Tag = "NEW" },
 				},
 			},
 			{
 				Kind = "Items",
 				Title = "New evolution items",
-				Desc = "Every new die can evolve. All Shibuya dice need Hex Embers and all dice from The Culling need Colony Seals, on top of their own item. The Raid Shop sells all of these for Raid Tokens. Items of Framelock, Maelstrom and Patchwork drop from the Ranger levels of Cursed School.",
+				Desc = "Every new die can evolve. All Shibuya dice need Hex Embers and all dice from The Culling need Colony Seals, on top of their own item. The Raid Shop sells all of these for Raid Tokens. Items of Neoyo, Gatoh and True Mohido drop from the Ranger levels of Cursed School.",
 				Items = {
 					{ Kind = "Item", Id = "HexEmber", Label = "Hex Ember", Rarity = "Epic", Text = "NEW" },
 					{ Kind = "Item", Id = "ColonySeal", Label = "Colony Seal", Rarity = "Epic", Text = "NEW" },
@@ -263,27 +294,27 @@ return table.freeze({
 				Kind = "Notes",
 				Title = "Abilities and evolutions reworked",
 				Items = {
-					"Tap abilities now open at different pips, not only at 7. Some are ready from pip 1.",
+					"Legendary, Mythic and Secret dice have an ultimate that is ready from pip 3, and even earlier once they are evolved.",
 					"Evolutions hit much harder, and many add a new move.",
 					"Secret dice that drop from bosses get their own cutscene.",
-					"Sanguine now drops more often in Rift Dungeon Infinite.",
+					"Agrys now drops more often in Rift Dungeon Infinite.",
 				},
 			},
 			{
 				Kind = "Dice",
 				Title = "Mythic and Secret buffs",
-				Desc = "Every Mythic die now has more base damage than any Legendary, and every Secret has more than any Mythic. Ruinshrine now puts more of its damage on its main target.",
+				Desc = "Every Mythic die now has more base damage than any Legendary, and every Secret has more than any Mythic. Sokuno now puts more of its damage on its main target.",
 				Items = {
-					{ Id = "M01", Name = "Dreadwing", Tag = "BUFF" },
-					{ Id = "M02", Name = "Solstice", Tag = "BUFF" },
-					{ Id = "M03", Name = "Hellrush", Tag = "BUFF" },
-					{ Id = "M04", Name = "Twin Void", Tag = "BUFF" },
-					{ Id = "M05", Name = "Joker", Tag = "BUFF" },
-					{ Id = "M06", Name = "Growth", Tag = "BUFF" },
-					{ Id = "S01", Name = "Abductor", Tag = "BUFF" },
-					{ Id = "S02", Name = "Ruinshrine", Tag = "BUFF" },
-					{ Id = "S03", Name = "Revenant", Tag = "BUFF" },
-					{ Id = "S04", Name = "Sanguine", Tag = "BUFF" },
+					{ Id = "M01", Name = "Komysh", Tag = "BUFF" },
+					{ Id = "M02", Name = "Tenjiru", Tag = "BUFF" },
+					{ Id = "M03", Name = "Okoron", Tag = "BUFF" },
+					{ Id = "M04", Name = "Gajou", Tag = "BUFF" },
+					{ Id = "M05", Name = "Hasoko", Tag = "BUFF" },
+					{ Id = "M06", Name = "Honamy", Tag = "BUFF" },
+					{ Id = "S01", Name = "Sarpon", Tag = "BUFF" },
+					{ Id = "S02", Name = "Sokuno", Tag = "BUFF" },
+					{ Id = "S03", Name = "Monarch Jino", Tag = "BUFF" },
+					{ Id = "S04", Name = "Agrys", Tag = "BUFF" },
 				},
 			},
 			{
@@ -321,7 +352,7 @@ return table.freeze({
 				Kind = "Notes",
 				Title = "Rewards while you are away",
 				Items = {
-					"New Away Chest: it fills with Gems and Rare Shards, even while you are offline. It is full after 12 hours.",
+					"New Away Chest: it fills with up to 2,500 Gems, 5 Trait Crystals and 5,000 Gold, even while you are offline. It is full after 24 hours.",
 					"New AFK Chamber: stay idle in the lobby for 15 minutes and you earn Gems and Gold every 5 minutes. VIP and Roblox Plus players earn more.",
 				},
 			},
@@ -381,7 +412,7 @@ return table.freeze({
 				Title = "New dice visuals",
 				Desc = `All {#betaDice} dice have new ability effects.`,
 				Items = {
-					"Mauler, one of your first dice, has an ability you can tap from pip 1: it smashes and stuns the three front enemies.",
+					"Tonkuma, one of your first dice, has an ability you can tap from pip 1: it smashes and stuns the three front enemies.",
 				},
 			},
 			{
@@ -470,8 +501,8 @@ return table.freeze({
 			{
 				Kind = "Dice",
 				Title = "Two new Mythic dice",
-				Desc = "Joker turns into any die you drag it onto, as long as both show the same pips, and both dice stay. Growth gains a pip every 30 seconds and becomes a random die from your deck.",
-				Items = { { Id = "M05", Name = "Joker", Tag = "NEW" }, { Id = "M06", Name = "Growth", Tag = "NEW" } },
+				Desc = "Hasoko turns into any die you drag it onto, as long as both show the same pips, and both dice stay. Honamy gains a pip every 30 seconds and becomes a random die from your deck.",
+				Items = { { Id = "M05", Name = "Hasoko", Tag = "NEW" }, { Id = "M06", Name = "Honamy", Tag = "NEW" } },
 			},
 			{
 				Kind = "Text",
@@ -540,12 +571,12 @@ return table.freeze({
 			{
 				Kind = "Dice",
 				Title = "Matching pairs",
-				Desc = "Merging two of these in Solo or Co-op now does something extra. Shapeling copies its strongest neighbour, Mender gives a die a free pip, Swarmer hatches a copy at pip 3 and Ardent blasts every enemy in reach.",
+				Desc = "Merging two of these in Solo or Co-op now does something extra. Kindo copies its strongest neighbour, Shakko gives a die a free pip, Mini Borru hatches a copy at pip 3 and Rangoko blasts every enemy in reach.",
 				Items = {
-					{ Id = "C15", Name = "Shapeling", Tag = "BUFF" },
-					{ Id = "C19", Name = "Mender", Tag = "BUFF" },
-					{ Id = "R03", Name = "Swarmer", Tag = "BUFF" },
-					{ Id = "E04", Name = "Ardent", Tag = "BUFF" },
+					{ Id = "C15", Name = "Kindo", Tag = "BUFF" },
+					{ Id = "C19", Name = "Shakko", Tag = "BUFF" },
+					{ Id = "R03", Name = "Mini Borru", Tag = "BUFF" },
+					{ Id = "E04", Name = "Rangoko", Tag = "BUFF" },
 				},
 			},
 			{
@@ -577,9 +608,9 @@ return table.freeze({
 					"Trait Crystal packs cost a third less.",
 					"Story maps are longer: Rift Dungeon ends at waves 10 to 30, later maps at wave 30.",
 					"Levels 3 and up need more copies. Dice you already levelled keep their level.",
-					"Umbra now copies two pips less than the highest die on your board.",
-					"Abductor can pull the same enemy back only once every 3 seconds.",
-					"Revenant and Sanguine fight harder while both are on your board, from 3 pips.",
+					"Balion now copies two pips less than the highest die on your board.",
+					"Sarpon can pull the same enemy back only once every 3 seconds.",
+					"Monarch Jino and Agrys fight harder while both are on your board, from 3 pips.",
 				},
 			},
 			{

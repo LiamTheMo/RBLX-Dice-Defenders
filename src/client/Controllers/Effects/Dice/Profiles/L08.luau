@@ -1,5 +1,5 @@
 --!strict
--- L08 Arbiter: eight-spoked judgement wheel over the die, lesson jewels, ivory blades, great halo and the golden verdict sword
+-- L08 Mahuragu: eight-spoked judgement wheel over the die, lesson jewels, ivory blades, great halo and the golden verdict sword
 -- (props: tools/dice_props/L08.py, mockup: Assets/Models/Dice/_overhaul_v3/W4/L08_Arbiter/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -38,7 +38,7 @@ red.seconds = 0.6
 
 return PropBuild.die({
 	id = "L08",
-	name = "Arbiter",
+	name = "Mahuragu",
 	palette = { cool = "#366737", hot = "#FFFFF4", mid = "#A8FF3C" },
 	muzzleOffset = { 0, 1.6, -2.08 },
 	moveBeats = {

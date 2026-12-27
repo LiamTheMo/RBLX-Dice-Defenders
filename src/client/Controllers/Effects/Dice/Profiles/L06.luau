@@ -1,5 +1,5 @@
 --!strict
--- L06 Phantom: spirit flames, hollow cubes, lantern lotus, ghost dice, floor seal and the ghost bloom
+-- L06 Raikashi: spirit flames, hollow cubes, lantern lotus, ghost dice, floor seal and the ghost bloom
 -- (props: tools/dice_props/L06.py, mockup: Assets/Models/Dice/_overhaul_v3/W3/L06_Phantom/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -16,12 +16,12 @@ end
 
 return PropBuild.die({
 	id = "L06",
-	name = "Phantom",
+	name = "Raikashi",
 	palette = { cool = "#12765E", hot = "#F1FFCD", mid = "#40FFC0" },
 	muzzleOffset = { 0, 1.6, -2.08 },
 	moveBeats = { echo = { 1 }, outofbody = { 6, 7 }, pact = { 4 }, slip = { 2 }, strike = { 3 }, twin = { 5 } },
 	fx = { chip = "SoulWisp", star = "Star8", mote = "Sparkle4" },
-	ability = { "echo", "slip", "strike", "pact", "twin", "outofbody_hollow", "outofbody_orbit" },
+	ability = { "echo", "slip", "strike", "pact", "twin", "outofbody_hollow", "outofbody_orbit", "haunt" },
 	beats = {
 		idle = {
 			{ "wisp_a", "PhaWisp", hover({ y = -0.2, s = 0.66 }, { orbit = 3.2, laps = 1, tilt = 0.9 }) },
@@ -190,6 +190,25 @@ return PropBuild.die({
 			},
 			{ "coil", "PhaCoil", keys({ { 0, { y = -1, s = 1 } }, { 1, { y = 2, yaw = 8, s = 1.35 } } }) },
 			seconds = 0.85,
+		},
+		-- Merge: a ghost swoops onto each of the toughest enemies.
+		haunt = {
+			{
+				"ghost",
+				"MrgGhost",
+				keys(
+					{
+						{ 0, { x = 3, y = 7, z = 2, lean = 0.5, s = 0.3 } },
+						{ 0.4, { x = 0, y = 2.4, z = 0, roll = 0.2, s = 0.78 } },
+						{ 0.6, { roll = -0.15 }, "inout" },
+						{ 1, { y = 4.8, roll = 0, s = 0.6 }, "in" },
+					},
+					0.1,
+					0.7
+				),
+			},
+			seconds = 0.85,
+			at = 0.4,
 		},
 	},
 })

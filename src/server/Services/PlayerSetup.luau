@@ -2,7 +2,10 @@
 -- limit hides them) and no collision between players; also tames the water glare.
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
+
+local NameTagLogic = require(ReplicatedStorage.Shared.NameTagLogic)
 
 local PlayerSetup = {}
 
@@ -45,7 +48,12 @@ function PlayerSetup.Init()
 	bubbles.Enabled = true
 	bubbles.MaxDistance = SEE_DISTANCE
 	bubbles.MinimizeDistance = SEE_DISTANCE
-	bubbles.TextSize = 24
+	bubbles.AdorneeName = "Head" -- like the name tag; Controllers/PlayerNameTags sets the height above it
+	bubbles.TextSize = 20
+	bubbles.FontFace = Font.fromEnum(NameTagLogic.Style.Font)
+	bubbles.TextColor3 = NameTagLogic.Style.NameColor
+	bubbles.BackgroundColor3 = NameTagLogic.Style.StrokeColor
+	bubbles.BackgroundTransparency = 0.2
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(onCharacter)
 		if player.Character then

@@ -1,5 +1,5 @@
 --!strict
--- M07 Nullblade: a chain with a forked spearhead circles the die; spear, cleaver and three-section staff do the work
+-- M07 Tajii: a chain with a forked spearhead circles the die; spear, cleaver and three-section staff do the work
 -- (props: tools/dice_props/M07.py, mockups: Assets/Models/Dice/_overhaul_v3/W4/M07_Nullblade/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -19,7 +19,7 @@ end
 
 return PropBuild.die({
 	id = "M07",
-	name = "Nullblade",
+	name = "Tajii",
 	palette = { cool = "#12493A", hot = "#E8FFF2", mid = "#5FDFA0" },
 	moveBeats = {
 		behead = { 6 },
@@ -31,7 +31,17 @@ return PropBuild.die({
 		threepart = { 4 },
 	},
 	fx = { chip = "Chip", star = "Star4", mote = "Ember" },
-	ability = { "nullify", "chain", "soulcut", "threepart", "reaper", "behead", "heavenfall_arm", "heavenfall_drop" },
+	ability = {
+		"nullify",
+		"chain",
+		"soulcut",
+		"threepart",
+		"reaper",
+		"behead",
+		"heavenfall_arm",
+		"heavenfall_drop",
+		"opening_spear",
+	},
 	beats = {
 		idle = {
 			{ "chain", "NullChain", hover({ y = 0.4, s = 0.95 }, { laps = 1, bob = 0.18, nod = 0.07 }) },
@@ -216,6 +226,27 @@ return PropBuild.die({
 			{ "ring", "NullRing", P.spread(0.05, 0.3, 2.4, { at = 0.26, turn = 0.6 }), GROUND },
 			seconds = 1.3,
 			at = 0.28,
+			y = 1.5,
+		},
+		-- Merge: the spear falls out of the sky on each of the toughest enemies.
+		opening_spear = {
+			{
+				"spear",
+				"NullSpear",
+				keys(
+					{
+						{ 0, { y = 16, roll = DOWN, s = 0.95 } },
+						{ 0.3, { y = 3.2 }, "in" },
+						{ 0.4, { y = 3.5 } },
+						{ 1, { y = 3.3 }, "line" },
+					},
+					0.05,
+					0.78
+				),
+				GROUND,
+			},
+			{ "crack", "NullCrack", P.rise(-1, 0, 0.7, { at = 0.28 }), GROUND },
+			seconds = 0.85,
 			y = 1.5,
 		},
 	},

@@ -1,5 +1,5 @@
 --!strict
--- C14 Lucky Cat: jade coin and golden bell, koban plates, a golden paw and a koban shower
+-- C14 Turbo Niko: jade coin and golden bell, koban plates, a golden paw and a koban shower
 -- (props: tools/dice_props/C14.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/C14_LuckyCat/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -25,7 +25,7 @@ end
 
 return PropBuild.die({
 	id = "C14",
-	name = "Lucky Cat",
+	name = "Turbo Niko",
 	palette = { cool = "#163940", hot = "#C8D8D8", mid = "#EDB949" },
 	moveBeats = { bounty = { 3 }, giant = { 4 }, jackpot = { 5 }, lucky = { 1 }, punt = { 2 } },
 	fx = { chip = "M05_Coin", star = "Star4" },
@@ -108,22 +108,15 @@ return PropBuild.die({
 		},
 		-- Ultimate: a shower of koban over a ringing bell.
 		jackpot = {
+			{ "paw", "MrgPaw", P.slam(2, 0.95, 9, { lean = 0.35 }) },
 			{
 				"rain",
 				"CatRain",
-				keys({ { 0, { y = 5, s = 1.15 } }, { 1, { y = FLOOR - 1.5, yaw = 0.6 }, "line" } }, 0.08, 0.7),
+				keys({ { 0.3, { y = 6, s = 1.15 } }, { 1, { y = FLOOR - 1.5, yaw = 0.6 }, "line" } }, 0.08, 0.7),
 			},
-			{
-				"bell",
-				"CatBell",
-				keys({
-					{ 0, { y = 3.6, s = 0.6, roll = -0.6 } },
-					{ 0.3, { s = 1.6, roll = 0.6 }, "back" },
-					{ 0.6, { roll = -0.5 } },
-					{ 1, { roll = 0.2 } },
-				}, 0.08, 0.75),
-			},
-			seconds = 0.75,
+			seconds = 0.95,
+			at = 0.34,
+			y = 2.4,
 		},
 	},
 })

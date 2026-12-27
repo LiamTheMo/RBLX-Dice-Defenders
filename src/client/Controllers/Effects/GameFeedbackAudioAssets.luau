@@ -25,7 +25,7 @@ local function worldEvent(start: number, finish: number, gain: number)
 	return { id = 70628485245739, start = start, finish = finish, gain = gain, priority = 2, warm = 4 }
 end
 
-return table.freeze({
+local assets = {
 	MiniBossSpawn = worldEvent(0, 1.2, 0.15),
 	BossWaveWarning = worldEvent(1.4, 3, 0.17),
 	WaveStart = worldEvent(3.2, 3.8, 0.095),
@@ -34,14 +34,14 @@ return table.freeze({
 	UiError = worldEvent(5.6, 5.95, 0.11),
 	UiEquip = worldEvent(6.15, 6.6, 0.115),
 	LevelUp = worldEvent(6.8, 8.4, 0.158),
-	DropScoreSanguine = { id = 110518237308869, gain = 0.245, priority = 3, setting = "musicVolume" },
-	DropSceneSanguine = { id = 96419014734672, gain = 0.42, priority = 3 },
-	DropScoreSoulbound = { id = 119687773165671, gain = 0.245, priority = 3, setting = "musicVolume" },
-	DropSceneSoulbound = { id = 132607043334883, gain = 0.42, priority = 3 },
-	DropScoreCaldera = { id = 91025569737565, gain = 0.245, priority = 3, setting = "musicVolume" },
-	DropSceneCaldera = { id = 126879037838251, gain = 0.42, priority = 3 },
-	DropScorePatchwork = { id = 131599485125540, gain = 0.245, priority = 3, setting = "musicVolume" },
-	DropScenePatchwork = { id = 103957817604592, gain = 0.42, priority = 3 },
+	FilmSceneS06 = { id = 111729974853595, gain = 0.42, priority = 3 },
+	FilmScoreS06 = { id = 102137637096646, gain = 0.245, priority = 3, setting = "musicVolume" },
+	FilmSceneS04 = { id = 119565627613722, gain = 0.42, priority = 3 },
+	FilmScoreS04 = { id = 140204059135758, gain = 0.245, priority = 3, setting = "musicVolume" },
+	FilmSceneS05 = { id = 112108504758412, gain = 0.42, priority = 3 },
+	FilmScoreS05 = { id = 72088275815207, gain = 0.245, priority = 3, setting = "musicVolume" },
+	FilmSceneS07 = { id = 131268234152870, gain = 0.42, priority = 3 },
+	FilmScoreS07 = { id = 103871085125143, gain = 0.245, priority = 3, setting = "musicVolume" },
 	TaskReels = taskCue(0, 1.2, 0.16, 3),
 	DrumLit = taskCue(1.4, 1.8, 0.13, 2),
 	TaskLaws = taskCue(2, 3.2, 0.15, 3),
@@ -115,38 +115,11 @@ return table.freeze({
 	EvolveAbsorb5 = { id = showBank, start = 5.2, finish = 5.45, gain = 0.21, priority = 3 },
 	HologramTeleport = { id = showBank, start = 5.65, finish = 6.15, gain = 0.195, priority = 2 },
 	Defeat = { id = bank, start = 25.475079, finish = 28.425079, gain = 0.34, priority = 3, fallback = 104867204342762 },
-	DiceHit1 = {
-		id = bank,
-		start = 13.195034,
-		finish = 13.430045,
-		gain = 0.075,
-		priority = 1,
-		fallback = 137084730581181,
-	},
-	DiceHit2 = {
-		id = bank,
-		start = 13.650045,
-		finish = 13.885057,
-		gain = 0.075,
-		priority = 1,
-		fallback = 79178142430899,
-	},
-	DiceHit3 = {
-		id = bank,
-		start = 14.105057,
-		finish = 14.340068,
-		gain = 0.075,
-		priority = 1,
-		fallback = 123542209920769,
-	},
-	DiceHit4 = {
-		id = bank,
-		start = 14.560068,
-		finish = 14.795079,
-		gain = 0.075,
-		priority = 1,
-		fallback = 114424909471898,
-	},
+	-- The first game's hits: tiny dry pops, 0.12 s each. Every die shares them, the owner wants them kept (2026-12-26).
+	DiceHit1 = { id = 137084730581181, gain = 0.35, priority = 1, warm = 2 },
+	DiceHit2 = { id = 79178142430899, gain = 0.35, priority = 1, warm = 2 },
+	DiceHit3 = { id = 123542209920769, gain = 0.35, priority = 1, warm = 2 },
+	DiceHit4 = { id = 114424909471898, gain = 0.35, priority = 1, warm = 2 },
 	EnemyLeak = {
 		id = bank,
 		start = 15.015079,
@@ -344,4 +317,27 @@ return table.freeze({
 	UiPop2 = { id = uiBank, start = 2.123016, finish = 2.242018, gain = 0.093, priority = 1 },
 	UiPop3 = { id = uiBank, start = 2.462018, finish = 2.58102, gain = 0.093, priority = 1 },
 	Victory = { id = bank, start = 21.975079, finish = 25.255079, gain = 0.34, priority = 3, fallback = 74531418914980 },
-})
+}
+-- The owner chose the original button, menu, shop, reward, dice hit and trait reroll sounds (2026-12-26): nothing replaces one.
+local function isKept(key: string): boolean
+	return key == "LevelUp"
+		or key:match("^Ui")
+		or key:match("^Market")
+		or key:match("^Reward")
+		or key:match("^Reveal")
+		or key:match("^DiceHit")
+		or key:match("^Trait")
+		or key:match("Trait$") -- the scores of the two trait cutscenes, and their layers
+		or key == "MythicSparkle"
+		or key:match("^SecretCrackle")
+end
+
+-- Any other older sound is only replaced by a generated one. The first Astra set was synthesised by code.
+for key, region in require(script.Parent.AstraFeedback) :: { [string]: any } do
+	if not assets[key] or (region.generated and not isKept(key)) then
+		assets[key] = region
+	end
+end
+assets.CoopReadyFirst = table.clone(assets.CoopReady)
+assets.CoopReadyFirst.takes = nil
+return table.freeze(assets)

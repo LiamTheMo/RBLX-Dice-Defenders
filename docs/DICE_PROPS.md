@@ -27,9 +27,30 @@ its colours. M05 and M06 were first and keep hand-timed clips (`ClipData/M05`, `
 
 ## Cutscenes of the drop-only Secrets
 
-`Play/RaidDropShow` plays S04, S05, S06 and S07 from data: `RaidDropData` (cast, acts, camera shots, set pieces, lamps, giant shadow) and `RaidDropSet` (places the pieces). Set pieces are the props of the dice and bosses plus the `Sho*` set (`tools/dice_props/SHO.py`). Storyboards came first, one per die. To watch one in Play: `RaidDropShow.Play("S04")` after about 45 s, when the map has loaded.
+S04, S05, S06 and S07 have a film each: [DROP_CUTSCENES.md](DROP_CUTSCENES.md). Their props (`JAG`, `CTY`, `OAT`, `YOT`, `MOH`) have their ids in `Play/DropFilms/Meshes.luau`, not in `PropMeshes`.
 
 ## Old looks
 
 The effects before this change are saved in `Assets/Models/Dice/_removed/pre_props_2026-12-22` (profiles, clips, builders, specs),
-including L08 Arbiter and R04 Direfang. Nothing in the game uses them.
+including L08 Mahuragu and R04 Direfang. Nothing in the game uses them.
+
+## Where a beat plays
+
+`Effects/Dice/DiceMoves.luau` says where each ability beat of a move shows; its header lists every place. The rules, checked for every die by `tests/luau/ability_spots.spec.luau`:
+
+- Every enemy a move damaged gets an effect on it (`victims`), capped at 6 to 8.
+- A blow that comes down from above falls on the enemies, not on the middle of the road (the Tonkuma hammers did).
+- The damage number and the health bar move when the blow lands (`DiceMoves.impact`, or the step marked `hit`), and each chained enemy shows its own number.
+
+## Ability texts
+
+- `Effects/AbilityText.luau` writes one line for a merge, an ultimate or a proc: `2.7K DAMAGE · 7 HIT · POISON 5s`. The amounts come from the server's record, the rest from the move's own data.
+- A merge or ultimate with nobody on the road says `NO ENEMIES TO HIT`. A proc whose target was already gone says nothing.
+- Procs show only over your own dice: 2.5 s apart per ability, 8 s for the very same words.
+- `Effects/MergeCallout.luau` draws it. The player can turn all of it off: Settings, Gameplay, Ability Texts (`abilityTexts`).
+- Studio's `screen_capture` does not draw these (`AlwaysOnTop`); set it to false to photograph one.
+
+## Merge abilities, bonds and Joker copies
+
+- The `MRG` pack (`tools/dice_props/MRG.py`) holds the shared props of the merge abilities.
+- `Effects/PropShow.luau` plays a short prop scene outside a die profile. `BondFx` (two bonded dice link), `DuoMergeFx` (Co-op) and the Joker copy in `BoardView` use it.

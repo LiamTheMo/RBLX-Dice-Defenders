@@ -1,5 +1,5 @@
 --!strict
--- S05 Soulbound: crossed katanas in a silver vow ring, the veiled queen who rises behind the die, her claws, a field of planted swords
+-- S05 Yotta: crossed katanas in a silver vow ring, the veiled queen who rises behind the die, her claws, a field of planted swords
 -- (props: tools/dice_props/S05.py, mockups: Assets/Models/Dice/_overhaul_v3/W4/S05_Soulbound/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -28,7 +28,7 @@ end
 
 return PropBuild.die({
 	id = "S05",
-	name = "Soulbound",
+	name = "Yotta",
 	palette = { cool = "#5B2FA8", hot = "#FBF6FF", mid = "#B48CFF" },
 	moveBeats = {
 		blades = { 5 },

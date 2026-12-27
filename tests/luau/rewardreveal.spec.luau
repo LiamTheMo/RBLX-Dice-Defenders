@@ -21,7 +21,7 @@ test("cards: summed per reward, currencies first, the rarest die last", function
 	end
 	expectEq(
 		table.concat(names, "|"),
-		"Gold +1,000|Gems +250|Roll Potion |Epic Shard \u{00D7}2|Manacite \u{00D7}2|" .. cards[6].Name .. " ",
+		"Gold +1,000|Gems +250|Roll Potion |Epic Shard \u{00D7}2|Jouha \u{00D7}2|" .. cards[6].Name .. " ",
 		"order, sums and words"
 	)
 	expectEq(cards[6].Rarity, "Mythic", "best last")

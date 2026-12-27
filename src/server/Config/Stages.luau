@@ -18,7 +18,9 @@ function Stages.ClearWave(world: number, stage: number): number
 end
 Stages.RepeatMul = 0.75 -- *tune*: a repeat clear pays this share of an Infinite run of the same length
 Stages.FirstMul = 3 -- *tune*: first-clear reward = this x the repeat reward
-Stages.HpMul = table.freeze({ 1, 1.5, 2, 3, 4, 5 }) -- *tune*: starting enemy HP per stage (StoryHpMul adds the world's own difficulty)
+-- *tune*: starting enemy HP per stage (StoryHpMul adds the world's own difficulty). Bots (2026-12-25): a new player who merges, even slowly,
+-- clears stage 1 with enemies past half the road; one who never merges loses from stage 1-2 on.
+Stages.HpMul = table.freeze({ 1.15, 2.4, 3, 3.6, 4.2, 5 })
 Stages.InfiniteHpMul = Stages.HpMul[#Stages.HpMul] -- Infinite mode is as hard as the last stage
 
 -- Every enemy's HP multiplier on a Story stage, world difficulty included (Balance.WorldHpMul): x0.5-2.5, x2-10, x5-25, x12-60. Challenge and
@@ -34,6 +36,49 @@ end
 
 -- A new player's first win: the first clear of World 1, Stage 1 also pays one random die of this rarity, once (*tune*).
 Stages.FirstWin = table.freeze({ Flag = "W1S1", Rarity = "Epic" })
+-- Stars (Rules/Stars): 1 = the clear, 2 = every heart left, 3 = the stage's Goal below. Gems for each star, once; every star of a world pays one
+-- random die of Prize (*tune*).
+Stages.Stars = table.freeze({ Max = 3, Gems = table.freeze({ 25, 25, 100 }), Prize = "Legendary" })
+-- The third star. Summons / Merges / Taps (hits on a boss): N at most. Pips: one die of N pips. Rarity: no deck die above it.
+-- Bots (2026-12-26): a plain 30-wave clear takes 59 summons and 45 merges; a deck one world ahead beats each of these, the deck a player
+-- arrives with mostly does not (*tune*).
+local function goal(kind: string, n: number | string)
+	return table.freeze({ Kind = kind, N = n })
+end
+Stages.Goals = table.freeze({
+	table.freeze({
+		goal("Summons", 15),
+		goal("Merges", 10),
+		goal("Pips", 5),
+		goal("Rarity", "Rare"),
+		goal("Merges", 15),
+		goal("Summons", 20),
+	}),
+	table.freeze({
+		goal("Summons", 10),
+		goal("Merges", 10),
+		goal("Rarity", "Epic"),
+		goal("Pips", 6),
+		goal("Taps", 0),
+		goal("Summons", 15),
+	}),
+	table.freeze({
+		goal("Merges", 5),
+		goal("Summons", 15),
+		goal("Rarity", "Legendary"),
+		goal("Taps", 0),
+		goal("Pips", 6),
+		goal("Merges", 10),
+	}),
+	table.freeze({
+		goal("Summons", 10),
+		goal("Taps", 0),
+		goal("Merges", 10),
+		goal("Pips", 6),
+		goal("Rarity", "Legendary"),
+		goal("Summons", 20),
+	}),
+})
 Stages.FirstTraitCrystals = 3 -- every first clear also pays this many Trait Crystals (flat, not scaled by the world)
 
 -- One material per stage per world (Inventory.Items, Kind "Material"): the evolving system spends them.

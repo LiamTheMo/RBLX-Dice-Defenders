@@ -1,5 +1,7 @@
 # Moveset framework (design record)
 
+> Dice were renamed and got new short kits on 2026-12-25: the names and pip rows below are the old ones. Current names and abilities: [DICE_CATALOG.md](DICE_CATALOG.md); the data: `src/shared/Movesets`.
+
 Status: **built.** The engine and all 66 movesets are live (`src/shared/Movesets`). Sections 1 to 6 are the 2026-12-15 design for the older 43 dice and are kept for the reasoning; sections 7 to 16 record what each phase added. To write or change a moveset use [MOVESET_AUTHORING.md](MOVESET_AUTHORING.md).
 
 Fixed inputs: pip thresholds 3 / 5 / 7 ([REVAMP_PLAN.md](REVAMP_PLAN.md) section 5, rows shown as **Pip 1-2 / 3+ / 5+ / 7**), evolution for Legendary, Mythic and Secret only (section 6 there), names from [DICE_NAMES_V2.md](_archive/DICE_NAMES_V2.md), worlds from [WORLDS_AND_DICE_DRAFT.md](_archive/WORLDS_AND_DICE_DRAFT.md), roster mapping from [DICE_ROSTER_DRAFT.md](_archive/DICE_ROSTER_DRAFT.md). Dice ids, rarities and the starter deck C01-C05 stay.

@@ -94,8 +94,9 @@ function FirstRunHints.Start()
 		ZIndex = 5,
 	}, gui)
 
-	local state = {}
+	local state, nudgeState = {}, {}
 	local step: any = nil
+	local nudge = false -- no step, but a pair has waited: only the finger
 	local enemyAt = -math.huge -- os.clock() an enemy was last on the lane
 	local skip = UiKit.make("ImageButton", {
 		Name = "Skip",
@@ -113,9 +114,36 @@ function FirstRunHints.Start()
 	local cTarget: GuiObject?, cGeo: GuiObject?, cTop: Instance? = nil, nil, nil
 	local resolvedName: string?, resolvedAt, hotAt = nil, 0, 0
 	local hotArt: { GuiObject } = {}
+	-- the finger presses on one die, drags to its match, lifts, over and over
+	local function drag(phone: boolean)
+		local camera = workspace.CurrentCamera
+		local from, to = BoardView.GuidePair()
+		if not (camera and from and to) then
+			return
+		end
+		local a, b = camera:WorldToScreenPoint(from), camera:WorldToScreenPoint(to)
+		local t = os.clock() % 2.1
+		local k = math.clamp(t - 0.6, 0, 1)
+		local at = Vector2.new(a.X, a.Y):Lerp(Vector2.new(b.X, b.Y), k * k * (3 - 2 * k)) - gui.AbsolutePosition
+		local fade = if t < 0.4 then t / 0.4 else math.clamp((1.9 - t) / 0.3, 0, 1)
+		local art = if t >= 0.4 and t < 1.6 then SharedSprites.FingerPress else SharedSprites.Finger
+		local width = if phone then 60 else 96
+		hand.Image, hand.AnchorPoint = art.Image, art.Tip -- the fingertip sits on the die
+		hand.Size = UDim2.fromOffset(width, width * art.Size.Y / art.Size.X)
+		hand.Position = UDim2.fromOffset(at.X, at.Y)
+		hand.ImageTransparency = 1 - fade
+		hand.Visible = fade > 0
+	end
 	local function place()
 		hand.Visible = false
 		local phone = gui.AbsoluteSize.Y < 500 -- small screens: a smaller card and arrow
+		card.Visible, skip.Visible = not nudge, not nudge
+		if nudge then
+			sp:Hide()
+			dimGui.Enabled = false
+			drag(phone)
+			return
+		end
 		local function fit(size: number, height: number): number -- the card is as wide as its one line of text
 			local width = TextService:GetTextSize(text.Text, size, text.Font, Vector2.new(10000, 10000)).X + 40
 			textMax.MaxTextSize = size
@@ -198,25 +226,8 @@ function FirstRunHints.Start()
 				bottom = top - 6
 			end
 			card.Position = UDim2.fromOffset(gui.AbsoluteSize.X / 2, bottom)
-			-- merge: the finger presses on one die, drags to its match, lifts, over and over
-			local camera = workspace.CurrentCamera
-			local from, to
-			if step and step.Id == "Merge" and camera then
-				from, to = BoardView.GuidePair()
-			end
-			if from and to then
-				local a, b = camera:WorldToScreenPoint(from), camera:WorldToScreenPoint(to)
-				local t = now % 2.1
-				local k = math.clamp(t - 0.6, 0, 1)
-				local at = Vector2.new(a.X, a.Y):Lerp(Vector2.new(b.X, b.Y), k * k * (3 - 2 * k)) + off
-				local fade = if t < 0.4 then t / 0.4 else math.clamp((1.9 - t) / 0.3, 0, 1)
-				local art = if t >= 0.4 and t < 1.6 then SharedSprites.FingerPress else SharedSprites.Finger
-				local width = if phone then 60 else 96
-				hand.Image, hand.AnchorPoint = art.Image, art.Tip -- the fingertip sits on the die
-				hand.Size = UDim2.fromOffset(width, width * art.Size.Y / art.Size.X)
-				hand.Position = UDim2.fromOffset(at.X, at.Y)
-				hand.ImageTransparency = 1 - fade
-				hand.Visible = fade > 0
+			if step and step.Id == "Merge" then
+				drag(phone)
 			end
 		end
 	end
@@ -249,8 +260,11 @@ function FirstRunHints.Start()
 			end
 		end
 		targetName = name
-		BoardView.SetGuide(picked ~= nil and picked.Id == "Merge")
-		gui.Enabled = msg ~= nil
+		nudge = OnboardingSteps.Nudge(NetClient.Last, nudgeState, os.clock())
+			and picked == nil
+			and not BoardView.IsDragging()
+		BoardView.SetGuide(nudge or (picked ~= nil and picked.Id == "Merge"), "FirstRun")
+		gui.Enabled = msg ~= nil or nudge
 		if not gui.Enabled then
 			dimGui.Enabled = false
 		end

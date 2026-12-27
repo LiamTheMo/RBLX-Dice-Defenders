@@ -57,8 +57,10 @@ local function settle(p, runId, waves, kills, now, deck, over)
 	return Quests.SettleRun(p, runId, waves, kills, now, deck, nil, nil, nil, nil, nil, nil, active(over))
 end
 
-local function fresh()
-	return ProfileSchema.Default()
+local function fresh() -- a world is cleared: the day's set has no stand-ins for locked modes (stars.spec covers those)
+	local p = ProfileSchema.Default()
+	p.StagesCleared.W1S5, p.StagesCleared.W1S6 = true, true
+	return p
 end
 
 -- A new profile starts with the Guidebook's one Common Shard; "no drops" means Items is still exactly that.

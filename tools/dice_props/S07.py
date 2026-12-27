@@ -223,5 +223,18 @@ def solo(m):
     thread(m, [(0, -0.2, 1.65), (0.5, -0.4, 1.4), (0.9, -0.1, 0.6), (0.6, 0.2, -0.3), (1.0, 0, -1.2)], 0.09)
 
 
-PROPS = {"PwkNeedle": solo, "PwkBolt": flying, "PwkHalo": halo, "PwkPatch": patch, "PwkCross": cross, "PwkTie": tie, "PwkFist": fist, "PwkHand": hand, "PwkSeam": seam,
-         "PwkFence": fence, "PwkCrown": crown, "PwkCloak": cloak, "PwkSpool": spool, "PwkSoul": soul, "PwkButton": button, "PwkShards": shards}
+PROPS = {
+    "PwkNeedle": solo,
+    "PwkBolt": flying,
+    "PwkHalo": halo,
+    "PwkCross": cross,
+    "PwkTie": tie,
+    "PwkFist": fist,
+    "PwkHand": hand,
+    "PwkSeam": seam,
+    "PwkFence": fence,
+    "PwkCrown": crown,
+    "PwkCloak": cloak,
+    "PwkSpool": spool,
+    "PwkShards": shards,
+}

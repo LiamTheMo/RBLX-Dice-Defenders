@@ -1,5 +1,5 @@
 --!strict
--- C20 Poppet: three nails on a red thread, crossed nails, nail shot, wooden hammer and thread-bound nails
+-- C20 Nabaru: three nails on a red thread, crossed nails, nail shot, wooden hammer and thread-bound nails
 -- (props: tools/dice_props/C20.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/C20_Poppet/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -35,7 +35,7 @@ end
 
 return PropBuild.die({
 	id = "C20",
-	name = "Poppet",
+	name = "Nabaru",
 	palette = { cool = "#6B1E2A", hot = "#E9E3D0", mid = "#B8864A" },
 	moveBeats = { curse = { 1 }, hammer = { 2 }, rain = { 4, 5 }, spread = { 3 } },
 	fx = { chip = "Chip", star = "Star4" },

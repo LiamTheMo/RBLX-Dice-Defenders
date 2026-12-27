@@ -123,12 +123,8 @@ local special = {
 	["C19.stitch"] = { "Chime", "Sparkle" },
 	["R03.hatch"] = { "Pop", "Toxin" },
 	["E04.nova"] = { "Flame", "Impact" },
-	["E11.stitch"] = { "Toxin", "Shadow" },
-	["E11.unmake"] = { "Shadow", "Strike" },
-	["E01.extract"] = { "Shadow", "Crystal" },
 	["E03.deepwinter"] = { "Wind", "Crystal" },
 	["M04.collapse"] = { "Shadow", "Impact" },
-	["S03.rise"] = { "Shadow", "Chime" },
 	["S04.bladeoath"] = { "Blade", "Crystal" },
 }
 
@@ -210,17 +206,17 @@ local moveCues = {
 	["C12.crush"] = { "C12Crush", 0.09, 0.75 },
 	["C13.rain"] = { "C13Rain", 0.09, 0.75 },
 	["C17.bellow"] = { "C17Bellow", 0.09, 0.75 },
-	["C19.reversal"] = { "C19Reversal", 0.09, 0.75 },
+	["C19.stitch"] = { "C19Reversal", 0.09, 0.75 },
 	["C20.rain"] = { "C20Rain", 0.09, 0.75 },
-	["E01.extract"] = { "E01Extract", 0.09, 0.75 },
+	["E01.rise"] = { "E01Extract", 0.09, 0.75 },
 	["E03.deepwinter"] = { "E03Deepwinter", 0.09, 0.75 },
-	["E04.sky"] = { "E04Sky", 0.09, 0.75 },
+	["E04.nova"] = { "E04Sky", 0.09, 0.75 },
 	["E05.absolution"] = { "E05Absolution", 0.09, 0.75 },
 	["E06.ruin"] = { "E06Ruin", 0.09, 0.75 },
 	["E07.throw"] = { "E07Throw", 0.09, 0.75 },
 	["E08.finale"] = { "E08Finale", 0.09, 0.75 },
 	["E09.quake"] = { "E09Quake", 0.09, 0.75 },
-	["E10.flood"] = { "E10Flood", 0.09, 0.75 },
+	["E10.pounce"] = { "E10Flood", 0.09, 0.75 },
 	["E11.remold"] = { "E11Remold", 0.09, 0.75 },
 	["E12.calm"] = { "E12Calm", 0.09, 0.75 },
 	["R01.judgement"] = { "R01Judgement", 0.09, 0.75 },
@@ -245,9 +241,8 @@ local moveCues = {
 	["L09.court"] = { "L09Court", 0.064, 0.62 },
 	["L10.horizon"] = { "L10Horizon", 0.064, 0.62 },
 	["L11.doubletake"] = { "L11Doubletake", 0.046, 0.36 },
-	["L11.directorscut"] = { "L11Directorscut", 0.046, 0.36 },
-	["M01.wyrm"] = { "M01Wyrm", 0.046, 0.36 },
-	["M01.sovereign"] = { "M01Sovereign", 0.046, 0.36 },
+	["L11.sync"] = { "L11Directorscut", 0.09, 0.75 },
+	["M01.contagion"] = { "M01Sovereign", 0.09, 0.75 },
 	["M01.reign"] = { "M01Reign", 0.064, 0.62 },
 	["M01.nightmare"] = { "M01Nightmare", 0.064, 0.62 },
 	["M02.eight"] = { "M02Eight", 0.046, 0.36 },
@@ -261,17 +256,15 @@ local moveCues = {
 	["M06.wildbloom"] = { "M06Wildbloom", 0.046, 0.36 },
 	["M07.soulcut"] = { "M07Soulcut", 0.046, 0.36 },
 	["M07.threepart"] = { "M07Threepart", 0.046, 0.36 },
-	["M07.reaper"] = { "M07Reaper", 0.046, 0.36 },
+	["M07.opening"] = { "M07Reaper", 0.09, 0.75 },
 	["M08.legion"] = { "M08Legion", 0.046, 0.36 },
 	["M08.eye"] = { "M08Eye", 0.064, 0.62 },
 	["M09.seventenths"] = { "M09Seventenths", 0.046, 0.36 },
 	["S01.armada"] = { "S01Armada", 0.046, 0.36 },
 	["S01.descent"] = { "S01Descent", 0.046, 0.36 },
 	["S02.wide"] = { "S02Wide", 0.046, 0.36 },
-	["S02.ten"] = { "S02Ten", 0.046, 0.36 },
-	["S02.king"] = { "S02King", 0.046, 0.36 },
 	["S02.twin"] = { "S02Twin", 0.046, 0.36 },
-	["S02.rule"] = { "S02Rule", 0.046, 0.36 },
+	["S02.arrow"] = { "S02Rule", 0.09, 0.75 },
 	["S03.seize"] = { "S03Seize", 0.046, 0.36 },
 	["S03.chainbolt"] = { "S03Chainbolt", 0.046, 0.36 },
 	["S04.second"] = { "S04Second", 0.046, 0.36 },
@@ -282,49 +275,36 @@ local moveCues = {
 	["L01.apex"] = { "L01Devour", 0.11, 1 },
 	["R16.forfeit"] = { "R16Forfeit", 0.095, 1 },
 	["S07.stitch"] = { "S07Stitch", 0.025, 0.36 },
-	["S07.fist"] = { "S07Fist", 0.066, 0.65 },
 	["S07.crown"] = { "S07Crown", 0.023, 0.38 },
 	["S07.masterpiece"] = { "S07Masterpiece", 0.072, 0.75 },
-	["S07.spools"] = { "S07Spools", 0.066, 0.75 },
-	["E11.reshape"] = { "E11Reshape", 0.06, 0.5 },
-	["E10.litter"] = { "E10Litter", 0.05, 0.45 },
 	["S06.vents"] = { "S06Vents", 0.053, 0.45 },
 	["S06.beetles"] = { "S06Beetles", 0.043, 0.38 },
 	["S06.eruption"] = { "S06Eruption", 0.065, 0.65 },
 	["S06.crater"] = { "S06Crater", 0.067, 0.75 },
-	["M09.measure"] = { "M09Mark", 0.024, 0.35 },
 	["M09.ratio"] = { "M09Ratio", 0.05, 0.38 },
 	["M09.collapse"] = { "M09Collapse", 0.067, 0.65 },
 	["M09.grid"] = { "M09Grid", 0.061, 0.75 },
-	["L12.rocket"] = { "L12Rocket", 0.046, 0.36 },
 	["L12.cannon"] = { "L12Cannon", 0.063, 0.52 },
 	["L12.strings"] = { "L12Strings", 0.055, 0.6 },
 	["L12.spare"] = { "L12Spare", 0.047, 0.55 },
-	["L13.gnaw"] = { "L13Gnaw", 0.027, 0.35 },
 	["L13.shoal"] = { "L13Shoal", 0.045, 0.38 },
 	["L13.riptide"] = { "L13Riptide", 0.06, 0.65 },
 	["L13.lagoon"] = { "L13Lagoon", 0.058, 0.75 },
 	["S05.claw"] = { "S05Claw", 0.044, 0.35 },
-	["S05.borrow"] = { "S05Borrow", 0.056, 0.45 },
 	["S05.vowfield"] = { "S05VowField", 0.068, 0.65 },
-	["M07.nullify"] = { "M07Nullify", 0.063, 0.65 },
-	["M07.behead"] = { "M07Behead", 0.054, 0.35 },
 	["M08.absorb"] = { "M08Absorb", 0.025, 0.55 },
 	["M08.tide"] = { "M08Tide", 0.05, 0.65 },
-	["M08.possess"] = { "M08Possess", 0.073, 0.65 },
 	["L09.verdict"] = { "L09Verdict", 0.064, 0.36 },
-	["L09.confiscate"] = { "L09Cage", 0.072, 0.65 },
+	["L09.guilty"] = { "L09Cage", 0.072, 0.65 },
 	["L10.starfall"] = { "L10Starfall", 0.058, 0.42 },
 	["L11.still"] = { "L11Still", 0.06, 0.35 },
 }
 
 local moves = {}
 for id, def in Movesets.Dice do
-	-- The lead capstone can be automatic (Dream Rail, for example). Pip-seven
-	-- evolution procs and secondary hits must not replay its full sound.
-	local lead = def.capstone and def.capstone.moves and def.capstone.moves[1]
-	for _, move in def.moves do -- a Tap below pip 7 is the signature of a die without a capstone move
-		if not lead and move.on == "Tap" then
+	local lead -- the ultimate (Tap) carries the die's full signature recording
+	for _, move in def.moves do
+		if move.on == "Tap" then
 			lead = move
 		end
 	end
@@ -334,7 +314,7 @@ for id, def in Movesets.Dice do
 		for _, effect in move.effects or {} do
 			accent = accent or effectVoice[effect.fx]
 		end
-		local signature = move.on == "Tap" or move.pip == 7 or move.pvePair
+		local signature = move.on == "Tap" or move.on == "Merged"
 		if bladeMoves[key] then
 			accent = "Blade"
 		end
@@ -387,12 +367,8 @@ local arbiter = {
 	summon = { "ArbiterSummon", 0.078, 0.16 },
 	merge = { "ArbiterMerge", 0.083, 0.16 },
 	learnG = learn,
-	learnB = learn,
-	learnK = learn,
 	chip = { "ArbiterChip", 0.044, 0.68, "wheel" },
 	turn = { "ArbiterTurn", 0.065, 0.72 },
-	prime = { "ArbiterPrime", 0.077, 1 },
-	reckon = { "ArbiterReckon", 0.079, 1 },
 	halo = { "ArbiterHalo", 0.073, 0.9 },
 	verdict = { "SigL08", 0.105, 1 },
 	slam = { "ArbiterSlam", 0.085, 1 },
@@ -689,6 +665,26 @@ function Cues.Rise(modelName, variant, duration, ability)
 	local culling = model == "HighRoller" or model == "GrandMagistrate" or model == "StormSovereign"
 	local length = if not long then 1.4 elseif culling then 3 else 3.5
 	return (if long then "LongRise" else "Rise") .. tostring(model), length / duration
+end
+
+-- Keep the legacy resolver as a fallback for unrecorded actions and cold banks.
+function Cues.Region(id, phase, ctx)
+	if phase == "merge" then
+		local pips = math.clamp(ctx.audioPips or 1, 1, 7)
+		return id .. ".merge" .. (if pips == 1 then "" else "." .. pips)
+	elseif phase == "fire" or phase == "launch" then
+		return id .. ".fire"
+	elseif phase == "hit" or phase == "impact" then
+		return id .. ".hit"
+	elseif (phase == "ability" or phase == "proc") and ctx.moveId then
+		return id .. "." .. tostring(ctx.moveId)
+	end
+	return nil
+end
+
+-- Fast recordings use the same tuning with shorter envelopes and marker distances.
+function Cues.AtSpeed(key, mult)
+	return if mult == 2 or mult == 3 then key .. "@" .. mult else key
 end
 
 return Cues

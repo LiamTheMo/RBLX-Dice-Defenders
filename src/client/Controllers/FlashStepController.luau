@@ -12,7 +12,6 @@ local UserInputService = game:GetService("UserInputService")
 
 local TweenService = game:GetService("TweenService")
 
-local DropCutscene = require(script.Parent.Play.DropCutscene.DropCutscene)
 local Feedback = require(script.Parent.Effects.GameFeedbackAudio)
 local FlashStepLogic = require(script.Parent.FlashStepLogic)
 local FovOffset = require(script.Parent.Effects.FovOffset)
@@ -78,7 +77,6 @@ local function canStep(): boolean
 		and not root.Anchored
 		and UserInputService:GetFocusedTextBox() == nil
 		and not LoadingScreen.Active
-		and not DropCutscene.IsActive()
 		and not menuOpen()
 end
 
@@ -333,7 +331,6 @@ local function updateButton()
 	local show = humanoid ~= nil
 		and humanoid.Health > 0
 		and not LoadingScreen.Active
-		and not DropCutscene.IsActive()
 		and not menuOpen()
 		and not blackedOut()
 	button.Visible = show

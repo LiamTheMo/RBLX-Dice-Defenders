@@ -43,7 +43,7 @@ local function culling(id: number, start: number, finish: number)
 	return { id = id, start = start, finish = finish, warm = 8 }
 end
 
-return table.freeze({
+local assets = {
 	KingAntPhase2 = culling(banks.BossPhases, 0, 1.6),
 	KingAntPhase3 = culling(banks.BossPhases, 1.8, 3.8),
 	MageOrcPhase2 = culling(banks.BossPhases, 4, 5.6),
@@ -472,4 +472,21 @@ return table.freeze({
 	Toxin = { id = banks.CombatCore, start = 9.86, finish = 10.34, fallback = 90699064945763 },
 	Water = { id = banks.CombatCore, start = 10.56, finish = 11.04, fallback = 102879501544051 },
 	Wind = { id = banks.CombatCore, start = 11.26, finish = 11.69, fallback = 120565041506820 },
-})
+}
+for key, region in require(script.Parent.AstraCombat) do
+	assets["Mix/" .. key] = region
+end
+-- Three material performances at each weight. Between weights, use the same
+-- recordings with a small increase in gain for each new pip.
+for key, region in require(script.Parent.GeneratedMerge) do
+	local id, band, take = key:match("^(%u%d%d%.merge)(%.?%a*)(_?%d*)$")
+	local first = if band == ".high" then 6 elseif band == ".mid" then 3 else 1
+	local last = if first == 6 then 7 elseif first == 3 then 5 else 2
+	for pips = first, last do
+		local variant = table.clone(region)
+		variant.gain += (pips - first) * 0.008
+		local suffix = if pips == 1 then "" else "." .. pips
+		assets["Mix/" .. id .. suffix .. take] = variant
+	end
+end
+return table.freeze(assets)

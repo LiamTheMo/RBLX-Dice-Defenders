@@ -1,5 +1,5 @@
 --!strict
--- E03 Rimelord: ice crown and circling crystals, crystal burst, ice shells, lance, spike field, snowflake, ice prison and frost wave
+-- E03 Berukka: ice crown and circling crystals, crystal burst, ice shells, lance, spike field, snowflake, ice prison and frost wave
 -- (props: tools/dice_props/E03.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/E03_Rimelord/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -22,7 +22,7 @@ end
 
 return PropBuild.die({
 	id = "E03",
-	name = "Rimelord",
+	name = "Berukka",
 	palette = { cool = "#051D31", hot = "#B5E5F5", mid = "#7FD6F8" },
 	muzzleOffset = { 0.59, 2.19, 1.4 },
 	moveBeats = {

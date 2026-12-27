@@ -1,4 +1,4 @@
--- World 4 movesets (docs/DICE_MOVESETS_W4_NEW.md) plus the rewritten E11 Soulmold and L07 Sealcube: validation, text rules, triggers and numbers, the MP payment, Reset against Cd dice, edge cases, determinism.
+-- World 4 movesets (docs/DICE_MOVESETS_W4_NEW.md) plus the rewritten E11 Mohido and L07 Kanjako: validation, text rules, triggers and numbers, the MP payment, Reset against Cd dice, edge cases, determinism.
 
 local Server = game:GetService("ServerScriptService").Server
 local Shared = game:GetService("ReplicatedStorage").Shared
@@ -251,13 +251,13 @@ test("Config patches: bases and descriptions of the W4 dice, E11 and L07 replace
 		"Glaive cascade"
 	)
 	expect(T.R13.base == 280 and T.R14.base == 250 and T.R15.base == 340, "Rare bases")
-	expect(T.R16.base == 700 and T.R16.rate == 0.80, "Vowcoin 700 at 0.80/s")
+	expect(T.R16.base == 700 and T.R16.rate == 0.80, "Mei Mou 700 at 0.80/s")
 	expect(T.E10.base == 2600 and T.E12.base == 2000 and T.L08.base == 22000 and T.S02.base == 38000, "other bases")
 	expect(
 		not T.L07.description:find("[Ss]top") and T.L07.description:find("sealing field") ~= nil,
-		"Sealcube is a sealing field, not a time stop"
+		"Kanjako is a sealing field, not a time stop"
 	)
-	expect(not Dice.Types.E11.description:find("[Ss]cythe"), "Soulmold no longer reaps")
+	expect(not Dice.Types.E11.description:find("[Ss]cythe"), "Mohido no longer reaps")
 end)
 
 -- W4-N1: an MP payment ----------------------------------------------------------------------------------------------------------------
@@ -299,7 +299,7 @@ test(
 	end
 )
 
--- C16 Echo Fist -----------------------------------------------------------------------------------------------------------------------
+-- C16 Yajo -----------------------------------------------------------------------------------------------------------------------
 
 test("C16: echo core, ghost every 4th, drum on 3 hits in a row on one enemy, afterglow, weight, chorus", function()
 	local base = Dice.Types.C16.base
@@ -333,7 +333,7 @@ test("C16: echo core, ghost every 4th, drum on 3 hits in a row on one enemy, aft
 	)
 end)
 
--- C17 Hushword ------------------------------------------------------------------------------------------------------------------------
+-- C17 Inamaky ------------------------------------------------------------------------------------------------------------------------
 
 test("C17: ring, shout stuns the front and costs speed, reverb, heel on a Runner, bellow", function()
 	local base = Dice.Types.C17.base
@@ -372,7 +372,7 @@ test("C17: ring, shout stuns the front and costs speed, reverb, heel on a Runner
 	expect(near(rdie.recoil, 0.25), "and the dice lose 25% speed")
 end)
 
--- C18 Glaive --------------------------------------------------------------------------------------------------------------------------
+-- C18 Mekki --------------------------------------------------------------------------------------------------------------------------
 
 test("C18: cascade core, throw every 5th hit, momentum on a kill, brutebane, spin every 12th", function()
 	local base = Dice.Types.C18.base
@@ -403,7 +403,7 @@ test("C18: cascade core, throw every 5th hit, momentum on a kill, brutebane, spi
 	expect(lost(n) > 0 and lost(t) > 0, "both in the circle")
 end)
 
--- C19 Mender --------------------------------------------------------------------------------------------------------------------------
+-- C19 Shakko --------------------------------------------------------------------------------------------------------------------------
 
 test("C19: patch, reverse on a lost life, mend every 10 clears (cap 2), warm, reversal Tap", function()
 	local s0 = solo("C19", 3, 0, true)
@@ -448,7 +448,7 @@ end)
 
 -- Reset against the other Cd dice ------------------------------------------------------------------------------------------------------
 
-test("Reset (Mender Tap) re-arms the Cd moves of Duskveil, Shadowpack and Ruinshrine once, and never a Tap", function()
+test("Reset (Shakko Tap) re-arms the Cd moves of Ijachy, Magumo and Sokuno once, and never a Tap", function()
 	local s = newState()
 	Match.Seat(s, 1).autoUlt = "Off"
 	local mender = place(s, 5, "C19", 7, true)
@@ -469,20 +469,20 @@ test("Reset (Mender Tap) re-arms the Cd moves of Duskveil, Shadowpack and Ruinsh
 	}
 	expect(Match.TryCast(s, "C19", 1), "reversal casts")
 	runFor(s, 0.3)
-	expectEq(count("R14", "drop"), before.drop + 1, "Duskveil drop re-armed and fired once")
-	expectEq(count("R14", "dim"), before.dim + 1, "Duskveil dim fired once")
-	expectEq(count("E10", "nue"), before.nue + 1, "Shadowpack nue fired once")
-	expectEq(count("S02", "arrow"), before.arrow + 1, "Ruinshrine arrow fired once")
+	expectEq(count("R14", "drop"), before.drop + 1, "Ijachy drop re-armed and fired once")
+	expectEq(count("R14", "dim"), before.dim + 1, "Ijachy dim fired once")
+	expectEq(count("E10", "nue"), before.nue + 1, "Magumo nue fired once")
+	expectEq(count("S02", "arrow"), before.arrow + 1, "Sokuno arrow fired once")
 	runFor(s, 0.5)
 	expectEq(count("R14", "dim"), before.dim + 1, "no second fire: the timer was re-armed to its full period")
-	expectEq(count("E10", "nue"), before.nue + 1, "Shadowpack not re-fired")
+	expectEq(count("E10", "nue"), before.nue + 1, "Magumo not re-fired")
 	-- no Tap is refreshed: the Mender's own Tap stays on cooldown, and a die's Tap cooldown is untouched
 	local ok, code = Match.TryCast(s, "C19", 1)
-	expect(ok == false and code ~= nil, "Mender cannot cast twice: " .. tostring(code))
+	expect(ok == false and code ~= nil, "Shakko cannot cast twice: " .. tostring(code))
 	expect(mender ~= nil and dusk ~= nil and pack ~= nil and shrine ~= nil, "dice stay on the board")
 end)
 
--- C20 Poppet --------------------------------------------------------------------------------------------------------------------------
+-- C20 Nabaru --------------------------------------------------------------------------------------------------------------------------
 
 test("C20: curse every 4th hit (store 15%), hammer, spread on a kill, tense, rain on all", function()
 	local base = Dice.Types.C20.base
@@ -508,7 +508,7 @@ test("C20: curse every 4th hit (store 15%), hammer, spread on a kill, tense, rai
 	)
 end)
 
--- R13 Hemobow -------------------------------------------------------------------------------------------------------------------------
+-- R13 Chazo -------------------------------------------------------------------------------------------------------------------------
 
 test("R13: bleeding beam, charge every 10th, pool on a kill, thicken, comet", function()
 	local base = Dice.Types.R13.base
@@ -543,7 +543,7 @@ test("R13: bleeding beam, charge every 10th, pool on a kill, thicken, comet", fu
 	expect(dotsOf(small, "comet") >= 1, "all bleed")
 end)
 
--- R14 Duskveil ------------------------------------------------------------------------------------------------------------------------
+-- R14 Ijachy ------------------------------------------------------------------------------------------------------------------------
 
 test(
 	"R14: curtain zone every 3s, hush on a boss, dim, fold, wide, shade, nightfall; the zone count stays bounded",
@@ -582,7 +582,7 @@ test(
 	end
 )
 
--- R15 Clapswap ------------------------------------------------------------------------------------------------------------------------
+-- R15 Tadoh ------------------------------------------------------------------------------------------------------------------------
 
 test(
 	"R15: clap chain, swap every 10s moves the die and buffs its neighbours, again on a merge, slide, encore trades places with a random die",
@@ -659,7 +659,7 @@ test(
 	end
 )
 
--- R16 Vowcoin -------------------------------------------------------------------------------------------------------------------------
+-- R16 Mei Mou -------------------------------------------------------------------------------------------------------------------------
 
 test("R16: vow costs the board speed and hits the two toughest, tithe pays MP for a damage buff, ledger", function()
 	local base = Dice.Types.R16.base
@@ -689,7 +689,7 @@ test("R16: vow costs the board speed and hits the two toughest, tithe pays MP fo
 	expect(other.emp == nil, "no MP: no buff")
 end)
 
--- E10 Shadowpack ----------------------------------------------------------------------------------------------------------------------
+-- E10 Magumo ----------------------------------------------------------------------------------------------------------------------
 
 test("E10: bite stacks, toad pulls and stuns the toughest, pounce every 3rd attack, nue, pack, flood", function()
 	local base = Dice.Types.E10.base
@@ -718,17 +718,17 @@ test("E10: bite stacks, toad pulls and stuns the toughest, pounce every 3rd atta
 	runFor(s2, 10.3)
 	expectEq(#lastRecord(s2, "E10.nue").Ids, 3, "nue strikes three")
 	local _, spd = Moveset.Bonus(Match.Seat(s2, 1), Match.Seat(s2, 1).board[5])
-	expectEq(spd, 0, "a lone Shadowpack has no pack")
+	expectEq(spd, 0, "a lone Magumo has no pack")
 	place(s2, 9, "E10", 1, true)
 	local _, spd2 = Moveset.Bonus(Match.Seat(s2, 1), Match.Seat(s2, 1).board[5])
-	expect(near(spd2, 0.04), "pack +4% speed per other Shadowpack")
+	expect(near(spd2, 0.04), "pack +4% speed per other Magumo")
 	local s3 = solo("E10", 7, 0, true)
 	addEnemy(s3, "Grunt", HUGE, 90)
 	expect(Match.TryCast(s3, "E10", 1), "flood casts")
 	expect(s3.zones[#s3.zones].radius == 20, "a 20-stud flood")
 end)
 
--- E11 Soulmold (replaces the old Soul Scythe) -------------------------------------------------------------------------------------
+-- E11 Mohido (replaces the old Soul Scythe) -------------------------------------------------------------------------------------
 
 test(
 	"E11: touch cuts current health and marks, stitch on a kill, unmake only on a marked enemy, graft, remold on a pick; no scythe left",
@@ -803,7 +803,7 @@ test("E12: flash 20%, rush after a flash, deep only after an earlier flash, quak
 	expectEq(stat(s3, "E12.calm").dmg, 5 * math.floor(base * 1.35 * 1.5), "five cuts of 135% x1.5")
 end)
 
--- L07 Sealcube (replaces the old Time Seal) ----------------------------------------------------------------------------------------
+-- L07 Kanjako (replaces the old Time Seal) ----------------------------------------------------------------------------------------
 
 test(
 	"L07: seal on a boss spawn, lattice every 8th hit, panic on a lost life, chain, realm; evo pull and reset",
@@ -886,7 +886,7 @@ test(
 	end
 )
 
--- S02 Ruinshrine ------------------------------------------------------------------------------------------------------------------------
+-- S02 Sokuno ------------------------------------------------------------------------------------------------------------------------
 
 test(
 	"S02: bleeding volley, cleave and sweep, scar, arrow, fingers feed the feast; evo wide/ten, king/twin/rule; shrine",
@@ -1055,7 +1055,7 @@ test(
 			if id == "C19" then
 				place(state, 13, id, 1)
 				place(state, 14, id, 1)
-				expect(Match.TryMerge(state, 13, 14, 1), "Mender pair")
+				expect(Match.TryMerge(state, 13, 14, 1), "Shakko pair")
 			end
 			fireEvents(state, def)
 			runFor(state, 2)

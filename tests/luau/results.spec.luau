@@ -3,6 +3,8 @@
 local ResultsLogic =
 	require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Results.ResultsLogic)
 
+local Coach = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Coach)
+
 test("commas", function()
 	expectEq(ResultsLogic.commas(1285), "1,285", "four digits")
 	expectEq(ResultsLogic.commas(1234567), "1,234,567", "millions")
@@ -172,7 +174,7 @@ test("tiles: order, duel gems and xp, drops, zero hidden", function()
 	expectEq(t[4].Name, "Ice Dice", "drop name")
 	expectEq(t[4].Rarity, "Rare", "rarity")
 	expectEq(t[4].ArtKey, "L02", "art key falls back to id")
-	expectEq(t[5].Text, "Phantom", "a known die id shows its display name")
+	expectEq(t[5].Text, "Raikashi", "a known die id shows its display name")
 	snap.RewardGems, snap.Drops = 0, {}
 	expectEq(#ResultsLogic.view(snap).Tiles, 3, "a real zero gems shows, empty drops none")
 	snap.RewardGems = nil
@@ -372,6 +374,10 @@ test("summary: a stage names its outcome, waves, mode and map", function()
 	local v = ResultsLogic.view(snap)
 	expectEq(v.Headline, "STAGE FAILED", "lost stage")
 	expect(v.Failed, "a failure")
+	expectEq(v.Friend, nil, "already with a friend")
+	snap.Mode = "Solo"
+	expect(ResultsLogic.view(snap).Friend ~= nil, "a lost Solo stage says a friend makes it easier")
+	snap.Mode = "Coop"
 	expectEq(v.Wave, "12/30", "waves")
 	expectEq(v.Place, "Ranger  \u{2022}  Rift Dungeon  \u{2022}  Stage 3  \u{2022}  Co-op", "place")
 	snap.Result = "Cleared"
@@ -400,15 +406,108 @@ test("next: only a won Solo Story stage with a stage after it offers NEXT STAGE"
 	expectEq(next({ Result = "Lost" }), nil, "lost")
 	expectEq(next({ Mode = "Coop" }), nil, "Co-op")
 	expectEq(next({ RunKind = "Ranger" }), nil, "Ranger")
-	expectEq(next({ Stage = 6 }), nil, "the last stage")
+	expectEq(next({ Stage = 6 }), nil, "the last stage, World 2 not open")
+	v = next({ Stage = 6, FeatureAccess = { World2 = true } })
+	expect(v ~= nil and v.World == 2 and v.Stage == 1, "the last stage leads to the next world")
+end)
+
+test("a lost Solo Story stage gets the one step that helps most", function()
+	local function coach(change, meta, levelUp)
+		local snap = { Phase = "Ended", Mode = "Solo", Result = "Lost", RunKind = "Story", World = 1, Stage = 2 }
+		snap.StageWaves, snap.Wave, snap.Merges = 15, 8, 20
+		for key, value in change do
+			snap[key] = value
+		end
+		local catalog = { Roll = { Pools = { { Id = "Standard", Prices = { { Count = 1, Gems = 100 } } } } } }
+		for _, key in { "Odds", "Dice", "Featured", "Pity" } do
+			catalog.Roll.Pools[1][key] = {}
+		end
+		local v = ResultsLogic.view(snap, meta, nil, catalog, levelUp)
+		return v.Coach, v
+	end
+	local deck = { "C01", "C02", "C03", "C04", "E01" }
+	local function meta(gems, extra)
+		local dice = { { Id = "C01" }, { Id = "C02" }, { Id = "C03" }, { Id = "C04" }, { Id = "E01" } }
+		for _, die in extra or {} do
+			table.insert(dice, die)
+		end
+		return { Deck = deck, Dice = dice, Gems = gems }
+	end
+	local c = coach({}, meta(500, { { Id = "L01" }, { Id = "R01" } }), "C01")
+	expect(c.Kind == "Equip" and c.World == 1 and c.Stage == 2, "a stronger die in the bag comes first")
+	expectEq(table.concat(c.Deck, " "), "L01 R01 C03 C04 E01", "both stronger dice go in")
+	expectEq(c.Text, "You own 2 stronger dice. Put them in!")
+	c = coach({}, meta(500, { { Id = "L01" } }), "C01")
+	expect(string.find(c.Text, "is stronger than a die you used") ~= nil, "one die")
+	c = coach({ Merges = 3 }, meta(500), "C01")
+	expect(c.Kind == "Merge" and string.find(c.Text, "3 times") ~= nil, "hardly merged")
+	expectEq(coach({}, meta(500), "C01").Kind, "Level", "a die can level up")
+	expectEq(coach({}, meta(500)).Kind, "Roll", "Gems for a roll")
+	local none, v = coach({}, meta(50))
+	expect(none == nil and v.Friend ~= nil, "nothing left to try alone: bring a friend")
+	expectEq(coach({ Mode = "Coop" }, meta(500)), nil, "Co-op")
+	expectEq(coach({ RunKind = "Ranger" }, meta(500)), nil, "Ranger")
+	expectEq(coach({ Result = "Cleared" }, meta(500)), nil, "won")
+	local lucky = meta(50, { { Id = "R01" } })
+	lucky.Dice[1].Trait, lucky.Dice[2].Evo = "Any", 1
+	expectEq(coach({}, lucky).Deck[3], "R01", "a die with a trait or an evolution keeps its place")
+end)
+
+test("a new die pushes out a plain Common, never one the player invested in", function()
+	local deck = { "C01", "C02", "R01", "R02", "R03" }
+	local dice =
+		{ { Id = "C01", Level = 9 }, { Id = "C02", Level = 1 }, { Id = "R01" }, { Id = "R02" }, { Id = "R03" } }
+	local out, best = Coach.gained(deck, dice, { "E01", "L01" })
+	expect(out ~= nil and table.concat(out, " ") == "C01 L01 R01 R02 R03" and best == "L01", "the strongest, once")
+	expectEq(Coach.gained(deck, dice, { "C03" }), nil, "a Common is no upgrade")
+	dice[2].Trait = "Any"
+	expectEq(Coach.gained(deck, dice, { "L01" }), nil, "nobody plain left")
+	expectEq(Coach.gained(nil, nil, { "L01" }), nil, "no Meta yet")
+end)
+
+test("a cleared stage shows its stars and what is left", function()
+	local rows = { { Stage = 1, Goal = "Merge 10 times or fewer" } }
+	local catalog = { Stages = { Stars = { Max = 3, Prize = "Legendary" }, Worlds = { rows } } }
+	local function stars(s)
+		local snap =
+			{ Phase = "Ended", Mode = "Solo", Result = "Cleared", RunKind = "Story", World = 1, Stage = 1, Stars = s }
+		return ResultsLogic.view(snap, nil, nil, catalog).Stars
+	end
+	local v = stars({ Got = 5, Best = 5, New = 2, World = 2, Full = false })
+	expect(v.Best == 5 and v.Line == "Next star: Keep all 3 hearts", "a heart lost")
+	expectEq(stars({ Got = 3, Best = 3, World = 2 }).Line, "Next star: Merge 10 times or fewer", "the stage's goal")
+	expectEq(
+		stars({ Got = 1, Best = 7, World = 7 }).Line,
+		"7 of 18 stars. All of them pay a Legendary Die!",
+		"more to win"
+	)
+	expectEq(
+		stars({ Got = 7, Best = 7, World = 18, Full = true }).Line,
+		"All 18 stars: a free Legendary Die!",
+		"the prize"
+	)
+	expectEq(stars({ Got = 7, Best = 7, World = 18 }).Line, "All 18 stars in this world!", "nothing left")
+	expectEq(stars(nil), nil, "no stars: a lost stage, Infinite")
+end)
+
+test("the Daily can be claimed on the results window, unless it draws a die", function()
+	local days = { { Day = 1, Rewards = { { Kind = "Gems", Amount = 1000 } } } }
+	days[2] = { Day = 2, Rewards = { { Kind = "RandomDie", Id = "Legendary", Amount = 1 } } }
+	local function daily(login)
+		local catalog = { Daily = { Days = days } }
+		return ResultsLogic.view({ Phase = "Ended", Result = "Cleared" }, { Login = login }, nil, catalog).Daily
+	end
+	expect(daily({ Streak = 0, NextDay = 1 }), "day 1 waits")
+	expect(not daily({ Streak = 1, NextDay = 2 }), "day 2 draws a die: in the lobby, with its cutscene")
+	expect(not daily({ Streak = 1 }), "claimed")
 end)
 
 test("deckWith: the won die takes the weakest slot, and never a stronger one", function()
 	local deck = { "C01", "R01", "C02", "C03", "C04" }
-	local out = ResultsLogic.deckWith(deck, "E01") :: { string }
+	local out = Coach.deckWith(deck, "E01") :: { string }
 	expectEq(table.concat(out, " "), "E01 R01 C02 C03 C04", "a Common makes room")
 	expectEq(deck[1], "C01", "the deck itself is untouched")
-	expectEq(ResultsLogic.deckWith({ "E01", "C01" }, "E01"), nil, "already equipped")
-	expectEq(ResultsLogic.deckWith({ "L01", "E02" }, "E01"), nil, "nothing weaker")
-	expectEq(ResultsLogic.deckWith(nil, "E01"), nil, "no deck yet")
+	expectEq(Coach.deckWith({ "E01", "C01" }, "E01"), nil, "already equipped")
+	expectEq(Coach.deckWith({ "L01", "E02" }, "E01"), nil, "nothing weaker")
+	expectEq(Coach.deckWith(nil, "E01"), nil, "no deck yet")
 end)

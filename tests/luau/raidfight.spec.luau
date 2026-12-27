@@ -7,6 +7,7 @@ local RaidFight = require(Server.Rules.RaidFight)
 local Config = require(Server.Config.Raids)
 local Dice = require(Server.Config.Dice)
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
+require(game:GetService("ServerStorage").TestSupport.PilotKits).Use(require(Server.Config.Movesets)) -- the test kits, not the live ones
 
 local RAID = Config.List[3]
 local CFG = RAID.Modifier.Fight

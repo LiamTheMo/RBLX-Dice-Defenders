@@ -62,6 +62,16 @@ function HitCounter.Set(key: string, cf: CFrame?, hits: number?, total: number?)
 		label.TextStrokeTransparency = 0.1
 		label.Font = Enum.Font.GothamBold
 		label.Parent = frame
+		if key:sub(1, 4) == "lock" then -- a die the boss has locked: the padlock stands on the plate
+			local lock = Instance.new("ImageLabel")
+			lock.AnchorPoint, lock.Position = Vector2.new(0.5, 1), UDim2.fromScale(0.5, -0.1)
+			lock.Size = UDim2.fromScale(0.6, 1.5)
+			lock.BackgroundTransparency = 1
+			lock.Image = require(script.Parent.Parent.SharedSprites).Lock.Image
+			lock.ScaleType = Enum.ScaleType.Fit
+			lock.Parent = gui
+			gui.ClipsDescendants = false
+		end
 		gui.Parent = part
 		part.Parent = root()
 		entry = { part = part, label = label }

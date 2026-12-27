@@ -76,7 +76,7 @@ test("Dice mix reserves clear headroom for routine attacks, procs and rare signa
 		priorAttack = attack.gain
 	end
 	local typical = Cues.Dice("S04", "ability", {}, { moveId = "unknown" })
-	local signature = Cues.Dice("S04", "ability", {}, { moveId = Movesets.Dice.S04.capstone.moves[1].id })
+	local signature = Cues.Dice("S04", "ability", {}, { moveId = "crimsonvow" })
 	expect(typical.gain <= 0.075)
 	expect(signature.gain > typical.gain and signature.gain <= 0.15)
 end)
@@ -90,26 +90,15 @@ test("Every boss cast and impact follows its library timing", function()
 	end
 end)
 
-test("Same-named moves distinguish ally support from an offensive proc", function()
-	local context = { moveId = "stitch" }
-	local mend = Cues.Dice("C19", "ability", {}, context)
-	local kill = Cues.Dice("E11", "ability", {}, context)
-	expectEq(mend.voice, "Chime")
-	expectEq(kill.voice, "Toxin")
-	expect(mend.priority > kill.priority)
-end)
-
-test("Each high-rarity capstone opens once, including automatic triggers", function()
+test("Each Legendary, Mythic and Secret ultimate has its own opening sound", function()
 	local count = 0
-	local tap = { M07 = "heavenfall", L11 = "freezeframe", S05 = "purelove", S07 = "unravel" }
 	for id, def in Movesets.Dice do
 		if not string.match(id, "^[LMS]") then
 			continue
 		end
-		-- the lead capstone, else (no capstone move left) the die's Tap, whatever pip it opens at
-		local lead = tap[id] or (def.capstone.moves[1] and def.capstone.moves[1].id)
+		local lead
 		for _, move in def.moves do
-			if not lead and move.on == "Tap" then
+			if move.on == "Tap" then
 				lead = move.id
 			end
 		end
@@ -125,7 +114,7 @@ test("Each high-rarity capstone opens once, including automatic triggers", funct
 				expectEq(cue.preferred, if id == "L08" then "ArbiterSlam" else "Hit" .. cue.voice, id)
 				expectEq(cue.accent, nil, id)
 			else
-				expectEq(cue.preferred, "Sig" .. id, id)
+				expect(cue.preferred and Assets[cue.preferred], id .. " has a recording of its own")
 				opens += 1
 			end
 		end
@@ -135,7 +124,7 @@ test("Each high-rarity capstone opens once, including automatic triggers", funct
 	expectEq(count, 29)
 end)
 
-test("The dice bank starts at the real cast for all 21 moves with no repeated opening", function()
+test("The dice bank starts at the real cast for every live move, with no repeated opening", function()
 	local bank = Assets.SigS05.id
 	local last = 0
 	for _, row in
@@ -170,7 +159,7 @@ test("The dice bank starts at the real cast for all 21 moves with no repeated op
 		expectNear(asset.finish - asset.start, duration, 0.0001, name)
 		last = asset.finish
 		local openings = 0
-		for _, step in Moves.MAP[id][move] do
+		for _, step in Moves.MAP[id][move] or {} do -- a region of a removed move stays in the bank, unused
 			local beat = { layers = { { start_ms = 115 } } }
 			local cue = Cues.Dice(id, "ability", beat, { moveId = move, markerDelayMs = step.ms })
 			if (step.ms or 0) == 0 then
@@ -186,7 +175,7 @@ test("The dice bank starts at the real cast for all 21 moves with no repeated op
 				expectEq(cue.onset, 115, name)
 			end
 		end
-		expectEq(openings, 1, name)
+		expectEq(openings, if Moves.MAP[id][move] then 1 else 0, name)
 	end
 	expect(Cues.Dice("L11", "ability", {}, { moveId = "jumpcut" }).preferred ~= "SigL11")
 	local absorb = Cues.Dice("M08", "proc", {}, { moveId = "absorb" })
@@ -225,7 +214,7 @@ test("All four Shibuya dice use their own cast, proc and zone sounds", function(
 		expectNear(asset.start - last, 0.2, 0.0001, name)
 		expectNear(asset.finish - asset.start, length, 0.0001, name)
 		last = asset.finish
-		for _, step in Moves.MAP[id][move] do
+		for _, step in Moves.MAP[id][move] or {} do
 			local cue = Cues.Dice(id, "ability", {}, { moveId = move, markerDelayMs = step.ms })
 			if (step.ms or 0) == 0 then
 				expectEq(cue.preferred, name, move)
@@ -238,7 +227,7 @@ test("All four Shibuya dice use their own cast, proc and zone sounds", function(
 	end
 end)
 
-test("Patchwork and the six older moves use their dedicated recordings", function()
+test("True Mohido and the six older moves use their dedicated recordings", function()
 	local expected = {
 		S07 = {
 			unravel = "SigS07",
@@ -257,7 +246,7 @@ test("Patchwork and the six older moves use their dedicated recordings", functio
 	}
 	for id, moves in expected do
 		for move, name in moves do
-			for _, step in Moves.MAP[id][move] do
+			for _, step in Moves.MAP[id][move] or {} do
 				local cue = Cues.Dice(id, "ability", {}, { moveId = move, markerDelayMs = step.ms })
 				if (step.ms or 0) == 0 then
 					expectEq(cue.preferred, name)
@@ -302,11 +291,11 @@ test("Culling warnings, objects and pip penalties use the raid champion's bank",
 	end
 end)
 
-test("Arbiter shares one routine learning cue and separates the two Verdict beats", function()
+test("Mahuragu shares one routine learning cue and separates the two Verdict beats", function()
 	local function move(name, delay)
 		return Cues.Dice("L08", "ability", {}, { moveId = name, markerDelayMs = delay })
 	end
-	for _, name in { "learnG", "learnB", "learnK", "chip" } do
+	for _, name in { "learnG", "chip" } do
 		local cue = move(name)
 		expectEq(cue.key, "L08:wheel")
 		expect(cue.gap >= 0.6 and cue.gain >= 0.04 and cue.gain <= 0.05 and not cue.accent)
@@ -322,7 +311,7 @@ test("Arbiter shares one routine learning cue and separates the two Verdict beat
 	end
 end)
 
-test("Arbiter's brief attacks use an independent rate gate under a crowded board", function()
+test("Mahuragu's brief attacks use an independent rate gate under a crowded board", function()
 	local fire = Cues.Dice("L08", "launch", {}, {})
 	local hit = Cues.Dice("L08", "impact", {}, {})
 	local heavy = Cues.Dice("L08", "impact", {}, { boss = true })
@@ -437,4 +426,21 @@ test("Assigned kits keep their world audio when the renderer uses a legacy rig",
 		count += 1
 	end
 	expectEq(count, 53)
+end)
+
+test("Every move of every die has its own recording, loud enough for its job", function()
+	local Movesets = require(game:GetService("ReplicatedStorage").Shared.Movesets)
+	for id, def in Movesets.Dice do
+		for _, move in def.moves do
+			local name = id .. "." .. move.id
+			local region = Assets["Mix/" .. name]
+			if move.on ~= "Passive" then -- always on: nothing to play
+				expect(region, name)
+				expect(region.finish - region.start > 0.05 and region.gain >= 0.02, name)
+				if move.on == "Tap" or move.on == "Merged" then
+					expect(region.gain >= 0.1, name .. ": a big moment")
+				end
+			end
+		end
+	end
 end)

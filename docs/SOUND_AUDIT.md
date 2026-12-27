@@ -170,7 +170,7 @@ Files with no upload record (UNSURE, they may be the old single uploads now used
 - Boss phase stings present: World 3, World 4, High Roller, Grand Magistrate, Storm Sovereign.
 - Music: lobby, worlds 1-4, Shibuya, The Culling, battle fallback. Music stops on the results screen and Victory, Defeat or GameOver plays.
 - Raid: slash warnings, clash, countdown, score rounds, rule cards, drum, law and circuit tasks, Storm Sovereign steps and throw-back, next champion, burning board, Shibuya and Culling ambience, barrier gates. There are no separate rescue, coin pad or puppet tasks in the code.
-- Secret drop shows S04, S05, S06, S07: each has its own score, plus RevealChargeSecret, RevealSlamSecret and the boss sounds (client/Controllers/Play/RaidDropShow.luau:327-335, 532).
+- Secret drop films S04, S05, S06, S07: each has its own effects and score (client/Controllers/Play/DropFilms).
 - Roll cutscenes: a score for Common, Rare, Epic, Legendary, Mythic, Secret, plus short cues.
 - Mythic and Secret trait shows, evolution show, reward reveal (charge, slam, material, tick, total, stamp), reward flights.
 - Menus: open, close, click, hover, pop, market buy, sold out, market stall, shrine loop.

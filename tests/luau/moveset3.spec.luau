@@ -251,38 +251,6 @@ test("Passive damage really lands: a Passive row raises the shot, and the Vs row
 	expect(vsBrute > noVs * 1.8, "+100% vs Brutes")
 end)
 
-test(
-	"Capstone: at pip 7 every earlier row scales; the signature move joins at pip 7; below pip 7 nothing changes",
-	function()
-		local def = {
-			moves = { move("Hit", { { fx = "Dmg", shape = "Front", mul = 1 } }, { pip = 3 }) },
-			capstone = {
-				scale = { dmg = 2 },
-				moves = { { id = "sig", on = "Hit", effects = { { fx = "Dmg", shape = "Front", mul = 1 } } } },
-			},
-		}
-		withDef(def, function()
-			expectEq(#Moveset.Validate(), 0, table.concat(Moveset.Validate(), "; "))
-			expectEq(def.moves[2].pip, 7, "the signature move is a pip 7 row")
-			local function perFire(pip: number): number
-				local state = newState()
-				place(state, 5, PROBE, pip)
-				addEnemy(state, "Grunt", HUGE, 20)
-				runFor(state, 0.6)
-				local s = Match.Seat(state, 1).mvStats[PROBE .. ".p"]
-				return s.dmg / s.n
-			end
-			local at5, at7 = perFire(5), perFire(7)
-			expect(math.abs(at7 / at5 - 2) < 0.1, ("x2 damage at pip 7: %.1f vs %.1f"):format(at7, at5))
-		end)
-		withDef({ moves = {}, capstone = { scale = { dmg = 0, bogus = 2 } } }, function()
-			local text = table.concat(Moveset.Validate(), "; ")
-			expect(string.find(text, "capstone scale dmg"), text)
-			expect(string.find(text, "capstone scale bogus"), text)
-		end)
-	end
-)
-
 -- Effects ---------------------------------------------------------------------------------------------------------------------------
 
 local function castOne(effects, setup, extra)
@@ -737,29 +705,28 @@ test("Dmg shapes Chain, Behind (with overkill), Pick and Linked", function()
 end)
 
 -- The Cast remote carries only the die id (RemoteGuard.Specs.Cast), so a plain tap on a real pick die must still cast.
-test("a tap with no choice casts every shipped tap + pick ultimate: the server picks the target", function()
-	for _, id in { "C12", "E01", "E07", "E11", "R15" } do
-		local state = newState()
-		state.autoUlt = "Off"
-		place(state, 1, id, 7).cd = math.huge
-		place(state, 2, PROBE, 2).cd = math.huge
-		addEnemy(state, "Grunt", HUGE, 20)
-		local ok, code = Match.TryCast(state, id, 1)
-		expect(ok, id .. " casts: " .. tostring(code))
-		expect((Match.Seat(state, 1).castAt[id] or 0) > 0, id .. " spends its cooldown")
-	end
-end)
-
-test("a tap that has no other die to swap with or copy is refused and spends no cooldown", function()
-	for _, id in { "E01", "R15" } do
-		local state = newState()
-		state.autoUlt = "Off"
-		place(state, 1, id, 7).cd = math.huge
-		addEnemy(state, "Grunt", HUGE, 20)
-		local ok, code = Match.TryCast(state, id, 1)
-		expectEq(ok, false, id .. " refused")
-		expectEq(code, "NotReady", id .. " code")
-		expectEq((Match.Seat(state, 1).castAt or {})[id], nil, id .. " keeps its cooldown")
+test("a tap without a choice lets the server pick; with no other die it is refused and spends no cooldown", function()
+	for _, tap in
+		{
+			{ pick = "Cell", effects = { { fx = "Morph", secs = 13.5, adj = true } } },
+			{ effects = { { fx = "Swap" }, { fx = "Emp", who = "Nei", add = 0.35, secs = 6 } } },
+		}
+	do
+		withMoves({ move("Tap", tap.effects, { cooldown = 45, pick = tap.pick }) }, function()
+			for _, others in { 0, 1 } do
+				local state = newState()
+				state.autoUlt = "Off"
+				place(state, 1, PROBE, 7).cd = math.huge
+				if others == 1 then
+					place(state, 2, "C01", 2).cd = math.huge
+				end
+				addEnemy(state, "Grunt", HUGE, 20)
+				local ok, code = Match.TryCast(state, PROBE, 1)
+				expectEq(ok, others == 1, "casts only with another die")
+				expectEq(code, if others == 1 then nil else "NotReady")
+				expectEq((Match.Seat(state, 1).castAt or {})[PROBE] ~= nil, others == 1, "cooldown")
+			end
+		end)
 	end
 end)
 

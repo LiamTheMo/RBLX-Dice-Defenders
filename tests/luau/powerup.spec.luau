@@ -9,6 +9,7 @@ local Catalog = require(Server.Rules.Catalog)
 local Balance = require(Server.Config.Balance)
 local Dice = require(Server.Config.Dice)
 local Enemies = require(Server.Config.Enemies)
+require(game:GetService("ServerStorage").TestSupport.PilotKits).Use(require(Server.Config.Movesets)) -- the test kits, not the live ones
 
 local function newState(deck)
 	return Match.New(1, Random.new(3), 0, deck or Dice.Deck)
@@ -51,7 +52,7 @@ test("MaxAttacksPerTick covers the fastest die at 7 pips with a full aura over o
 	expect(Balance.MaxAttacksPerTick >= math.ceil(needed), "cap " .. Balance.MaxAttacksPerTick .. " >= " .. needed)
 end)
 
-test("a pip-7 die fires 7x as often as a pip-1 die and each hit deals the same damage", function()
+test("a pip-7 die fires 7x as often as a pip-1 die, and its hits carry the merge bonus (Balance.PipDamage)", function()
 	local hits = {}
 	for _, pip in { 1, 7 } do
 		local state, enemy = arena()
@@ -59,8 +60,8 @@ test("a pip-7 die fires 7x as often as a pip-1 die and each hit deals the same d
 		for i = 1, 100 do
 			Match.Step(state, i * 0.1)
 		end
-		hits[pip] = (enemy.maxHp - enemy.hp) / Formulas.HitDamage("C01", "Runner") -- a whole number of equal hits
-		expectNear(hits[pip], math.floor(hits[pip] + 0.5), 1e-9, "equal hits, pip " .. pip)
+		hits[pip] = (enemy.maxHp - enemy.hp) / (Formulas.HitDamage("C01", "Runner") * Balance.PipDamage[pip])
+		expectNear(hits[pip], math.floor(hits[pip] + 0.5), 0.1, "whole hits, pip " .. pip)
 	end
 	expectNear(hits[7] / hits[1], 7, 0.7, "7 pips shoot about 7x as often")
 	expect(hits[1] >= 9, "pip 1 fires about once a second for 10 s")

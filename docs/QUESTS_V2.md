@@ -1,5 +1,7 @@
 # Quests V2: design (2026-12-16)
 
+> 2026-12-26: waves have half as many enemies, so every kill goal was halved (`Config/Quests`, `Shared/DiceQuestDefs`). Dice names below are the old ones, see [DICE_CATALOG.md](DICE_CATALOG.md).
+
 ## Current state: the 2026-12-23 overhaul
 
 This section wins over the design below it, which stays for the reasons and for the Guidebook, Dice quests and anti-exploit rules (unchanged). The lists, goals and rewards live in `src/server/Config/Quests.luau`.
@@ -8,11 +10,12 @@ This section wins over the design below it, which stays for the reasons and for 
 |---|---|---|
 | Daily | 6 a day, one per group: Fight, Build, Story, Dice, Infinite, Modes (Ranger, Challenges, duels, Co-op). Pool of 34 | 00:00 UTC |
 | Weekly | 6 a week: Grind, Build, Story, Infinite, Dice, Modes. Pool of 20 | Monday 00:00 UTC |
-| Endless | 17 quests, one per activity, always open. A claim spends the goal and the quest starts again; what is over the goal carries on | never |
+| Endless | 17 quests, one per activity, always open. A claim spends the goal and the quest starts again; what is over the goal carries on, up to one short of the next goal, so a claim never leaves the quest ready again | never |
 | Dice | one ladder per die (section 5) | never |
 | Event | hidden while `View` sends no Event quest | event window |
 
 - **Chests** open with any 4 of the 6 claimed, so a new player is not blocked by Ranger, Infinite or Evolve quests.
+- **New players** (2026-12-26): until a world is cleared, the Infinite and Modes dailies are replaced by `Wave Rider` and `Flawless`, see [STAGE_STARS](STAGE_STARS.md).
 - **Counters** (`Config.Counters`): the any-mode wave counters are gone. `InfWave10/15/20/30` count Infinite runs that reached the wave, `InfWaves` adds up waves cleared in Infinite, `RangerClears` counts cleared Ranger levels, `StageClears` counts Story stages and Ranger levels. Run counters go through the Active rule and the 12 runs a day cap (6.3).
 - **Endless state** is `profile.Endless = { C = {[counter] = n}, Claims = n }`, no version bump: a save without it loads empty. Each counter belongs to one Endless quest at most. A quest never pays back more of a currency than its own action costs.
 - **Locked features** (`FeatureLocks` Challenges, Ranger, TraitReroll) take their quests out of every list.
@@ -157,10 +160,10 @@ Numbers by rarity (*tune*, check in the sim):
 
 | Rarity | Dice | Q1 | Pip (Q2) | Q3 | Quests/die | Gems per quest | Crystals per quest | Copies per quest | Gems/die |
 |---|---|---|---|---|---|---|---|---|---|
-| Common | 20 | 250 kills | 4 | Level 6 | 3 | 40 / 60 / 100 | 0 / 0 / 0 | 1 / 1 / 2 | 200 |
-| Rare | 16 | 300 kills | 5 | Level 6 | 3 | 60 / 90 / 150 | 0 / 0 / 0 | 1 / 1 / 1 | 300 |
-| Epic | 12 | 400 kills | 5 | Level 5 | 3 | 100 / 150 / 250 | 0 / 0 / 1 | 1 / 0 / 1 | 500 |
-| Legendary | 8 | 500 kills | 6 | Evolve I | 3 | 150 / 250 / 500 | 0 / 2 / 3 | 0 / 1 / 1 | 900 |
+| Common | 20 | 125 kills | 4 | Level 6 | 3 | 40 / 60 / 100 | 0 / 0 / 0 | 1 / 1 / 2 | 200 |
+| Rare | 16 | 150 kills | 5 | Level 6 | 3 | 60 / 90 / 150 | 0 / 0 / 0 | 1 / 1 / 1 | 300 |
+| Epic | 12 | 200 kills | 5 | Level 5 | 3 | 100 / 150 / 250 | 0 / 0 / 1 | 1 / 0 / 1 | 500 |
+| Legendary | 8 | 250 kills | 6 | Evolve I | 3 | 150 / 250 / 500 | 0 / 2 / 3 | 0 / 1 / 1 | 900 |
 | Mythic | 4 | 3 boss last hits | 6 | Evolve I, II | 4 | 250 / 350 / 500 / 500 | 2 / 3 / 5 / 5 | 0 / 1 / 1 / 1 | 1,600 |
 | Secret | 4 | 2 boss last hits | 7 | Evolve I, II | 4 | 350 / 450 / 700 / 700 | 3 / 4 / 6 / 6 | 0 / 1 / 1 / 1 | 2,200 |
 
@@ -176,62 +179,62 @@ Names are the quest titles (original; internal anime links are not used). Number
 
 | Id | Name | Rarity | Q1 Field Test | Q2 Peak Form | Q3 | Q4 | Names (Q1 / Q2 / Q3 / Q4) | Gems |
 |---|---|---|---|---|---|---|---|---|
-| C01 | Manacite | Common | 250 kills | Pip 4 | Level 6 | - | Shard Spark / Gem Glow / Brimming Core | 200 |
-| C02 | Flurry | Common | 250 kills | Pip 4 | Level 6 | - | Quick Hands / Blur of Blades / Razor Rush | 200 |
-| C03 | Mauler | Common | 250 kills | Pip 4 | Level 6 | - | First Maul / Bear Down / Brute Force | 200 |
-| C04 | Venomfang | Common | 250 kills | Pip 4 | Level 6 | - | First Sting / Toxic Peak / Deep Venom | 200 |
-| C05 | Deadeye | Common | 250 kills | Pip 4 | Level 6 | - | Dead Aim / Long Shot / Steady Hand | 200 |
-| C06 | Ripple | Common | 250 kills | Pip 4 | Level 6 | - | First Ripple / Rising Tide / Deep Water | 200 |
-| C07 | Voltnap | Common | 250 kills | Pip 4 | Level 6 | - | Light Sleeper / Thunder Nap / Storm Dream | 200 |
-| C08 | Feral | Common | 250 kills | Pip 4 | Level 6 | - | Wild Start / Fang and Claw / Unleashed | 200 |
-| C09 | Corvid | Common | 250 kills | Pip 4 | Level 6 | - | Scout Ahead / Murder Flight / Dark Wings | 200 |
-| C10 | Ribbonlash | Common | 250 kills | Pip 4 | Level 6 | - | First Lash / Whip Dance / Silk Storm | 200 |
-| C11 | Hustle | Common | 250 kills | Pip 4 | Level 6 | - | Fast Start / Full Sprint / Second Wind | 200 |
-| C12 | Telekin | Common | 250 kills | Pip 4 | Level 6 | - | Mind Over / Force Palm / Open Mind | 200 |
-| C13 | Paper Tag | Common | 250 kills | Pip 4 | Level 6 | - | First Seal / Tag Chain / Sealed Fate | 200 |
-| C14 | Lucky Cat | Common | 250 kills | Pip 4 | Level 6 | - | Lucky Start / Nine Lives / Fortune Paws | 200 |
-| C15 | Shapeling | Common | 250 kills | Pip 4 | Level 6 | - | Take Shape / Shifting Form / Second Skin | 200 |
-| C16 | Echo Fist | Common | 250 kills | Pip 4 | Level 6 | - | First Echo / Double Strike / Ringing Blow | 200 |
-| C17 | Hushword | Common | 250 kills | Pip 4 | Level 6 | - | Quiet Start / Spoken Doom / Voice Lost | 200 |
-| C18 | Glaive | Common | 250 kills | Pip 4 | Level 6 | - | Spear Point / Reach Out / Sharpened Edge | 200 |
-| C19 | Mender | Common | 250 kills | Pip 4 | Level 6 | - | First Mend / Patch Work / Whole Again | 200 |
-| C20 | Poppet | Common | 250 kills | Pip 4 | Level 6 | - | Pin Prick / Doll Chorus / Stitched Soul | 200 |
-| R01 | Verdict | Rare | 300 kills | Pip 5 | Level 6 | - | Rank Check / Final Grade / Seal of Merit | 300 |
-| R02 | Bounty | Rare | 300 kills | Pip 5 | Level 6 | - | First Bounty / Big Game / Payday | 300 |
-| R03 | Swarmer | Rare | 300 kills | Pip 5 | Level 6 | - | Hive Start / Thick Swarm / Queen's Call | 300 |
-| R04 | Gate Hound | Rare | 300 kills | Pip 5 | Level 6 | - | Fetch / Three Heads / Gatekeeper | 300 |
-| R05 | Haze | Rare | 300 kills | Pip 5 | Level 6 | - | Into the Haze / Fog of War / Clear Skies | 300 |
-| R06 | Papilio | Rare | 300 kills | Pip 5 | Level 6 | - | First Flutter / Wing Storm / Chrysalis | 300 |
-| R07 | Taiko | Rare | 300 kills | Pip 5 | Level 6 | - | First Beat / Drum Roll / Thunder Drums | 300 |
-| R08 | Bamboo | Rare | 300 kills | Pip 5 | Level 6 | - | Green Shoot / Tall Grove / Bamboo Forest | 300 |
-| R09 | Silkflip | Rare | 300 kills | Pip 5 | Level 6 | - | First Flip / Twist and Turn / Silk Thread | 300 |
-| R10 | Maleye | Rare | 300 kills | Pip 5 | Level 6 | - | Evil Glance / Hex Sight / Lingering Gaze | 300 |
-| R11 | Bassline | Rare | 300 kills | Pip 5 | Level 6 | - | Sound Check / Drop the Bass / Full Mix | 300 |
-| R12 | Brolly | Rare | 300 kills | Pip 5 | Level 6 | - | Light Rain / Open Umbrella / Storm Cover | 300 |
-| R13 | Hemobow | Rare | 300 kills | Pip 5 | Level 6 | - | First Draw / Crimson Arc / Bloodlet | 300 |
-| R14 | Duskveil | Rare | 300 kills | Pip 5 | Level 6 | - | Evening Fall / Dusk Curtain / Night Shroud | 300 |
-| R15 | Clapswap | Rare | 300 kills | Pip 5 | Level 6 | - | First Clap / Swap Meet / Switcheroo | 300 |
-| R16 | Vowcoin | Rare | 300 kills | Pip 5 | Level 6 | - | Coin Toss / Sworn Oath / Heavy Purse | 300 |
-| E01 | Umbra | Epic | 400 kills | Pip 5 | Level 5 | - | Cast a Shadow / Deep Umbra / Shade Lord | 500 |
-| E02 | Effigy | Epic | 400 kills | Pip 5 | Level 5 | - | Raise an Effigy / Living Statue / Idol Worship | 500 |
-| E03 | Rimelord | Epic | 400 kills | Pip 5 | Level 5 | - | First Frost / Rime Court / Winter's Law | 500 |
-| E04 | Ardent | Epic | 400 kills | Pip 5 | Level 5 | - | First Ember / Burning Zeal / Ardent Heart | 500 |
-| E05 | Penance | Epic | 400 kills | Pip 5 | Level 5 | - | Atonement / Heavy Chains / Penance Paid | 500 |
-| E06 | Scargale | Epic | 400 kills | Pip 5 | Level 5 | - | Wind Cut / Scar Storm / Gale Force | 500 |
-| E07 | Grasp | Epic | 400 kills | Pip 5 | Level 5 | - | Reaching Hand / Iron Grasp / Held Fast | 500 |
-| E08 | Dissonance | Epic | 400 kills | Pip 5 | Level 5 | - | Off Key / Clashing Chords / Pure Discord | 500 |
-| E09 | Snapfist | Epic | 400 kills | Pip 5 | Level 5 | - | Quick Snap / Fist Frenzy / Knuckle Law | 500 |
-| E10 | Shadowpack | Epic | 400 kills | Pip 5 | Level 5 | - | Pack Call / Hunting Pack / Alpha Shadow | 500 |
-| E11 | Soulmold | Epic | 400 kills | Pip 5 | Level 5 | - | Soft Clay / Shaped Spirit / Soul Sculptor | 500 |
-| E12 | Black Spark | Epic | 400 kills | Pip 5 | Level 5 | - | First Spark / Flash Point / Black Lightning | 500 |
-| L01 | Carapax | Legendary | 500 kills | Pip 6 | Evolve I | - | Hard Shell / Tight Armor / Moulting | 900 |
-| L02 | Warchant | Legendary | 500 kills | Pip 6 | Evolve I | - | Rally Cry / War Song / Banner Raised | 900 |
-| L03 | Lunaris | Legendary | 500 kills | Pip 6 | Evolve I | - | Moonrise / Silver Tide / Lunar Crown | 900 |
-| L04 | Dream Rail | Legendary | 500 kills | Pip 6 | Evolve I | - | All Aboard / Express Line / Last Station | 900 |
-| L05 | Gigabot | Legendary | 500 kills | Pip 6 | Evolve I | - | Power On / Mecha March / Overclock | 900 |
-| L06 | Phantom | Legendary | 500 kills | Pip 6 | Evolve I | - | Haunt / Linked Souls / Phantom Rite | 900 |
-| L07 | Sealcube | Legendary | 500 kills | Pip 6 | Evolve I | - | Seal Placed / Locked Cube / Broken Seal | 900 |
-| L08 | Arbiter | Legendary | 500 kills | Pip 6 | Evolve I | - | Judge's Gavel / Fair Verdict / Final Ruling | 900 |
+| C01 | Manacite | Common | 125 kills | Pip 4 | Level 6 | - | Shard Spark / Gem Glow / Brimming Core | 200 |
+| C02 | Flurry | Common | 125 kills | Pip 4 | Level 6 | - | Quick Hands / Blur of Blades / Razor Rush | 200 |
+| C03 | Mauler | Common | 125 kills | Pip 4 | Level 6 | - | First Maul / Bear Down / Brute Force | 200 |
+| C04 | Venomfang | Common | 125 kills | Pip 4 | Level 6 | - | First Sting / Toxic Peak / Deep Venom | 200 |
+| C05 | Deadeye | Common | 125 kills | Pip 4 | Level 6 | - | Dead Aim / Long Shot / Steady Hand | 200 |
+| C06 | Ripple | Common | 125 kills | Pip 4 | Level 6 | - | First Ripple / Rising Tide / Deep Water | 200 |
+| C07 | Voltnap | Common | 125 kills | Pip 4 | Level 6 | - | Light Sleeper / Thunder Nap / Storm Dream | 200 |
+| C08 | Feral | Common | 125 kills | Pip 4 | Level 6 | - | Wild Start / Fang and Claw / Unleashed | 200 |
+| C09 | Corvid | Common | 125 kills | Pip 4 | Level 6 | - | Scout Ahead / Murder Flight / Dark Wings | 200 |
+| C10 | Ribbonlash | Common | 125 kills | Pip 4 | Level 6 | - | First Lash / Whip Dance / Silk Storm | 200 |
+| C11 | Hustle | Common | 125 kills | Pip 4 | Level 6 | - | Fast Start / Full Sprint / Second Wind | 200 |
+| C12 | Telekin | Common | 125 kills | Pip 4 | Level 6 | - | Mind Over / Force Palm / Open Mind | 200 |
+| C13 | Paper Tag | Common | 125 kills | Pip 4 | Level 6 | - | First Seal / Tag Chain / Sealed Fate | 200 |
+| C14 | Lucky Cat | Common | 125 kills | Pip 4 | Level 6 | - | Lucky Start / Nine Lives / Fortune Paws | 200 |
+| C15 | Shapeling | Common | 125 kills | Pip 4 | Level 6 | - | Take Shape / Shifting Form / Second Skin | 200 |
+| C16 | Echo Fist | Common | 125 kills | Pip 4 | Level 6 | - | First Echo / Double Strike / Ringing Blow | 200 |
+| C17 | Hushword | Common | 125 kills | Pip 4 | Level 6 | - | Quiet Start / Spoken Doom / Voice Lost | 200 |
+| C18 | Glaive | Common | 125 kills | Pip 4 | Level 6 | - | Spear Point / Reach Out / Sharpened Edge | 200 |
+| C19 | Mender | Common | 125 kills | Pip 4 | Level 6 | - | First Mend / Patch Work / Whole Again | 200 |
+| C20 | Poppet | Common | 125 kills | Pip 4 | Level 6 | - | Pin Prick / Doll Chorus / Stitched Soul | 200 |
+| R01 | Verdict | Rare | 150 kills | Pip 5 | Level 6 | - | Rank Check / Final Grade / Seal of Merit | 300 |
+| R02 | Bounty | Rare | 150 kills | Pip 5 | Level 6 | - | First Bounty / Big Game / Payday | 300 |
+| R03 | Swarmer | Rare | 150 kills | Pip 5 | Level 6 | - | Hive Start / Thick Swarm / Queen's Call | 300 |
+| R04 | Gate Hound | Rare | 150 kills | Pip 5 | Level 6 | - | Fetch / Three Heads / Gatekeeper | 300 |
+| R05 | Haze | Rare | 150 kills | Pip 5 | Level 6 | - | Into the Haze / Fog of War / Clear Skies | 300 |
+| R06 | Papilio | Rare | 150 kills | Pip 5 | Level 6 | - | First Flutter / Wing Storm / Chrysalis | 300 |
+| R07 | Taiko | Rare | 150 kills | Pip 5 | Level 6 | - | First Beat / Drum Roll / Thunder Drums | 300 |
+| R08 | Bamboo | Rare | 150 kills | Pip 5 | Level 6 | - | Green Shoot / Tall Grove / Bamboo Forest | 300 |
+| R09 | Silkflip | Rare | 150 kills | Pip 5 | Level 6 | - | First Flip / Twist and Turn / Silk Thread | 300 |
+| R10 | Maleye | Rare | 150 kills | Pip 5 | Level 6 | - | Evil Glance / Hex Sight / Lingering Gaze | 300 |
+| R11 | Bassline | Rare | 150 kills | Pip 5 | Level 6 | - | Sound Check / Drop the Bass / Full Mix | 300 |
+| R12 | Brolly | Rare | 150 kills | Pip 5 | Level 6 | - | Light Rain / Open Umbrella / Storm Cover | 300 |
+| R13 | Hemobow | Rare | 150 kills | Pip 5 | Level 6 | - | First Draw / Crimson Arc / Bloodlet | 300 |
+| R14 | Duskveil | Rare | 150 kills | Pip 5 | Level 6 | - | Evening Fall / Dusk Curtain / Night Shroud | 300 |
+| R15 | Clapswap | Rare | 150 kills | Pip 5 | Level 6 | - | First Clap / Swap Meet / Switcheroo | 300 |
+| R16 | Vowcoin | Rare | 150 kills | Pip 5 | Level 6 | - | Coin Toss / Sworn Oath / Heavy Purse | 300 |
+| E01 | Umbra | Epic | 200 kills | Pip 5 | Level 5 | - | Cast a Shadow / Deep Umbra / Shade Lord | 500 |
+| E02 | Effigy | Epic | 200 kills | Pip 5 | Level 5 | - | Raise an Effigy / Living Statue / Idol Worship | 500 |
+| E03 | Rimelord | Epic | 200 kills | Pip 5 | Level 5 | - | First Frost / Rime Court / Winter's Law | 500 |
+| E04 | Ardent | Epic | 200 kills | Pip 5 | Level 5 | - | First Ember / Burning Zeal / Ardent Heart | 500 |
+| E05 | Penance | Epic | 200 kills | Pip 5 | Level 5 | - | Atonement / Heavy Chains / Penance Paid | 500 |
+| E06 | Scargale | Epic | 200 kills | Pip 5 | Level 5 | - | Wind Cut / Scar Storm / Gale Force | 500 |
+| E07 | Grasp | Epic | 200 kills | Pip 5 | Level 5 | - | Reaching Hand / Iron Grasp / Held Fast | 500 |
+| E08 | Dissonance | Epic | 200 kills | Pip 5 | Level 5 | - | Off Key / Clashing Chords / Pure Discord | 500 |
+| E09 | Snapfist | Epic | 200 kills | Pip 5 | Level 5 | - | Quick Snap / Fist Frenzy / Knuckle Law | 500 |
+| E10 | Shadowpack | Epic | 200 kills | Pip 5 | Level 5 | - | Pack Call / Hunting Pack / Alpha Shadow | 500 |
+| E11 | Soulmold | Epic | 200 kills | Pip 5 | Level 5 | - | Soft Clay / Shaped Spirit / Soul Sculptor | 500 |
+| E12 | Black Spark | Epic | 200 kills | Pip 5 | Level 5 | - | First Spark / Flash Point / Black Lightning | 500 |
+| L01 | Carapax | Legendary | 250 kills | Pip 6 | Evolve I | - | Hard Shell / Tight Armor / Moulting | 900 |
+| L02 | Warchant | Legendary | 250 kills | Pip 6 | Evolve I | - | Rally Cry / War Song / Banner Raised | 900 |
+| L03 | Lunaris | Legendary | 250 kills | Pip 6 | Evolve I | - | Moonrise / Silver Tide / Lunar Crown | 900 |
+| L04 | Dream Rail | Legendary | 250 kills | Pip 6 | Evolve I | - | All Aboard / Express Line / Last Station | 900 |
+| L05 | Gigabot | Legendary | 250 kills | Pip 6 | Evolve I | - | Power On / Mecha March / Overclock | 900 |
+| L06 | Phantom | Legendary | 250 kills | Pip 6 | Evolve I | - | Haunt / Linked Souls / Phantom Rite | 900 |
+| L07 | Sealcube | Legendary | 250 kills | Pip 6 | Evolve I | - | Seal Placed / Locked Cube / Broken Seal | 900 |
+| L08 | Arbiter | Legendary | 250 kills | Pip 6 | Evolve I | - | Judge's Gavel / Fair Verdict / Final Ruling | 900 |
 | M01 | Dreadwing | Mythic | 3 boss last hits | Pip 6 | Evolve I | Evolve II | Wing Beat / Dread Peak / Dragon Descent / Skyfall | 1600 |
 | M02 | Solstice | Mythic | 3 boss last hits | Pip 6 | Evolve I | Evolve II | Dawn Strike / Sun Peak / Eclipse / High Noon | 1600 |
 | M03 | Hellrush | Mythic | 3 boss last hits | Pip 6 | Evolve I | Evolve II | Hell Gate / Rush Hour / Inferno Form / Hellbent | 1600 |

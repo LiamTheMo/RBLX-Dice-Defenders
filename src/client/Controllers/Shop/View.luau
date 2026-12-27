@@ -405,9 +405,6 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 		art(self._canvas, ART[item.Art], item.Pile, ox, oy + 2, 300 * k, 150 * k, 26)
 	end
 	sparkles(self._canvas, ox, oy, iconW, iconW * 0.5, 27)
-	if item.Left then -- purchases left, under the picture
-		label(self._canvas, "Left", item.Left, ROLE.bullet, 24, ox, y + L.heroH - 16, iconW, 29)
-	end
 	local textX0 = 26 * fx
 	local textW = rowW - 50 * fx
 	label(panel, "Title", string.upper(item.Name), ROLE.title, L.titleSize, textX0, 28, textW, 29, 0)
@@ -487,6 +484,11 @@ function View:_drawHero(L, item, y: number, artLeft: boolean)
 	end
 	local btn = priceButton(panel, item, ROLE.heroPrice, L.heroPriceSize, L.heroIcon, priceX, rowY, bw, L.heroBtnH, 30)
 	self:_buy(btn, item)
+	if item.Left then -- purchases left, in the frame's bottom right corner
+		local left = label(panel, "Left", item.Left, ROLE.bullet, 24, 0, 0, 120, 30)
+		left.AnchorPoint, left.TextXAlignment = Vector2.one, Enum.TextXAlignment.Right
+		left.Position = UDim2.new(0, round(textX0 + textW), 1, -12)
+	end
 end
 
 -- 100 / n as a percentage with up to four decimals, trailing zeros dropped: 3 -> "33.3333%", 4 -> "25%".

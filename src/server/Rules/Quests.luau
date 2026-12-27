@@ -17,6 +17,7 @@ local Formulas = require(script.Parent.Formulas)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Rewards = require(script.Parent.Rewards)
 local Shop = require(script.Parent.Shop)
+local Stages = require(script.Parent.Parent.Config.Stages)
 local Validate = require(script.Parent.Validate)
 local TraitDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TraitDefs"))
 local TitleDefs = require(game:GetService("ReplicatedStorage").Shared.TitleDefs)
@@ -224,6 +225,39 @@ local function setOf(period: string, day: number, week: number): { any }
 	return if period == "Daily" then Quests.DailySet(day) else Quests.WeeklySet(week)
 end
 
+-- Infinite, Ranger and Challenges open once every stage of a world is cleared.
+local NEEDS_WORLD = { RangerClears = true, ChallengeClears = true }
+local function worldDone(profile): boolean
+	for world = 1, Worlds.Count do
+		if Stages.InfiniteOpen(profile.StagesCleared, world) then
+			return true
+		end
+	end
+	return false
+end
+
+-- The profile's own set: while a Daily quest's mode is still locked for this player, its group's Early quest (Config.Early) has the slot,
+-- and keeps it for the day once claimed.
+local function setFor(profile, period: string, day: number, week: number): { any }
+	local set = setOf(period, day, week)
+	if period ~= "Daily" then
+		return set
+	end
+	for i, quest in set do
+		local early = Config.Early[quest.Group]
+		if early then
+			local locked = NEEDS_WORLD[quest.Counter] or string.sub(quest.Counter, 1, 3) == "Inf"
+			if
+				(profile.Daily.Day == day and profile.Daily.Claimed[early.Id] == true)
+				or (locked and not worldDone(profile))
+			then
+				set[i] = early
+			end
+		end
+	end
+	return set
+end
+
 -- (progress, claimed, available) for one Config quest on `day` / `week`; progress is capped at Goal. A Daily / Weekly quest that
 -- is not in the current set is unavailable.
 local function status(profile, quest, day: number, week: number, isAdmin: boolean?): (number, boolean, boolean)
@@ -233,7 +267,7 @@ local function status(profile, quest, day: number, week: number, isAdmin: boolea
 		return math.min(quest.Goal, have), false, Config.EndlessOf[quest.Counter] == quest
 	elseif period then
 		local state, current = profile[period], if period == "Daily" then day else week
-		local set = setOf(period, day, week)
+		local set = setFor(profile, period, day, week)
 		local live = state[if period == "Daily" then "Day" else "Week"] == current
 		if quest.Chest then
 			local n = 0
@@ -310,7 +344,7 @@ function Quests.View(profile: any, now: number, isAdmin: boolean?)
 		end
 	end
 	for _, period in { "Daily", "Weekly" } do
-		local set = table.clone(setOf(period, day, week))
+		local set = setFor(profile, period, day, week)
 		table.insert(set, Config.ById[if period == "Daily" then "DCH" else "WCH"])
 		for _, quest in set do
 			local progress, claimed = status(profile, quest, day, week, isAdmin)
@@ -455,8 +489,8 @@ function Quests.Claim(profile: any, id: any, now: any, isAdmin: boolean?): (bool
 	if not ok then
 		return false, code
 	end
-	if quest.Period == "Endless" then -- what is over the Goal counts for the next round
-		local left = profile.Endless.C[quest.Counter] - quest.Goal
+	if quest.Period == "Endless" then -- what is over the Goal counts for the next round, but never finishes it: one claim per round
+		local left = math.min(profile.Endless.C[quest.Counter] - quest.Goal, quest.Goal - 1)
 		profile.Endless.C[quest.Counter] = if left > 0 then left else nil
 		profile.Endless.Claims = math.min(Economy.MAX, profile.Endless.Claims + 1)
 	elseif quest.Period then
@@ -543,8 +577,8 @@ local function whole(x: any): number
 end
 
 -- Whether a settled run feeds the quests: the seat's own Active rule (docs/QUESTS_V2.md 6.3) and the per-day run cap.
--- `runStats` = { Summons, Merges, BossKills, Pip5, Pip7, Peak = {[die] = pip}, KillsBy = {[die] = n}, BossBy = {[die] = n}, Coop, Ranger }
--- (Ranger = a cleared Ranger level).
+-- `runStats` = { Summons, Merges, BossKills, Pip5, Pip7, Peak = {[die] = pip}, KillsBy = {[die] = n}, BossBy = {[die] = n}, Coop, Ranger, Flawless }
+-- (Ranger = a cleared Ranger level, Flawless = a Story stage cleared with every heart).
 function Quests.RunCounts(profile: any, waves: number, runStats: any): boolean
 	local gate = Config.Gate
 	return type(runStats) == "table"
@@ -570,6 +604,8 @@ local function countRun(profile, waves: number, kills: number, deck: any, rs, st
 		InfWave20 = if not stage and waves >= 20 then 1 else 0,
 		InfWave30 = if not stage and waves >= 30 then 1 else 0,
 		InfWaves = if stage then 0 else waves,
+		StageWaves = if stage then waves else 0,
+		Flawless = if rs.Flawless == true then 1 else 0,
 		Summons = whole(rs.Summons),
 		Merges = whole(rs.Merges),
 		Pip5 = whole(rs.Pip5),

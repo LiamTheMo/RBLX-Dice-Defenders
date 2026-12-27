@@ -61,8 +61,8 @@ test("rewardText: counters, Catalog names, dice, plurals, unknown ids", function
 	expectEq(PlayLogic.rewardText({ Kind = "Xp", Amount = 10 }, CATALOG), "10 XP", "xp")
 	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "TabletRare", Amount = 1 }, CATALOG), "1 RARE SHARD", "item")
 	expectEq(PlayLogic.rewardText({ Kind = "Item", Id = "TabletRare", Amount = 2 }, CATALOG), "2 RARE SHARDS", "plural")
-	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R05", Amount = 1 }, CATALOG), "1 HAZE DIE", "die")
-	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R05", Amount = 1 }, CATALOG, "Icon"), "1 HAZE", "die icon")
+	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R05", Amount = 1 }, CATALOG), "1 MAICHIRU DIE", "die")
+	expectEq(PlayLogic.rewardText({ Kind = "Die", Id = "R05", Amount = 1 }, CATALOG, "Icon"), "1 MAICHIRU", "die icon")
 	local frag = { Kind = "Material", Id = "TabletCommon", Amount = 5 }
 	expectEq(PlayLogic.rewardText(frag, CATALOG), "5 COMMON SHARDS", "material")
 	expectEq(PlayLogic.rewardText(frag, CATALOG, "Short"), "5 SHARD", "short")
@@ -175,11 +175,7 @@ test("repeatTiles: Drops add cycling shard and boss-die tiles with a tip, and th
 	expectEq(tiles[5].Cycle[1].Kind, "Die", "boss die")
 	expectEq(tiles[5].Cycle[1].Text, "0.01%", "boss die chance")
 	local brow = tiles[5].Tip.Rows
-	expectEq(
-		brow[1].Text,
-		"Twin Void: 0.01% at wave 1, +0.01%/wave (1% CAP)",
-		"the die by its name: any wave, then rising"
-	)
+	expectEq(brow[1].Text, "Gajou: 0.01% at wave 1, +0.01%/wave (1% CAP)", "the die by its name: any wave, then rising")
 	expect(string.find(brow[#brow].Text, "Co-op", 1, true) ~= nil, "co-op per-player note")
 	expect(string.find(brow[1].Text, "past wave", 1, true) == nil, "no stale gate text")
 	expectEq(tiles[4].Tip.Rows[1].Id, "TabletCommon", "tip row per shard")
@@ -229,12 +225,9 @@ test("repeatTiles: the kinds Catalog.Repeat pays per wave, and the boss line", f
 	local tiles, boss = PlayLogic.repeatTiles(CATALOG)
 	expectEq(#tiles, 5, "gold, gems, xp, shards, boss dice")
 	local bossTile = tiles[5]
-	expectEq(bossTile.Cycle[1].Id, "S04", "the Secret Sanguine is the boss die")
+	expectEq(bossTile.Cycle[1].Id, "S04", "the Secret Agrys is the boss die")
 	expectEq(bossTile.Cycle[1].Rarity, "Secret", "tinted as a Secret")
-	expect(
-		string.find(bossTile.Tip.Rows[1].Text, "Sanguine: 0.025% at wave 1", 1, true) ~= nil,
-		"the odds name the die"
-	)
+	expect(string.find(bossTile.Tip.Rows[1].Text, "Agrys: 0.025% at wave 1", 1, true) ~= nil, "the odds name the die")
 	expectEq(tiles[1].Label, "GOLD", "first")
 	expectEq(tiles[1].Text, tostring(CATALOG.Repeat.PerWave[1].Amount), "amount")
 	expectEq(boss ~= nil and string.sub(boss, 1, 11), "BOSS WAVE: ", "boss line")
@@ -431,7 +424,7 @@ test("raids page: a card per raid from Meta.Raids, co-op from the snapshot, lock
 	local Raids = require(game:GetService("ServerScriptService").Server.Rules.Raids)
 	local ProfileSchema = require(game:GetService("ServerScriptService").Server.Rules.ProfileSchema)
 	local profile = ProfileSchema.Default()
-	profile.StagesCleared.W1S1, profile.StagesCleared.W1S2 = true, true
+	profile.Xp = 1000 -- level 5: Shibuya is open, The Culling is not
 	local m = { Raids = Raids.View(profile) }
 	expectEq(PlayLogic.raid(nil, OPEN), nil, "nothing before the first Meta")
 	expectEq(PlayLogic.raid({ Raids = {} }, OPEN), nil, "a malformed payload")
@@ -444,28 +437,26 @@ test("raids page: a card per raid from Meta.Raids, co-op from the snapshot, lock
 	local on = PlayLogic.raid({ Raids = Raids.View(profile) }, OPEN)
 	expect(on.Level == 2 and on.List[1].Index == 2 and on.List[1].Cleared == 1, "then on the next stage to clear")
 	expectEq(data.List[1].Name, "SHIBUYA", "the first card")
+	expect(data.List[1].Need == nil and data.List[2].Need == "REACH LEVEL 10", "each card says what opens it")
+	expectEq(PlayLogic.raid(m, OPEN, 4).Need, "REACH LEVEL 10", "a locked raid can be looked at")
 	expect(PlayLogic.raid(m, { FeatureAccess = {} }).Soon, "COMING SOON without the feature")
 	expect(#data.Chips >= 2 and data.Chips[1].Text ~= nil, "reward cells")
 	local names = {}
 	for _, chip in data.Chips do
 		names[chip.Label or chip.Id or chip.Kind] = chip.Badge
 	end
-	expect(names.Reefmaw ~= nil and names["Puppet Core"] == nil, "a raid die cell says which die; no materials")
+	expect(names.Dogan ~= nil and names["Puppet Core"] == nil, "a raid die cell says which die; no materials")
 	local ids = {}
 	for _, chip in PlayLogic.raid(m, OPEN, 3).Chips do
 		table.insert(ids, chip.Id or chip.Kind)
 	end
-	expectEq(
-		table.concat(ids, " "),
-		"S06 M09 L12 L13 Gem TraitCrystal RaidToken",
-		"the rarest first, the sure pay last"
-	)
+	expectEq(table.concat(ids, " "), "S06 M09 L12 L13 Gem RaidToken", "the rarest first, the sure pay last")
 	expectEq(
 		PlayLogic.raid(m, { CanSolo = false, FeatureAccess = OPEN.FeatureAccess }).State,
 		"Locked",
 		"no Solo run here: locked"
 	)
-	expectEq(PlayLogic.raid({ Raids = Raids.View(ProfileSchema.Default()) }, OPEN).State, "Locked", "stage 3 not open")
+	expectEq(PlayLogic.raid({ Raids = Raids.View(ProfileSchema.Default()) }, OPEN).State, "Locked", "below its level")
 end)
 
 test(
@@ -518,6 +509,11 @@ test(
 		expect(
 			sb.Challenges.Soon and sb.Raids.Soon and sb.Ranger.Soon and not sb.Story.Soon and not sb.Duel.Soon,
 			"Soon only on challenges / raids / ranger"
+		)
+		local shut = PlayLogic.modes(OPEN, { Locked = { URaids = true } }, now, 1)
+		expect(
+			shut[3].Need == "REACH LEVEL 5" and shut[2].Need == nil and by.Raids.Need == nil,
+			"a locked mode says why"
 		)
 		expectEq(#PlayLogic.modes(OPEN, nil, now, 1)[4].Lines, 2, "static lines only before the first Meta")
 		expect(PlayLogic.modes(OPEN, m, now, 1)[5].Key ~= rows[5].Key, "key follows the rating")

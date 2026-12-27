@@ -20,7 +20,10 @@ local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local PerformanceMode = require(script.Parent.PerformanceMode)
 local PortalFx = require(script.Parent.Effects.PortalFx)
 local SchoolAudio = require(script.Parent.Effects.SchoolAudio)
+local BondFx = require(script.Parent.Effects.BondFx)
 local LockFx = require(script.Parent.Effects.LockFx)
+local PropShow = require(script.Parent.Effects.PropShow)
+local PropMotion = require(script.Parent.Effects.Dice.PropMotion)
 local BurnFx = require(script.Parent.Effects.BurnFx)
 local CullingFx = require(script.Parent.Effects.CullingFx)
 local RaidFx = require(script.Parent.Effects.RaidFx)
@@ -67,7 +70,8 @@ local canMove = false -- the raid boss fight: a die may be dropped on an empty c
 local canSwap = false -- The Culling: dropped on a die it cannot merge with, the two change places (snapshot.CanSwap)
 local arriving: { [number]: string } = {} -- cell -> the die (type + pips) I just sent there, so it lands without a summon effect
 local danger: { [number]: boolean } = {} -- cells of my board under a red mark
-local guiding = false -- the first-match merge hint is up: its two dice are lit
+local guiding = false -- a merge hint is up (first match, danger, Duo Merge): its two dice are lit
+local guides = {} -- who wants it: { [name] = true }
 local diceFolder: Folder
 local root: Folder, arena: Folder
 local rayParams = RaycastParams.new()
@@ -492,10 +496,34 @@ end
 
 -- The one merge hook for id-keyed cues (each id belongs to one group, so no die plays two). EpicCues and LegendaryFx keep
 -- their own board-snapshot merge cues: they also reset stateful rings / accents and (Legendary) wait for the shrink swap.
-local function mergeCues(id: string, cellPosition: Vector3, reduced: boolean, key: string)
+local function copyCard(side: number)
+	return PropMotion.keys({
+		{ 0.35, { y = 6, lean = 0.6, s = 1 } },
+		{ 0.65, { x = side * 3.4, y = 4.2, roll = side * 0.25 } },
+		{ 1, { x = side * 4, y = 3.6, s = 0.9 }, "line" },
+	}, 0.02, 0.7)
+end
+local JOKER_COPY = { -- the Joker's card flips up and splits in two: it became the die it was dropped on
+	{
+		"MrgCard",
+		PropMotion.keys({
+			{ 0, { y = 2, lean = 0.6, yaw = -3, s = 0.4 } },
+			{ 0.3, { y = 6, yaw = 0, s = 1.15 }, "back" },
+			{ 0.42, { s = 0.9 }, "line" },
+		}, 0.08, 0.85),
+	},
+	{ "MrgCard", copyCard(1) },
+	{ "MrgCard", copyCard(-1) },
+}
+
+local function mergeCues(id: string, cellPosition: Vector3, reduced: boolean, key: string, pips: number)
 	local size = DiceVisuals.Size(id)
+	Feedback.Play(if id == "M05" then "JokerCopy" else "MergeSnap", "sfxVolume")
+	if id == "M05" and not reduced then
+		PropShow.Play(cellPosition, 1.2, JOKER_COPY)
+	end
 	local cf = CFrame.new(cellPosition + Vector3.new(0, size + Layout.PadTop - Layout.Y, 0))
-	if DiceWiring.Merge(id, cf, reduced, size, key) then -- the unified profile's merge replaces the old cue
+	if DiceWiring.Merge(id, cf, reduced, size, key, pips) then -- the unified profile's merge replaces the old cue
 		return
 	end
 	for _, group in { CommonsFx, RareFx, MythicSecretFx } do
@@ -597,7 +625,7 @@ local function render(snapshot)
 				local change = not moved[i] and transformed(previous, board, i)
 				local grew = before and not moved[i] and entry.P > before.P
 				if change or grew then -- transform, or pips grew: a merge landed here
-					mergeCues(change or entry.T, Layout.CellPosition(i, seat, arenaKey), still, seat .. ":" .. i)
+					mergeCues(change or entry.T, Layout.CellPosition(i, seat, arenaKey), still, seat .. ":" .. i, entry.P)
 				end
 				if not still and (change or grew) then
 					animateDie(die, now, true, entry)
@@ -649,7 +677,8 @@ local function render(snapshot)
 						change or entry.T,
 						Layout.CellPosition(i, 3 - seat, arenaKey),
 						still,
-						3 - seat .. ":" .. i
+						3 - seat .. ":" .. i,
+						entry.P
 					)
 				end
 				die.mergeT, die.mergeP = entry.T, entry.P
@@ -699,7 +728,13 @@ local function render(snapshot)
 		if fx then board else nil,
 		{ arena = arenaKey, wave = snapshot.Wave, own = true, moved = moved }
 	)
-	DiceWiring.Board(3 - seat, if fx and SettingsLogic.get("partnerEffects") then ally else nil, { arena = arenaKey })
+	local allyFx = if fx and SettingsLogic.get("partnerEffects") then ally else nil
+	DiceWiring.Board(3 - seat, allyFx, { arena = arenaKey })
+	for owner, side in { own = seat, ally = 3 - seat } do
+		BondFx.Sync(owner, if owner == "ally" then allyFx elseif fx then board else nil, function(cell)
+			return Layout.CellPosition(cell, side, arenaKey)
+		end, still)
+	end
 	refreshPads()
 end
 
@@ -824,8 +859,15 @@ function BoardView.GuidePair(): (Vector3?, Vector3?)
 	return Layout.CellPosition(a, seat, arenaKey) + up, Layout.CellPosition(b, seat, arenaKey) + up
 end
 
--- Lights the merge hint's two dice while `on`.
-function BoardView.SetGuide(on: boolean)
+-- The pads of the two dice of a Duo Merge: `cells` = { seat 1's cell, seat 2's cell }.
+function BoardView.DuoSpots(cells: { number }): (Vector3, Vector3)
+	return Layout.CellPosition(cells[1], 1, arenaKey), Layout.CellPosition(cells[2], 2, arenaKey)
+end
+
+-- Lights the merge hint's two dice while any caller (`who`) has it on.
+function BoardView.SetGuide(on: boolean, who: string)
+	guides[who] = on or nil
+	on = next(guides) ~= nil
 	if on ~= guiding then
 		guiding = on
 		refreshPads()

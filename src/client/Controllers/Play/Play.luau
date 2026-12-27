@@ -1,7 +1,7 @@
 -- Play menu controller: one Shell (title, close X) hosting the Play View. Opening lands on the game-mode select page; a card opens
 -- that mode's page (STORY, 1v1, CHALLENGES, RAIDS, RANGER) and its BACK button returns; the X closes the whole menu.
 -- Play.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open(mode?) :OpenCoop() :Close() :Toggle(mode?) :IsOpen() :Destroy()
--- mode = a PlayLogic.MODES id ("Story" | "Duel" | "Challenges" | "Raids" | "Ranger") or its page number; nil = the select page.
+-- mode = a PlayLogic.MODES id ("Story" | "Duel" | "Challenges" | "Raids" | "Ranger"), "Coop" (Toggle only) or its page number; nil = the select page.
 -- CO-OP opens CoopPopup (the party, matchmaking, invites and ready-up live there).
 -- Renders from PlayLogic with NetClient.Last, LastCatalog and LastMeta on open, whenever the phase, best wave or clear state
 -- changes and on every Catalog / Meta push; START sends the guarded Start request, one at a time. CLAIM sends ClaimQuest for
@@ -13,6 +13,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local UnlockDefs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UnlockDefs"))
 local NetClient = require(script.Parent.Parent.NetClient)
 local CoopLogic = require(script.Parent.CoopLogic)
 local CoopPopup = require(script.Parent.CoopPopup)
@@ -84,14 +85,16 @@ function Play.new(parent, deps)
 	local busy = false
 	local alive = true
 	local LocalPlayer = game:GetService("Players").LocalPlayer
-	local function stageKey(snap): string -- re-render when a stage is cleared
-		local n = 0
-		for w = 1, 2 do
+	local function stageKey(snap): string -- re-render when a stage is cleared or gets a star
+		local marks = {}
+		for w = 1, 1 + #PlayLogic.LOCKED_WORLDS do
 			for s = 1, PlayLogic.STAGE_COUNT do
-				n = n * 2 + (if snap.StagesCleared and snap.StagesCleared[`W{w}S{s}`] then 1 else 0)
+				local id = `W{w}S{s}`
+				local stars = snap.StageStars and snap.StageStars[id]
+				table.insert(marks, stars or (if snap.StagesCleared and snap.StagesCleared[id] then "c" else "-"))
 			end
 		end
-		return tostring(n)
+		return table.concat(marks)
 	end
 	local function viewKey(snap)
 		return snap
@@ -150,7 +153,11 @@ function Play.new(parent, deps)
 		view:SetStartState(
 			if previewOnly() or (snap and snap.CanSolo == false) then "Disabled" else PlayLogic.startState(snap, busy)
 		)
-		view:SetCoopState(if not previewOnly() and CoopLogic.canOpen(snap) then "Ready" else "Disabled")
+		local need = UnlockDefs.Need(NetClient.LastMeta, "UCoop")
+		view:SetCoopState(
+			if need == nil and not previewOnly() and CoopLogic.canOpen(snap) then "Ready" else "Disabled",
+			need
+		)
 		local rating = (snap and snap.Rating) or (NetClient.LastMeta and NetClient.LastMeta.Rating)
 		view:SetDuel(RatingLogic.queueButton(snap, busy, workspace:GetServerTimeNow()), rating)
 		local dr = rating and tonumber(rating.DR) or 0
@@ -434,6 +441,8 @@ end
 function Play:Toggle(mode: (string | number)?)
 	if self.Shell:IsOpen() then
 		self.Shell:Close()
+	elseif mode == "Coop" then
+		self:OpenCoop()
 	else
 		self._open(PlayLogic.modePage(mode))
 	end

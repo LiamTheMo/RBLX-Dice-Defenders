@@ -118,26 +118,26 @@ test("sections: two bundle heroes with their real contents, then a card section 
 	end
 	expectEq(
 		table.concat(text, "|"),
-		"Gem:25k Gems:Epic|Crystal:25 Trait Crystals:Epic|RaidToken:100 Raid Tokens:Rare|Chest:10 Hex Embers:Epic|Chest:4 Spotted Wraps:Mythic|Dice3:1 Sevensplit Die:Mythic",
+		"Gem:50k Gems:Epic|Crystal:75 Trait Crystals:Epic|RaidToken:100 Raid Tokens:Rare|Chest:10 Hex Embers:Epic|Chest:4 Spotted Wraps:Mythic|Dice3:1 Nonamin Die:Mythic",
 		"raid bundle"
 	)
 	expect(
 		raid.Art == "ShibuyaArt" and raid.RandomPool == nil and #raid.Bullets <= ShopLogic.HERO_SLOTS,
 		"its picture, nothing random, one line"
 	)
-	expectEq(raid.Value, "+586% VALUE", "its die counts as a shard of its rarity")
+	expectEq(raid.Value, "+387% VALUE", "its die counts as a shard of its rarity")
 end)
 
 test("value tags: a bundle counts everything in it, the base pack has none, bigger packs read a percent", function()
 	local s = ShopLogic.sections(data(0, 0))
-	expectEq((section(s, "STARTER PACK").Items :: { any })[1].Value, "+1895% VALUE", "starter, Roll Potion included")
+	expectEq((section(s, "STARTER PACK").Items :: { any })[1].Value, "+1087% VALUE", "starter, Roll Potion included")
 	local packs = section(s, "GEMS").Items :: { any }
 	expectEq(find(packs, "Gems400").Value, nil, "base pack")
 	local big = find(packs, "Gems8000").Value
 	expect(type(big) == "string" and string.find(big, "VALUE") ~= nil, "a bigger pack carries a value tag")
 	expectEq(
 		(section(s, "MYTHIC BUNDLE").Items :: { any })[1].Value,
-		"+2566% VALUE",
+		"+562% VALUE",
 		"everything in it at the shop's own prices"
 	)
 end)
@@ -152,7 +152,7 @@ test("one page contains every pack, the Roll Potion text and upcoming features",
 	expectEq(ids(section(s, "GOLD")), "Gold5k:49,Gold20k:179,Gold60k:499", "gold packs")
 	expectEq(
 		ids(section(s, "DICE SHARDS")),
-		"TabCommon10:49,TabRare10:99,TabEpic5:149,TabLeg1:299,TabMyth1:2999,TabSecret1:24999",
+		"TabCommon10:25,TabRare10:49,TabEpic5:79,TabLeg1:99,TabMyth1:499,TabSecret1:4999",
 		"shard packs"
 	)
 	local boosts = section(s, "BOOSTS").Items :: { any }

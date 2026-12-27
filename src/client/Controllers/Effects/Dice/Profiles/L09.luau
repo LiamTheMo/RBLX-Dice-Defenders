@@ -1,5 +1,5 @@
 --!strict
--- L09 Gavel: the die lies on a sounding block in front of the brass scale; stamp, writs, cage, courtroom and guillotine are its sentences
+-- L09 Hagurama: the die lies on a sounding block in front of the brass scale; stamp, writs, cage, courtroom and guillotine are its sentences
 -- (props: tools/dice_props/L09.py, mockups: Assets/Models/Dice/_overhaul_v3/W4/L09_Gavel/vfx_concept*.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -19,7 +19,7 @@ end
 
 return PropBuild.die({
 	id = "L09",
-	name = "Gavel",
+	name = "Hagurama",
 	palette = { cool = "#6E3A14", hot = "#FFF1C2", mid = "#FFB93A" },
 	moveBeats = {
 		confiscate = { 4 },

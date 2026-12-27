@@ -1,7 +1,7 @@
 -- Leaderboard menu (the Leaderboard NPC): pays the closed season's Top Waves placement once. Ties share a rank on the server.
 -- BoardRewards.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open() :Close() :Toggle() :IsOpen() :Destroy()
 -- The client holds no rules: the server (LeaderboardService ClaimBoardRewards) pays from the placement it computed on join
--- (player attributes BoardRankWave / 2 / 3, 0 = unplaced). TIERS are display copies of Rules/Leaderboard.Tiers.
+-- (player attributes BoardRankWave / 2 / 3 / 4, 0 = unplaced). TIERS are display copies of Rules/Leaderboard.Tiers.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -27,11 +27,12 @@ local TIERS =
 		{ "51-100", 100, 2500, 5000, 6, "TabletEpic", 2 },
 	}
 local PILL_W, PILL_GAP, CELL, CELL_GAP = 100, 10, 118, 26
--- { player attribute, name, the first season that board ran in }: Spiral Town's has nothing to pay until season 2 has ended
+-- { player attribute, name, the first season that board ran in }: the last two have nothing to pay until season 2 has ended
 local BOARDS = {
 	{ "BoardRankWave", "Rift Dungeon", 1 },
 	{ "BoardRankWave2", "Infinite Rooms", 1 },
 	{ "BoardRankWave3", "Spiral Town", 2 },
+	{ "BoardRankWave4", "Cursed School", 2 },
 }
 local REPLY = {
 	NoPlacement = "You did not place in the top 100 last season.",
@@ -135,10 +136,10 @@ function BoardRewards.new(parent, deps)
 	local mine = Bag.text(root, {
 		Name = "Mine",
 		Text = "",
-		TextSize = 18, -- three maps fit on the line
+		TextSize = 18, -- two maps on each line
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromOffset(CW / 2, 290),
-		Size = UDim2.fromOffset(CW - 40, 28),
+		Position = UDim2.fromOffset(CW / 2, 288),
+		Size = UDim2.fromOffset(CW - 40, 48),
 		ZIndex = 24,
 	}, 2)
 	local status = Bag.text(root, {
@@ -146,7 +147,7 @@ function BoardRewards.new(parent, deps)
 		Text = "",
 		TextSize = 20,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromOffset(CW / 2, 320),
+		Position = UDim2.fromOffset(CW / 2, 338),
 		Size = UDim2.fromOffset(CW - 40, 26),
 		ZIndex = 24,
 	}, 2)
@@ -158,7 +159,7 @@ function BoardRewards.new(parent, deps)
 		Size = UDim2.fromOffset(260, 56),
 	})
 	button.AnchorPoint = Vector2.new(0.5, 0)
-	button.Position = UDim2.fromOffset(CW / 2, 352)
+	button.Position = UDim2.fromOffset(CW / 2, 370)
 	button.ZIndex = 24
 
 	local player = Players.LocalPlayer
@@ -181,7 +182,11 @@ function BoardRewards.new(parent, deps)
 				board[2] .. ": " .. if rank == nil then "..." elseif rank == 0 then "unplaced" else "#" .. rank
 			)
 		end
-		mine.Text = table.concat(parts, "     ")
+		local lines = {}
+		for i = 1, #parts, 2 do
+			table.insert(lines, table.concat(parts, "     ", i, math.min(i + 1, #parts)))
+		end
+		mine.Text = table.concat(lines, "\n")
 		local done = claimed()
 		Bag.setButton(button, {
 			Style = if done then "Grey" else "Green",

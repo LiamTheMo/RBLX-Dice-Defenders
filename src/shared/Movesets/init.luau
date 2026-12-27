@@ -1,11 +1,10 @@
 -- Data-driven movesets (docs/MOVESET_FRAMEWORK.md, authoring guide docs/MOVESET_AUTHORING.md). One entry per die id in
 -- `Movesets.Dice`, merged from the per-rarity files next to this module (Common, Rare, Epic, Legendary, Mythic, Secret); a die with
--- no entry keeps its old behaviour. This module lives in Shared (not Server) because the pip texts are GENERATED from the same data
--- (Shared/PipText, Shared/PipAbilities) and the client draws them; Server/Config/Movesets re-exports it. The engine is Rules/Moveset. EVERY number lives here (or in Config/Dice for the pip 1-2 core): the owner redrafts
--- and the simulator tunes this file only. A numeric slot takes a number OR a tag name; tags resolve in `Tags` (framework 2.4).
+-- no entry has only its base attack. This module lives in Shared (not Server) because the pip texts are GENERATED from the same data
+-- (Shared/PipText, Shared/PipAbilities) and the client draws them; Server/Config/Movesets re-exports it. The engine is Rules/Moveset. EVERY number lives here (or in Config/Dice for the base attack). A numeric slot takes a number OR a tag name; tags resolve in `Tags` (framework 2.4).
 --
--- A move: { id, pip, on, ...trigger fields, ...filters, effects }. Rows STACK: a die runs every move whose `pip` <= its pip
--- (3, 5 and 7 are the Pip 3+ / 5+ / 7 rows; the Pip 1-2 core is the die's Config/Dice entry).
+-- A move: { id, pip, on, ...trigger fields, ...filters, effects }. A die runs every move whose `pip` <= its pip.
+-- The per-rarity files write a die as named slots (hit, skill, merge, ult, bond, evo1, evo2: see "named SLOTS" below); each slot is one move.
 --   on      Hit (every shot) | Crit | Kill (this die's killing blow) | Nth (every `every`th shot) | Atk (every `every`th attack)
 --           Cd (every `every` seconds, a cd tag) | Lane (an enemy of this lane crosses `at` of the path, once per enemy) | Tap (cast)
 --           EVENTS fired by Match (Moveset.Fire), the move's trigger enemy is `target`: Wave (a wave starts) | Clear (a wave is cleared) |
@@ -74,6 +73,7 @@ Movesets.Pressure = {
 -- Shared by every die: the least time between two taps of one seat (framework 5.3) and the Auto Ultimate policy.
 Movesets.CastGap = 2
 Movesets.MaxMarkerIds = 12 -- victims listed on a marker record (client info)
+Movesets.MaxMarkerHits = 24 -- enemies a marker names the damage of (the rest only lose their bar at once)
 Movesets.AutoUlt = { Default = "Default", Values = { "Default", "On", "Off" } } -- Default = on in Solo / Co-op, off in Duel
 
 -- Phase 3 vocabulary (all data-driven, see docs/MOVESET_AUTHORING.md for every field):
@@ -87,8 +87,6 @@ Movesets.AutoUlt = { Default = "Default", Values = { "Default", "On", "Off" } } 
 --   effects Eat { pip, key, add, must }  removes the seat's lowest other die of at most `pip` pips: +add on the meter `key`; must = no food, no cast
 --           Remold                         the highest die without a partner takes the type of another die with its pips (a pair to merge)
 --           Spawn { own = true }           the free die is a copy of the caster's type
---   Capstone  capstone = { scale = { dmg, buff, dur, count, radius, pct, share, cd = multiplier }, moves = { signature move(s) at pip 7 } }
---           scales EVERY earlier (pip < 7) number of the die once it reaches pip 7
 -- The pip a Tap works from: its own row, one tier earlier for each evolution of the die (a permanent payoff of evolving).
 function Movesets.TapPip(move, stage: number?): number
 	return math.max(1, move.pip - 2 * (stage or 0))
@@ -100,18 +98,59 @@ Movesets.Rarities = table.freeze(PipRarities)
 Movesets.MaxZones = 6 -- ground zones one seat may have at once (the oldest ends first)
 Movesets.ZoneTick = 0.5 -- seconds between two ticks of a ground zone
 
--- Prepares one entry (idempotent; the engine also calls it for an entry a spec injects): the capstone's signature moves join the
--- move list at pip 7, and `passives` (Passive rows) and `hasEvo` (an Evo row or Evo effect) are cached.
+-- A die's entry has named SLOTS, each one ability with one short line (`txt`) a player reads:
+--   hit    { txt, aoe }   the base attack (its numbers live in Config/Dice)        skill   on from pip 1
+--   merge  what merging two of this die does (Solo / Co-op): the dice act with the pips they had; an effect with perPip = "dmg" | "dur" |
+--          "pct" grows with them; `name` is called out on the board      ult   the Tap, from pip 3
+--   bond   a Passive while another die is on the board (when = { With = id })        evo1 / evo2   on once the die is evolved
+--   extra  moves without a line of their own (they are what `hit` describes)
+-- A slot without effects (`skill = { txt = ... }`) describes a rule that lives elsewhere (Config/Dice, Board).
+Movesets.Slots = table.freeze({ "skill", "merge", "ult", "bond", "evo1", "evo2" })
+local SLOT_DEFAULTS = {
+	skill = {},
+	merge = { on = "Merged", pvePair = true },
+	ult = { on = "Tap", pip = 3, cooldown = 45, auto = { enemies = 6, boss = true } },
+	bond = { on = "Passive" },
+	evo1 = { evo = 1, pip = 7 },
+	evo2 = { evo = 2, pip = 7 },
+}
+
+-- True when a slot reaches many enemies at once (the AOE tag of its row).
+function Movesets.IsAoe(move): boolean
+	for _, e in move.effects or {} do
+		local wide = (e.count or 0) >= 3 and (e.spread or e.shape == "Rand" or e.shape == "Behind" or e.fx == "Pierce")
+		if wide or e.shape == "All" or e.shape == "Zone" or e.shape == "Chain" or e.fx == "Zone" or e.to == "all" then
+			return true
+		end
+	end
+	return move.aoe == true
+end
+
+-- Prepares one entry (idempotent; the engine also calls it for an entry a spec injects): the slots become the move list, and
+-- `passives` (Passive rows) and `hasEvo` (an Evo row or Evo effect) are cached.
 function Movesets.Normalize(def)
 	if def.ready then
 		return def
 	end
 	def.ready, def.passives, def.hasEvo = true, {}, false
-	local cap = def.capstone
-	if cap and cap.moves then
-		for _, move in cap.moves do
-			move.pip = 7
+	if def.hit then
+		def.hit.extra = def.extra -- its text names their numbers ({x1.fx1.mul:pct})
+	end
+	if def.moves == nil then
+		def.moves = {}
+		for _, move in def.extra or {} do
+			move.pip = 1
 			table.insert(def.moves, move)
+		end
+		for _, slot in Movesets.Slots do
+			local move = def[slot]
+			if move and (move.effects or slot == "bond") then
+				for k, v in SLOT_DEFAULTS[slot] do
+					move[k] = if move[k] == nil then v else move[k]
+				end
+				move.pip = move.pip or 1
+				table.insert(def.moves, move)
+			end
 		end
 	end
 	for _, move in def.moves do

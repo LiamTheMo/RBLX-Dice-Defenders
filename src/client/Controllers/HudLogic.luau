@@ -219,4 +219,26 @@ function HudLogic.blocks(w: number, h: number, left: number, right: number)
 	}
 end
 
+-- The stage's third star during a run: { Text, Lit = theirs so far, Lost = out of reach this run }, or nil. Hidden once it is won, in a player's first stage (they should summon and merge
+-- freely) and for a deck rule that is met (nothing can change it).
+function HudLogic.starGoal(snap: any): any?
+	local g = snap.StarGoal
+	if type(g) ~= "table" or snap.Phase ~= "Playing" or next(snap.StagesCleared or {}) == nil then
+		return nil
+	end
+	local mask = (snap.StageStars or {})[`W{snap.World}S{snap.Stage}`]
+	if (type(mask) == "number" and bit32.btest(mask, 4)) or (g.Kind == "Rarity" and g.Ok) then
+		return nil
+	end
+	return {
+		Lit = g.Ok,
+		Lost = not g.Ok and g.Kind ~= "Pips",
+		Text = if g.Kind == "Summons" or g.Kind == "Merges"
+			then `{g.Kind} {g.Have}/{g.N}`
+			elseif g.Kind == "Pips" then `Best die {math.min(g.Have, g.N)}/{g.N} pips`
+			elseif g.Kind == "Taps" then `Boss hits {g.Have}`
+			else `No die above {g.N}`,
+	}
+end
+
 return HudLogic

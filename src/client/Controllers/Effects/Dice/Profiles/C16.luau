@@ -1,5 +1,5 @@
 --!strict
--- C16 Echo Fist: stone fist with orange echo rings, meeting fists, flying fist and punches that repeat
+-- C16 Yajo: stone fist with orange echo rings, meeting fists, flying fist and punches that repeat
 -- (props: tools/dice_props/C16.py, mockup: Assets/Models/Dice/_overhaul_v3/mockups/C16_EchoFist/vfx_concept.png).
 local PropBuild = require(script.Parent.Parent.PropBuild)
 local P = require(script.Parent.Parent.PropMotion)
@@ -25,7 +25,7 @@ end
 
 return PropBuild.die({
 	id = "C16",
-	name = "Echo Fist",
+	name = "Yajo",
 	palette = { cool = "#2A2438", hot = "#E8E3D6", mid = "#E0592A" },
 	moveBeats = { afterglow = { 4 }, chorus = { 5 }, drum = { 3 }, echo = { 1 }, ghost = { 2 } },
 	fx = { chip = "Dust", star = "StarBurst" },

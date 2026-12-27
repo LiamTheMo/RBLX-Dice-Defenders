@@ -44,7 +44,6 @@ local Rewards = require(script.Parent.Parent.Rules.Rewards)
 local Formulas = require(script.Parent.Parent.Rules.Formulas)
 local Match = require(script.Parent.Parent.Rules.Match)
 local Speed = require(script.Parent.Parent.Rules.Speed)
-local DropCutscene = require(game:GetService("ReplicatedStorage").Shared.DropCutscene)
 local Quests = require(script.Parent.Parent.Rules.Quests)
 local Stages = require(script.Parent.Parent.Config.Stages)
 local ChallengeConfig = require(script.Parent.Parent.Config.Challenges)
@@ -55,6 +54,7 @@ local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local QuestConfig = require(script.Parent.Parent.Config.Quests)
 local Roll = require(script.Parent.Parent.Rules.Roll)
 local Shop = require(script.Parent.Parent.Rules.Shop)
+local Stars = require(script.Parent.Parent.Rules.Stars)
 local Settings = require(script.Parent.Parent.Rules.Settings)
 local Titles = require(script.Parent.Parent.Rules.Titles)
 local PublicProfile = require(script.Parent.Parent.Rules.PublicProfile)
@@ -194,7 +194,7 @@ local function initSpeed(room, now: number)
 	room.clock = Speed.NewClock(now)
 	room.clock.mult = roomSpeed(room)
 end
-local function rollLoot(room, now: number)
+local function rollLoot(room)
 	local match, participants, loot = room.match, room.participants, room.loot
 	if match.stage then
 		return -- stage runs have no wave drops: dice, shards and crystals come from Infinite mode
@@ -228,9 +228,6 @@ local function rollLoot(room, now: number)
 				won[die] = (won[die] or 0) + 1
 				loot.dice[player] = won
 				table.insert(log, { Wave = loot.wave, Id = die, Count = 1 })
-				if DropCutscene.IDS[die] then
-					Match.Pause(match, now, DropCutscene.TOTAL * room.clock.mult) -- Solo only (Match.Pause ignores the rest): the cutscene lasts TOTAL real seconds and costs no match time
-				end
 			end
 			local drops = if profile
 				then Quests.WaveDrops(loot.wave, profile.TabletPotionUntil > os.time(), if hard then match.world else 1)
@@ -261,6 +258,7 @@ local CLAIM_REASON = {
 	Milestone = Analytics.Reason.MilestoneClaim,
 	RankReward = Analytics.Reason.MilestoneClaim,
 	Login = Analytics.Reason.LoginClaim,
+	Unlock = Analytics.Reason.MilestoneClaim,
 }
 
 local function seatFor(player: Player): number?
@@ -307,7 +305,6 @@ local function boardView(match, seat)
 				T = die.type,
 				P = die.pip,
 				L = if die.lockedBy or (die.lockedUntil and match.lastNow < die.lockedUntil) then true else nil,
-				LB = if die.lockedBy then true else nil, -- locked by a boss (the client draws its padlock; a Gavel lock has its own)
 				LH = if die.lockedBy then die.lockHits else nil, -- taps left to break that lock (the client shows the number)
 				Sw = Board.SewnTypes(die), -- the dice sewn into a Patchwork
 			}
@@ -340,6 +337,7 @@ local function snapshot(player: Player)
 		BestWave = profile.BestWave,
 		BestWave2 = profile.BestWave2 or 0,
 		StagesCleared = profile.StagesCleared,
+		StageStars = profile.StageStars,
 		Stage = if match then match.stage else nil,
 		FeatureAccess = {
 			World2 = worldOpen(player, 2),
@@ -423,6 +421,9 @@ local function snapshot(player: Player)
 	out.SummonCost = Match.SummonCost(seat)
 	out.Summons = seat.summons
 	out.Merges = seat.merges or 0
+	if match.stage and not (match.raid or match.ranger or match.challenge) then
+		out.StarGoal = Stars.Goal(match.world, match.stage, seat)
+	end
 	out.Wave = match.wave
 	out.WavesCompleted = match.wavesCompleted
 	if match.mode ~= "Duel" then -- the HUD's gem bonus badge and loot feed (Duels pay differently)
@@ -514,6 +515,7 @@ local function snapshot(player: Player)
 		if reward then reward.Xp or 0 else nil,
 		if reward then reward.Gems or 0 else nil
 	if reward then -- the shards and boss dice the run dropped, for the results cells
+		out.Stars = reward.Stars -- a cleared Story stage (Rules/Stars)
 		local drops = {}
 		for id, count in reward.Items or {} do
 			local item = Inventory.Items[id]
@@ -537,6 +539,7 @@ local function snapshot(player: Player)
 		out.Drops = if #drops > 0 then drops else nil
 	end
 	out.Tiers = Match.TiersView(seat)
+	out.Duo = if match.phase == "Playing" then Match.DuoView(match, index) else nil
 	out.Moves = if match.phase == "Playing" then Match.MovesView(match, index) else nil -- tap buttons, pip tier rows, evolution, meters
 	out.DiceStats = if match.phase == "Playing" then DiceStats.View(match, index) else nil -- live per-die stats + modifiers for the stats popup
 	out.ChronoCells = if match.phase == "Playing" then Match.SupportCells(seat, "L07") else nil
@@ -568,6 +571,7 @@ local function push(player: Player)
 	local waves = if live and match.stage then Stages.ClearWave(match.world or 1, match.stage) else nil
 	player:SetAttribute("MatchWaves", waves) -- nil = no last wave (Infinite, 1v1)
 	player:SetAttribute("InMatch", live)
+	player:SetAttribute("MatchPlot", if live and room then room.plot else nil) -- whose punches a client replays (TapController)
 	Net.Fire("State", player, snapshot(player))
 end
 
@@ -641,6 +645,9 @@ local function meta(player: Player, profile)
 		RankRewards = claims.RankRewards,
 		Achievements = claims.Achievements,
 		Mastery = claims.Mastery,
+		LevelSeen = claims.LevelSeen,
+		Unlocks = claims.Unlocks,
+		Locked = claims.Locked,
 		Rating = Rating.View(profile.Rating),
 		DoubleRun = profile.DoubleRun ~= nil and profile.DoubleRun.RunId ~= 0, -- the results screen offers Double Rewards
 		Gems = profile.Gems,
@@ -897,6 +904,9 @@ local function settle(room, skipPlayer: Player?)
 		if profile then
 			local seat = Match.Seat(match, index)
 			local before = Analytics.Snap(profile)
+			local storyClear = match.stage ~= nil
+				and match.result == "Cleared"
+				and not (match.raid or match.ranger or match.challenge)
 			local ok, bundle = Quests.SettleRun(
 				profile,
 				match.runId,
@@ -921,10 +931,15 @@ local function settle(room, skipPlayer: Player?)
 					BossBy = seat.bossBy,
 					Coop = match.mode == "Coop",
 					Ranger = match.ranger ~= nil and match.result == "Cleared",
+					Flawless = storyClear and match.lives >= Balance.StartLives,
 				}
 			)
 			local paid: boolean, got: any = false, nil
-			if ok and match.challenge and match.result == "Cleared" then
+			local stars = nil
+			if ok and storyClear then
+				stars, got = Stars.Settle(profile, match.world, match.stage, match.lives, seat)
+				paid = got ~= nil
+			elseif ok and match.challenge and match.result == "Cleared" then
 				-- one pay per key (Rules/Challenges.Claim); not part of the run bundle, so Double Rewards never repeats it
 				paid, got = ChallengeRules.Claim(profile, match.challenge, os.time(), Random.new())
 				if paid then
@@ -950,6 +965,7 @@ local function settle(room, skipPlayer: Player?)
 				end
 			end
 			if ok then
+				bundle.Stars = stars
 				rewards[player] = bundle
 				Analytics.Settle(player, profile, before, Analytics.Reason.RunPayout, { fields = { match.mode } })
 				-- Roblox counts every step before a later one as done: a player who never merged must stop at First Summon
@@ -1320,7 +1336,7 @@ local function handleStartChallenge(player: Player, kind: string, index: number)
 	return startMatch(player, nil, entry)
 end
 
--- The raid this player may start now (Config/Raids), or (nil, code). Its stage must be open.
+-- The raid this player may start now (Config/Raids), or (nil, code). It must be unlocked.
 local function raidEntry(player: Player, index: number): (any, string?)
 	local profile = ProfileService.Get(player)
 	if profile == nil then
@@ -1504,6 +1520,10 @@ end
 local function handlePartyAction(player: Player, action: string, arg: any): (boolean, string?)
 	if isDuelServer or playing(player) then
 		return false, "WrongPhase"
+	end
+	local own = ProfileService.Get(player)
+	if own and not require(script.Parent.Parent.Rules.Unlocks).MayParty(own, action) then -- here: Luau's limit of 200 locals
+		return false, "CoopLocked"
 	end
 	if action == "Search" and arg == true then
 		local profile = ProfileService.Get(player)
@@ -1785,13 +1805,16 @@ local function handleFinishOnboarding(player: Player): (boolean, string?)
 	return true, nil
 end
 
-local function handleTraitReroll(player: Player, id: string, expectedTrait: string): (boolean, string?)
+local function handleTraitReroll(player: Player, id: string, expectedTrait: string, stops: string): (boolean, string?)
 	if not FeatureLocks.CanAccess("TraitReroll", Admin.IsAllowed(player.UserId)) then
 		return false, "ComingSoon"
 	end
 	local profile, refused = lobbyProfile(player)
 	if profile == nil then
 		return false, refused
+	end
+	if not require(script.Parent.Parent.Rules.Unlocks).Open(profile, "UTraits") then -- here: this file is at Luau's limit of 200 locals
+		return false, "Locked"
 	end
 	local entry = if type(profile.Dice) == "table" and type(id) == "string" then profile.Dice[id] else nil
 	if type(entry) ~= "table" then
@@ -1801,10 +1824,10 @@ local function handleTraitReroll(player: Player, id: string, expectedTrait: stri
 		return false, "TraitChanged"
 	end
 	local before = Analytics.Snap(profile)
-	local ok, result = Traits.Reroll(profile, id, Random.new())
+	local ok, result = Traits.RerollMany(profile, id, Random.new(), stops)
 	if ok then
-		Quests.Bump(profile, "Rerolls", 1, os.time())
-		Analytics.Settle(player, profile, before, Analytics.Reason.TraitReroll, { fields = { id, result } })
+		Quests.Bump(profile, "Rerolls", #string.split(result, ","), os.time())
+		Analytics.Settle(player, profile, before, Analytics.Reason.TraitReroll, { fields = { id, entry.Trait } })
 		ProfileService.MarkChanged(player) -- Changed pushes Meta (the new trait and the crystals left)
 		ProfileService.SaveSoon(player) -- saved within seconds: a crash or rejoin cannot undo the spend to re-roll for free
 		return true, result
@@ -2234,7 +2257,7 @@ local function tickRoom(room, now: number)
 		Match.Finish(match, "Error")
 	end
 	if match.mode ~= "Duel" then
-		rollLoot(room, now)
+		rollLoot(room)
 	end
 	local due = changed or real - (room.lastScorePush or 0) >= 1 -- the scores of a quiet match, once a second
 	if due then

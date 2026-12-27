@@ -13,6 +13,8 @@ local Enemies = require(Server.Config.Enemies)
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
 local Display = require(game:GetService("ReplicatedStorage").Shared.Display)
 
+require(game:GetService("ServerStorage").TestSupport.PilotKits).Use(require(Server.Config.Movesets)) -- the test kits, not the live ones
+
 local DT = 0.1
 
 local function newState(now)
@@ -223,12 +225,16 @@ test("first wave starts 4 s after Start and spawns on schedule", function()
 	runFor(state, 1)
 	expectEq(state.wave, 1, "wave 1 started")
 	expectEq(state.waveState, "Active", "active")
-	expectEq(#state.queue, 20, "20 spawns queued")
+	expectEq(#state.queue, 10, "ten spawns queued")
 	expectEq(#state.enemies >= 1, true, "first enemy out")
 	local batch = Match.TakeOut(state)
 	expectEq(batch.S[1].Kind, "Grunt", "spawn record kind")
-	expectEq(batch.S[1].Hp, 105, "spawn record hp: 100 + 5 x slot 1")
-	expectEq(batch.S[1].Speed, 6, "wave 1 speed")
+	expectEq(
+		batch.S[1].Hp,
+		CoopWaves.Next(1, CoopWaves.InitialHp)[1].hp,
+		"spawn record hp: the wave model's first slot"
+	)
+	expectNear(batch.S[1].Speed, 6 * Balance.PveSpeed.Grunt, 1e-9, "wave 1 speed")
 	local again = Match.TakeOut(state)
 	expectEq(#again.S, 0, "outbox drained")
 end)
@@ -290,7 +296,7 @@ test("kill MP bands and kind multipliers", function()
 		expectEq(Formulas.KillMp("Brute", w), band * 5, "brute w" .. w)
 		expectEq(Formulas.KillMp("Boss", w), band * 10, "boss w" .. w)
 	end
-	for kind, expected in { Grunt = 10, Runner = 10, Brute = 50, Boss = 100 } do
+	for kind, expected in { Grunt = 20, Runner = 20, Brute = 50, Boss = 100 } do -- a mob pays double outside a Duel (half as many come)
 		local state = newState()
 		state.mp = 0
 		state.autoUlt = "Off" -- Gate Maul pip 7 would auto-cast Gate Slam (Rules/Moveset) before its shot
@@ -577,13 +583,13 @@ test("endless run warns before the wave 10 boss; historical waves use the shared
 				.. tostring(bossSpawn[w])
 		)
 	end
-	expectEq(#queues[2], 20, "ordinary wave size")
+	expectEq(#queues[2], 10, "ordinary wave size")
 	expectEq(queues[4][1].kind, "Brute", "wave 4 first-slot miniboss")
-	expectEq(queues[4][20].kind, "Runner", "wave 4 last-slot runner")
+	expectEq(queues[4][10].kind, "Runner", "wave 4 last-slot runner")
 	expectEq(queues[9][1].kind, "Brute", "wave 9 first-slot miniboss")
 	expectEq(#queues[5], 1, "wave 5 is a single boss")
 	expectEq(#queues[10], 1, "boss replaces the wave")
-	expectEq(queues[10][1].hp, 54050, "wave 10 boss: (4600 + 100) x 11.5")
+	expectEq(queues[10][1].hp, CoopWaves.Next(10, 4600)[1].hp, "wave 10 boss: the chain starts at 4600")
 end)
 
 test("max 90 alive: spawns wait and are never dropped", function()
@@ -735,8 +741,7 @@ test("gems per wave follow the card table x10 and the Challenge Tier multiplier 
 end)
 
 test("solo drop pause freezes the sim clock for exactly the pause, coop does not pause", function()
-	local DropCutscene = require(game:GetService("ReplicatedStorage").Shared.DropCutscene)
-	local T = DropCutscene.TOTAL
+	local T = 9
 	local solo = newState(0)
 	openWave(solo)
 	local enemy = addEnemy(solo, "Grunt", 50, 10)
