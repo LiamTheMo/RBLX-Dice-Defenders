@@ -229,9 +229,7 @@ local function rollLoot(room)
 				loot.dice[player] = won
 				table.insert(log, { Wave = loot.wave, Id = die, Count = 1 })
 			end
-			local drops = if profile
-				then Quests.WaveDrops(loot.wave, profile.TabletPotionUntil > os.time(), if hard then match.world else 1)
-				else nil
+			local drops = if profile then Quests.WaveDrops(loot.wave, if hard then match.world else 1) else nil
 			if profile and hard and Quests.Rng:NextNumber() * 100 < Balance.WorldPay[match.world].CrystalPct then
 				local n = Quests.Rng:NextInteger(Balance.World2.CrystalMin, Balance.World2.CrystalMax)
 				loot.crystals[player] = (loot.crystals[player] or 0) + n
@@ -259,6 +257,7 @@ local CLAIM_REASON = {
 	RankReward = Analytics.Reason.MilestoneClaim,
 	Login = Analytics.Reason.LoginClaim,
 	Unlock = Analytics.Reason.MilestoneClaim,
+	Pass = Analytics.Reason.MilestoneClaim,
 }
 
 local function seatFor(player: Player): number?
@@ -307,6 +306,8 @@ local function boardView(match, seat)
 				L = if die.lockedBy or (die.lockedUntil and match.lastNow < die.lockedUntil) then true else nil,
 				LH = if die.lockedBy then die.lockHits else nil, -- taps left to break that lock (the client shows the number)
 				Sw = Board.SewnTypes(die), -- the dice sewn into a Patchwork
+				Tn = die.taint, -- touched by the black water: half damage until it is merged
+				Sh = seat.shiny[die.type], -- wears its Shiny look
 			}
 			else false
 	end
@@ -346,7 +347,9 @@ local function snapshot(player: Player)
 			TraitReroll = FeatureLocks.CanAccess("TraitReroll", Admin.IsAllowed(player.UserId)),
 			Challenges = FeatureLocks.CanAccess("Challenges", Admin.IsAllowed(player.UserId)),
 			Raids = FeatureLocks.CanAccess("Raids", Admin.IsAllowed(player.UserId)),
+			EventUruk = FeatureLocks.CanAccess("EventUruk", Admin.IsAllowed(player.UserId)),
 			Ranger = FeatureLocks.CanAccess("Ranger", Admin.IsAllowed(player.UserId)),
+			Trading = FeatureLocks.CanAccess("Trading", Admin.IsAllowed(player.UserId)),
 		},
 		RunsPlayed = profile.RunsPlayed,
 		Onboarded = profile.Onboarded == true, -- the first-match Spotlight steps (client OnboardingSteps) run only while false
@@ -476,6 +479,9 @@ local function snapshot(player: Player)
 			and not match.bossSpawned
 		then match.waveStartAt + Match.RoundTime(match.wave)
 		else nil -- Duel: when this wave's round timer runs out and the boss comes
+	if Match.CanSend(match) and not seat.firstPair then -- the SKIP WAVE? card; a first run is won by never seeing it
+		out.Send = { Mp = Balance.SendWaveMp, Mine = seat.sendWave == match.wave, Votes = Match.SendVotes(match) }
+	end
 	out.BossVariant = match.nextBossVariant -- the boss that comes next, fixed until it spawns
 	out.BossWave = Match.NextBossWave(match)
 	out.Fight = RaidFight.View(match, index) -- the raid's boss fight, kept on the results: health left, phase, marked cells, clash
@@ -529,11 +535,20 @@ local function snapshot(player: Player)
 			-- drop: shown like every other reward, a Secret after its own cutscene (RaidDropShow)
 			table.insert(drops, { Id = id, Count = count, Roll = (match.stage ~= nil and match.raid == nil) or nil })
 		end
+		for id in reward.Shiny or {} do
+			table.insert(drops, { Id = id, Count = 1, Cell = "ShinyDie" })
+		end
 		if (reward.TraitCrystals or 0) > 0 then
 			table.insert(drops, { Id = "TraitCrystals", Count = reward.TraitCrystals, Cell = "TraitCrystal" })
 		end
 		if (reward.RaidTokens or 0) > 0 then
 			table.insert(drops, { Id = "RaidTokens", Count = reward.RaidTokens, Cell = "RaidToken" })
+		end
+		if (reward.PassXp or 0) > 0 then
+			table.insert(drops, { Id = "PassXp", Count = reward.PassXp, Cell = "PassXp" }) -- the Odyssey Pass (Rules/Pass)
+		end
+		if (reward.Lapis or 0) > 0 then
+			table.insert(drops, { Id = "Lapis", Count = reward.Lapis, Cell = "Lapis" })
 		end
 		table.sort(drops, byId)
 		out.Drops = if #drops > 0 then drops else nil
@@ -568,7 +583,10 @@ local function push(player: Player)
 	local match = if room then room.match else nil
 	local live = match ~= nil and match.phase ~= "Ended" -- a finished match is back to the lobby list
 	player:SetAttribute("MatchWorld", if live then match.map or match.world or 1 else nil) -- the map under the name
-	local waves = if live and match.stage then Stages.ClearWave(match.world or 1, match.stage) else nil
+	local waves = if not (live and match.stage)
+		then nil
+		elseif match.fight then Stages.FightWaves
+		else Stages.ClearWave(match.world or 1, match.stage)
 	player:SetAttribute("MatchWaves", waves) -- nil = no last wave (Infinite, 1v1)
 	player:SetAttribute("InMatch", live)
 	player:SetAttribute("MatchPlot", if live and room then room.plot else nil) -- whose punches a client replays (TapController)
@@ -606,6 +624,7 @@ local function meta(player: Player, profile)
 			StoredTrait = die.StoredTrait,
 			Evo = die.Evo,
 			Mas = die.Mas,
+			Shiny = Rewards.Look(profile, id), -- nil = no card, true = worn, false = switched off
 		})
 	end
 	table.sort(dice, byId)
@@ -620,7 +639,11 @@ local function meta(player: Player, profile)
 	table.sort(cosmetics, byId)
 	local pity = {}
 	for _, pool in RollConfig.Pools do
-		table.insert(pity, { Pool = pool.Id, Count = profile.RollPity[pool.Id] or 0 })
+		table.insert(pity, {
+			Pool = pool.Id,
+			Count = profile.RollPity[pool.Id] or 0,
+			Secret = profile.RollSecretPity[pool.Id] or 0,
+		})
 	end
 	local purchases = {}
 	for _, offer in ShopConfig.Offers do
@@ -640,19 +663,20 @@ local function meta(player: Player, profile)
 		DailyResetAt = view.DailyResetAt,
 		WeeklyResetAt = view.WeeklyResetAt,
 		Login = claims.Login,
-		ChestAt = profile.ChestAt, -- the away chest fills from here (Shared/AwayRewards)
 		Milestones = claims.Milestones,
 		RankRewards = claims.RankRewards,
 		Achievements = claims.Achievements,
 		Mastery = claims.Mastery,
 		LevelSeen = claims.LevelSeen,
-		Unlocks = claims.Unlocks,
 		Locked = claims.Locked,
 		Rating = Rating.View(profile.Rating),
 		DoubleRun = profile.DoubleRun ~= nil and profile.DoubleRun.RunId ~= 0, -- the results screen offers Double Rewards
 		Gems = profile.Gems,
 		TraitCrystals = profile.TraitCrystals, -- the Trait Reroll NPC spends them
 		RaidTokens = profile.RaidTokens, -- the raid page shows them, the Evolver spends them
+		Lapis = profile.Lapis, -- the event's roll menu and shop spend it
+		Pass = claims.Pass, -- the Odyssey Pass menu
+		Codes = claims.Codes, -- the Codes menu's tickets: public codes only
 		CommunityClaimed = profile.Redeemed.community == true, -- the Rewards NPC's gift was taken
 		BoardClaimed = LeaderboardService.Claimed(profile), -- the Leaderboard NPC's season reward was taken
 		Gold = profile.Gold, -- die level-ups spend it
@@ -660,7 +684,7 @@ local function meta(player: Player, profile)
 		MasteryOn = Balance.Masteries.Enabled, -- the Bag shows the MASTER button at a die's top level only while on
 		Challenges = ChallengeRules.View(profile, now, Admin.IsAllowed(player.UserId)), -- the half-hourly, daily and weekly challenges for the Play menu's Challenges page
 		Ranger = RangerRules.View(profile), -- [world] = the three Ranger levels for the Play menu's Ranger page
-		Market = Market.View(profile, now), -- the two lobby shops: today's stock
+		Market = Market.View(profile, now), -- the lobby shops: today's stock
 		Raids = RaidRules.View(profile), -- one row per raid (Play menu's Raids page)
 		Refund = Refund.Pending(profile), -- { Gems, Coins, Breakdown } while the revamp refund waits for its claim popup, else nil
 		Xp = profile.Xp,
@@ -692,9 +716,9 @@ local function meta(player: Player, profile)
 		TripleSpeedOffer = if Passes.TripleSpeed.Id ~= 0 and not VipService.Owns(player, "TripleSpeed")
 			then { PassId = Passes.TripleSpeed.Id, Robux = Passes.TripleSpeed.Robux }
 			else nil,
-		Pity = pity, -- {{Pool, Count}}: rolls toward each pool's pity, in Config/Roll order
+		Pity = pity, -- {{Pool, Count, Secret}}: rolls toward each pool's two guarantees, in Config/Roll order
 		Purchases = purchases, -- {{Id, Count}}: purchases of each limited Shop offer, in Config/Shop order
-		TabletPotionUntil = profile.TabletPotionUntil, -- same for the Shard Potion (drop chance x1.5)
+		SuperRollUntil = profile.SuperRollUntil, -- same for the Super Roll Potion
 		RollPotionUntil = profile.RollPotionUntil, -- os.time the Roll Potion runs to (the client compares it with its own clock)
 	}
 end
@@ -907,7 +931,7 @@ local function settle(room, skipPlayer: Player?)
 			local storyClear = match.stage ~= nil
 				and match.result == "Cleared"
 				and not (match.raid or match.ranger or match.challenge)
-			local ok, bundle = Quests.SettleRun(
+			local ok, bundle, passXp = Quests.SettleRun(
 				profile,
 				match.runId,
 				match.wavesCompleted,
@@ -931,6 +955,9 @@ local function settle(room, skipPlayer: Player?)
 					BossBy = seat.bossBy,
 					Coop = match.mode == "Coop",
 					Ranger = match.ranger ~= nil and match.result == "Cleared",
+					Cleared = match.result == "Cleared",
+					Odyssey = match.raid ~= nil and RaidRules.Find(match.raid.Index).Feature == "EventUruk",
+					Admin = Admin.IsAllowed(player.UserId),
 					Flawless = storyClear and match.lives >= Balance.StartLives,
 				}
 			)
@@ -957,6 +984,7 @@ local function settle(room, skipPlayer: Player?)
 				bundle.Gems = (bundle.Gems or 0) + (got.Gems or 0)
 				bundle.TraitCrystals = (bundle.TraitCrystals or 0) + (got.TraitCrystals or 0)
 				bundle.RaidTokens = got.RaidTokens
+				bundle.Lapis = got.Lapis
 				for _, map in { "Items", "Dice" } do -- Dice: the raid's die drops
 					for id, n in got[map] or {} do
 						bundle[map] = bundle[map] or {}
@@ -965,7 +993,9 @@ local function settle(room, skipPlayer: Player?)
 				end
 			end
 			if ok then
-				bundle.Stars = stars
+				bundle.Stars, bundle.PassXp = stars, passXp
+				bundle.Shiny = Rewards.ShinyLuck(bundle.Dice or {}, Random.new())
+				Rewards.Apply(profile, { Shiny = bundle.Shiny })
 				rewards[player] = bundle
 				Analytics.Settle(player, profile, before, Analytics.Reason.RunPayout, { fields = { match.mode } })
 				-- Roblox counts every step before a later one as done: a player who never merged must stop at First Summon
@@ -987,7 +1017,12 @@ local function settle(room, skipPlayer: Player?)
 			else
 				warn("[MatchService] Reward refused: " .. tostring(bundle))
 			end
-			Analytics.Custom(player, Analytics.Event.RunWaves, match.wavesCompleted, { match.mode, match.result })
+			Analytics.Custom(
+				player,
+				Analytics.Event.RunWaves,
+				match.wavesCompleted,
+				{ match.mode, match.result, Analytics.RunBucket(profile.RunsPlayed) }
+			)
 			if ok then
 				ProfileService.MarkChanged(player)
 				ProfileService.SaveSoon(player)
@@ -1173,18 +1208,20 @@ local function startMatch(
 	end
 	local room = plots:Open(if partner then { player, partner } else { player })
 	resetRoom(room)
+	local fighter = RaidRules.Fighter(profile, challenge) -- the profile itself, or the lent deck of an Odyssey run
+	local other = if otherProfile then RaidRules.Fighter(otherProfile, challenge) else nil
 	local match = Match.New(
 		newRunId(profile, otherProfile),
 		Random.new(),
 		workspace:GetServerTimeNow(),
-		profile.Deck,
-		otherProfile and otherProfile.Deck,
+		fighter.Deck,
+		other and other.Deck,
 		Upgrade.CritBonus(profile) + Mastery.CritBonus(profile),
 		otherProfile and Upgrade.CritBonus(otherProfile) + Mastery.CritBonus(otherProfile),
-		Upgrade.Levels(profile),
-		otherProfile and Upgrade.Levels(otherProfile),
-		Traits.Of(profile),
-		otherProfile and Traits.Of(otherProfile),
+		Upgrade.Levels(fighter),
+		other and Upgrade.Levels(other),
+		Traits.Of(fighter),
+		other and Traits.Of(other),
 		pickedWorld
 	)
 	match.stage = stage
@@ -1206,12 +1243,14 @@ local function startMatch(
 		end
 	end
 	Match.SetAutoUlt(match, 1, profile.Settings.autoUltimate)
-	Match.SetEvo(match, 1, Evolution.Stages(profile))
-	Match.SetMastery(match, 1, Mastery.DamageBy(profile))
+	Match.SetEvo(match, 1, Evolution.Stages(fighter))
+	Match.SetShiny(match, 1, fighter)
+	Match.SetMastery(match, 1, Mastery.DamageBy(fighter))
 	if otherProfile then
 		Match.SetAutoUlt(match, 2, otherProfile.Settings.autoUltimate)
-		Match.SetEvo(match, 2, Evolution.Stages(otherProfile))
-		Match.SetMastery(match, 2, Mastery.DamageBy(otherProfile))
+		Match.SetEvo(match, 2, Evolution.Stages(other))
+		Match.SetShiny(match, 2, other)
+		Match.SetMastery(match, 2, Mastery.DamageBy(other))
 	end
 	room.match = match
 	initSpeed(room, match.lastNow)
@@ -1219,6 +1258,9 @@ local function startMatch(
 		local own = ProfileService.Get(member)
 		if own and own.RunsPlayed == 1 and own.Stats.Merges > 0 then
 			Analytics.Onboarding(member, Analytics.Onboard.SecondRunStarted)
+		end
+		if own and own.RunsPlayed == 0 then -- until the first run is paid; five different dice and MP for four left 1 in 5 without a pair
+			Match.Seat(match, seatFor(member)).firstPair = true
 		end
 		Analytics.Onboarding(member, Analytics.Onboard.RunStarted)
 		logFirstMatch(member)
@@ -1260,6 +1302,7 @@ local function beginDuel(humans: { Player }, duelDr: { number }, bot): boolean
 	)
 	for index, profile in profiles do
 		Match.SetAutoUlt(match, index, profile.Settings.autoUltimate) -- Default = off in a Duel (a bot seat keeps it)
+		Match.SetShiny(match, index, profile)
 	end
 	-- Both seats are rated against the other's DR from before the match.
 	room.match = match
@@ -1326,7 +1369,7 @@ local function challengeEntry(player: Player, kind: string, index: number): (any
 	return ChallengeRules.Pick(profile, kind, index, os.time(), Admin.IsAllowed(player.UserId))
 end
 
--- StartChallenge (seq, kind, index): a Solo wave-30 run of the window's random Story map. Everything (map, modifier, HP, drops) is derived
+-- StartChallenge (seq, kind, index): a Solo run of the window's random Story map. Everything (map, modifier, HP, drops) is derived
 -- here from the clock; a finished key is refused so a repeat never pays or wastes a run. Codes: NotLoaded, BadArgs, StageLocked, AlreadyDone, WrongPhase, ServerBusy.
 local function handleStartChallenge(player: Player, kind: string, index: number): (boolean, string?)
 	local entry, code = challengeEntry(player, kind, index)
@@ -1342,12 +1385,12 @@ local function raidEntry(player: Player, index: number): (any, string?)
 	if profile == nil then
 		return nil, "NotLoaded"
 	end
-	if not FeatureLocks.CanAccess("Raids", Admin.IsAllowed(player.UserId)) then
-		return nil, "StageLocked" -- coming soon
-	end
 	local entry = RaidRules.Find(index)
 	if entry == nil then
 		return nil, "BadArgs"
+	end
+	if not FeatureLocks.CanAccess(entry.Feature or "Raids", Admin.IsAllowed(player.UserId)) then
+		return nil, "StageLocked" -- coming soon
 	end
 	if RaidRules.Locked(profile, index) then
 		return nil, "StageLocked"
@@ -1416,7 +1459,7 @@ local function startCoop(first: Player, second: Player): (boolean, string?)
 	return startMatch(first, second, entry)
 end
 
--- StartRanger (seq, world, level): a Solo wave-30 run of that Story map's Ranger level (Config/Ranger). The level must be open (admins too, as in
+-- StartRanger (seq, world, level): a Solo run of that Story map's Ranger level (Config/Ranger). The level must be open (admins too, as in
 -- Story) and its world available to the player. Codes: NotLoaded, BadArgs, StageLocked, WorldLocked, WrongPhase, ServerBusy.
 local function handleStartRanger(player: Player, world: number, level: number): (boolean, string?)
 	local profile = ProfileService.Get(player)
@@ -1980,8 +2023,12 @@ local function handleRoll(player: Player, poolId: string, count: number): (boole
 	if profile == nil then
 		return false, "NotLoaded"
 	end
+	local pool = RollConfig.ById[poolId]
+	if pool and pool.Lock and not FeatureLocks.CanAccess(pool.Lock, Admin.IsAllowed(player.UserId)) then
+		return false, "Locked"
+	end
 	local discount = if VipService.IsVip(player) then RollConfig.VipDiscountPct else 0
-	local luck = profile.RollPotionUntil > os.time()
+	local luck = Roll.Luck(profile, os.time())
 	local before = Analytics.Snap(profile)
 	local ok, code, result = Roll.Buy(
 		profile,
@@ -1991,7 +2038,8 @@ local function handleRoll(player: Player, poolId: string, count: number): (boole
 		rollRng,
 		discount,
 		luck,
-		rollForce[player.UserId]
+		rollForce[player.UserId],
+		pool and RollConfig.FeaturedAt(pool, featuredSlot * RollConfig.FeaturedPeriod) -- the banner the clients see
 	)
 	if ok then
 		Quests.Bump(profile, "Rolls", count, os.time())
@@ -2069,7 +2117,7 @@ local function handleBuyMarket(player: Player, shop: string, offerId: string): (
 	end
 	local before = Analytics.Snap(profile)
 	local holdings = ShopService.Holdings(profile)
-	local ok, code = Market.Buy(profile, shop, offerId, os.time())
+	local ok, code = Market.Buy(profile, shop, offerId, os.time(), Admin.IsAllowed(player.UserId))
 	if ok then
 		ShopService.FireGain(player, profile, holdings)
 		Analytics.Settle(player, profile, before, Analytics.Reason.ShopBuy, { sku = `{shop}.{offerId}` })
@@ -2335,6 +2383,17 @@ local function handlePickRule(player: Player, slot: number): (boolean, string?)
 	return ok, if ok then nil else "Gone"
 end
 
+-- SendWave remote: the next wave now, on top of this one (Co-op: once both players asked).
+local function handleSendWave(player: Player): (boolean, string?)
+	local room, match, index = seated(player)
+	if match == nil then
+		return false, "NoLiveMatch"
+	end
+	local ok, code = Match.TrySend(match, index, #seatedHumans(room))
+	flush(room, ok)
+	return ok, code
+end
+
 function MatchService.AdminMP(player: Player?, delta: number)
 	local index = if player then seatFor(player) else nil
 	if not index or not playing(player) then
@@ -2348,6 +2407,12 @@ function MatchService.AdminMP(player: Player?, delta: number)
 end
 
 -- Admin test hook: the player's next Solo/Co-op/Duel run uses this world (1 or 2; AdminService has validated the caller).
+-- A match is running with this player in it (no trading then).
+function MatchService.InMatch(player: Player): boolean
+	local room = plots:RoomOf(player)
+	return room ~= nil and room.match ~= nil and room.match.phase == "Playing"
+end
+
 function MatchService.AdminWorld(player: Player, world: number)
 	adminWorld[player] = Match.ValidWorld(world)
 end
@@ -2413,6 +2478,18 @@ function MatchService.Init()
 	Net.Handle("Merge", handleMerge)
 	Net.Handle("Tap", handleTap)
 	Net.Handle("PickRule", handlePickRule)
+	Net.Handle("SendWave", handleSendWave)
+	Net.Handle("TurnBoard", function(player: Player): (boolean, string?) -- the war wagon's board swings round
+		local index = seatFor(player)
+		if not index or not playing(player) then
+			return false, "NoLiveMatch"
+		end
+		local ok = Match.TurnBoard(plots:RoomOf(player).match, index)
+		if ok then
+			push(player)
+		end
+		return ok, if ok then nil else "Gone"
+	end)
 	Net.Handle("Cast", handleCast)
 	Net.Handle("EquipDeck", handleEquipDeck)
 	Net.Handle("TeamAction", handleTeamAction)
@@ -2432,7 +2509,21 @@ function MatchService.Init()
 	Net.Handle("TraitSwap", handleTraitSwap)
 end
 
+-- What opens at FeatureLocks.ReleaseAt shows up for the players already here, without a rejoin.
+function MatchService.RefreshAtRelease()
+	local wait = FeatureLocks.ReleaseAt - os.time()
+	if wait > 0 then
+		task.delay(wait + 1, function()
+			for _, player in Players:GetPlayers() do
+				push(player)
+				pushMeta(player)
+			end
+		end)
+	end
+end
+
 function MatchService.Start()
+	MatchService.RefreshAtRelease()
 	-- Lobby server: a player arriving from a finished Duel carries its result; keep it only if it validates.
 	local function readCarry(player: Player)
 		local ok, joinData = pcall(player.GetJoinData, player)

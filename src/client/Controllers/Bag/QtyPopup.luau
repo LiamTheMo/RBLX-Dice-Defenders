@@ -1,7 +1,9 @@
--- Quantity window for Items: opened by SELL or USE, and by USE on a shard (then with a die of the shard's rarity to
--- copy; shown with the Bag's own Dice-tab cells). Pure view: it reports the pick through OnConfirm; the Bag sends BagAction.
--- QtyPopup.new(shell) -> :Open({ Title, Max, Confirm, Rarity?, Dice?, Empty? }) :OnConfirm(cb(qty, dieId?)) :Hide() :IsOpen()
--- Dice = { {Id, Name, Icon?, Tint?, Level?} }. Its own window (Shell:Sub): it replaces the Bag window while open.
+-- Quantity window for Items: opened by SELL or USE, and by USE on a shard (then with a die of the shard's rarity to copy). Right: the panel of
+-- the Items menu (art, name, amount, green button), for a shard with the picked die and its copies; left: the dice. Without dice the panel
+-- stands in the middle. Pure view: it reports the pick through OnConfirm; the Bag sends BagAction.
+-- QtyPopup.new(shell) -> :Open({ Title, Max, Confirm, Icon, Rarity, Dice?, Empty? }) :OnConfirm(cb(qty, dieId?)) :Hide() :IsOpen()
+-- Dice = { {Id, Name, Icon, Level, Trait?, Copies, Cost?} }, Cost = copies to the next level (nil at the cap). Its own window (Shell:Sub): it
+-- replaces the Bag window while open.
 
 local Chrome = require(script.Parent.Chrome)
 local Parts = require(script.Parent.Parts)
@@ -11,10 +13,10 @@ local RewardCell = require(script.Parent.Parent.RewardCell)
 
 local make = UiKit.make
 local W, H = 1068, 582 -- the window's content box
-local GRID_PAD, CELL, CGAP = 10, 110, 16
-local STEP_W, STEP_H = 272, 60 -- [-] 56, x n 64, [+] 56, MAX 72, 8 px gaps
-local CONFIRM_W, CONFIRM_H = 280, 68
-local Z = 22 -- the shell's Content slot
+local PANEL_W, GAP, PAD = 366, 14, 18
+local COLS, CELL, FOOT, CGAP = 4, 144, 28, 16
+local Z = 26
+local WHITE, SOFT, GREEN = Color3.new(1, 1, 1), Color3.fromRGB(178, 184, 208), Color3.fromRGB(150, 236, 120)
 
 local QtyPopup = {}
 QtyPopup.__index = QtyPopup
@@ -22,164 +24,209 @@ QtyPopup.__index = QtyPopup
 function QtyPopup.new(shell)
 	local self = setmetatable({}, QtyPopup)
 	self._onConfirm = nil
-	self._cap, self._qty, self._die, self._hasDice = 1, 1, nil, false
+	self._cap, self._qty, self._die, self._opts, self._cells = 1, 1, nil, {}, {}
 	self._window = shell:Sub("Quantity", "Select Dice")
-	local z = Z
 	local body = make(
 		"Frame",
-		{ Name = "Body", BackgroundTransparency = 1, Size = UDim2.fromOffset(W, H), ZIndex = z }, -- fixed size: scales with the window
+		{ Name = "Body", BackgroundTransparency = 1, Size = UDim2.fromOffset(W, H), ZIndex = Z }, -- fixed size: scales with the window
 		self._window.Slots.Content
 	)
 
-	-- Dice (shards only): hint, then the Bag's own framed grid of cells (same cards, glow, selection rim, styled scrollbar).
-	self._hint = Parts.text(
-		body,
-		{
-			Name = "Hint",
-			Text = "Pick the die to copy",
-			TextSize = 22,
-			TextColor3 = Color3.fromRGB(175, 175, 185),
-			Size = UDim2.fromOffset(W, 30),
-			ZIndex = z + 4,
-		},
-		2
-	)
-	self._frame = Chrome.panel(body, { Name = "GridFrame", ZIndex = z + 4, Visible = false })
-	self._frame:SetAttribute("GuideTarget", "GuideTabletPick") -- the Guidebook outlines the dice area
-	local slot = make("Frame", { Name = "Slot", BackgroundTransparency = 1, ZIndex = z + 5 }, self._frame)
-	self._slot = slot
-	-- The Trait Reroll picker's cells: square RewardCells with the die's name, a white rim on the pick, the Bag's styled scrollbar.
-	local scroll = make("ScrollingFrame", {
+	local frame = Chrome.panel(body, {
+		Name = "GridFrame",
+		Size = UDim2.fromOffset(W - PANEL_W - GAP, H),
+		ZIndex = Z,
+	})
+	frame:SetAttribute("GuideTarget", "GuideTabletPick") -- the Guidebook outlines the dice area
+	self._frame = frame
+	self._scroll = make("ScrollingFrame", {
 		Name = "Dice",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(0, 4),
+		Size = UDim2.new(1, -8, 1, -8),
 		CanvasSize = UDim2.new(),
 		ScrollBarThickness = 5,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ZIndex = z + 5,
-	}, slot)
-	Chrome.scrollBar(scroll)
-	self._scroll, self._cells, self._z = scroll, {}, z
+		ZIndex = Z + 1,
+	}, frame)
+	Chrome.scrollBar(self._scroll)
 	self._empty = Parts.text(
-		slot,
-		{ Name = "Empty", Text = "", TextSize = 20, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = z + 6 },
+		frame,
+		{ Name = "Empty", Text = "", TextSize = 24, TextColor3 = SOFT, Size = UDim2.fromScale(1, 1), ZIndex = Z + 2 },
 		2
 	)
 
-	-- Quantity row: [-] [x n] [+] [MAX]; buttons are the Items menu's (purple secondary, green primary).
-	local step = make("Frame", { Name = "Step", BackgroundTransparency = 1, ZIndex = z + 4 }, body)
-	self._step = step
-	self._minus = Parts.button(step, { Name = "Minus", Style = "Purple", Label = "-", TextSize = 34 })
-	self._value = Parts.text(step, { Name = "Value", Text = "x1", TextSize = 32 }, 2)
-	self._plus = Parts.button(step, { Name = "Plus", Style = "Purple", Label = "+", TextSize = 34 })
-	self._maxBtn = Parts.button(step, { Name = "Max", Style = "Purple", Label = "MAX", TextSize = 26 })
-	self._minus.Activated:Connect(function()
-		self:_setQty(self._qty - 1)
-	end)
-	self._plus.Activated:Connect(function()
-		self:_setQty(self._qty + 1)
-	end)
-	self._maxBtn.Activated:Connect(function()
-		self:_setQty(self._cap)
-	end)
+	local panel = Chrome.panel(body, { Name = "Pick", Size = UDim2.fromOffset(PANEL_W, H), ZIndex = Z })
+	self._panel = panel
+	local inner = PANEL_W - 2 * PAD
+	local function line(name: string, y: number, h: number, size: number, color: Color3): TextLabel
+		return Parts.text(panel, {
+			Name = name,
+			TextSize = size,
+			TextColor3 = color,
+			Position = UDim2.fromOffset(PAD, y),
+			Size = UDim2.fromOffset(inner, h),
+			ZIndex = Z + 3,
+		}, 2)
+	end
+	local function picture(name: string, size: number, z: number): ImageLabel
+		return make("ImageLabel", {
+			Name = name,
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(PANEL_W / 2, 112),
+			Size = UDim2.fromOffset(size, size),
+			ZIndex = z,
+		}, panel)
+	end
+	self._glow, self._art = picture("Glow", 230, Z + 1), picture("Art", 156, Z + 2)
+	self._name = line("DieName", 204, 44, 38, WHITE)
+	self._sub = line("Sub", 248, 28, 22, SOFT)
+	self._track, self._fill = Chrome.track(panel, {
+		Name = "Copies",
+		Position = UDim2.fromOffset(PAD + 4, 292),
+		Size = UDim2.fromOffset(inner - 8, 30),
+		ZIndex = Z + 1,
+	}, Color3.fromRGB(96, 214, 80))
+	self._copies =
+		Parts.text(self._track, { Name = "Text", TextSize = 20, Size = UDim2.fromScale(1, 1), ZIndex = Z + 4 }, 2)
 
-	local cframe = make("Frame", { Name = "ConfirmRow", BackgroundTransparency = 1, ZIndex = z + 4 }, body)
-	self._confirmRow = cframe
-	self._confirm = Parts.button(cframe, { Name = "Confirm", Style = "Green", Label = "CONFIRM", TextSize = 30 })
+	-- [-] [x n] [+] [MAX] over the green button
+	local function step(name: string, label: string, x: number, w: number, change: () -> number)
+		local b = Parts.button(panel, {
+			Name = name,
+			Style = "Purple",
+			Label = label,
+			TextSize = if w > 60 then 24 else 34,
+			Size = UDim2.fromOffset(w, 58),
+		})
+		b.Position = UDim2.fromOffset(x, H - PAD - 72 - 12 - 58)
+		b.Activated:Connect(function()
+			self:_setQty(change())
+		end)
+		return b
+	end
+	self._minus = step("Minus", "-", PAD, 60, function()
+		return self._qty - 1
+	end)
+	self._plus = step("Plus", "+", PAD + inner - 60 - 8 - 84, 60, function()
+		return self._qty + 1
+	end)
+	self._maxBtn = step("Max", "MAX", PAD + inner - 84, 84, function()
+		return self._cap
+	end)
+	self._value = line("Value", H - PAD - 72 - 12 - 58, 58, 34, WHITE)
+	self._value.Position += UDim2.fromOffset(60, 0)
+	self._value.Size = UDim2.fromOffset(inner - 60 - 60 - 8 - 84, 58)
+	self._confirm = Parts.button(panel, {
+		Name = "Confirm",
+		Style = "Green",
+		Label = "CONFIRM",
+		TextSize = 34,
+		Size = UDim2.fromOffset(inner, 72), -- real offsets: the label fit reads them
+	})
+	self._confirm.Position = UDim2.fromOffset(PAD, H - PAD - 72)
 	self._confirm:SetAttribute("GuideTarget", "GuideConfirm") -- the Guidebook points here once a die is picked (GuideReady)
-	self._confirm:SetAttribute("TextMax", 42) -- the label fits the button up to this size
 	self._confirm.Activated:Connect(function()
 		if not self:_ready() then
 			return
 		end
-		local cb, qty, die = self._onConfirm, self._qty, self._die
+		local cb, qty, die = self._onConfirm, self._qty, self._die and self._die.Id
 		self:Hide()
 		if cb then
 			cb(qty, die)
 		end
 	end)
-
 	return self
 end
 
--- Rebuilds the die cells (the lists are small: at most the player's dice of one rarity) and clears the pick.
-function QtyPopup:_setDice(items, emptyText: string)
+-- The die cells (the list is small: at most the player's dice of one rarity): the reward square, the copies toward the next level below it.
+function QtyPopup:_setDice(items)
 	for _, c in self._cells do
 		c:Destroy()
 	end
 	table.clear(self._cells)
-	local z, cols = self._z, self._cols or 1
-	local slotW = self._slot.Size.X.Offset -- design px, set by _layout; the right 14 px hold the scrollbar
-	local sideGap = math.max(8, math.floor((slotW - 14 - (cols * CELL + (cols - 1) * CGAP)) / 2))
+	local side = (W - PANEL_W - GAP - 8 - COLS * CELL - (COLS - 1) * CGAP) / 2
+	local rowH = CELL + FOOT + CGAP
 	for i, d in items do
-		local x = ((i - 1) % cols) * (CELL + CGAP) + sideGap
-		local y = math.floor((i - 1) / cols) * (CELL + CGAP) + 14
-		local holder = make("Frame", {
+		local holder = make("TextButton", {
 			Name = "Die_" .. d.Id,
+			Text = "",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(x, y),
-			Size = UDim2.fromOffset(CELL, CELL),
-			ZIndex = z + 6,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(
+				side + (i - 1) % COLS * (CELL + CGAP) + CELL / 2,
+				20 + (i - 1) // COLS * rowH + (CELL + FOOT) / 2
+			),
+			Size = UDim2.fromOffset(CELL, CELL + FOOT),
+			ZIndex = Z + 1,
 		}, self._scroll)
-		RewardCell.Build(
-			holder,
-			{ Kind = "Die", Id = d.Id, Text = `Lv. {d.Level or 1}`, Label = d.Name, Trait = d.Trait },
-			0,
-			0,
-			CELL,
-			z + 6,
-			i
-		)
-		local hit = make(
-			"TextButton",
-			{ Name = "Hit", BackgroundTransparency = 1, Text = "", Size = UDim2.fromScale(1, 1), ZIndex = z + 12 },
-			holder
-		)
-		local id = d.Id
-		hit.Activated:Connect(function()
-			self._die = id
-			for cid, h in self._cells do
-				local rim = h:FindFirstChild("SelRim")
-				if rim then
-					rim:Destroy()
-				end
-				if cid == id then
-					local sel = make(
-						"Frame",
-						{
-							Name = "SelRim",
-							BackgroundTransparency = 1,
-							Position = UDim2.fromOffset(-9, -9),
-							Size = UDim2.fromOffset(CELL + 16, CELL + 16),
-							ZIndex = z + 11,
-						},
-						h
-					)
-					make("UICorner", { CornerRadius = UDim.new(0, 10) }, sel)
-					make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 5 }, sel)
-				end
+		local chip = { Kind = "Die", Id = d.Id, Text = `Lv. {d.Level}`, Label = d.Name, Trait = d.Trait }
+		RewardCell.Build(holder, chip, 0, 0, CELL, Z + 2, i)
+		local enough = d.Cost ~= nil and d.Copies >= d.Cost
+		Parts.text(holder, {
+			Name = "Foot",
+			Text = if d.Cost then `{BagLogic.formatCount(d.Copies)} / {d.Cost}` else "MAX LEVEL",
+			TextSize = 20,
+			TextColor3 = if enough then GREEN else SOFT,
+			Position = UDim2.fromOffset(0, CELL + 4),
+			Size = UDim2.fromOffset(CELL, FOOT - 4),
+			ZIndex = Z + 3,
+		}, 2)
+		local rim = make("Frame", {
+			Name = "SelRim",
+			BackgroundTransparency = 1,
+			Visible = false,
+			Position = UDim2.fromOffset(-3, -3),
+			Size = UDim2.fromOffset(CELL + 6, CELL + 6),
+			ZIndex = Z + 11,
+		}, holder)
+		make("UICorner", { CornerRadius = UDim.new(0, 14) }, rim)
+		make("UIStroke", { Color = WHITE, Thickness = 5 }, rim)
+		Parts.interact(holder)
+		holder.Activated:Connect(function()
+			self._die = d
+			for id, cell in self._cells do
+				cell.SelRim.Visible = id == d.Id
 			end
 			self:_refresh()
 		end)
 		self._cells[d.Id] = holder
 	end
-	self._scroll.CanvasSize = UDim2.fromOffset(0, math.ceil(#items / cols) * (CELL + CGAP) + 14)
+	self._scroll.CanvasSize = UDim2.fromOffset(0, math.ceil(#items / COLS) * rowH + 24)
 	self._scroll.CanvasPosition = Vector2.zero
-	self._empty.Text, self._empty.Visible = emptyText, #items == 0
 end
 
 function QtyPopup:_ready(): boolean
-	return self._qty >= 1 and (not self._hasDice or self._die ~= nil)
+	return self._opts.Dice == nil or self._die ~= nil
 end
 
 function QtyPopup:_refresh()
+	local o, d, ready = self._opts, self._die, self:_ready()
+	local own = BagLogic.formatCount(self._cap)
+	Parts.image(self._art, if d then d.Icon else o.Icon)
+	self._name.Text = if d then d.Name else o.Title
+	self._name.TextSize = Parts.fitSize(self._name.Text, PANEL_W - 2 * PAD, 38, 20)
+	self._sub.Text = if d
+		then `Level {d.Level}   \u{2022}   {own} shards`
+		elseif o.Dice then `You own {own}. Pick a die to copy.`
+		else `You own {own}`
+	self._sub.TextSize = Parts.fitSize(self._sub.Text, PANEL_W - 2 * PAD, 22, 14)
+	self._track.Visible = d ~= nil
+	if d then
+		local after = d.Copies + self._qty
+		self._copies.Text = `Copies {BagLogic.formatCount(d.Copies)} \u{2192} {BagLogic.formatCount(after)}`
+			.. (if d.Cost then ` / {d.Cost}` else "")
+		self._fill.Size = UDim2.fromScale(if d.Cost then math.min(1, after / d.Cost) else 1, 1)
+	end
 	self._value.Text = "x" .. BagLogic.formatCount(self._qty)
-	Parts.setButton(self._minus, { Enabled = self._qty > 1 })
-	Parts.setButton(self._plus, { Enabled = self._qty < self._cap })
-	Parts.setButton(self._maxBtn, { Enabled = self._qty < self._cap })
-	Parts.setButton(self._confirm, { Enabled = self:_ready() })
-	self._confirm:SetAttribute("GuideReady", self:_ready())
+	Parts.setButton(self._minus, { Enabled = ready and self._qty > 1 })
+	Parts.setButton(self._plus, { Enabled = ready and self._qty < self._cap })
+	Parts.setButton(self._maxBtn, { Enabled = ready and self._qty < self._cap })
+	local label = if o.Dice then (if self._qty == 1 then "GET 1 COPY" else `GET {self._qty} COPIES`) else o.Confirm
+	Parts.setButton(self._confirm, { Label = label, Enabled = ready })
+	self._confirm:SetAttribute("GuideReady", ready)
 end
 
 function QtyPopup:_setQty(n: number)
@@ -187,53 +234,16 @@ function QtyPopup:_setQty(n: number)
 	self:_refresh()
 end
 
--- Places everything for this open: die cells above the quantity row and CONFIRM, or just those two, centred.
-function QtyPopup:_layout()
-	local dice = self._hasDice
-	self._hint.Visible, self._frame.Visible = dice, dice
-	local confirmY = if dice then H - CONFIRM_H else 320
-	local stepY = if dice then confirmY - STEP_H - 10 else 220
-	if dice then
-		local fh = stepY - 10 - 36
-		self._frame.Position, self._frame.Size = UDim2.fromOffset(0, 36), UDim2.fromOffset(W, fh)
-		self._slot.Position, self._slot.Size = UDim2.fromOffset(GRID_PAD, 2), UDim2.fromOffset(W - 2 * GRID_PAD, fh - 6)
-		self._cols = math.floor((W - 2 * GRID_PAD - 14 + CGAP) / (CELL + CGAP))
-	end
-	self._step.Position, self._step.Size = UDim2.fromOffset((W - STEP_W) / 2, stepY), UDim2.fromOffset(STEP_W, STEP_H)
-	self._minus.Size, self._minus.Position = UDim2.fromOffset(56, STEP_H), UDim2.fromOffset(0, 0)
-	self._value.Size, self._value.Position = UDim2.fromOffset(64, STEP_H), UDim2.fromOffset(64, 0)
-	self._plus.Size, self._plus.Position = UDim2.fromOffset(56, STEP_H), UDim2.fromOffset(136, 0)
-	self._maxBtn.Size, self._maxBtn.Position = UDim2.fromOffset(72, STEP_H), UDim2.fromOffset(200, 0)
-	self._confirmRow.Position = UDim2.fromOffset((W - CONFIRM_W) / 2, confirmY)
-	self._confirmRow.Size = UDim2.fromOffset(CONFIRM_W, CONFIRM_H)
-	self._confirm.Size = UDim2.fromOffset(CONFIRM_W, CONFIRM_H) -- real offsets: the label fit reads them
-end
-
--- opts: { Title, Max, Confirm, Rarity? (rarity of the die cells), Dice = { {Id, Name, Icon?, Tint?, Level?} }? (shards: pick one), Empty? }
 function QtyPopup:Open(opts)
+	self._opts, self._die = opts, nil
 	self._cap = math.max(1, opts.Max or 1)
-	self._qty, self._die = 1, nil
-	self._hasDice = opts.Dice ~= nil
-	local n = if opts.Dice then #opts.Dice else 0
-	self._window:SetTitle(if self._hasDice then "Select Dice" else (opts.Title or ""))
-	self:_layout() -- before the cells, so the grid builds once at its final size
-	if opts.Dice then
-		local rarity = opts.Rarity or "Common"
-		local items = table.create(n)
-		for i, d in opts.Dice do
-			items[i] = {
-				Id = d.Id,
-				Name = d.Name,
-				Icon = d.Icon,
-				Tint = d.Tint,
-				Rarity = rarity,
-				Level = d.Level,
-				Trait = d.Trait,
-			}
-		end
-		self:_setDice(items, opts.Empty or "You own no dice of that rarity")
-	end
-	Parts.setButton(self._confirm, { Label = opts.Confirm or "CONTINUE" })
+	local dice = opts.Dice
+	self._window:SetTitle(if dice then "Select Dice" else opts.Title)
+	self._frame.Visible = dice ~= nil
+	self._panel.Position = UDim2.fromOffset(if dice then W - PANEL_W else (W - PANEL_W) / 2, 0)
+	Parts.skin(self._glow, "Glow" .. opts.Rarity)
+	self:_setDice(dice or {})
+	self._empty.Text = if dice and #dice == 0 then opts.Empty else ""
 	self:_setQty(1)
 	self._window:Open()
 end

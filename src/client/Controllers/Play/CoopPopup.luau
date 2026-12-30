@@ -440,17 +440,25 @@ function CoopPopup.new(playShell, deps)
 		local members = CoopLogic.members(snap)
 		local two = #members == 2
 		if party.Searching and not two then
-			if not sounding then sounding = feedback.PlayShow(searchOwner, "CoopSearch", 0) end
+			if not sounding then
+				sounding = feedback.PlayShow(searchOwner, "CoopSearch", 0)
+			end
 		elseif sounding then
 			feedback.StopShow(searchOwner)
 			sounding = false
 		end
-		if two and not paired then feedback.Play("CoopFound") end
+		if two and not paired then
+			feedback.Play("CoopFound")
+		end
 		local count = 0
 		for _, member in members do
-			if member.Ready then count += 1 end
+			if member.Ready then
+				count += 1
+			end
 		end
-		if count > readyCount then feedback.Play(if count == 2 then "CoopReady_2" else "CoopReadyFirst") end
+		if count > readyCount then
+			feedback.Play(if count == 2 then "CoopReady_2" else "CoopReadyFirst")
+		end
 		paired, readyCount = two, count
 		local colH = BH - TOP_H - FOOT_H - GAP
 		if not two and party.Searching and not searchStart then

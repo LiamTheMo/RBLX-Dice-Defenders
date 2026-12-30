@@ -28,20 +28,21 @@ Ranger of a later world still needs that world's own six stages, and a Challenge
 
 - `Rules/Unlocks.Open(profile, id)` is the one question. The server asks it before a Ranger run, a raid (both players), a new Co-op party and a trait reroll; Challenges, worlds and Infinite check the cleared stages themselves; only Legendary dice and better have an evolution.
 - `Meta.Locked` tells the menus what is still shut. A locked mode shows a padlock and its condition (`Need`); its page still opens, so players see what they are playing for.
-- `profile.Milestones[id]` = the show was seen, and the unlock stays open from then on. `profile.LevelSeen` = the last level celebrated.
-- **A save from before the locks** (no `LevelSeen`) keeps Traits if it ever finished a run, and both raids if it cleared World 1 stage 2, and gets no shows for old progress (`Unlocks.Keep`).
-- The client marks a show as seen when it starts (`ClaimQuest` with `LEVELUP` or `UNLOCKS`). A player who leaves first sees it on the next join.
-- `Lobby.celebrate` shows one thing at a time, in the lobby with nothing open: the level first, then what it unlocked. NEXT STAGE waits for them. The Daily menu and the Guidebook come after.
+- `profile.Milestones[id]` = open for good, whatever its condition says. `profile.LevelSeen` = the last level celebrated.
+- **A save from before the locks** (no `LevelSeen`) keeps Traits if it ever finished a run, and both raids if it cleared World 1 stage 2, and its old levels are not celebrated (`Unlocks.Keep`).
+- An unlock plays no show (removed 2026-12-30, owner): the padlock is gone from its menu, that is all.
+- The client marks a level as seen when it celebrates it (`ClaimQuest` with `LEVELUP`). A player who leaves first sees it on the next join.
+- `Lobby.celebrate` waits until the lobby has nothing open: one line of text for a level, the big show only for a level that earns a title. NEXT STAGE does not wait for it. The Daily menu and the Guidebook come after.
 - The cell at the end of the XP bar shows the next thing a level opens.
 
-## The two shows
+## The level-up show
 
-`ShowKit` is the stage (timeline, shake, light, sparks, confetti), `LevelUpFx` and `UnlockFx` are the shows, `UnlockLooks` has the picture, colour and GO button of each unlock. A press jumps to the end, a second press closes; they close by themselves after about 5 seconds. Reduced Motion shows the end picture only. The level-up ends on a card with the next unlock (or title) and how far it is. One unlock gets a GO button to its menu (not Ranger: it is far too hard for a new player); several share one screen.
+`ShowKit` is the stage (timeline, shake, light, sparks, confetti), `LevelUpFx` the show, `UnlockLooks` has the picture and colour of each unlock (also for the XP bar's cell). A press jumps to the end, a second press closes; it closes by itself after about 5 seconds. Reduced Motion shows the end picture only. It ends on a card with the next unlock (or title) and how far it is.
 
-Pictures: `tools/ui/make_show_sprites.py` (Blender) and `tools/ui/cut_lock_shards.py` make `Assets/UI/shows/`, ids in `ShowSprites.luau`.
+Pictures: `tools/ui/make_show_sprites.py` (Blender) makes `Assets/UI/shows/`, ids in `ShowSprites.luau`.
 
-Sounds: `UiSounds.ShowBeat`. The sounds are regions of one bank in `AstraFeedback.luau`; the orders are in `Assets/SFX/astra/shows/`. The unlock sounds are version 2 (the first set was too bland); a second take that nothing uses is described in `v2/B/regions.txt`. The original level-up chime always stays.
+Sounds: `UiSounds.ShowBeat`. The sounds are regions of one bank in `AstraFeedback.luau`; the orders are in `Assets/SFX/astra/shows/`. The original level-up chime always stays.
 
-To watch them: admin panel, TEST, "Watch an animation", "Unlocks and level-ups" (one button per unlock, two shared screens, three level-ups).
+To watch it: admin panel, TEST, "Watch an animation", "Level-ups".
 
 To add an unlock: a row in `UnlockDefs.List`, a look in `UnlockLooks.List`, and `Unlocks.Open` at the server's entry point.

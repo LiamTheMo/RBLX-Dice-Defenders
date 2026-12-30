@@ -6,6 +6,7 @@
 -- A raid may list Bosses instead: they come one after the other, each with its own kit, slash and phases, and HpShare of the raid's health.
 -- A phase may hold Play instead of Cuts (Rules/RaidPlay): he sets the players a task; doing it opens him, failing brings his blow down.
 -- Optional on top: Looks = the models its curses wear, Score = the score rounds (Rules/RaidScore), Clash, Guests, Opener lists.
+-- With Travel the board itself moves (Rules/RaidTravel): every phase names its Stop, a new one means a ride; he changes roads between his loops.
 -- Every WAVES-th part of the health counts as a wave, so run pay, quests and the dice's wave rules work as in a stage run.
 -- Draws from its own stream: the match rng never moves.
 local Balance = require(script.Parent.Parent.Config.Balance)
@@ -14,14 +15,17 @@ local Economy = require(script.Parent.Economy)
 local Formulas = require(script.Parent.Formulas)
 local RaidPlay = require(script.Parent.RaidPlay)
 local RaidScore = require(script.Parent.RaidScore)
+local RaidTravel = require(script.Parent.RaidTravel)
 local Validate = require(script.Parent.Validate)
 local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
 local Kits = require(game:GetService("ReplicatedStorage").Shared.BossKits)
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
+local RaidStops = require(game:GetService("ReplicatedStorage").Shared.RaidStops)
 
 local RaidFight = {}
 
 local SLASH = "SeveringLine" -- the ability whose clip, effects and sound a slash plays, unless the boss names his own
+local TRIALS = { Laws = true, Gates = true } -- tasks of several rounds: a lost round is punished at once, losing them all costs a life
 local COLS, ROWS = Layout.COLS, Layout.ROWS
 local THROW = -60 -- studs a second a walking boss is thrown back with
 
@@ -145,6 +149,17 @@ end
 local function startLoop(state, fight, cfg, now: number, progress: number)
 	local boss = part(cfg, fight.index)
 	local phase = boss.Phases[fight.phase]
+	local travel = state.travel
+	if travel then -- he goes to another road first, but not on his first loop at a stop
+		fight.loops += 1
+		if cfg.Travel.Hops > 0 and fight.loops > 1 and (fight.loops - 1) % (cfg.Travel.Hops + 1) == 0 then
+			if RaidTravel.Mark(state, travel, now + cfg.Travel.Warn) then
+				plan(fight, now + cfg.Travel.Warn, "hop")
+				plan(fight, now + cfg.Travel.Warn + 1.2, "loop")
+				return
+			end
+		end
+	end
 	if phase.ClashAt and progress >= phase.ClashAt and not fight.clashed[fight.phase] then
 		startClash(state, fight, cfg, now)
 		return
@@ -195,11 +210,21 @@ local function aim(state, fight, shape: string)
 	return fight.lastSweeps
 end
 
--- His blow lands on `cells` of a board: every die on them loses a pip.
-local function blow(state, fight, cfg, seat: number, cells: { number }, now: number)
+-- A die his blow lands on loses a pip. Water taints a clean die instead.
+local function hurt(state, board, cell: number, water: boolean?)
+	if water and board[cell] and not board[cell].taint then
+		board[cell].taint = true
+	else
+		BossPrims.LowerPips(state, board, cell, 1)
+	end
+end
+
+-- His blow lands on `cells` of a board.
+local function blow(state, fight, cfg, seat: number, cells: { number }, now: number, water: boolean?)
 	local ability = Kits.Ability(part(cfg, fight.index).Kit, slashOf(part(cfg, fight.index)))
+	local board = Seat(state, seat).board
 	for _, cell in cells do
-		BossPrims.LowerPips(state, Seat(state, seat).board, cell, 1)
+		hurt(state, board, cell, water)
 	end
 	table.insert(state.out.A, {
 		Id = fight.boss.id,
@@ -231,7 +256,9 @@ local function endPlay(env, state, fight, cfg, ended, now: number)
 	fight.played = { n = (fight.played and fight.played.n or 0) + 1, won = ended.won, verdict = play.verdict }
 	local ability = Kits.Ability(part(cfg, fight.index).Kit, slashOf(part(cfg, fight.index)))
 	for seat, cells in ended.hits or {} do
-		blow(state, fight, cfg, seat, cells, now)
+		if #cells > 0 then
+			blow(state, fight, cfg, seat, cells, now, ended.water)
+		end
 	end
 	if fight.flicked and next(ended.hits or {}) == nil then -- he was about to strike: it fizzles
 		table.insert(state.out.A, {
@@ -243,7 +270,7 @@ local function endPlay(env, state, fight, cfg, ended, now: number)
 		})
 	end
 	fight.flicked = nil
-	if play.kind == "Circuit" then
+	if task.Stride then
 		if ended.won == 1 then
 			throwBack(env, state, fight)
 		else
@@ -251,7 +278,7 @@ local function endPlay(env, state, fight, cfg, ended, now: number)
 			fight.boss.standing += task.Surge
 			env.update(state, fight.boss)
 		end
-	elseif play.kind == "Laws" and ended.won == 0 then
+	elseif TRIALS[play.kind] and ended.won == 0 then
 		state.lives -= 1
 	end
 	if fight.score then
@@ -268,12 +295,12 @@ end
 local function tickPlay(env, state, fight, cfg, now: number)
 	local play, task = fight.play, fight.phases[fight.playPhase].Play
 	local boss = fight.boss
-	if play.kind == "Circuit" then
+	if task.Stride then
 		walk(env, state, fight, if (boss.openUntil or 0) > now then 0 else task.Stride) -- broken by taps he stops
 	end
 	local ended = RaidPlay.Tick(state, play, task, fight.rng, now)
 	local ability = Kits.Ability(part(cfg, fight.index).Kit, slashOf(part(cfg, fight.index)))
-	if play.guilty then -- a law was broken: the gavel comes down on the best dice of who broke it
+	if play.guilty then -- a law was broken or a gate not paid: the gavel comes down on the best dice of who did it
 		env.event(
 			state,
 			boss,
@@ -281,7 +308,7 @@ local function tickPlay(env, state, fight, cfg, now: number)
 		)
 		plan(fight, now + ability.CastAt, "gavel", { seats = play.guilty, hits = task.Hits })
 		state.out.dirty = true
-	elseif ended == nil and play.kind ~= "Laws" and not fight.flicked and now >= play.at - ability.CastAt then
+	elseif ended == nil and not TRIALS[play.kind] and not fight.flicked and now >= play.at - ability.CastAt then
 		fight.flicked = true
 		env.event(state, boss, { Phase = "windup", At = now, CastAt = play.at, Ability = ability.Id, Cfg = ability })
 	end
@@ -296,7 +323,7 @@ local function strike(state, fight, cfg, cut, now: number)
 		local struck = false
 		for _, cell in cut.cells do
 			struck = struck or seat.board[cell] ~= nil and seat.board[cell] ~= false
-			BossPrims.LowerPips(state, seat.board, cell, 1)
+			hurt(state, seat.board, cell, part(cfg, fight.index).Water)
 		end
 		local second = cut.sweeps[2]
 		table.insert(state.out.A, {
@@ -315,6 +342,45 @@ local function strike(state, fight, cfg, cut, now: number)
 		})
 	end
 	table.remove(fight.cuts, table.find(fight.cuts, cut))
+end
+
+-- The boss of a travelling raid takes his place at the head of a road; away = the board still rides towards him.
+local function settle(env, state, fight, away: boolean?)
+	local boss, place = fight.boss, state.travel.place
+	boss.road, boss.standing, boss.away = place.road, place.dist, away
+	fight.home, fight.thrown = place.dist, nil
+	env.update(state, boss)
+end
+
+-- The next other stop after phase `phase` of boss `index`; nil at the end of the way.
+local function stopAfter(cfg, index: number, phase: number): string?
+	local here = part(cfg, index).Phases[phase].Stop
+	for i = index, #cfg.Bosses do
+		for n, coming in part(cfg, i).Phases do
+			if (i > index or n > phase) and coming.Stop ~= here then
+				return coming.Stop
+			end
+		end
+	end
+	return nil
+end
+
+-- The board rides on to the stop of the phase that has begun: whatever he had planned is off and everything on the roads stays behind.
+local function ride(env, state, fight, to: string, now: number)
+	fight.leaveAt = nil
+	env.clear(state, fight.boss)
+	RaidTravel.Leave(state, state.travel, to, now)
+end
+
+local LINGER = 1.4 -- seconds he stands beaten, out of reach, before he leaps ahead and the board follows
+
+-- His phase is over: nothing he had planned comes any more.
+local function yield(env, state, fight, now: number)
+	fight.plan, fight.cuts, fight.clash, fight.play, fight.flicked, fight.push = {}, {}, nil, nil, nil, nil
+	fight.boss.away, fight.boss.openUntil = true, nil
+	fight.leaveAt = now + LINGER
+	walk(env, state, fight, 0)
+	state.out.dirty = true
 end
 
 local function run(env, state, fight, cfg, step, now: number, progress: number)
@@ -355,6 +421,9 @@ local function run(env, state, fight, cfg, step, now: number, progress: number)
 	elseif step.what == "play" then
 		fight.playPhase = fight.phase
 		fight.play = RaidPlay.Start(state, fight.phases[fight.phase].Play, fight.rng, now)
+	elseif step.what == "hop" then
+		RaidTravel.Hop(state, state.travel)
+		settle(env, state, fight)
 	elseif step.what == "open" then
 		open(state, fight, cfg, now, cfg.Open)
 	else
@@ -373,6 +442,14 @@ function RaidFight.More(state, cfg): boolean
 	return cfg.Bosses ~= nil and state.fight.index < #cfg.Bosses
 end
 
+local FALL = 2.6 -- seconds the last boss has to fall in (his death clip) before the run is over
+
+-- The run goes on: another boss is to come, or the last one is still falling.
+function RaidFight.Holds(state, cfg, now: number): boolean
+	local fell = state.fight.fellAt
+	return RaidFight.More(state, cfg) or fell == nil or now < fell + FALL
+end
+
 -- An enemy died: its points.
 function RaidFight.Kill(state, cfg, kind: string)
 	if state.fight.score then
@@ -382,7 +459,7 @@ end
 
 -- A player takes a rule card (remote PickRule).
 function RaidFight.Pick(state, index: number, slot: any): boolean
-	local score = state.fight and state.fight.score
+	local score = state.fight and (state.fight.score or state.travel and state.travel.cards)
 	return score ~= nil and RaidScore.Pick(state, score, index, slot)
 end
 
@@ -391,7 +468,7 @@ local function enter(state, cfg, boss, index: number, now: number)
 	local fight, own = state.fight, part(cfg, index)
 	fight.boss, fight.index, fight.phases, fight.share = boss, index, own.Phases, own.HpShare or 1
 	fight.phase, fight.opener, fight.clashed, fight.nextAt = 1, 0, {}, nil
-	fight.home, fight.thrown = boss.standing, nil
+	fight.home, fight.thrown, fight.loops = boss.standing, nil, 0
 	plan(fight, now + cfg.First, "loop")
 	state.out.dirty = true
 end
@@ -411,11 +488,29 @@ function RaidFight.Start(state, cfg, boss, now: number)
 		score = if cfg.Score then RaidScore.New(state, cfg.Score, now + cfg.First) else nil,
 	}
 	enter(state, cfg, boss, 1, now)
+	if state.travel then
+		state.travel.ahead = stopAfter(cfg, 1, 1)
+	end
 end
 
-function RaidFight.Tick(env, state, cfg, now: number, clearWave: number)
-	local fight = state.fight
+function RaidFight.Tick(env, state, cfg, now: number, clearWave: number, dt: number)
+	local fight, travel = state.fight, state.travel
 	local boss = fight.boss
+	if boss.hp <= 0 and not RaidFight.More(state, cfg) then -- the last one fell: the run is won (Match.Finish) and nothing can hurt it now
+		if fight.fellAt == nil then
+			fight.fellAt = now
+			fight.plan, fight.cuts, fight.clash, fight.play, fight.flicked = {}, {}, nil, nil, nil
+			state.wave, state.wavesCompleted = clearWave, clearWave
+			for _, cards in { fight.score or false, travel and travel.cards or false } do
+				if cards then
+					table.clear(cards.offers) -- nothing left to pick for
+				end
+			end
+			env.clear(state, boss)
+			state.out.dirty = true
+		end
+		return
+	end
 	if now >= fight.endsAt then
 		env.finish(state, "Lost")
 		return
@@ -431,14 +526,23 @@ function RaidFight.Tick(env, state, cfg, now: number, clearWave: number)
 	if fight.score then
 		RaidScore.Tick(state, fight.score, cfg.Score, now, all)
 	end
+	if travel then
+		RaidTravel.Tick(state, travel, now, dt)
+	end
 	if boss.hp <= 0 and RaidFight.More(state, cfg) then -- he fell: a breath, then the next one walks in
 		if fight.nextAt == nil then
 			fight.plan, fight.cuts, fight.clash, fight.nextAt = {}, {}, nil, now + cfg.Gap
 			fight.play, fight.flicked = nil, nil
 			walk(env, state, fight, 0)
 			state.out.dirty = true
+		elseif travel and not travel.rideUntil and now >= fight.nextAt - travel.cfg.Ride then
+			ride(env, state, fight, part(cfg, fight.index + 1).Phases[1].Stop, now)
+			fight.nextAt, travel.ahead = travel.rideUntil, stopAfter(cfg, fight.index + 1, 1)
 		elseif now >= fight.nextAt then
 			local index = fight.index + 1
+			if travel then
+				RaidTravel.Arrive(state, travel)
+			end
 			fight.done += fight.share
 			enter(
 				state,
@@ -452,6 +556,20 @@ function RaidFight.Tick(env, state, cfg, now: number, clearWave: number)
 	end
 	fight.phase = math.max(fight.phase, phaseAt(fight.phases, progress))
 	boss.ability.phaseIndex = fight.phase
+	if travel and not travel.rideUntil then
+		local coming = fight.phases[fight.phase + 1]
+		boss.floor = if coming then boss.maxHp * (1 - coming.From) else nil -- no blow carries him past a stop
+		local stop = fight.phases[fight.phase].Stop
+		if stop ~= travel.stop then
+			if fight.leaveAt == nil then
+				yield(env, state, fight, now)
+			elseif now >= fight.leaveAt then
+				ride(env, state, fight, stop, now)
+				travel.ahead = stopAfter(cfg, fight.index, fight.phase)
+				settle(env, state, fight, true) -- he leaps ahead and waits there
+			end
+		end
+	end
 	while now - fight.paidAt >= 1 do
 		fight.paidAt += 1
 		for _, seat in seatsOf(state) do
@@ -462,6 +580,18 @@ function RaidFight.Tick(env, state, cfg, now: number, clearWave: number)
 			)
 		end
 		state.out.dirty = true
+	end
+	if fight.leaveAt then
+		return
+	end
+	if travel and travel.rideUntil then
+		if now >= travel.rideUntil then
+			RaidTravel.Arrive(state, travel)
+			settle(env, state, fight)
+			fight.loops, fight.curseAt = 0, now
+			plan(fight, now + cfg.First, "loop")
+		end
+		return
 	end
 	local curses = fight.phases[fight.phase].Curses
 	if curses and now >= fight.curseAt then
@@ -572,6 +702,7 @@ function RaidFight.View(state, seat: number?): any?
 			then (boss.standing - fight.home) / (Layout.PathLength - fight.home)
 			else nil, -- how far a walking boss has come, 0 to 1
 		Phase = fight.phase,
+		Travel = if state.travel then RaidTravel.View(state, state.travel, seat or 1) else nil,
 		EndsAt = fight.endsAt + state.paused,
 		Cuts = if #cuts > 0 then cuts else nil,
 		OpenUntil = if boss.openUntil and boss.openUntil > state.lastNow then boss.openUntil + state.paused else nil,
@@ -604,6 +735,7 @@ function RaidFight.Valid(cfg: any): boolean
 		and num(cfg.Mp.Base, 0, 1000)
 		and num(cfg.Mp.Step, 0, 100)
 		and (cfg.Score == nil or RaidScore.Valid(cfg.Score))
+		and (cfg.Travel == nil or cfg.Bosses ~= nil and RaidTravel.Valid(cfg.Travel))
 		and (cfg.Bosses == nil or (#cfg.Bosses > 0 and num(cfg.Gap, 0, 30)))
 	if not ok then
 		return false
@@ -638,6 +770,7 @@ function RaidFight.Valid(cfg: any): boolean
 				and phase.From < after
 				and (phase.ClashAt == nil or (cfg.Clash ~= nil and phase.From <= phase.ClashAt and phase.ClashAt < after))
 				and num(phase.Rest, 0, 60)
+				and (cfg.Travel == nil or RaidStops.List[phase.Stop] ~= nil)
 				and (
 					if phase.Play
 						then RaidPlay.Valid(phase.Play)

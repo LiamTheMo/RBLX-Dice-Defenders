@@ -437,4 +437,80 @@ return {
 			effects = { { fx = "Zone", at = "Front", radius = 12, dps = 1.6, secs = 5, slow = 0.3 } },
 		},
 	},
+	L14 = {
+		hit = { txt = "Root lashes deal 100% damage." },
+		skill = {
+			id = "terror",
+			on = "Nth",
+			every = 7,
+			txt = "Every {every:ord} hit: {fx1.count} enemies stunned {fx2.secs:secs}, {fx1.mul:pct} damage.",
+			effects = {
+				{ fx = "Dmg", shape = "Front", count = 4, spread = true, mul = 1.4 },
+				{ fx = "Stun", secs = 1, to = "victims" },
+			},
+		},
+		merge = {
+			id = "seven",
+			name = "Seven Terrors",
+			txt = "{fx1.count} terrors strike: {fx1.mul:pct} damage each per pip.",
+			effects = { { fx = "Dmg", shape = "Rand", count = 7, mul = 3, perPip = "dmg" } },
+		},
+		ult = {
+			id = "forest",
+			txt = "Forest swallows all enemies: {fx1.mul:pct} damage, {fx2.amount:pct} slower.",
+			effects = { { fx = "Dmg", shape = "All", mul = 6 }, { fx = "Slow", amount = 0.4, secs = 5, to = "all" } },
+		},
+		bond = {
+			id = "threshold",
+			when = { With = "L15" },
+			who = "All",
+			dmg = 0.4,
+			txt = "With Lamassu: all dice deal +{dmg:pct} damage.",
+		},
+		evo1 = {
+			id = "roots",
+			on = "Cd",
+			every = 5,
+			txt = "Every {every:secs}: roots hit all enemies, {fx1.mul:pct} damage.",
+			effects = { { fx = "Dmg", shape = "All", mul = 1.5 } },
+		},
+	},
+	L15 = {
+		hit = { txt = "Stone hooves deal 100% damage." },
+		skill = {
+			id = "ward",
+			on = "Cd",
+			every = 10,
+			txt = "Every {every:secs}: all dice +{fx1.add:pct} damage for {fx1.secs:secs}.",
+			effects = { { fx = "Emp", who = "All", add = 0.25, secs = 5 } },
+		},
+		merge = {
+			id = "wings",
+			name = "Winged Gate",
+			txt = "All enemies: {fx1.mul:pct} damage per pip, {fx2.secs:secs} stun.",
+			effects = {
+				{ fx = "Dmg", shape = "All", mul = 2.4, perPip = "dmg" },
+				{ fx = "Stun", secs = 1.5, to = "victims" },
+			},
+		},
+		ult = {
+			id = "guardian",
+			txt = "Guardian lands: {fx1.mul:pct} to all, dice +{fx2.add:pct} damage.",
+			effects = { { fx = "Dmg", shape = "All", mul = 5 }, { fx = "Emp", who = "All", add = 0.5, secs = 8 } },
+		},
+		bond = {
+			id = "gatekeepers",
+			when = { With = "L14" },
+			who = "All",
+			spd = 0.2,
+			txt = "With Humbaba: all dice attack {spd:pct} faster.",
+		},
+		evo1 = {
+			id = "fifthleg",
+			on = "Nth",
+			every = 4,
+			txt = "Every {every:ord} hit: a stomp hits {fx1.count} front enemies, {fx1.mul:pct}.",
+			effects = { { fx = "Dmg", shape = "Front", count = 5, spread = true, mul = 1.6 } },
+		},
+	},
 }

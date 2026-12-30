@@ -94,9 +94,7 @@ test("Real catalog materials, potions and currencies play their own layer and le
 		expectEq(active[stage][2].name, "Reveal" .. kind)
 	end
 	local items = { { Id = "W3Mat3", Kind = "Material", Name = "Material" } }
-	for id, layer in
-		{ TabletRare = "Item", W3Mat3 = "Item", PotionRoll = "Potion", PotionShard = "Potion", GoldPouch = "Coin" }
-	do
+	for id, layer in { TabletRare = "Item", W3Mat3 = "Item", PotionRoll = "Potion", GoldPouch = "Coin" } do
 		local card = logic.Cards({ { Kind = "Item", Id = id } }, items)[1]
 		audio.Reveal(stage, "Slam", card)
 		expectEq(active[stage][2].name, "Reveal" .. layer)

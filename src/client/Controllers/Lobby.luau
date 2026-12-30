@@ -8,17 +8,17 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local NetClient = require(script.Parent.NetClient)
-local UnlockFx = require(script.Parent.UnlockFx)
 local UiKit = require(script.Parent.UiKit)
 local LobbyHud = require(script.Parent.LobbyHud)
 local Chrome = require(script.Parent.Bag.Chrome)
 local Bag = require(script.Parent.Bag.Bag)
 local QuestLog = require(script.Parent.QuestLog.QuestLog)
 local QuestLogic = require(script.Parent.QuestLog.QuestLogic)
+local Pass = require(script.Parent.Pass.Pass)
 local Play = require(script.Parent.Play.Play)
 local InviteToast = require(script.Parent.Play.InviteToast)
 local Roll = require(script.Parent.Roll.Roll)
-local ChestMenu = require(script.Parent.ChestMenu)
+local Areas = require(script.Parent.Areas.Areas)
 local Daily = require(script.Parent.Daily.Daily)
 local DailyLogic = require(script.Parent.Daily.DailyLogic)
 local Shop = require(script.Parent.Shop.Shop)
@@ -36,8 +36,10 @@ local StarterOfferLogic = require(script.Parent.StarterOffer.StarterOfferLogic)
 local UpdateLog = require(script.Parent.UpdateLog.UpdateLog)
 local Trait = require(script.Parent.Trait.Trait)
 local PlayerCard = require(script.Parent.Profile.PlayerCard)
+local TradeMenu = require(script.Parent.Trade.Trade)
 local Profile = require(script.Parent.Profile.Profile)
 local Guide = require(script.Parent.Guide.Guide)
+local Index = require(script.Parent.Index.Index)
 local Walkthrough = require(script.Parent.Guide.Walkthrough)
 local Results = require(script.Parent.Results.Results)
 local Coach = require(script.Parent.Coach)
@@ -46,6 +48,7 @@ local RollCutscene = require(script.Parent.Roll.Cutscene.RollCutscene)
 local RatingLogic = require(script.Parent.RatingLogic)
 local PurchaseFlow = require(script.Parent.PurchaseFlow)
 local LevelUpFx = require(script.Parent.LevelUpFx)
+local UnlockDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UnlockDefs"))
 local RewardFx = require(script.Parent.RewardFx)
 local UiSounds = require(script.Parent.UiSounds)
 
@@ -125,11 +128,14 @@ local MENUS = {
 	{ Name = "Roll", Key = "Roll" },
 	{ Name = "Shop", Key = "Shop" },
 	{ Name = "Daily", Key = "Daily" },
-	{ Name = "Chest", Key = "Chest" }, -- the away chest
+	{ Name = "Pass", Key = "Pass" }, -- the Odyssey Pass
+	{ Name = "Areas", Key = "Areas" },
+	{ Name = "Index", Key = "Index" },
 	{ Name = "Settings", Key = "Settings" },
 	{ Name = "Codes", Key = "Codes" },
 	{ Name = "Profile", Key = "Profile" },
 	{ Name = "PlayerCard", Key = "PlayerCard" }, -- another player's profile (PlayerClick)
+	{ Name = "Trade", Key = "Trade" }, -- from the player list, a player card, or an accepted request
 	{ Name = "Guide", Key = "Guide" },
 	{ Name = "Trait", Key = "Trait" }, -- opened at the Trait altar (TraitNpc)
 	{ Name = "Community", Key = "Community" }, -- the Rewards NPC: group / like gift (opened like Trait)
@@ -139,6 +145,8 @@ local MENUS = {
 	{ Name = "BoardRewards", Key = "BoardRewards" }, -- the Leaderboard NPC: last season's Top Waves reward
 	{ Name = "GoldMarket", Key = "GoldMarket" }, -- the market's pink stall
 	{ Name = "RaidMarket", Key = "RaidMarket" }, -- the Hex Emperor by the raid portal: Raid Tokens
+	{ Name = "UrukMarket", Key = "UrukMarket" }, -- King Gilga on the Odyssey island: Lapis
+	{ Name = "UrukRoll", Key = "UrukRoll" }, -- Ashtara on the Odyssey island: the event's dice
 	{ Name = "UpdateLog", Key = "UpdateLog" }, -- the top bar's Update button
 }
 
@@ -171,8 +179,11 @@ local function toast(text: string)
 			else math.min(ui.LobbyHud:GetBagInsets().bottomTopReal + 26, UiKit.screenSize(ui.Root).Y - 26)
 		ui.ToastFrame.Position = UDim2.new(0.5, 0, 0, y)
 	else
+		local hud = if lobbyActive then nil else Players.LocalPlayer.PlayerGui:FindFirstChild("Hud")
+		local top = hud and hud:FindFirstChild("Top", true) -- in a run: under the wave bar, not behind it
+		local y = if top then top.AbsolutePosition.Y + top.AbsoluteSize.Y - gui.AbsolutePosition.Y else 0
 		ui.ToastFrame.AnchorPoint = Vector2.new(0.5, 0)
-		ui.ToastFrame.Position = UDim2.new(0.5, 0, 0, 10)
+		ui.ToastFrame.Position = UDim2.new(0.5, 0, 0, y + 10)
 	end
 	ui.ToastFrame.Visible = true
 	task.delay(2.5, function()
@@ -190,7 +201,17 @@ local newcomer = false -- joined without a finished run: the Daily menu and the 
 local playShown = false -- the "start a game" walkthrough of a newcomer has started this session
 local guideSeen = false -- the Guide menu has been opened this session
 local firstDonePointed = false -- the Guide arrow has pointed back once after the first step was finished
+local startingNext = false -- a run is being started from the lobby: nothing else opens while the requests are out
+local playNext -- (stage, won die id?) -> (): below
 local function showPanel(name: string?, tab: (number | string)?)
+	local snap = NetClient.Last
+	if name == "Play" and tab == nil and snap and snap.RunsPlayed == 0 and not ui.Play:IsOpen() then
+		if not startingNext then -- PLAY before the first run is that run: Stage 1 is all a new player can choose
+			closeMenus()
+			playNext({ World = 1, Stage = 1 })
+		end
+		return
+	end
 	if name == "Guide" and ui.LobbyHud then
 		guideSeen = true
 		local m = NetClient.LastMeta
@@ -232,6 +253,8 @@ local function fxTarget(kind: string): GuiObject?
 		return hud.CrystalLabel.Parent
 	elseif kind == "RaidToken" then
 		return hud.TokenLabel.Parent
+	elseif kind == "Lapis" then
+		return hud.LapisLabel.Parent
 	elseif kind == "Xp" then
 		return hud.XpBar
 	elseif kind == "Pass" then -- its shop card says OWNED
@@ -279,71 +302,64 @@ local function maybeShowStarter()
 	end
 end
 
--- Levels and unlocks not celebrated yet (Meta.LevelSeen, Meta.Unlocks; Rules/Unlocks). Their shows play in the lobby, once the
--- screen is clear: the claim goes out as the show starts, so a player who leaves first sees it next time.
-local celebrated: { [string]: boolean } = {} -- tried this session: a refused claim is not shown again and again
+-- A level not celebrated yet (Meta.LevelSeen; Rules/Unlocks). Its show plays in the lobby, once the screen is clear: the claim goes
+-- out as the show starts, so a player who leaves first sees it next time.
+local celebrated: { [number]: boolean } = {} -- tried this session: a refused claim is not shown again and again
 local clearSince = 0 -- since when nothing covers the lobby: the last show's icons get time to land
-local function dueNow(): (string?, string?)
+local function dueLevel(): (number?, any)
 	local meta, snap = NetClient.LastMeta, NetClient.Last
 	if meta == nil or snap == nil or snap.InDuelServer then
 		return nil, nil
 	end
-	local level = if (meta.Level or 1) > (meta.LevelSeen or math.huge) then "L" .. meta.Level else nil
-	local unlocks = if #(meta.Unlocks or {}) > 0 then table.concat(meta.Unlocks, ",") else nil
-	return if level and not celebrated[level] then level else nil,
-		if unlocks and not celebrated[unlocks] then unlocks else nil
-end
-local function celebrationDue(): boolean
-	local level, unlocks = dueNow()
-	return level ~= nil or unlocks ~= nil
+	local due = UnlockDefs.Celebrate(meta, snap.RunsPlayed or 0)
+	return if due.Level and not celebrated[meta.Level] then meta.Level else nil, due
 end
 local function inMatch(): boolean
 	local phase = NetClient.Last and NetClient.Last.Phase
 	return phase ~= "Lobby" and phase ~= "Ended"
 end
--- Queues the next thing due; true if there was one. A level comes first and alone, then what it unlocked.
--- noGo: no GO button (a run is about to start).
-local function celebrate(noGo: boolean?): boolean
-	local level, unlocks = dueNow()
+local function celebrate()
+	local level, due = dueLevel()
 	local meta = NetClient.LastMeta
-	local function queue(key: string?, claim: string, show: (opts: any) -> ())
-		if key == nil then
-			return
-		end
-		celebrated[key] = true
-		task.spawn(PurchaseFlow.Show, {}, {
-			play = function(done)
-				if inMatch() then
-					celebrated[key] = nil -- not lost: it plays after the match
-				elseif NetClient.Request("ClaimQuest", claim) then
-					closeMenus()
-					show({ reduced = SettingsLogic.get("reducedMotion") == true, stop = inMatch, onDone = done })
-					return
-				end
-				done()
-			end,
-		})
+	if level == nil then
+		return
 	end
-	if level then
-		queue(level, "LEVELUP", function(opts)
-			opts.locked = meta.Locked
-			LevelUpFx.Show(meta.LevelSeen, meta.Level, opts)
+	celebrated[level] = true
+	if due.Level == "Line" then
+		clearSince = os.clock() + 1.7 -- the line is read before anything else comes
+		task.spawn(function()
+			if NetClient.Request("ClaimQuest", "LEVELUP") then
+				UiSounds.LevelUp()
+				toast(if due.Title then `LEVEL {level}! New title: {due.Title}` else `LEVEL {level}!`)
+			end
 		end)
-		return true
+		return
 	end
-	queue(unlocks, "UNLOCKS", function(opts)
-		opts.onGo = if noGo then nil else showPanel
-		UnlockFx.Show(meta.Unlocks, opts)
-	end)
-	return unlocks ~= nil
+	task.spawn(PurchaseFlow.Show, {}, {
+		play = function(done)
+			if inMatch() then
+				celebrated[level] = nil -- not lost: it plays after the match
+			elseif NetClient.Request("ClaimQuest", "LEVELUP") then
+				closeMenus()
+				LevelUpFx.Show(meta.LevelSeen, level, {
+					reduced = SettingsLogic.get("reducedMotion") == true,
+					locked = meta.Locked,
+					stop = inMatch,
+					onDone = done,
+				})
+				return
+			end
+			done()
+		end,
+	})
 end
 
 -- CONTINUE after a run: a new player (Guidebook chapter I) is led to a waiting Guidebook reward; a step still in
 -- progress is not forced on them. Once per step and join, and the walkthrough's X ends it.
 local ledTo: { [string]: boolean } = {}
 local function leadOn()
-	task.delay(1.5, function() -- the reward icons fly into the HUD first, then a level-up or an unlock is celebrated
-		while lobbyActive and (PurchaseFlow.IsBusy() or celebrationDue()) do
+	task.delay(1.5, function() -- the reward icons fly into the HUD first, then a level-up is celebrated
+		while lobbyActive and (PurchaseFlow.IsBusy() or dueLevel()) do
 			task.wait(0.5)
 		end
 		local meta = NetClient.LastMeta
@@ -360,27 +376,25 @@ local function leadOn()
 	end)
 end
 
--- NEXT STAGE on the results window: a new player's free Epic goes into the deck, then the stage they just opened starts. The
--- Guidebook's lead-on waits for the next CONTINUE (or shows now if the run could not start).
-local startingNext = false -- the Daily menu does not slip in while the requests are out
-local function playNext(next: { World: number, Stage: number, Deck: { string }? }, won: string?)
+-- NEXT STAGE on the results window: a new player's free Epic goes into the deck, then the stage they just opened starts. A level-up,
+-- an unlock and the Guidebook's lead-on wait until the player is back in the lobby (30 s of shows stood here, and a third of the
+-- players never saw their second run).
+function playNext(next: { World: number, Stage: number, Deck: { string }? }, won: string?)
 	startingNext = true
 	task.spawn(function()
-		if celebrationDue() then
-			task.wait(0.9) -- the run's reward icons land first
-		end
-		while celebrate(true) do
-			repeat
-				task.wait(0.1)
-			until not PurchaseFlow.IsBusy()
-		end
 		local deck = next.Deck or (won and Coach.deckWith(NetClient.LastMeta and NetClient.LastMeta.Deck, won))
-		if deck and NetClient.Request("EquipDeck", deck) then
-			toast(if won then "Your new Epic die is equipped!" else "Your stronger dice are equipped!")
-		end
+		local equipped = deck and NetClient.Request("EquipDeck", deck)
 		local ok = NetClient.Request("SetWorld", next.World, next.Stage) and NetClient.Request("Start")
 		startingNext = false
-		if not ok then
+		if equipped then
+			task.wait(if ok then 0.5 else 0) -- until the run's HUD stands: the line goes under its wave bar
+			toast(if won then "Your new Epic die is equipped!" else "Your stronger dice are equipped!")
+		end
+		if ok then
+			return
+		elseif NetClient.Last and NetClient.Last.RunsPlayed == 0 then
+			ui.Play:Open() -- the first run could not start by itself
+		else
 			leadOn()
 		end
 	end)
@@ -449,7 +463,7 @@ end
 
 local dailyShown = false -- the Daily menu auto-opens once per join
 local updateShown = false -- the Update Log auto-opens once per join, only when it has a release the player has not seen
-local dailyPending = false -- the Daily menu waits for the auto-opened Update Log to close, or for a newcomer's first run
+local dailyPending = false -- the Daily menu waits for a clear lobby (no Update Log, run summary or show), and for a newcomer's first run
 
 local function renderMeta()
 	local meta = NetClient.LastMeta
@@ -467,6 +481,7 @@ local function renderMeta()
 		ui.LobbyHud:SetGems(meta.Gems)
 		ui.LobbyHud:SetTraitCrystals(meta.TraitCrystals or 0)
 		ui.LobbyHud:SetRaidTokens(meta.RaidTokens or 0)
+		ui.LobbyHud:SetLapis(meta.Lapis or 0)
 		ui.LobbyHud:SetGemBonus(meta.GemBonus)
 		local unbought = true
 		for _, p in meta.Purchases or {} do
@@ -478,8 +493,7 @@ local function renderMeta()
 		ui.LobbyHud:SetXp(meta.Level, meta.XpInto, meta.XpNeed, meta.Locked)
 		ui.LobbyHud:SetQuestBadge(QuestLogic.claimableCount(meta.Quests, meta.DiceQuests))
 		local dailyReady = DailyLogic.claimState(meta.Login) == "Ready"
-		ui.LobbyHud:SetDailyBadge(dailyReady)
-		ui.LobbyHud:SetChestBadge(ChestMenu.Full(meta))
+		ui.LobbyHud:SetDaily(dailyReady, meta.Login and meta.Login.NextClaimAt)
 		-- NetClient.Last carries RunsPlayed: unknown yet means wait for the next Meta push
 		if type(meta.Settings) == "table" and not updateShown and ui.UpdateLog and NetClient.Last then
 			updateShown = true
@@ -490,13 +504,8 @@ local function renderMeta()
 				SettingsLogic.set("updateSeen", UpdateLog.Version()) -- saved with the settings: not shown again until the next release
 			end
 		end
-		if dailyReady and not dailyShown and ui.Daily then -- a Daily is waiting: open the menu once per join
-			if (runs or 0) == 0 or (ui.UpdateLog and ui.UpdateLog:IsOpen()) then
-				dailyPending = true -- watchZones opens it
-			else
-				dailyShown = true
-				ui.Daily:Open()
-			end
+		if dailyReady and not dailyShown and ui.Daily then -- a Daily is waiting: watchZones opens the menu once per join
+			dailyPending = true
 		end
 		maybeShowRefund() -- closes the Update Log / Daily opened above: the refund comes first
 		ui.LobbyHud:SetGuideBadge(QuestLogic.guideClaimable(meta.Quests) > 0)
@@ -528,13 +537,19 @@ local function build()
 	ui = { Panels = {} }
 	ui.Root =
 		make("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false }, gui)
+	local function open(name: string, tab: number?)
+		-- HUD "Items" opens the Bag's Items tab; the Roll menu itself is the station walk-up.
+		if name == "Roll" then
+			showPanel("Bag", 2)
+		else
+			showPanel(name, if name == "Bag" then tab or 1 else tab)
+		end
+	end
 	ui.LobbyHud = LobbyHud.build(ui.Root, {
-		open = function(name: string, tab: number?)
-			-- HUD "Items" opens the Bag's Items tab; the Roll menu itself is the station walk-up.
-			if name == "Roll" then
-				showPanel("Bag", 2)
-			else
-				showPanel(name, if name == "Bag" then tab or 1 else tab)
+		open = open,
+		key = function(name: string) -- a tile's keyboard shortcut: not over the results, a show or the guided steps
+			if not (ui.Results:IsOpen() or PurchaseFlow.IsBusy() or ui.Walkthrough:IsRunning()) then
+				open(name)
 			end
 		end,
 		toast = toast,
@@ -558,11 +573,14 @@ local function build()
 	end)
 	ui.Hud = ui.LobbyHud.Hud
 	RewardFx.Sink = ui.LobbyHud -- gold / gems / XP numbers scroll as the reward icons land
-	LevelUpFx.Cue, UnlockFx.Cue = UiSounds.ShowBeat, UiSounds.ShowBeat
+	LevelUpFx.Cue = UiSounds.ShowBeat
 	-- Sibling of Hud (so Hud.Visible never hides it); Toast lives on the gui and stays above.
 	ui.Bag = Bag.new(ui.Root, {
 		hud = ui.LobbyHud,
 		toast = toast,
+		evolve = function()
+			showPanel("Evolve")
+		end,
 		fly = function(groups)
 			for _, g in groups do
 				g.Target = fxTarget("Bag")
@@ -571,20 +589,32 @@ local function build()
 		end,
 	})
 	ui.QuestLog = QuestLog.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
-	ui.Play = Play.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
-	ui.Roll = Roll.new(ui.Root, {
+	ui.Play = Play.new(ui.Root, {
 		hud = ui.LobbyHud,
 		toast = toast,
-		fly = function(groups)
-			for _, g in groups do
-				g.Target = fxTarget("Bag")
-			end
-			RewardFx.Fly({ Groups = groups, OnCue = UiSounds.RewardCue })
+		openCoop = function()
+			showPanel("Play", "Coop")
 		end,
 	})
+	for key, pool in { Roll = "Standard", UrukRoll = "Event" } do
+		ui[key] = Roll.new(ui.Root, {
+			name = key,
+			pool = pool,
+			hud = ui.LobbyHud,
+			toast = toast,
+			fly = function(groups)
+				for _, g in groups do
+					g.Target = fxTarget("Bag")
+				end
+				RewardFx.Fly({ Groups = groups, OnCue = UiSounds.RewardCue })
+			end,
+		})
+	end
 	ui.Shop = Shop.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Daily = Daily.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
-	ui.Chest = ChestMenu.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Pass = Pass.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Areas = Areas.new(ui.Root, { hud = ui.LobbyHud })
+	ui.Index = Index.new(ui.Root, { hud = ui.LobbyHud })
 	ui.Settings = Settings.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Codes = Codes.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.Trait = Trait.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
@@ -604,8 +634,28 @@ local function build()
 	ui.BoardRewards = BoardRewards.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
 	ui.GoldMarket = Market.new(ui.Root, { hud = ui.LobbyHud, toast = toast, shop = "Gold" })
 	ui.RaidMarket = Market.new(ui.Root, { hud = ui.LobbyHud, toast = toast, shop = "Raid" })
+	ui.UrukMarket = Market.new(ui.Root, { hud = ui.LobbyHud, toast = toast, shop = "Uruk" })
 	ui.Profile = Profile.new(ui.Root, { hud = ui.LobbyHud })
-	ui.PlayerCard = PlayerCard.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	ui.Trade = TradeMenu.new(ui.Root, {
+		hud = ui.LobbyHud,
+		toast = toast,
+		open = function()
+			showPanel("Trade")
+		end,
+		fly = function(groups)
+			for _, g in groups do
+				g.Target = fxTarget("Bag")
+			end
+			RewardFx.Fly({ Groups = groups, OnCue = UiSounds.RewardCue })
+		end,
+	})
+	ui.PlayerCard = PlayerCard.new(ui.Root, {
+		hud = ui.LobbyHud,
+		toast = toast,
+		trade = function(player: Player)
+			ui.Trade:Ask(player)
+		end,
+	})
 	ui.UpdateLog = UpdateLog.new(ui.Root, { hud = ui.LobbyHud })
 	ui.Walkthrough = Walkthrough.new({
 		isOpen = function(name: string): boolean
@@ -636,10 +686,11 @@ local function build()
 		end,
 	})
 	local function openCoop()
-		if not ui.Play:IsOpen() then
-			showPanel("Play") -- closes the other menus
+		if ui.Play:IsOpen() then
+			ui.Play:OpenCoop()
+		else
+			showPanel("Play", "Coop") -- closes the other menus
 		end
-		ui.Play:OpenCoop()
 	end
 	ui.Invites = InviteToast.new(gui, { toast = toast, openCoop = openCoop })
 	-- Unified results window (Summary / Victory / Defeat); CONTINUE dismisses locally, or runs LeaveDuel in a duel server.
@@ -729,6 +780,20 @@ local WALK_UPS = {
 			Lobby.OpenMarket("RaidMarket")
 		end,
 	},
+	{
+		Zone = "UrukMarket",
+		Name = "UrukMarketNpc",
+		Open = function()
+			Lobby.OpenEvent("UrukMarket")
+		end,
+	},
+	{
+		Zone = "UrukRoll",
+		Name = "UrukRollNpc",
+		Open = function()
+			Lobby.OpenEvent("UrukRoll")
+		end,
+	},
 }
 local zoneArmed = {
 	Roll = true,
@@ -741,12 +806,20 @@ local zoneArmed = {
 	Raids = true,
 	GoldMarket = true,
 	RaidMarket = true,
+	Odyssey = true,
+	UrukMarket = true,
+	UrukRoll = true,
 }
-local VEIL_REACH = 4 -- studs in front of the raid portal
+-- The portals that open a page of the Play menu when walked up to: Path = their part under Lobby_v3, Reach = studs in front of it.
+local VEILS = {
+	{ Zone = "Raids", Path = { "Map", "RaidVeil" }, Reach = 4 },
+	{ Zone = "Odyssey", Path = { "Odyssey", "Veil" }, Reach = 6 }, -- past the doors' lock
+}
 local ZONE_STEP = 0.1 -- the walk-up checks run ~10 Hz
 local zoneAcc = 0
 -- Scene lookups cached; re-resolved when the instance is gone from the workspace.
-local zonePois, zoneStation, zoneHolo, zoneFace, zoneVeil
+local zonePois, zoneStation, zoneHolo, zoneFace
+local zoneVeils = {} -- VEILS zone -> its part
 local walkRoots = {} -- walk-up spot name -> its root part
 local function alive(inst: Instance?): boolean
 	return inst ~= nil and inst:IsDescendantOf(workspace)
@@ -763,9 +836,13 @@ local function watchZones(dt: number)
 	local phase = NetClient.Last and NetClient.Last.Phase
 	if phase ~= "Lobby" and phase ~= "Ended" then
 		UiSounds.MarketAmbience(math.huge)
-		zoneArmed.Roll, zoneArmed.Play, zoneArmed.Trait, zoneArmed.Community, zoneArmed.Board, zoneArmed.Evolve =
-			true, true, true, true, true, true -- in a match the player is far from every zone
-		zoneArmed.Challenges, zoneArmed.Raids, zoneArmed.GoldMarket, zoneArmed.RaidMarket = true, true, true, true
+		for zone in zoneArmed do
+			zoneArmed[zone] = true -- in a match the player is far from every zone
+		end
+		return
+	end
+	if PurchaseFlow.IsBusy() then -- a show has the screen
+		clearSince = os.clock()
 		return
 	end
 	local clear = not startingNext
@@ -775,7 +852,7 @@ local function watchZones(dt: number)
 		and not RollCutscene.IsActive()
 	if not clear then
 		clearSince = os.clock()
-	elseif celebrationDue() then
+	elseif dueLevel() then
 		if os.clock() - clearSince > 0.9 then
 			celebrate()
 		end
@@ -783,6 +860,7 @@ local function watchZones(dt: number)
 	end
 	if
 		#gainedDice > 0
+		and os.clock() > clearSince -- a level's line is still being read
 		and not startingNext
 		and not anyMenuOpen()
 		and not ui.Results:IsOpen()
@@ -808,7 +886,7 @@ local function watchZones(dt: number)
 					ui.Walkthrough:Start("G3")
 				end
 			end
-		elseif dailyPending and not (newcomer and QuestLogic.guideReward(meta and meta.Quests)) then -- the first reward comes first
+		elseif dailyPending and not (newcomer and (runs == 1 or QuestLogic.guideReward(meta and meta.Quests))) then -- the first run is followed by the Guidebook alone
 			dailyPending, dailyShown = false, true
 			if DailyLogic.claimState(meta and meta.Login) == "Ready" then
 				ui.Daily:Open()
@@ -901,18 +979,21 @@ local function watchZones(dt: number)
 			return
 		end
 	end
-	if not alive(zoneVeil) then
-		local map = (pois.Parent :: Instance):FindFirstChild("Map")
-		zoneVeil = map and map:FindFirstChild("RaidVeil")
-	end
-	local veil = zoneVeil
-	if veil and veil:IsA("BasePart") then -- walking up to the raid portal opens the raids
-		local l = veil.CFrame:PointToObjectSpace(root.Position)
-		if math.abs(l.X) > veil.Size.X / 2 or math.abs(l.Y) > veil.Size.Y / 2 + 4 or math.abs(l.Z) > VEIL_REACH then
-			zoneArmed.Raids = true
-		elseif zoneArmed.Raids and free("Raids") then
-			zoneArmed.Raids = false
-			showPanel("Play", "Raids")
+	for _, spot in VEILS do
+		if not alive(zoneVeils[spot.Zone]) then
+			local group = (pois.Parent :: Instance):FindFirstChild(spot.Path[1])
+			zoneVeils[spot.Zone] = group and group:FindFirstChild(spot.Path[2])
+		end
+		local veil = zoneVeils[spot.Zone]
+		if veil and veil:IsA("BasePart") then
+			local l = veil.CFrame:PointToObjectSpace(root.Position)
+			if math.abs(l.X) > veil.Size.X / 2 or math.abs(l.Y) > veil.Size.Y / 2 + 4 or math.abs(l.Z) > spot.Reach then
+				zoneArmed[spot.Zone] = true
+			elseif zoneArmed[spot.Zone] and free(spot.Zone) then
+				zoneArmed[spot.Zone] = false
+				showPanel("Play", spot.Zone)
+				return
+			end
 		end
 	end
 end
@@ -954,6 +1035,23 @@ function Lobby.OpenPlayerCard(player: Player)
 	if ui and lobbyActive and not ui.PlayerCard:IsOpen() then
 		ui.PlayerCard:Load(player)
 		showPanel("PlayerCard")
+	end
+end
+
+-- The player list's TRADE and INVITE (lobby only; a rejection toasts from the request).
+function Lobby.AskTrade(player: Player)
+	if ui and lobbyActive then
+		ui.Trade:Ask(player)
+	end
+end
+
+function Lobby.InviteCoop(player: Player)
+	if ui and lobbyActive then
+		task.spawn(function()
+			if NetClient.Request("PartyAction", "Invite", player.UserId) then
+				toast(`Co-op invite sent to {player.DisplayName}.`)
+			end
+		end)
 	end
 end
 
@@ -1003,6 +1101,18 @@ function Lobby.OpenMarket(name: string)
 	end
 end
 
+-- The two on the Odyssey island: "UrukMarket" | "UrukRoll" (lobby only), shut until the snapshot says this player may play the event.
+function Lobby.OpenEvent(name: string)
+	local access = NetClient.Last and NetClient.Last.FeatureAccess
+	if not (ui and lobbyActive) or ui[name]:IsOpen() then
+		return
+	elseif access and access.EventUruk == true then
+		showPanel(name)
+	else
+		toast("Opens with the event.")
+	end
+end
+
 function Lobby.Destroy()
 	UiSounds.MarketAmbience(math.huge)
 	for _, connection in connections do
@@ -1020,6 +1130,7 @@ function Lobby.Destroy()
 	end
 	if ui and ui.Roll then
 		ui.Roll:Destroy()
+		ui.UrukRoll:Destroy()
 	end
 	if ui and ui.Shop then
 		ui.Shop:Destroy()
@@ -1027,8 +1138,11 @@ function Lobby.Destroy()
 	if ui and ui.Daily then
 		ui.Daily:Destroy()
 	end
-	if ui and ui.Chest then
-		ui.Chest:Destroy()
+	if ui and ui.Areas then
+		ui.Areas:Destroy()
+	end
+	if ui and ui.Index then
+		ui.Index:Destroy()
 	end
 	if ui and ui.Settings then
 		ui.Settings:Destroy()
@@ -1036,7 +1150,7 @@ function Lobby.Destroy()
 	if ui and ui.Codes then
 		ui.Codes:Destroy()
 	end
-	for _, key in { "Profile", "PlayerCard", "Guide", "Walkthrough" } do
+	for _, key in { "Profile", "PlayerCard", "Trade", "Guide", "Walkthrough" } do
 		if ui and ui[key] then
 			ui[key]:Destroy()
 		end

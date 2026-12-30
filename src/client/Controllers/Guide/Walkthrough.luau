@@ -410,9 +410,9 @@ function Walkthrough:_frame()
 		local now = os.clock()
 		if not self._rollScanAt or now - self._rollScanAt >= RESCAN then
 			self._rollScanAt = now
-			local maxButton, oneButton = find("RollMax"), find("Roll1")
+			local bigButton, oneButton = find("Roll10"), find("Roll1")
 			local targetName, instruction = WalkthroughLogic.RollTarget(
-				maxButton ~= nil and maxButton:GetAttribute("GuideRollEnabled") == true,
+				bigButton ~= nil and bigButton:GetAttribute("GuideRollEnabled") == true,
 				oneButton ~= nil and oneButton:GetAttribute("GuideRollEnabled") == true
 			)
 			if targetName ~= self._rollTargetName then
@@ -436,7 +436,7 @@ function Walkthrough:_frame()
 			end
 		end
 		if self._tabletWant == "GuideConfirm" then
-			view.Target, view.Text = "GuideConfirm", "Press CONFIRM."
+			view.Target, view.Text = "GuideConfirm", "Press the green button."
 		end
 	end
 	self:_walk(if step and step.Walk and (view.Kind == "Open" or not step.Target) then step.Walk else nil)

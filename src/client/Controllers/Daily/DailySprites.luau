@@ -1,8 +1,6 @@
--- Daily menu art: three whole icons cut by tools/slice_daily.py from Assets/UI/new/daily menu/export/Daily_<Name>.png (Size = export px).
--- Ids stay "" until the uploader (group 33284082) fills them; an empty id renders blank. Cards, plates, pills and bars are code-drawn.
+-- Daily menu art (Assets/UI/daily menu); images must be owned by the experience's group (33284082). Everything else is code-drawn or shared.
 
 return {
-	Calendar = { Image = "rbxassetid://114586679681233", Size = Vector2.new(133, 128) }, -- Daily_Calendar.png
+	Backdrop = { Image = "rbxassetid://99702334234642", Size = Vector2.new(757, 1024) }, -- Backdrop.png, behind the picked day
 	Stopwatch = { Image = "rbxassetid://92866825110217", Size = Vector2.new(256, 256) }, -- Daily_Stopwatch.png
-	Potion = { Image = "rbxassetid://102942596772502", Size = Vector2.new(101, 114) }, -- Daily_Potion.png
 }

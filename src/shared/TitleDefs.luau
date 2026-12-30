@@ -63,7 +63,7 @@ local TitleDefs = {}
 
 TitleDefs.List = List
 TitleDefs.ById = ById
-TitleDefs.BETA_OPEN = true -- every player who joins while this is true gets the BETA title; set false to close it
+TitleDefs.BETA_OPEN = false -- closed 2026-12-30 (owner): who has the title keeps it. Every player who joins while this is true gets the BETA title; set false to close it
 TitleDefs.MAX_ID = 8 -- bytes: the EquipTitle argument limit
 
 -- The id if it names a title, else "" (none): the one cleaner for saved and sent values.

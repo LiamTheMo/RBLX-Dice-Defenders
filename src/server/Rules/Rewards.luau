@@ -1,22 +1,32 @@
 -- The single bundle writer: a reward or cost lands on the profile whole or not at
 -- all. Pure, no yields.
 --   Bundle = { Gold?, Gems?, Xp?, Items? = { [id] = n },
---              Dice? = { [id] = n }, Cosmetics? = { [id] = true } }
--- Gold, Gems and Items may be negative (costs); Xp and Dice only gain.
+--              Dice? = { [id] = n }, Cosmetics? = { [id] = true }, Shiny? = { [die] = true } }
+-- Gold, Gems and Items may be negative (costs); Xp and Dice only gain. Shiny is the look of a die: one card of it in the Items (Shared/TradeRules).
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
+local RollConfig = require(script.Parent.Parent.Config.Roll)
+local TradeRules = require(game:GetService("ReplicatedStorage").Shared.TradeRules)
 local Economy = require(script.Parent.Economy)
 local Validate = require(script.Parent.Validate)
 
 local Rewards = {}
 
 -- Lowest amount per counter key.
-local COUNTERS = { Gold = -Economy.MAX, Gems = -Economy.MAX, TraitCrystals = -Economy.MAX, RaidTokens = -Economy.MAX, Xp = 1 }
--- Catalogue and lowest amount per map key (Cosmetics values are exactly true).
+local COUNTERS = {
+	Gold = -Economy.MAX,
+	Gems = -Economy.MAX,
+	TraitCrystals = -Economy.MAX,
+	RaidTokens = -Economy.MAX,
+	Lapis = -Economy.MAX,
+	Xp = 1,
+}
+-- Catalogue and lowest amount per map key (Cosmetics and Shiny values are exactly true).
 local MAPS = {
 	Items = { Inventory.Items, -Economy.MAX },
 	Dice = { Dice.Types, 1 },
 	Cosmetics = { Inventory.Cosmetics },
+	Shiny = { Dice.Types },
 }
 
 -- A plain table: no metatable (an __iter could show Valid and Apply different
@@ -53,7 +63,7 @@ function Rewards.Valid(bundle: any): boolean
 	return true
 end
 
--- Adds `seconds` of a potion ("RollPotion" | "TabletPotion") to `bundle` as items; bundle.Items is replaced, never written (it may be config).
+-- Adds `seconds` of a potion ("RollPotion" | "SuperRollPotion") to `bundle` as items; bundle.Items is replaced, never written (it may be config).
 function Rewards.AddPotion(bundle: any, kind: string, seconds: number)
 	local id = Inventory.PotionOf[kind]
 	local items = table.clone(bundle.Items or {})
@@ -81,7 +91,7 @@ function Rewards.Apply(profile: any, bundle: any): (boolean, string?)
 			table.insert(writes, { profile, key, result })
 			continue
 		end
-		local owned = profile[key]
+		local owned = profile[if key == "Shiny" then "Items" else key]
 		if key == "Cosmetics" then
 			owned = if type(owned) == "table" then owned.Owned else nil
 		end
@@ -92,6 +102,13 @@ function Rewards.Apply(profile: any, bundle: any): (boolean, string?)
 			local current = owned[id]
 			if key == "Cosmetics" then
 				table.insert(writes, { owned, id, true })
+			elseif key == "Shiny" then
+				local card = TradeRules.Card(id)
+				local ok, result = Economy.Sum(owned[card] or 0, 1)
+				if not ok then
+					return false, result
+				end
+				table.insert(writes, { owned, card, result })
 			elseif key == "Dice" and current == nil then
 				table.insert(writes, { owned, id, { Level = 1, Copies = n - 1 } }) -- the first copy unlocks it
 			elseif key == "Dice" then
@@ -115,10 +132,26 @@ function Rewards.Apply(profile: any, bundle: any): (boolean, string?)
 	return true, nil
 end
 
+Rewards.Look = TradeRules.Look -- for MatchService, which has no local left for another module
+
+-- Which of the rolled or dropped `dice` ({ [id] = n }) bring a Shiny card too (at most one per die), as a bundle's Shiny map.
+function Rewards.ShinyLuck(dice: { [string]: number }, rng): { [string]: boolean }
+	local out = {}
+	for id, n in dice do
+		for _ = 1, n do
+			if rng:NextInteger(1, 10_000) <= RollConfig.ShinyBp then
+				out[id] = true
+				break
+			end
+		end
+	end
+	return out
+end
+
 -- Display form of a bundle for the Catalog: {{Kind, Id?, Amount}} with counters
 -- first (Gold, Gems, Xp), then each map's ids sorted; a cosmetic's Amount is 1.
-local COUNTER_ORDER = { "Gold", "Gems", "Xp", "TraitCrystals", "RaidTokens" }
-local MAP_ORDER = { { "Items", "Item" }, { "Dice", "Die" }, { "Cosmetics", "Cosmetic" } }
+local COUNTER_ORDER = { "Gold", "Gems", "Xp", "TraitCrystals", "RaidTokens", "Lapis" }
+local MAP_ORDER = { { "Items", "Item" }, { "Dice", "Die" }, { "Shiny", "ShinyDie" }, { "Cosmetics", "Cosmetic" } }
 
 function Rewards.Lines(bundle): { any }
 	local lines = {}

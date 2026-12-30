@@ -82,6 +82,8 @@ local function between(a, b, u: number)
 	})
 end
 
+Film.Cast = { "W1B3" } -- the figures in it
+
 function Film.Keys(): { string }
 	local keys = {}
 	for key in Meshes do

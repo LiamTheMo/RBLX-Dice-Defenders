@@ -340,3 +340,28 @@ test("the Rewards NPC gift is never typeable: only ClaimId pays it, once", funct
 	local again, why = Redeem.ClaimId(profile, "community", 0)
 	expect(not again and why == "AlreadyRedeemed", "once only")
 end)
+
+test("View sends only public codes: never a secret one, one that has not started or the Rewards NPC gift", function()
+	local LIST = {
+		List = {
+			{ Id = "a", Code = "OPEN", Gold = 10, Gems = 5, Public = true },
+			{ Id = "b", Code = "SECRET", Gold = 10 },
+			{ Id = "c", Code = "SOON", Gold = 10, Public = true, StartsAt = T + 60 },
+			{ Id = "d", Code = "OLD", Gold = 10, Public = true, ExpiresAt = T },
+		},
+	}
+	local p = fresh()
+	local function codes(rows)
+		local out = {}
+		for _, row in rows do
+			table.insert(out, row.Code .. (if row.Claimed then "*" else ""))
+		end
+		return table.concat(out, " ")
+	end
+	expectEq(codes(Redeem.View(p, T, LIST)), "OPEN", "only the running public one")
+	p.Redeemed.d, p.Redeemed.b = true, true
+	expectEq(codes(Redeem.View(p, T, LIST)), "OLD* OPEN", "an expired one stays for whoever claimed it")
+	for _, row in Redeem.View(p, T) do
+		expect(Codes.ByCode[row.Code].Public and not Codes.ByCode[row.Code].Community, row.Code .. " is public")
+	end
+end)

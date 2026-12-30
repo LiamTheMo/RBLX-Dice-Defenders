@@ -1,7 +1,7 @@
 -- Codes controller: one free Shell (the shared window, CODES title, close) hosting the Codes View, wired to RedeemCode.
 -- Codes.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open() :Close() :Toggle() :IsOpen() :Destroy()
--- Owns the field's sanitising, the button state machine, result messages and the phone keyboard lift. The client holds no
--- codes or rewards: the server checks everything, and the Gold reward arrives through the usual Meta push.
+-- Tickets = Meta.Codes (public codes; CLAIM sends the same request as typing one); the field is for secret codes. Owns its sanitising,
+-- the button state machine, result messages and the phone keyboard lift. The server checks everything and the rewards arrive by Meta.
 
 local ContextActionService = game:GetService("ContextActionService")
 local RunService = game:GetService("RunService")
@@ -31,7 +31,6 @@ function Codes.new(parent, deps)
 		end,
 		name = "Codes",
 		free = true,
-		window = { W = 904, H = 604 }, -- the Codes content (860 x 520) at 100% plus the 44 / 84 px frame; the banner scales with the window width
 		banner = { text = "CODES" },
 	})
 	local view = View.new(shell.Slots.Content)
@@ -79,6 +78,7 @@ function Codes.new(parent, deps)
 			view:SetButton(if m == "Disabled" then "Ready" else m)
 		end
 	end
+	local send
 	local function submit(fromEnter: boolean?)
 		local m = mode()
 		if m == "Disabled" then
@@ -94,7 +94,9 @@ function Codes.new(parent, deps)
 			end
 			return
 		end
-		local code = box.Text
+		send(box.Text)
+	end
+	function send(code: string)
 		if CodesLogic.sanitize(code) ~= code then -- never send what the server's guard rejects
 			local r = CodesLogic.result(false, "Invalid") :: CodesLogic.Result
 			cooldownUntil = os.clock() + r.cooldown
@@ -132,6 +134,22 @@ function Codes.new(parent, deps)
 			end)
 		)
 	end
+
+	view:OnClaim(function(code: string)
+		if waiting or os.clock() < cooldownUntil then
+			showLock()
+			return
+		end
+		send(code)
+	end)
+	table.insert(
+		conns,
+		NetClient.Meta:Connect(function(meta)
+			if shell:IsOpen() then
+				view:SetCodes(meta.Codes)
+			end
+		end)
+	)
 
 	-- Anything can be typed; a code with other characters is answered "invalid" without asking the server.
 	table.insert(
@@ -247,6 +265,7 @@ function Codes.new(parent, deps)
 			return
 		end
 		refresh()
+		view:SetCodes(NetClient.LastMeta and NetClient.LastMeta.Codes)
 		shell:Open()
 		showLock()
 		hud:SetBagMode(true, "Codes")
@@ -256,11 +275,6 @@ function Codes.new(parent, deps)
 			end
 			return Enum.ContextActionResult.Sink
 		end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
-		-- Keyboard / mouse players can type at once; touch and gamepad never get an on-screen keyboard they did not ask for.
-		local last = UserInputService:GetLastInputType()
-		if last == Enum.UserInputType.Keyboard or string.find(last.Name, "^Mouse") then
-			box:CaptureFocus()
-		end
 	end
 	return self
 end

@@ -14,6 +14,11 @@ return {
 		Size = Vector2.new(1130, 170),
 		Ink = Rect.new(0, 0, 1130, 170),
 	}, -- Assets/UI/shop menu/market/RaidShopBanner.png
+	OdysseyShopBanner = {
+		Image = "rbxassetid://133422964903287",
+		Size = Vector2.new(1130, 170),
+		Ink = Rect.new(0, 0, 1130, 170),
+	}, -- Assets/UI/shop menu/market/OdysseyShopBanner.png
 	HeroArt = {
 		Image = "rbxassetid://75577328346501",
 		Size = Vector2.new(1024, 1024),
@@ -60,6 +65,26 @@ return {
 		Size = Vector2.new(512, 512),
 		Ink = Rect.new(0, 0, 512, 512),
 	}, -- Bundle_Gem_Chest.png
+	BundleLapisGroup = {
+		Image = "rbxassetid://136188544272437",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Lapis_Group.png
+	BundleLapisPouch = {
+		Image = "rbxassetid://89165532466213",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Lapis_Pouch.png
+	BundleLapisBarrel = {
+		Image = "rbxassetid://71634068708732",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Lapis_Barrel.png
+	BundleLapisChest = {
+		Image = "rbxassetid://77336091740661",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Lapis_Chest.png
 	BundleGoldPouch = {
 		Image = "rbxassetid://92792500530245",
 		Size = Vector2.new(512, 512),

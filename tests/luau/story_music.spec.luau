@@ -27,6 +27,10 @@ test("only an active raid replaces the current world score", function()
 	state.Map = 6
 	expectEq(Music.Select(state, false), Music.Culling)
 	expect(Music.Culling.id > 0 and Music.Culling.id ~= Music.Raid.id)
+	state.Map = 7
+	expectEq(Music.Select(state, false).name, "UrukTheme")
+	state.Map = 8
+	expectEq(Music.Select(state, false).name, "FloodTheme")
 	state.Map = 5
 	expectEq(Music.Select(state, false), Music.Raid)
 	expect(Music.Raid.id > 0 and Music.Raid.gain > 0 and Music.Raid.id ~= Music.ByWorld[1].id)

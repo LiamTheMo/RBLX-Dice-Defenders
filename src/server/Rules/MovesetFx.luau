@@ -292,7 +292,7 @@ function FX.Link(ctx, e, H)
 	end
 	local list = {}
 	for _, enemy in H.lane(ctx) do
-		if enemy ~= first and enemy.kind ~= "Boss" and enemy.seat == first.seat then
+		if enemy ~= first and enemy.kind ~= "Boss" and enemy.seat == first.seat and enemy.road == first.road then
 			table.insert(list, enemy)
 		end
 	end
@@ -416,6 +416,7 @@ function FX.Zone(ctx, e, H)
 		id = state.nextZone,
 		index = ctx.index,
 		lane = anchor.seat,
+		road = anchor.road, -- a travelling raid has several (Rules/RaidTravel)
 		at = anchor.dist,
 		radius = e.radius,
 		untilAt = ctx.now + H.T(ctx, "dur", e.secs),
@@ -456,7 +457,12 @@ function More.TickZones(env, state, now: number, H)
 			local at = z.nextAt
 			z.nextAt += Data.ZoneTick
 			for _, enemy in state.enemies do
-				if enemy.hp > 0 and enemy.seat == z.lane and math.abs(enemy.dist - z.at) <= z.radius then
+				if
+					enemy.hp > 0
+					and enemy.seat == z.lane
+					and enemy.road == z.road
+					and math.abs(enemy.dist - z.at) <= z.radius
+				then
 					if z.hit > 0 then
 						local amount = math.max(1, math.floor(z.hit * Data.ZoneTick + 0.5))
 						local before = enemy.hp

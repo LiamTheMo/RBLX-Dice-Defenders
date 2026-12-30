@@ -15,6 +15,7 @@ local CameraFit = require(script.Parent.CameraFit)
 local LoadingScreen = require(script.Parent.LoadingScreen)
 local MoveControls = require(script.Parent.MoveControls)
 local NetClient = require(script.Parent.NetClient)
+local RaidRide = require(script.Parent.RaidRide)
 
 local CameraController = {}
 
@@ -41,9 +42,9 @@ local function clampBody()
 	if not (bodyOn and root and root:IsA("BasePart")) then
 		return
 	end
-	local origin, p = Layout.ORIGIN, root.Position
-	local x = math.clamp(p.X, origin.X + bounds.MinX, origin.X + bounds.MaxX)
-	local z = math.clamp(p.Z, origin.Z + bounds.MinZ, origin.Z + bounds.MaxZ)
+	local origin, p, yard = Layout.ORIGIN, root.Position, RaidRide.Deck() or bounds
+	local x = math.clamp(p.X, origin.X + yard.MinX, origin.X + yard.MaxX)
+	local z = math.clamp(p.Z, origin.Z + yard.MinZ, origin.Z + yard.MaxZ)
 	if x ~= p.X or z ~= p.Z then
 		local v = root.AssemblyLinearVelocity
 		root.CFrame = root.CFrame.Rotation + Vector3.new(x, p.Y, z)

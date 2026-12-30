@@ -8,13 +8,19 @@ __defineModule(controllers.Effects.GameFeedbackAudio.__path, function()
 			table.insert(events, key)
 		end,
 		PlayShow = function(owner, key)
-			expectEq(key, "ClashPulse")
+			if key ~= "ClashPulse" then -- the ride of a travelling raid
+				table.insert(events, key)
+				return true
+			end
 			expectEq(pulse, nil)
 			pulse = owner
 			return true
 		end,
 		StopShow = function(owner)
-			expectEq(owner, pulse)
+			if owner ~= pulse then
+				table.insert(events, "stop")
+				return
+			end
 			pulse = nil
 		end,
 	}
@@ -47,15 +53,62 @@ test("Task sounds follow progress and catch the last match or law when the board
 	audio.Sync(nil)
 end)
 
+test("A travelling raid sounds once per change: ride, road, turn, cards and water", function()
+	local function sync(travel)
+		local fight = { Travel = travel, EndsAt = 1000 }
+		audio.Sync(fight)
+		audio.Sync(fight)
+	end
+	sync({ Kind = "Wagon", Turns = 0 })
+	sync({ Kind = "Wagon", Turns = 0, Next = { Road = 2 } })
+	sync({ Kind = "Wagon", Turns = 1 })
+	check("RoadWarn,BoardTurn")
+	sync({ Kind = "Wagon", Turns = 1, RideUntil = 105.5, Ride = 5.5, Offer = {} })
+	audio.Tick(100, 1)
+	audio.Tick(104.9, 1)
+	audio.Tick(105, 1)
+	sync({ Kind = "Wagon", Turns = 1, Rules = { "x" } })
+	check("RideStart,RideLoop,RuleOffer,stop,RideStop,stop,CardTaken")
+	audio.Sync(nil)
+	sync({ Kind = "Barge", Water = 0.3 })
+	sync({ Kind = "Barge", Water = 0.35 })
+	sync({ Kind = "Barge", Water = 0.3 })
+	sync({ Kind = "Barge", Water = 0.5, Sunk = 1 })
+	sync({ Kind = "Barge", Water = 0.5, Sunk = 1, RideUntil = 205.5, Ride = 5.5 })
+	audio.Tick(201, 1) -- 1.56 s into the ride: the slap comes 2.1 s later, as she lands
+	audio.Tick(201.7, 1)
+	audio.Tick(202, 1)
+	check("WaterRise,WaterBailed,BoardFull,GateOpens,BargeDown")
+	audio.Sync(nil)
+	check("stop")
+end)
+
+test("The herd and the ring of gates have answers of their own", function()
+	local function sync(play)
+		audio.Sync({ Play = play })
+	end
+	sync({ Kind = "Herd", Herd = { { Cell = 1 }, { Cell = 4 } } })
+	table.clear(events)
+	sync({ Kind = "Herd", Herd = { { Cell = 2 }, { Cell = 5 } } })
+	sync({ Kind = "Herd", Herd = { { Cell = 2, Lit = true }, { Cell = 5 } } })
+	audio.Sync(nil)
+	sync({ Kind = "Gates", N = 1 })
+	table.clear(events)
+	sync({ Kind = "Gates", N = 2, Verdict = "Kept" })
+	sync({ Kind = "Gates", N = 3, Verdict = "Guilty" })
+	audio.Sync(nil)
+	check("RingShut,TaskGates,RingWrong,TaskGates")
+end)
+
 test("Only forward footfalls on the raid Sovereign play the step", function()
 	local e = { variant = "StormSovereign", standsSince = 0, speed = 3, rig = { stride = 4 } }
 	for _, distance in { 0, 1, 2, 2.1, 3.2, 4 } do
-		audio.SovereignWalk(e, distance)
+		audio.Walk(e, distance)
 	end
 	e.speed = -60
-	audio.SovereignWalk(e, 1)
+	audio.Walk(e, 1)
 	e.speed = 0.0001
-	audio.SovereignWalk(e, 2)
+	audio.Walk(e, 2)
 	check("SovereignStep,SovereignStep")
 end)
 

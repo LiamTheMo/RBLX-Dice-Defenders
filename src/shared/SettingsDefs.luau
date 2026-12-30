@@ -101,6 +101,14 @@ SettingsDefs.DEFS = table.freeze({
 		default = false,
 	},
 	{
+		id = "rollMax",
+		tab = "GAMEPLAY",
+		kind = "toggle",
+		name = "Roll Max",
+		desc = "ROLL 10 rolls as many as you can afford, up to 50.",
+		default = false,
+	},
+	{
 		id = "damageNumbers",
 		tab = "GAMEPLAY",
 		kind = "select",
@@ -233,7 +241,7 @@ SettingsDefs.DEFS = table.freeze({
 		tab = "SOCIAL",
 		kind = "select",
 		name = "Co-op Invites",
-		desc = "Who can invite you to play Co-op.",
+		desc = "Who can invite you to Co-op or ask you to trade.",
 		default = "Everyone",
 		options = { "Everyone", "Friends", "Off" },
 	},
@@ -331,6 +339,14 @@ SettingsDefs.DEFS = table.freeze({
 		kind = "toggle",
 		name = "Show Raid Tokens",
 		desc = "Show Raid Tokens in the lobby's currency row.",
+		default = true,
+	},
+	{
+		id = "showLapis", -- the lobby's currency row (CurrencyPicker)
+		tab = "HIDDEN",
+		kind = "toggle",
+		name = "Show Lapis",
+		desc = "Show Lapis in the lobby's currency row.",
 		default = true,
 	},
 }) :: { Def }

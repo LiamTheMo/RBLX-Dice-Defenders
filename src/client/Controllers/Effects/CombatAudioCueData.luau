@@ -86,6 +86,22 @@ local THEMES = {
 	S05 = { "Blade", 0.63 },
 	S06 = { "Flame", 0.55 },
 	S07 = { "Blade", 0.6 },
+	-- Legends of Uruk
+	C21 = { "Stone", 1.12 },
+	C22 = { "Water", 1.08 },
+	R17 = { "Strike", 0.84 },
+	R18 = { "Toxin", 0.92 },
+	E13 = { "Blade", 0.86 },
+	E14 = { "Electric", 0.9 },
+	L14 = { "Stone", 0.72 },
+	L15 = { "Stone", 0.64 },
+	M10 = { "Strike", 0.6 },
+	M11 = { "Chime", 0.7 },
+	S08 = { "Stone", 0.58 },
+	S09 = { "Chime", 0.66 },
+	S10 = { "Strike", 0.56 },
+	S11 = { "Shadow", 0.56 },
+	S12 = { "Water", 0.6 },
 }
 
 local BOSS_THEMES = {
@@ -111,6 +127,16 @@ local BOSS_THEMES = {
 	AvalancheKing = "Blade",
 	BlizzardShaman = "Strike",
 	IceDragon = "Crystal",
+	CedarKeeper = "Stone",
+	ScorpionGuard = "Toxin",
+	HeavenBull = "Strike",
+	BlackFerryman = "Water",
+	Gilgamesh = "Blade",
+	Ishtar = "Chime",
+	Enkidu = "Stone",
+	Ereshkigal = "Shadow",
+	GilgameshDrowned = "Water",
+	IshtarDrowned = "Water",
 }
 
 -- Keep repeated board activity below the music and reserve prominence for signature casts.
@@ -559,6 +585,27 @@ assign("SkyHammer FaultlineKick", "Strike", "Impact")
 assign("FrostFans RimeNeedles", "Blade", "Crystal")
 assign("FrozenLotus PaleGarden", "Crystal", "Water")
 assign("WinterMirror", "Crystal", "Sparkle")
+assign("AshWings", "Shadow", "Wind")
+assign("StarFall FallingStars", "Chime", "Impact")
+assign("SapHeart", "Stone", "Pop")
+assign("HoofQuake", "Strike", "Impact")
+assign("GateLock KeyTurn", "Machine", "Stone")
+assign("DrownedLantern", "Water", "Chime")
+assign("HeavenChain", "Machine", "Impact")
+assign("CedarFist TwinFists", "Stone", "Impact")
+assign("BlackWave Undertow", "Water", "Impact")
+assign("TwinSting", "Blade", "Toxin")
+assign("VenomSac", "Toxin", "Pop")
+assign("Rampart CityGate", "Stone", "Impact")
+assign("CedarAxe", "Machine", "Blade")
+assign("VeilDance", "Wind", "Chime")
+assign("MorningStar", "Chime", "Sparkle")
+assign("WildHerd", "Strike", "Stone")
+assign("WakingMountain", "Stone", "Impact")
+assign("SunkenWall SunkenGate", "Water", "Stone")
+assign("TarAxe", "Water", "Blade")
+assign("DrownedStars", "Chime", "Water")
+assign("PaleStar", "Shadow", "Chime")
 
 function Cues.Boss(id)
 	local def, pair = Bosses.Abilities[id], bossPairs[id]

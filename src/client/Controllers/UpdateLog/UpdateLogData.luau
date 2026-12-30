@@ -1,6 +1,5 @@
 -- Update log content, newest first. Edit this list to add a release; the menu draws whatever is here.
--- Release: { Name, Date ("" = not announced yet), Title, Banner = a Play menu banner sprite name, Sections,
---   Lock = a Shared/FeatureLocks name? (while it is locked only admins see the release) }.
+-- Release: { Name, Date ("" = not announced yet), Title, Banner = a Play menu banner sprite name, Sections }.
 -- Section kinds: "Dice" / "Traits" / "Items" / "Enemies" draw cells, "Notes" draws bullet lines.
 --   Dice    { Id = "R06", Tag = "NEW" | "BUFF" | "NERF" }
 --   Traits  { Id = "Sharp3", Tag = "NEW" }            (TraitDefs ids)
@@ -13,7 +12,7 @@
 -- Any section may carry Desc = one paragraph shown under its heading, and Banner = a picture above it (a banner sprite name).
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 
-local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Secret = 6 }
+local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Exclusive = 6, Secret = 7 }
 -- Dice of the Cursed School update: listed in their own release, not in the beta's.
 local raidDice = {
 	{ Id = "L09", Name = "Hagurama", Tag = "NEW" },
@@ -28,9 +27,21 @@ local raidDice = {
 	{ Id = "S06", Name = "Jagu", Tag = "NEW" },
 	{ Id = "S07", Name = "True Mohido", Tag = "NEW" },
 }
+local function dice(ids)
+	local list = {}
+	for id in string.gmatch(ids, "%S+") do
+		table.insert(list, { Id = id, Name = Display.Dice[id].Name, Tag = "NEW" })
+	end
+	return list
+end
+local urukBanner = dice("S08 M10 M11 L14 L15 E13 E14 R17 R18 C21 C22")
+local urukDrops = dice("S10 S11 S09")
+local urukPass = dice("S12")
 local isNew = {}
-for _, d in raidDice do
-	isNew[d.Id] = true
+for _, list in { raidDice, urukBanner, urukDrops, urukPass } do
+	for _, d in list do
+		isNew[d.Id] = true
+	end
 end
 local betaDice = {}
 for id in Display.Dice do
@@ -92,10 +103,179 @@ for _, w in Worlds.Info do
 	table.insert(worldLines, `{w.Name}: {w.Intro}`)
 end
 
+local function raidBosses(...)
+	local list = {}
+	for _, id in { ... } do
+		table.insert(list, { Id = id, Name = Display.Enemies[id].Name, Tone = "Boss", Tag = "NEW" })
+	end
+	return list
+end
+
 return table.freeze({
 	{
+		Name = "FULL RELEASE",
+		Date = "Dec 30, 2026",
+		Title = "Legends of Uruk",
+		Banner = "BannerUruk",
+		Sections = {
+			{
+				Kind = "Text",
+				Title = "Legends of Uruk",
+				Desc = "A new event about the oldest city in the world. It brings Odyssey, a new mode where your board travels, a pass with 50 levels and 15 new dice.\nThe beta is over: this is the full release. Thank you for playing it with me!",
+			},
+			{
+				Kind = "Notes",
+				Title = "New mode: Odyssey",
+				Items = {
+					"Walk over the new bridge in the lobby to the Odyssey island, or open ODYSSEY in the Play menu.",
+					"Everyone can play it from level 1, alone or in Co-op. The event lends you five dice, so your own deck does not matter.",
+					"Only event dice may replace the lent ones. Equip one and it fights for you with its own level, trait and evolution.",
+					"There are two journeys with three stages each. Clear a stage to open the next one.",
+				},
+			},
+			{
+				Kind = "Enemies",
+				Title = "Odyssey: Walls of Uruk",
+				Banner = "BannerWalls",
+				Desc = "Your board is a war wagon that rolls to the city. When a boss phase ends, you ride on to the next stop, and every stop has other roads.",
+				Items = raidBosses("CedarKeeper", "ScorpionGuard", "HeavenBull", "Enkidu", "Ishtar", "Gilgamesh"),
+			},
+			{
+				Kind = "Notes",
+				Title = "How to beat Walls of Uruk",
+				Items = {
+					"Only the dice beside the boss can hit it. The gold squares show which ones.",
+					"When the boss changes roads, the next road flashes red. Move your best dice there in time.",
+					"Press TURN to swing your whole board around.",
+					"On every ride you pick one of three cards. They last for the whole journey.",
+				},
+			},
+			{
+				Kind = "Enemies",
+				Title = "Odyssey: The Black Flood",
+				Banner = "BannerFlood",
+				Desc = "Your board is a barge that sinks from gate to gate under the earth, while black water climbs over your dice.",
+				Items = raidBosses("BlackFerryman", "IshtarDrowned", "GilgameshDrowned", "Ereshkigal"),
+			},
+			{
+				Kind = "Notes",
+				Title = "How to beat The Black Flood",
+				Items = {
+					"Dice under water do not attack. Every merge pushes the water back.",
+					"If the water covers the whole board, you lose a life.",
+					"Every gate offers three deals. Each one takes something and gives something, so read before you pick.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Every boss plays a game of its own",
+				Desc = "Win it and the boss is stunned: your dice deal double damage.",
+				Items = {
+					"Humbaba: lights land on your dice. Merge a die to put its light out.",
+					"Gugalanna: he runs down a column. Put enough pips there to throw him back.",
+					"Enkiru: clay animals jump from die to die. Empty the square they jump to and you catch them.",
+					"Ashtara: the two dice under a pair of stars must have the same pips.",
+					"King Gilga: a golden scale stands on your board. Put enough pips on both sides.",
+					"Ereshka: put a strong die on each gate to open it. Open them all and the last die gains a pip.",
+				},
+			},
+			{
+				Kind = "Items",
+				Title = "Lapis",
+				Banner = "BannerLapis",
+				Desc = "The event currency. Every Odyssey clear pays it. Stage 3 of The Black Flood pays this each time:",
+				Items = {
+					{ Kind = "Lapis", Text = "x400" },
+					{ Kind = "Gem", Text = "x600" },
+				},
+			},
+			{
+				Kind = "Dice",
+				Title = "Roll at Ashtara's",
+				Desc = "Ashtara stands on the Odyssey island and rolls the event dice. A roll costs 20 Lapis, and you get a Mythic within 300 rolls. King Gilga is the only Secret here.",
+				Items = urukBanner,
+			},
+			{
+				Kind = "Text",
+				Title = "The Odyssey Shop",
+				Desc = "King Gilga opens his treasury next to her. Spend Lapis on the evolution items of the event dice, on Prismatic Essence and on new offers every day.",
+			},
+			{
+				Kind = "Dice",
+				Title = "Three Secrets from Odyssey",
+				Desc = "Enkiru drops in Walls of Uruk. Ereshka and Ashtara drop in The Black Flood. The chance is 0.3% on stage 2 and 1% on stage 3, on every clear.",
+				Items = urukDrops,
+			},
+			{
+				Kind = "Dice",
+				Title = "Tiamat, the first Exclusive die",
+				Desc = "Stronger than a Mythic. She waits at level 50 of the Odyssey Pass, and you get her for free.",
+				Items = urukPass,
+			},
+			{
+				Kind = "Notes",
+				Title = "The Odyssey Pass",
+				Items = {
+					"50 levels of rewards. Every wave and every daily or weekly quest gives Pass XP, and Odyssey waves count double.",
+					"Premium adds a second reward to every level. Its last one is Tiamat's Shiny look.",
+					"The pass ends on January 27.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Shiny dice",
+				Items = {
+					"Every die you roll or win has a 1% chance to be Shiny.",
+					"You get the die and its Shiny card. While you own the card, you can turn the Shiny look on or off in the Dice menu.",
+					"A Shiny die looks different and plays the same.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Trading",
+				Desc = "Open the player list, select a player in your server and press TRADE. Both of you need level 10.",
+				Items = {
+					"Shiny cards of Mythic, Secret and Exclusive dice can be traded, up to four on each side.",
+					"Your own dice, levels and traits are never part of a trade.",
+					"Both press READY, then a countdown of 5 seconds runs. Any change stops it.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "New menus",
+				Items = {
+					"Shop, Items, Roll, Index, Daily Rewards, Codes, Traits, Evolution and the match summary all have a new look.",
+					"The Play menu shows your Co-op team. Press + to invite a friend.",
+					"Select a player in the player list to open their profile, trade or invite them.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Shorter stages",
+				Items = {
+					"Stages 2 to 6 of World 1 now end at wave 15, and every stage of Worlds 2 to 4 at wave 20.",
+					"The first clear still pays what it paid before.",
+					"The first stages of both raids are much easier, so you can start raiding sooner.",
+				},
+			},
+			{
+				Kind = "Text",
+				Title = "Four new cutscenes",
+				Banner = "BannerSecrets",
+				Desc = "Each new Secret has a film of its own that plays when you get it. Tap to skip it.",
+			},
+			{
+				Kind = "Notes",
+				Title = "Easier to read fights",
+				Items = {
+					"Far less text pops up when dice use their abilities.",
+					"White numbers are hits, orange numbers are abilities, and gold numbers with a ! are crits.",
+				},
+			},
+		},
+	},
+	{
 		Name = "BETA v0.03",
-		Lock = "UpdateLog03",
 		Date = "Dec 25, 2026",
 		Title = "Cursed School",
 		Banner = "BannerSchool",
@@ -225,8 +405,7 @@ return table.freeze({
 							{ Kind = "RaidToken", Text = "25" },
 							{ Kind = "Item", Id = "TabletLegendary", Text = "x5" },
 							{ Kind = "Item", Id = "TabletMythic", Text = "x3" },
-							{ Kind = "Item", Id = "PotionRoll", Text = "x2" },
-							{ Kind = "Item", Id = "PotionShard", Text = "x2" },
+							{ Kind = "Item", Id = "PotionRoll", Text = "x4" },
 						},
 					},
 					{
@@ -370,10 +549,9 @@ return table.freeze({
 			{
 				Kind = "Items",
 				Title = "Potions you can keep",
-				Desc = "Roll and Shard Potions now go into your Consumables and wait there until you use them. Each one adds 30 minutes.",
+				Desc = "Roll Potions now go into your Consumables and wait there until you use them. Each one adds 30 minutes.",
 				Items = {
 					{ Kind = "Item", Id = "PotionRoll", Label = "Roll", Rarity = "Rare", Text = "NEW" },
-					{ Kind = "Item", Id = "PotionShard", Label = "Shard", Rarity = "Rare", Text = "NEW" },
 				},
 			},
 			{

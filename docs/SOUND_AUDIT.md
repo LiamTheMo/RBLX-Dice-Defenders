@@ -176,7 +176,7 @@ Files with no upload record (UNSURE, they may be the old single uploads now used
 - Menus: open, close, click, hover, pop, market buy, sold out, market stall, shrine loop.
 - Tap to hit (swing, hit, break), life lost, board die step.
 - World 4 school ambience.
-- Away chest and AFK chamber: being added now (client/Controllers/ChestMenu.luau, AfkChamber.luau). Not judged.
+- AFK chamber (client/Controllers/AfkChamber.luau). Not judged. The away chest was removed on 2026-12-30.
 
 ## Unsure
 

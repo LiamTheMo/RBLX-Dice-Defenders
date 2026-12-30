@@ -3,6 +3,7 @@
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local NumberFormat = require(Shared:WaitForChild("NumberFormat"))
+local RaidStops = require(Shared:WaitForChild("RaidStops"))
 local Rules = require(Shared:WaitForChild("RaidRules"))
 
 local HudLogic = {}
@@ -67,6 +68,64 @@ function TASKS.Circuit(_play: any, secs: number): (string, string)
 	return "Task", `CHAIN YOUR DICE FROM ROD TO ROD  {secs}s`
 end
 
+-- How many of `list` have `field` set.
+local function counted(list: { any }, field: string): string
+	local n = 0
+	for _, row in list do
+		n += if row[field] then 1 else 0
+	end
+	return `{n}/{#list}`
+end
+
+local WAIT = "DONE! HELP YOUR PARTNER  "
+
+function TASKS.Auras(play: any, secs: number): (string, string)
+	local n = counted(play.Lights, "Out")
+	return "Task", if n == `{#play.Lights}/{#play.Lights}` then `{WAIT}{secs}s` else `MERGE THE LIT DICE {n}  {secs}s`
+end
+
+function TASKS.Scales(play: any, secs: number): (string, string)
+	if math.min(play.Have[1], play.Have[2]) >= play.Need then
+		return "Task", `{WAIT}{secs}s`
+	end
+	return "Task", `GET {play.Need} PIPS ON BOTH SIDES: {play.Have[1]} | {play.Have[2]}  {secs}s`
+end
+
+function TASKS.Charge(play: any, secs: number): (string, string)
+	if play.Have >= play.Need then
+		return "Task", `{WAIT}{secs}s`
+	end
+	return "Task", `STOP HIM! {play.Have}/{play.Need} PIPS IN THE COLUMN  {secs}s`
+end
+
+function TASKS.Flood(play: any, secs: number): (string, string)
+	return "Task", `HOLD THE LAMPS WITH {play.Need}+ PIPS {counted(play.Lamps, "Lit")}  {secs}s`
+end
+
+function TASKS.Twins(play: any, secs: number): (string, string)
+	local n = counted(play.Twins, "Lit")
+	return "Task",
+		if n == `{#play.Twins}/{#play.Twins}`
+			then `{WAIT}{secs}s`
+			else `SAME PIPS UNDER LINKED STARS{if play.Low then ` ({play.Low}+)` else ""} {n}  {secs}s`
+end
+
+function TASKS.Herd(play: any, secs: number, hop: number): (string, string)
+	local n = counted(play.Herd, "Lit")
+	return "Task",
+		if n == `{#play.Herd}/{#play.Herd}` then `{WAIT}{secs}s` else `CLEAR THE CELL IT JUMPS TO! {hop}s   CAUGHT {n}`
+end
+
+function TASKS.Gates(play: any, secs: number): (string, string)
+	local before = if play.Reading and play.Verdict
+		then (if play.Verdict == "Kept" then "SHE KEEPS IT!  " else "SHUT!  ")
+		else ""
+	return "Task",
+		if play.Paid
+			then `{WAIT}{secs}s`
+			else `{before}GATE {play.N}/{play.Of}: BRING A DIE WITH {play.Need}+ PIPS  {secs}s`
+end
+
 function HudLogic.fight(fight: any, now: number, mult: number): { Clock: string, Kind: string?, Text: string? }
 	local function left(at: number): number
 		return HudLogic.secondsLeft(at, now, mult)
@@ -75,9 +134,17 @@ function HudLogic.fight(fight: any, now: number, mult: number): { Clock: string,
 	local clock = if (fight.Count or 1) > 1 and secs > 60
 		then `BOSS {fight.Index}/{fight.Count}`
 		else string.format("%d:%02d", secs // 60, secs % 60)
-	local clash = fight.Clash
-	if fight.NextAt then
+	local clash, travel = fight.Clash, fight.Travel
+	if travel and travel.RideUntil then
+		return {
+			Clock = clock,
+			Kind = "Open",
+			Text = `NEXT STOP: {RaidStops.List[travel.RideTo].Name}  {left(travel.RideUntil)}s`,
+		}
+	elseif fight.NextAt then
 		return { Clock = clock, Kind = "Open", Text = `NEXT BOSS IN {left(fight.NextAt)}s` }
+	elseif fight.Left == 0 then -- the last one is falling
+		return { Clock = clock, Kind = "Open", Text = "BOSS DEFEATED!" }
 	elseif clash then
 		local who = if clash.Need > 3 then "MERGE TOGETHER" else "MERGE"
 		return {
@@ -86,14 +153,35 @@ function HudLogic.fight(fight: any, now: number, mult: number): { Clock: string,
 			Text = `DOMAIN CLASH! {who} {clash.Have}/{clash.Need}  {left(clash.At)}s`,
 		}
 	elseif fight.Play then
-		local kind, words = TASKS[fight.Play.Kind](fight.Play, left(fight.Play.At))
+		local kind, words =
+			TASKS[fight.Play.Kind](fight.Play, left(fight.Play.At), left(fight.Play.Hop or fight.Play.At))
 		return { Clock = clock, Kind = kind, Text = words }
 	elseif fight.OpenUntil and fight.OpenUntil > now then
 		return { Clock = clock, Kind = "Open", Text = `STUNNED! x{fight.OpenMul} DAMAGE  {left(fight.OpenUntil)}s` }
 	elseif fight.Near and fight.Near > 0.6 then
-		return { Clock = clock, Kind = "Dodge", Text = "HE IS AT YOUR BASE! TAP HIM BACK" }
+		return { Clock = clock, Kind = "Dodge", Text = "THE BOSS IS AT YOUR BASE! TAP TO PUSH BACK" }
+	elseif travel and travel.Next then
+		return { Clock = clock, Kind = "Dodge", Text = `THE BOSS CHANGES ROADS!  {left(travel.Next.At)}s` }
+	elseif travel and (travel.Leak or travel.Plug) then
+		return {
+			Clock = clock,
+			Kind = "Dodge",
+			Text = if travel.Plug
+				then "MERGES BAIL NOTHING! BREAK THE PALE STAR"
+				else "THE GATE LETS THE WATER IN! BREAK IT",
+		}
 	elseif fight.Cuts then
 		return { Clock = clock, Kind = "Dodge", Text = "MOVE YOUR DICE OUT OF THE RED!" }
+	elseif travel and (travel.Water or 0) > 0.55 then
+		return { Clock = clock, Kind = "Dodge", Text = "THE WATER IS RISING! MERGE!" }
+	elseif travel and travel.N == 1 then -- the one new rule of this raid, while its first stop lasts
+		return {
+			Clock = clock,
+			Kind = "Task",
+			Text = if travel.Kind == "Wagon"
+				then "ONLY DICE ON GOLD REACH THE BOSS. MOVE OR TURN!"
+				else "EVERY MERGE BAILS WATER OUT",
+		}
 	end
 	return { Clock = clock, Kind = "Tap", Text = "TAP THE BOSS! FILL THE YELLOW BAR" }
 end
@@ -169,6 +257,15 @@ function HudLogic.bottomBox(
 		return baseW, 12, 28
 	end
 	return math.max(baseW, (screenX / s - 24) / groupK), 0, 12
+end
+
+-- What the SKIP WAVE? card says, or nil = no card: the server does not allow it now (`send` = snapshot.Send), or the player has answered
+-- during this wave. Co-op: a wave goes once both said yes, so the first one waits and the other sees 1/2.
+function HudLogic.sendAsk(send: any, wave: number?, answered: number?): string?
+	if send == nil or (answered ~= nil and answered == wave and not send.Mine) then
+		return nil
+	end
+	return if send.Mine then "WAITING 1/2" elseif send.Votes > 0 then "SKIP? 1/2" else "SKIP WAVE?"
 end
 
 -- The bottom group's parts in design px, and the scale the group has inside the HUD.

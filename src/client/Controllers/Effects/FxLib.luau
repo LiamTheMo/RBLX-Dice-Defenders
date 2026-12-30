@@ -196,9 +196,44 @@ end
 local WARM_WORKERS = 12 -- there are over 500 meshes: all at once, a weak connection got none of them
 local WARM_TRIES = 6
 
+-- The engine readies a mesh for drawing only once it is on screen, for up to 20 seconds, preloaded or not, and the effect is missing until
+-- then. So the first modelled prop of a pack (its first three letters: one die or one boss) puts the whole pack in view, each a dot too
+-- faint to see. Tried in Studio: a prop that was a dot before shows at once.
+local PRIME_SECONDS = 30
+local primed: { [string]: boolean } = {}
+
+local function dot(key: string)
+	local part = templates[key]:Clone()
+	part.Size *= 0.01
+	part.Transparency = 0.97
+	part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(0, 0, -24)
+	part.Parent = workspace
+	task.delay(PRIME_SECONDS, part.Destroy, part)
+end
+
+local function prime(meshKey: string)
+	local pack = string.sub(meshKey, 1, 3)
+	if primed[pack] or FxMeshes[meshKey].source ~= "dice_props" then
+		return
+	end
+	primed[pack] = true
+	for key, info in FxMeshes do
+		if templates[key] and info.source == "dice_props" and string.sub(key, 1, 3) == pack then
+			dot(key)
+		end
+	end
+end
+
+Fx.Prime = prime
+
 -- Load the template; its copies are made when they are first borrowed.
 local function warmKey(key: string): boolean
-	templates[key] = templates[key] or buildTemplate(key)
+	if templates[key] == nil then
+		templates[key] = buildTemplate(key)
+		if templates[key] and primed[string.sub(key, 1, 3)] and FxMeshes[key].source == "dice_props" then
+			dot(key) -- its pack is in use already
+		end
+	end
 	return templates[key] ~= nil
 end
 
@@ -239,6 +274,7 @@ function Fx.Part(meshKey: string, props: PartProps?): MeshPart?
 	if part == nil then
 		return nil
 	end
+	prime(meshKey)
 	local scale = p.Scale
 	if scale ~= nil then
 		local base = FxMeshes[meshKey].Size

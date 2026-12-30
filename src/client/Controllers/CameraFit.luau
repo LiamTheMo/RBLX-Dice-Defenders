@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local RaidStops = require(ReplicatedStorage.Shared.RaidStops)
 local Worlds = require(ReplicatedStorage.Shared.Worlds)
 local HudLogic = require(script.Parent.HudLogic)
 
@@ -31,6 +32,23 @@ function CameraFit.Project(p: Vector3, eye: Vector3, at: Vector3, fov: number, w
 	local depth = dy * fy + dz * fz
 	local k = h / 2 / math.tan(math.rad(fov) / 2) / depth
 	return w / 2 + dx * k, h / 2 - (dz * fy - dy * fz) * k
+end
+
+-- Every place a boss can stand at on a travelling board's map (the shapes its stops use).
+function CameraFit.Stands(arena: string, seat: number?): { Vector3 }
+	local list, done = {}, {}
+	for _, stop in RaidStops.List do
+		if not done[stop.Shape] then
+			done[stop.Shape] = true
+			for n, road in RaidStops.Roads(arena, stop.Shape) do
+				for _, stand in road.Stand do
+					local key = RaidStops.Key(arena, stop.Shape, n)
+					table.insert(list, Layout.PositionAt(stand[1] * Layout.PathLength, seat, key))
+				end
+			end
+		end
+	end
+	return list
 end
 
 -- `left`, `right`: the px a notch takes from either side.
@@ -69,14 +87,23 @@ function CameraFit.View(
 		table.insert(clear, middle + Vector3.new(x, 0, BOARD_Z))
 	end
 
-	local top = blocks.Top
-	if Worlds.RaidMaps[world :: any] then -- the boss is what a raid is about: all of him stays under his health bar
+	local top, heads = blocks.Top, {}
+	if Worlds.RunName(world) == "Odyssey" and arena ~= "Duel" then
+		top = blocks.RaidTop
+		heads = CameraFit.Stands(arena, seat)
+	elseif Worlds.RaidMaps[world :: any] then -- the boss is what a raid is about: all of him stays under his health bar
 		top = blocks.RaidTop
 		local stand = if arena == "Coop" then Layout.CoopJunction + 1 else RAID_STAND
 		table.insert(clear, Layout.PositionAt(stand, seat, arena, world) + Vector3.new(0, RAID_HEAD, 0))
 	end
 
 	local function fits(eye: Vector3, at: Vector3, fov: number): boolean
+		for _, p in heads do -- beside the health bar there is room to the top of the screen
+			local x, y = CameraFit.Project(p + Vector3.new(0, RAID_HEAD, 0), eye, at, fov, w, h)
+			if y < (if x > w * 0.3 and x < w * 0.7 then top else 4) then
+				return false
+			end
+		end
 		for i, list in { clear, inside } do
 			for _, p in list do
 				local x, y = CameraFit.Project(p, eye, at, fov, w, h)

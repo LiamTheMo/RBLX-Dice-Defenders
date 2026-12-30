@@ -3,6 +3,7 @@
 -- fall short and the team loses a life. Points come from kills, merges, broken boss objects, the bosses' tasks (Rules/RaidPlay) and their health.
 -- Draws from its own stream: the match rng never moves.
 local Board = require(script.Parent.Board)
+local Economy = require(script.Parent.Economy)
 local Rules = require(game:GetService("ReplicatedStorage").Shared.RaidRules)
 
 local RaidScore = {}
@@ -53,8 +54,49 @@ function RaidScore.Add(score, points: number)
 	score.have += points * score.mul
 end
 
+local function dice(seat): { number }
+	local cells = {}
+	for cell, die in seat.board do
+		if die and not die.lockedBy then
+			table.insert(cells, cell)
+		end
+	end
+	table.sort(cells, function(a, b)
+		local p, q = seat.board[a].pip, seat.board[b].pip
+		return if p ~= q then p > q else a < b
+	end)
+	return cells
+end
+
+-- What a deal takes (Shared/RaidRules.Deals).
+local function pay(seat, rule)
+	local cells = dice(seat) -- the best one first
+	if rule.Crown and cells[1] then
+		local die = seat.board[cells[1]]
+		die.pip = math.max(1, die.pip - rule.Crown)
+	end
+	if rule.Fade then
+		for _, cell in cells do
+			seat.board[cell].pip = math.max(1, seat.board[cell].pip - 1)
+		end
+	end
+	for _ = 1, math.min(rule.Lose or 0, #cells - 1) do -- never the last die
+		seat.board[table.remove(cells)] = false
+	end
+	if rule.Silver then
+		Economy.TryChange(seat, "mp", -seat.mp)
+	end
+end
+
 local function apply(state, score, index: number, rule)
 	local seat = if index == 2 then state.partner else state
+	if rule.Price then
+		pay(seat, rule)
+	end
+	seat.ruleTurn = (seat.ruleTurn or 0) + (rule.Turn or 0)
+	seat.ruleLong = seat.ruleLong or rule.Long
+	seat.ruleBail = (seat.ruleBail or 0) + (rule.Bail or 0)
+	seat.ruleWater = (seat.ruleWater or 0) + (rule.Water or 0)
 	seat.ruleDmg = (seat.ruleDmg or 0) + (rule.Dmg or 0)
 	seat.ruleSpd = (seat.ruleSpd or 0) + (rule.Spd or 0)
 	seat.critBonus = (seat.critBonus or 0) + (rule.Crit or 0)
@@ -92,17 +134,43 @@ function RaidScore.Pick(state, score, index: number, slot: any): boolean
 	return true
 end
 
-local function offer(state, score, cfg, now: number)
+-- An offer nobody answered: the first card counts as taken, a deal is off (its price is only ever paid by choice).
+local function close(state, score, index: number)
+	local offer = score.offers[index]
+	if offer and Rules.ById[offer.options[1]].Price then
+		score.offers[index] = nil
+		state.out.dirty = true
+	else
+		RaidScore.Pick(state, score, index, 1)
+	end
+end
+
+-- Offers every player three cards of `list` until `at`. A deal is offered only until the player has it, one that costs a life only while the
+-- team can pay it.
+function RaidScore.Offer(state, score, list, at: number)
 	for index = 1, state.playerCount do
-		RaidScore.Pick(state, score, index, 1) -- an old offer nobody answered
-		local pool, options = {}, {}
-		for _, rule in Rules.List do
-			table.insert(pool, rule.Id)
+		close(state, score, index)
+		local pool, options, has = {}, {}, score.picked[index] or {}
+		for _, rule in list do
+			if not (rule.Price or rule.Long) or not table.find(has, rule.Id) then
+				if (rule.Lives or 0) >= 0 or state.lives > state.playerCount then
+					table.insert(pool, rule.Id)
+				end
+			end
 		end
-		for i = 1, OFFER do
+		for i = 1, math.min(OFFER, #pool) do
 			options[i] = table.remove(pool, score.rng:NextInteger(1, #pool))
 		end
-		score.offers[index] = { options = options, at = now + cfg.Pick }
+		score.offers[index] = if #options > 0 then { options = options, at = at } else nil
+	end
+end
+
+-- Offers whose time is up.
+function RaidScore.Expire(state, score, now: number)
+	for index, o in score.offers do
+		if now >= o.at then
+			close(state, score, index)
+		end
 	end
 end
 
@@ -116,13 +184,9 @@ function RaidScore.Tick(state, score, cfg, now: number, progress: number)
 		(done - score.merges) * p.Merge + (broken - score.objects) * p.Object + (health - score.health) * p.Health
 	)
 	score.merges, score.objects, score.health = done, broken, health
-	for index, o in score.offers do
-		if now >= o.at then
-			RaidScore.Pick(state, score, index, 1)
-		end
-	end
+	RaidScore.Expire(state, score, now)
 	if score.have >= score.need then
-		offer(state, score, cfg, now)
+		RaidScore.Offer(state, score, Rules.List, now + cfg.Pick)
 		startRound(state, score, cfg, now)
 		state.out.dirty = true
 	elseif now >= score.at then

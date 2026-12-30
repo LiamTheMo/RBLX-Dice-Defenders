@@ -649,6 +649,37 @@ test("summons and merges draw only from the passed deck, which Match copies", fu
 	expectEq(state.board[cells[2]].type, "C03", "merge result from the deck")
 end)
 
+test("firstPair: the second die repeats the first, on that seat only; the third is random again", function()
+	local function types(board)
+		local list = {}
+		for _, die in board do
+			if die then
+				table.insert(list, die.type)
+			end
+		end
+		return list
+	end
+	local othersMatched, thirdDiffers = 0, 0
+	for seed = 1, 60 do
+		local state = Match.New(1, Random.new(seed), 0, Dice.Deck, Dice.Deck) -- Co-op: seat 2 is a veteran
+		Match.Seat(state, 1).firstPair = true
+		for index = 1, 2 do
+			expect(Match.TrySummon(state, index) and Match.TrySummon(state, index), "two summons")
+		end
+		local mine, other = types(Match.Seat(state, 1).board), types(Match.Seat(state, 2).board)
+		expectEq(mine[1], mine[2], "a pair after two summons")
+		othersMatched += if other[1] == other[2] then 1 else 0
+		expect(Match.TrySummon(state, 1), "third summon")
+		for _, typeId in types(Match.Seat(state, 1).board) do
+			if typeId ~= mine[1] then
+				thirdDiffers += 1
+			end
+		end
+	end
+	expect(othersMatched < 30, "without the flag two summons rarely match")
+	expect(thirdDiffers > 30, "only the second die is fixed")
+end)
+
 test("a Rare/Epic/Legendary deck summons, merges and deals damage", function()
 	local deck = { "R04", "E04", "XL02", "R06", "E07" }
 	local state = Match.New(1, Random.new(7), 0, deck)
@@ -770,4 +801,93 @@ test("a second drop extends the pause, finishing while paused ends it", function
 	Match.Finish(s, "Lost")
 	Match.Step(s, 20)
 	expectEq(s.phase, "Ended", "ended while paused")
+end)
+
+-- SEND NEXT WAVE
+local function sent(coop: boolean?, stage: number?)
+	local s = Match.New(1, Random.new(11), 0, Dice.Deck, if coop then Dice.Deck else nil)
+	s.stage = stage
+	s.lives = 1000 -- nobody plays here: the mobs may walk through
+	while s.wave < 1 or s.qi < 4 do
+		Match.Step(s, s.lastNow + DT)
+	end
+	return s
+end
+
+test(
+	"send next wave: the two waves take turns twice as close, every mob still comes, a second one has to wait",
+	function()
+		local s = sent()
+		local left, mp = #s.queue - s.qi + 1, s.mp
+		expect(left > 1, "wave 1 is still coming: " .. left)
+		expect(Match.CanSend(s), "allowed")
+		expectEq(Match.TrySend(s, 1), true)
+		expectEq(s.wave, 2, "wave 2 is on")
+		expectEq(s.mp, mp + Balance.SendWaveMp, "paid once")
+		expectEq(#s.queue, left + #CoopWaves.Next(2, 1, false), "nobody is lost")
+		expectEq(table.concat({ s.queue[1].wave, s.queue[2].wave, s.queue[3].wave, s.queue[4].wave }, " "), "2 1 2 1")
+		expectEq(s.queue[1].gap, 0.5, "twice as close")
+		expectEq(s.queue[#s.queue].gap, nil, "the rest comes at the normal pace")
+		expectEq(Match.CanSend(s), false, "not two waves ahead")
+		expectEq(Match.TrySend(s, 1), false)
+		while s.queue[s.qi] and s.wave == 2 and not Match.CanSend(s) do
+			Match.Step(s, s.lastNow + DT)
+		end
+		expect(s.wave == 2 and Match.CanSend(s), "again once wave 1 is all out")
+	end
+)
+
+test("send next wave: a wave counts when its own mobs are gone, in order", function()
+	local s = sent()
+	Match.TrySend(s, 1)
+	while s.qi <= #s.queue do
+		Match.Step(s, s.lastNow + DT)
+	end
+	local old = nil
+	for _, enemy in s.enemies do
+		if enemy.wave == 1 and old == nil then
+			old = enemy
+		else
+			enemy.hp = 0
+		end
+	end
+	expect(old ~= nil, "a mob of wave 1 is alive")
+	Match.Step(s, s.lastNow + DT)
+	expectEq(s.wavesCompleted, 0, "wave 1 still walks: nothing counts, though all of wave 2 is dead")
+	old.hp = 0
+	Match.Step(s, s.lastNow + DT)
+	expectEq(s.wavesCompleted, 2, "both count")
+	expectEq(s.shared, false, "back to one wave")
+end)
+
+test("send next wave: never into or during a boss wave, past a stage's last wave, or in a Duel", function()
+	local s = sent()
+	for wave, may in { [3] = true, [4] = false, [5] = false, [6] = true } do
+		s.wave = wave
+		for i = s.qi, #s.queue do
+			s.queue[i].wave = wave
+		end
+		expectEq(Match.CanSend(s), may, "wave " .. wave)
+	end
+	local last = sent(false, 1)
+	last.wave = 11 -- past Stage 1's ten waves, no boss near
+	expectEq(Match.CanSend(last), false, "last wave of the stage")
+	s.mode = "Duel"
+	expectEq(Match.CanSend(s), false, "Duel")
+end)
+
+test("send next wave: in Co-op both players ask, or the only one left", function()
+	local s = sent(true)
+	expectEq(Match.TrySend(s, 1, 2), true, "asked")
+	expectEq(s.wave, 1, "waits for the partner")
+	expectEq(Match.TrySend(s, 1, 2), true, "asking twice is still one vote")
+	expectEq(s.wave, 1)
+	local mp = s.partner.mp
+	Match.TrySend(s, 2, 2)
+	expectEq(s.wave, 2, "both asked")
+	expectEq(s.partner.mp, mp + Balance.SendWaveMp, "both are paid")
+	expectEq(Match.SendVotes(s), 0, "a new wave, new votes")
+	local alone = sent(true)
+	Match.TrySend(alone, 2, 1)
+	expectEq(alone.wave, 2, "the partner left")
 end)

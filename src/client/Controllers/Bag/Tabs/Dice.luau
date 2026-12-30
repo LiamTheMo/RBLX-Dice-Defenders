@@ -144,6 +144,7 @@ function Dice.GetItems(meta, catalog)
 				Mas = if type(die.Mas) == "number" then die.Mas else 0, -- mastery level (Rules/Mastery)
 				MasteryOn = meta ~= nil and meta.MasteryOn == true,
 				Trait = die.Trait,
+				Shiny = die.Shiny, -- nil = not owned, true = worn, false = switched off
 				Equipped = equipped,
 				Icon = art(die.Id),
 				Tint = if art(die.Id) == nil then info.Color else nil, -- elemental art keeps its own colours
@@ -282,6 +283,7 @@ function Dice.Detail(item)
 		Name = item.Name,
 		Rarity = item.Rarity,
 		StatusTag = if equipped then "EQUIPPED" else nil,
+		Shiny = if locked then nil elseif item.Shiny == nil then "None" elseif item.Shiny then "On" else "Off", -- the look's switch beside the art
 		Icon = item.Icon,
 		Tint = item.Tint,
 		BtnW = { 125, 125 },

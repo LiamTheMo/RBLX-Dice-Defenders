@@ -7,7 +7,7 @@
 --     extra = { gameplay fields DiceWiring reads off the profile }?,
 --     beats = { idle, summon, merge, flight, hit, <every ability name> = Plan, status = { start, loop, stop = Plan }? } })
 --   Plan = { { track, mesh key, motion, { tier, role = "CORE", anchor, neon = false, ribbon = { width, life } }? } ...,
---     seconds = beat length, loop = true?, kind = "lane" | "aim" | "flight" (PropMotion.clip),
+--     seconds = beat length, loop = true?, kind = "lane" | "aim" | "flight" (PropMotion.clip; an ability "aim" flies from the die: DiceMoves from = "die"),
 --     at = moment of the flash and the burst (0..1, default 0.3), fx = "burst" | "rise" | "pull" | "fall" | "none",
 --     y = height of the flash and the burst, add = { more layers } }
 -- Particles fill what the rarity's layer and role caps leave free after the props. Low quality keeps the first two "low" layers.
@@ -160,7 +160,8 @@ function PropBuild.die(def: any): any
 					),
 				}
 			end
-			local at = math.round(math.max(0, math.min(ms * (plan.at or 0.3), ms - 550)))
+			local late = if plan.kind == "aim" then ms else ms - 550 -- a flight bursts where it arrives
+			local at = math.round(math.max(0, math.min(ms * (plan.at or 0.3), late)))
 			local anchor = if plan.kind == "lane" then "enemy" else nil -- it runs to the target: the blow is there, not at the die
 			return {
 				flash(name, at, grade.flash, plan.y, anchor),

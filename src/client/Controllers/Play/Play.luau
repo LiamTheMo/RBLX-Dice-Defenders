@@ -1,7 +1,7 @@
 -- Play menu controller: one Shell (title, close X) hosting the Play View. Opening lands on the game-mode select page; a card opens
--- that mode's page (STORY, 1v1, CHALLENGES, RAIDS, RANGER) and its BACK button returns; the X closes the whole menu.
--- Play.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open(mode?) :OpenCoop() :Close() :Toggle(mode?) :IsOpen() :Destroy()
--- mode = a PlayLogic.MODES id ("Story" | "Duel" | "Challenges" | "Raids" | "Ranger"), "Coop" (Toggle only) or its page number; nil = the select page.
+-- that mode's page (STORY, 1v1, CHALLENGES, RAIDS, RANGER, ODYSSEY) and its BACK button returns; the X closes the whole menu.
+-- Play.new(parent, { hud = LobbyHud, toast = (string) -> (), openCoop = () -> () }) -> :Open(mode?) :OpenCoop() :Close() :Toggle(mode?) :IsOpen() :Destroy()
+-- mode = a PlayLogic.MODES id ("Story" | "Duel" | "Challenges" | "Raids" | "Ranger" | "Odyssey"), "Coop" (Toggle only) or its page number; nil = the select page.
 -- CO-OP opens CoopPopup (the party, matchmaking, invites and ready-up live there).
 -- Renders from PlayLogic with NetClient.Last, LastCatalog and LastMeta on open, whenever the phase, best wave or clear state
 -- changes and on every Catalog / Meta push; START sends the guarded Start request, one at a time. CLAIM sends ClaimQuest for
@@ -38,6 +38,7 @@ function Play.new(parent, deps)
 		name = "Play",
 		free = true,
 		banner = { text = "PLAY" },
+		window = { W = 1200 }, -- five columns of modes
 	})
 	local view = View.new(shell.Slots.Content)
 	local selectedWorldOf = function(): number
@@ -137,7 +138,7 @@ function Play.new(parent, deps)
 			stageSel[selectedWorld()] or PlayLogic.defaultStage(NetClient.Last, selectedWorld())
 		)
 	end
-	local raidIndex: number? = nil -- the Raids page's raid (nil = the first)
+	local raidIndex: { [number]: number } = {} -- [page 4 or 6] = its picked raid stage (nil = the first)
 	local rangerWorld: number? = nil -- the Ranger page's map (nil = the first open one)
 	local shown -- the State fields the last render drew
 	local function render()
@@ -164,7 +165,8 @@ function Play.new(parent, deps)
 		view:SetRoad(PlayLogic.rankRoad(catalog, NetClient.LastMeta, dr, pending))
 		view:SetChallenges(PlayLogic.challenges(NetClient.LastMeta, os.time(), snap))
 		view:SetRanger(PlayLogic.ranger(NetClient.LastMeta, snap, rangerWorld))
-		view:SetRaid(PlayLogic.raid(NetClient.LastMeta, snap, raidIndex))
+		view:SetRaid(PlayLogic.raid(NetClient.LastMeta, snap, raidIndex[4]), 4)
+		view:SetRaid(PlayLogic.raid(NetClient.LastMeta, snap, raidIndex[6], "Odyssey"), 6)
 		view:SetModes(
 			PlayLogic.modes(snap, NetClient.LastMeta, os.time(), LocalPlayer.UserId, RatingLogic.rating(rating))
 		)
@@ -260,7 +262,7 @@ function Play.new(parent, deps)
 		render()
 	end)
 	view:OnRaidPick(function(index)
-		raidIndex = index
+		raidIndex[view:GetPage()] = index
 		render()
 	end)
 	view:OnRaid(function(index) -- the server checks the stage
@@ -346,9 +348,15 @@ function Play.new(parent, deps)
 			end
 		end
 	end)
+	local teamSize = #CoopLogic.members(NetClient.Last)
 	table.insert(
 		conns,
 		NetClient.State:Connect(function(snap)
+			local rows = CoopLogic.members(snap)
+			if CoopLogic.formed(teamSize, snap) and rows[1].UserId == LocalPlayer.UserId and not coop:IsOpen() then
+				deps.openCoop() -- your invite from the player list was accepted
+			end
+			teamSize = #rows
 			if not shell:IsOpen() then
 				return
 			end

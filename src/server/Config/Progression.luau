@@ -49,6 +49,7 @@ Progression.DieLevel = table.freeze({
 		Epic = table.freeze({ 1, 1, 6, 6, 9, 12, 18, 24, 33, 45 }),
 		Legendary = table.freeze({ 1, 1, 2, 4, 4, 6, 8, 10 }),
 		Mythic = table.freeze({ 1, 1, 2, 2, 2, 2 }),
+		Exclusive = table.freeze({ 1, 1, 2, 2, 2 }),
 		Secret = table.freeze({ 1, 1, 2, 2 }),
 	}),
 	RefundCopiesBy = table.freeze({ -- the costs before 2026-12-21: only Rules/Refund reads these
@@ -57,6 +58,7 @@ Progression.DieLevel = table.freeze({
 		Epic = table.freeze({ 1, 1, 2, 2, 3, 4, 6, 8, 11, 15 }),
 		Legendary = table.freeze({ 1, 1, 1, 2, 2, 3, 4, 5 }),
 		Mythic = table.freeze({ 1, 1, 1, 1, 1, 1 }),
+		Exclusive = table.freeze({ 1, 1, 1, 1, 1 }),
 		Secret = table.freeze({ 1, 1, 1, 1 }),
 	}),
 	Gold = table.freeze({
@@ -76,10 +78,10 @@ Progression.DieLevel = table.freeze({
 		25000,
 	}),
 	Crit = table.freeze({ 1, 2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5 }),
-	Offset = table.freeze({ Common = 0, Rare = 2, Epic = 4, Legendary = 6, Mythic = 8, Secret = 10 }),
+	Offset = table.freeze({ Common = 0, Rare = 2, Epic = 4, Legendary = 6, Mythic = 8, Exclusive = 9, Secret = 10 }),
 })
 
--- The highest level a die of `rarity` reaches (class MaxClass): Common 15, Rare 13, Epic 11, Legendary 9, Mythic 7, Secret 5.
+-- The highest level a die of `rarity` reaches (class MaxClass): Common 15, Rare 13, Epic 11, Legendary 9, Mythic 7, Exclusive 6, Secret 5.
 function Progression.MaxLevel(rarity: string): number
 	local d = Progression.DieLevel
 	return d.MaxClass - (d.Offset[rarity] or 0)

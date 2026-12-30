@@ -4,6 +4,7 @@ local QL = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controll
 local QuestLogic = require(QL.QuestLogic)
 local Sprites = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Sprites)
 local Display = require(game:GetService("ReplicatedStorage").Shared.Display)
+local DiceQuestDefs = require(game:GetService("ReplicatedStorage").Shared.DiceQuestDefs)
 local CATALOG = require(game:GetService("ServerScriptService").Server.Rules.Catalog).Build()
 
 local function ids(list)
@@ -426,13 +427,15 @@ test("guidePoint: New until the Guide is opened, then Done once when the first s
 end)
 
 test("diceRows: one card per die, owned first, pips, claim ids, unowned locked", function()
+	local event = game:GetService("ReplicatedStorage").Shared.FeatureLocks
+	local cards = if require(event).IsLocked("EventUruk") then 77 else 92 -- the event's 15 wait for its opening
 	local rows = QuestLogic.diceRows({
 		{ Id = "C01", Kills = 250, Boss = 0, Pip = 3, Level = 1, Evo = 0, Claimed = 1 }, -- 1 claimed, 2 and 3 not done
 		{ Id = "M04", Kills = 0, Boss = 9, Pip = 0, Level = 1, Evo = 0, Claimed = 0 },
 		{ Id = "Z99", Kills = 5 },
 		"junk",
 	})
-	expectEq(#rows, 77, "every die has a card")
+	expectEq(#rows, cards, "every die has a card")
 	expectEq(rows[1].Id, "DIE_C01", "owned dice first, in roster order")
 	expect(rows[2].Id == "DIE_M04" and not rows[2].Unowned, "second owned die")
 	expect(rows[3].Unowned and rows[#rows].Unowned, "the rest are locked at the bottom")
@@ -455,7 +458,14 @@ test("diceRows: one card per die, owned first, pips, claim ids, unowned locked",
 		1,
 		"badge counts dice"
 	)
-	expectEq(#QuestLogic.diceRows(nil), 77, "no meta: all locked")
+	expectEq(#QuestLogic.diceRows(nil), cards, "no meta: all locked")
+	expectEq(#QuestLogic.diceRows({ { Id = "S08" } }), math.max(cards, 78), "an owned event die has its card")
+	local Balance = require(game:GetService("ServerScriptService").Server.Config.Balance)
+	for _, list in Balance.EventDice do
+		for _, die in list do
+			expectEq(DiceQuestDefs.Unannounced(die), cards == 77, die)
+		end
+	end
 	expectEq(QuestLogic.diceRows(nil)[1].ClaimIds[1], nil, "nothing to claim")
 	local done = QuestLogic.diceRows({ { Id = "C01", Kills = 250, Pip = 5, Level = 9, Evo = 0, Claimed = 7 } })[1]
 	expect(done.Claimed and done.Progress == 3 and done.Desc == "All quests complete", "fully claimed die")

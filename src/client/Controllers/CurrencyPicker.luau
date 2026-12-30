@@ -1,4 +1,4 @@
--- The small gear right of the lobby's currency row: a list that shows or hides each currency (green = shown). The choices are saved settings
+-- The small gear right of the lobby's currency row: a list with a switch per currency, at most MAX of them on. The choices are saved settings
 -- (Shared/SettingsDefs, HIDDEN: showGold ...). A currency marked `Hide0` (Raid Tokens) stays out of the row and the list while the player has none.
 -- CurrencyPicker.build(row, items) -> { SetCount(id, n), SetMenuOpen(on) }; items = { { Id = setting id, Name, Icon, Box, Hide0? } }.
 
@@ -12,13 +12,25 @@ local UiKit = require(script.Parent.UiKit)
 local make = UiKit.make
 local FONT = Enum.Font.FredokaOne
 local INK = Color3.fromRGB(12, 12, 14)
-local ROW_H, W, PAD = 64, 330, 12 -- 64 design px = 32 px on the smallest phones
-local LOOK = { -- a tint over the black list: colour, how see-through, the same under the pointer; rim
-	[true] = { Color3.fromRGB(80, 220, 70), 0.72, 0.6, Color3.fromRGB(88, 200, 72) },
-	[false] = { Color3.fromRGB(150, 150, 170), 0.92, 0.84, Color3.fromRGB(58, 58, 66) },
-}
+local ROW_H, W, HEAD_H = 56, 330, 40 -- design px
+local GREY, LINE = Color3.fromRGB(36, 37, 41), Color3.fromRGB(92, 94, 102) -- as the player list: dark grey, 80% opaque
+local GREEN, SOFT, RED = Color3.fromRGB(96, 214, 104), Color3.fromRGB(178, 184, 208), Color3.fromRGB(255, 100, 90)
+local WHITE = Color3.new(1, 1, 1)
 
 local CurrencyPicker = {}
+CurrencyPicker.MAX = 5 -- currencies in the row at once
+
+-- Which items stand in the row: switched on and owned, the first MAX of them. Returns { [id] = true } and how many.
+function CurrencyPicker.shown(items, isOn: (string) -> boolean, has: (any) -> boolean): ({ [string]: boolean }, number)
+	local out, n = {}, 0
+	for _, item in items do
+		if n < CurrencyPicker.MAX and isOn(item.Id) and has(item) then
+			out[item.Id] = true
+			n += 1
+		end
+	end
+	return out, n
+end
 
 local function corner(parent, r: UDim)
 	make("UICorner", { CornerRadius = r }, parent)
@@ -69,8 +81,8 @@ function CurrencyPicker.build(row, items)
 
 	local list = make("Frame", {
 		Name = "PickerList",
-		BackgroundColor3 = INK,
-		BackgroundTransparency = 0.08,
+		BackgroundColor3 = GREY,
+		BackgroundTransparency = 0.2,
 		Active = true, -- clicks on it never reach the row's own button
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0, -14, 0, -14),
@@ -80,14 +92,45 @@ function CurrencyPicker.build(row, items)
 		ZIndex = 20,
 	}, host)
 	corner(list, UDim.new(0, 16))
-	make("UIStroke", { Color = Color3.fromRGB(70, 70, 80), Thickness = 2 }, list)
-	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8) }, list)
+	make("UIStroke", { Color = LINE, Transparency = 0.35, Thickness = 1.5 }, list)
+	make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }, list)
 	local edge = UDim.new(0, 10)
 	make("UIPadding", { PaddingTop = edge, PaddingBottom = edge, PaddingLeft = edge, PaddingRight = edge }, list)
 
+	local function words(parent, str: string, size: number, x: number, right: number, z: number): TextLabel
+		return make("TextLabel", {
+			BackgroundTransparency = 1,
+			Font = FONT,
+			Text = str,
+			TextSize = size,
+			TextColor3 = WHITE,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Position = UDim2.fromOffset(x, 0),
+			Size = UDim2.new(1, -x - right, 1, 0),
+			ZIndex = z,
+		}, parent)
+	end
+	local head = make("Frame", {
+		Name = "Head",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, HEAD_H),
+		LayoutOrder = 0,
+		ZIndex = 21,
+	}, list)
+	words(head, "CURRENCIES", 24, 8, 60, 22)
+	local tally = words(head, "", 20, 100, 8, 22)
+	tally.TextXAlignment = Enum.TextXAlignment.Right
+
 	local counts: { [string]: number } = {}
+	local shown, total = {}, 0
 	local paints = {}
+	local function has(item): boolean
+		return not item.Hide0 or (counts[item.Id] or 0) > 0
+	end
 	local function refresh()
+		shown, total = CurrencyPicker.shown(items, SettingsLogic.get, has)
+		tally.Text = `{total}/{CurrencyPicker.MAX}`
+		tally.TextColor3 = SOFT
 		for _, paint in paints do
 			paint()
 		end
@@ -97,54 +140,63 @@ function CurrencyPicker.build(row, items)
 			Name = item.Id,
 			Text = "",
 			AutoButtonColor = false,
+			BackgroundColor3 = WHITE,
+			BorderSizePixel = 0,
 			Size = UDim2.new(1, 0, 0, ROW_H),
 			LayoutOrder = i,
 			ZIndex = 21,
 		}, list)
 		corner(line, UDim.new(0, 12))
-		local rim = make("UIStroke", { Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, line)
 		local icon = make("ImageLabel", {
 			Name = "Icon",
 			BackgroundTransparency = 1,
 			Image = item.Icon,
 			ScaleType = Enum.ScaleType.Fit,
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, PAD, 0.5, 0),
-			Size = UDim2.fromOffset(42, 42),
+			Position = UDim2.new(0, 12, 0.5, 0),
+			Size = UDim2.fromOffset(36, 36),
 			ZIndex = 22,
 		}, line)
-		local label = make("TextLabel", {
-			Name = "Label",
-			BackgroundTransparency = 1,
-			Font = FONT,
-			Text = item.Name,
-			TextSize = 26,
-			TextColor3 = Color3.new(1, 1, 1),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Position = UDim2.fromOffset(PAD + 54, 0),
-			Size = UDim2.new(1, -(PAD * 2 + 54), 1, 0),
+		local label = words(line, item.Name, 23, 60, 76, 22)
+		label.Name = "Label"
+		local switch = make("Frame", {
+			Name = "Switch",
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -12, 0.5, 0),
+			Size = UDim2.fromOffset(50, 26),
 			ZIndex = 22,
 		}, line)
-		local hover = false
-		local function fill()
-			local look = LOOK[SettingsLogic.get(item.Id)]
-			line.BackgroundColor3, line.BackgroundTransparency = look[1], look[if hover then 3 else 2]
-		end
+		corner(switch, UDim.new(0.5, 0))
+		local knob = make("Frame", {
+			Name = "Knob",
+			BackgroundColor3 = WHITE,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(20, 20),
+			ZIndex = 23,
+		}, switch)
+		corner(knob, UDim.new(0.5, 0))
 		UiKit.wire(line, function(state)
-			hover = state ~= "Normal"
-			fill()
+			line.BackgroundTransparency = if state == "Normal" then 0.93 else 0.86
 		end)
 		line.Activated:Connect(function()
-			SettingsLogic.set(item.Id, not SettingsLogic.get(item.Id))
+			if shown[item.Id] then
+				SettingsLogic.set(item.Id, false)
+			elseif total >= CurrencyPicker.MAX then -- the row is full: switch another one off first
+				tally.TextColor3 = RED
+			else
+				SettingsLogic.set(item.Id, true)
+				refresh()
+			end
 		end)
 		table.insert(paints, function()
-			local on = SettingsLogic.get(item.Id)
-			local has = not item.Hide0 or (counts[item.Id] or 0) > 0
-			item.Box.Visible = on and has
-			line.Visible = has
-			rim.Color = LOOK[on][4]
-			icon.ImageTransparency, label.TextTransparency = if on then 0 else 0.5, if on then 0 else 0.5
-			fill()
+			local on = shown[item.Id] == true
+			item.Box.Visible = on
+			line.Visible = has(item)
+			switch.BackgroundColor3 = if on then GREEN else Color3.fromRGB(82, 84, 92)
+			knob.Position = if on then UDim2.new(1, -13, 0.5, 0) else UDim2.new(0, 13, 0.5, 0)
+			icon.ImageTransparency, label.TextTransparency = if on then 0 else 0.5, if on then 0 else 0.4
 		end)
 	end
 	refresh()

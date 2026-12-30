@@ -212,7 +212,7 @@ end)
 
 test("two players: both boards get the task and both have to do it", function()
 	local s, step = start(1, true)
-	expect(RaidFight.View(s, 1).Play.Ally ~= nil, "each sees the other's")
+	expectEq(RaidFight.View(s, 1).Play.Ally.Kind, s.fight.play.kind, "each sees the other's, and what kind it is")
 	for _, want in s.fight.play.wants[1] do
 		s.board[want.Cell] = die(want.Cell, want.Pip)
 	end

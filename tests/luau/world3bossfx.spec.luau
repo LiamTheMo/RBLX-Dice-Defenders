@@ -83,6 +83,7 @@ local created, warned = 0, nil
 CFrame = any
 Vector3 = any
 Vector2 = any
+Rect = any
 NumberSequence = any
 ColorSequence = any
 warn = function(message)
@@ -262,6 +263,16 @@ local DRAWN = {
 	HighRoller = "HighRollerFx",
 	GrandMagistrate = "GrandMagistrateFx",
 	StormSovereign = "StormSovereignFx",
+	CedarKeeper = "CedarKeeperFx",
+	ScorpionGuard = "ScorpionGuardFx",
+	HeavenBull = "HeavenBullFx",
+	BlackFerryman = "BlackFerrymanFx",
+	Ereshkigal = "EreshkigalFx",
+	Gilgamesh = "GilgameshFx",
+	Ishtar = "IshtarFx",
+	Enkidu = "EnkiduFx",
+	GilgameshDrowned = "GilgameshDrownedFx",
+	IshtarDrowned = "IshtarDrownedFx",
 }
 for kit in BOSSES do
 	DRAWN[kit] = kit .. "Fx"

@@ -1,4 +1,4 @@
--- The stage both celebration shows are played on (LevelUpFx, UnlockFx): a full-screen layer with a timeline, screen shake, light, rings, streaks,
+-- The stage the level-up show is played on (LevelUpFx): a full-screen layer with a timeline, screen shake, light, rings, streaks,
 -- sparks and confetti. Sizes are shares of the screen height, so every screen shows the same picture.
 --   local kit = ShowKit.open({ name, reduced, stop = () -> boolean, auto = seconds, onDone = () -> () })
 --   kit.at(t, fn)       run fn at `t` seconds; beats added late run on the next frame

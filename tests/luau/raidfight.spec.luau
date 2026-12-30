@@ -189,7 +189,10 @@ test("his health is the run's waves; his death clears it, his patience loses it"
 	walk(s, 0.1)
 	expectEq(s.wavesCompleted, 10, "half his health = ten of the stage's twenty waves")
 	s.enemies[1].hp = 0
-	walk(s, 0.1)
+	walk(s, 0.2)
+	expectEq(s.phase, "Playing", "he falls first")
+	expectEq(#s.enemies + #s.pending, 0, "nothing is left that could take a life")
+	walk(s, 3)
 	expectEq(s.result, "Cleared")
 	expectEq(s.wavesCompleted, 20)
 	expectEq(RaidFight.View(s).Left, 0, "the results still know him")
@@ -198,6 +201,13 @@ test("his health is the run's waves; his death clears it, his patience loses it"
 		late.lives = 3
 	end)
 	expectEq(late.result, "Lost")
+	local gone = start()
+	walk(gone, 5)
+	gone.enemies[1].hp = 0
+	walk(gone, 0.2)
+	Match.Finish(gone, "Aborted")
+	expectEq(gone.result, "Cleared", "who leaves while he falls has won")
+	expectEq(gone.wavesCompleted, 20)
 end)
 
 test("moves that cut a share of health do PctMul of it to the raid boss", function()

@@ -10,6 +10,7 @@ local BagSprites = require(script.Parent.Bag.BagSprites)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local Sprites = require(script.Parent.Sprites)
 local UiKit = require(script.Parent.UiKit)
+local TradeRules = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TradeRules"))
 
 local make = UiKit.make
 
@@ -55,7 +56,7 @@ local function addPill(id: string, count: number)
 		elseif id == "Gold" then { Image = Sprites.Coin }
 		elseif id == "TraitCrystals" then { Image = Sprites.TraitCrystal }
 		elseif BagSprites["Mat" .. id] then BagSprites["Mat" .. id]
-		else { Image = Sprites.Dice[Sprites.DieArt[id] or ""] or Sprites.Icon.Roll } -- a boss Mythic die
+		else { Image = Sprites.Dice[Sprites.DieArt[TradeRules.Parse(id) or id] or ""] or Sprites.Icon.Roll } -- a boss Mythic die, a trade card
 	local holder = make("Frame", { -- keeps the stack's slot while the pill inside slides
 		Name = id,
 		BackgroundTransparency = 1,

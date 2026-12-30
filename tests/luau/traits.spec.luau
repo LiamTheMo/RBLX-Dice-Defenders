@@ -373,7 +373,7 @@ test("feature locks allow only configured admins while locked", function()
 	for _, feature in { "World2", "TraitReroll" } do
 		expect(locks.CanAccess(feature, admin.IsAllowed(855002824)), "admin can access " .. feature)
 		expect(
-			locks.CanAccess(feature, admin.IsAllowed(1)) == not locks.Definitions[feature].Locked,
+			locks.CanAccess(feature, admin.IsAllowed(1)) == not locks.IsLocked(feature),
 			"other users reach " .. feature .. " only once it is unlocked"
 		)
 	end

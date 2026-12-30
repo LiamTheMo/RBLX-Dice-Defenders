@@ -70,6 +70,8 @@ local SLOT_W, SLOT_H, SLOT_GAP = HudLogic.SLOT.W, HudLogic.SLOT.H, HudLogic.SLOT
 local TRACK_GAP = 18 -- design px between wave dots
 local SUMMON_W, SUMMON_H = HudLogic.SUMMON.W, HudLogic.SUMMON.H
 local LIP = 9 -- design px: the darker underside of the Summon button
+local SEND_H, SEND_BTN_W, SEND_BTN_H = 50, 74, 36 -- design px: the SKIP WAVE? card
+local SEND_PHONE = 1.9 -- its scale on a phone: buttons a thumb can hit
 local BOTTOM_W = 1152 -- design px: the bottom group (tiles + Summon) box
 local GROUP_K = HudLogic.GROUP_K
 local CONFIRM_W, CONFIRM_H, CONFIRM_BTN_W, CONFIRM_BTN_H = 600, 300, 250, 92
@@ -87,16 +89,25 @@ local CALL_COLORS = { -- the raid's call-out ribbon, by HudLogic.fight Kind
 	Task = Color3.fromRGB(40, 170, 255),
 	Ban = Color3.fromRGB(255, 52, 56),
 }
-local TASK_TIPS = { -- the first time a champion of The Culling sets his task
+local TASK_TIPS = { -- the first time a raid boss sets his task
 	Reels = "Drag dice onto the drums. The pips must match. Drop a die on another to swap them",
 	Laws = "Obey every law. Break one and your best die loses a pip",
 	Circuit = "He walks to your base! Link the two rods with dice to throw him back",
+	Auras = "His lights settle on your dice. Merge a lit die to put its light out",
+	Scales = "Move your dice until both sides carry enough pips",
+	Charge = "He runs at one column! Stack your strongest dice in it to throw him back",
+	Flood = "Put strong dice on the lamps before the water comes. Tainted dice deal half damage until you merge them",
+	Twins = "Two linked stars want two dice with the same pips. Drag dice onto them",
+	Herd = "His clay animals jump from die to die. Move or merge the die on the marked cell and they fall into the gap",
+	Gates = "Each gate wants a strong die and keeps it until the last gate. Open them all and the last die comes back a pip stronger",
 }
 
 local Hud = {}
 
 local connections = {}
 local gui, ui
+local sendK = 1 -- the SKIP WAVE? card's scale on this screen
+local answeredWave: number? -- the wave whose SKIP WAVE? the player has answered: it asks again in the next one
 local trackKey: boolean? -- wave track drawn (nil forces a rebuild, e.g. after a rescale); the fields below say for what
 local trackWave, trackBossWave, trackVariant, trackMode
 local shownSecs: number?, shownNext: boolean? -- NextWave text last written
@@ -1081,6 +1092,67 @@ local function build()
 		request("Summon")
 	end)
 
+	-- SKIP WAVE?: one small row under the wave track that asks once per wave while the server allows it (snapshot.Send).
+	ui.SendAsk = Chrome.panel(ui.Top, {
+		Name = "SendAsk",
+		LayoutOrder = 6,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, SEND_H),
+		Active = true, -- a tap beside the buttons must not reach the board
+		Visible = false,
+		Radius = 16,
+	})
+	ui.SendScale = make("UIScale", {}, ui.SendAsk)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 7) }, ui.SendAsk)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 6),
+	}, ui.SendAsk)
+	local function askText(name: string, order: number)
+		return Parts.text(ui.SendAsk, {
+			Name = name,
+			LayoutOrder = order,
+			TextSize = 24,
+			TextTruncate = Enum.TextTruncate.None,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, SEND_BTN_H),
+		})
+	end
+	ui.SendText = askText("Question", 1)
+	make("ImageLabel", {
+		Name = "Crystal",
+		LayoutOrder = 2,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(22, 22),
+		Image = Sprites.Hud.MpCrystal,
+		ScaleType = Enum.ScaleType.Fit,
+	}, ui.SendAsk)
+	ui.SendPay = askText("Pay", 3)
+	local function answer(name: string, style: string, order: number, onPress: () -> ())
+		local b = Parts.button(ui.SendAsk, {
+			Name = name,
+			Style = style,
+			Label = string.upper(name),
+			TextSize = 22,
+			Size = UDim2.fromOffset(SEND_BTN_W, SEND_BTN_H),
+			Order = order,
+		})
+		b.Activated:Connect(function()
+			if b:GetAttribute("Enabled") ~= false then
+				answeredWave = NetClient.Last and NetClient.Last.Wave
+				ui.SendAsk.Visible = false
+				onPress()
+			end
+		end)
+		return b
+	end
+	ui.SendNo = answer("No", "Red", 5, function() end)
+	ui.SendYes = answer("Yes", "Green", 4, function()
+		request("SendWave")
+	end)
+
 	ui.ToastFrame, ui.Toast = line(ui.Root, {
 		Name = "Toast",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -1131,6 +1203,8 @@ local function rescale()
 	-- phones: in the empty place beside the fifth tile
 	ui.GemBonus.Hit.Position = UDim2.new(0, if phone then 24 + (SLOT_W + SLOT_GAP) * GROUP_K else 12, 1, -12)
 	ui.GemBonus.Tip.Position = UDim2.new(0, 12, 1, if phone then -(slotsH * GROUP_K + 24) else -82)
+	sendK = if phone then SEND_PHONE else 1
+	ui.SendScale.Scale = sendK
 	ui.Raid:Place(phone)
 	local inset = GuiService.TopbarInset.Height -- the bar copies Roblox's own top bar: buttons 44 px tall, 12 px in from the edge
 	local k = (if inset > 0 then inset else 58) / 58
@@ -1469,7 +1543,7 @@ local function render(snap)
 	ui.Inlet.Frame.Visible = vis.Bar -- the lobby has its own bar
 	if snap.CanMove then -- the raid: no waves, updateCountdowns writes his clock here
 		if not snap.Fight then
-			setText(ui.Wave, "RAID")
+			setText(ui.Wave, string.upper(Worlds.RunName(snap.Map) or "Raid"))
 		end
 	else
 		rollWave(HudLogic.waveText(snap.Wave, snap.StageWaves))
@@ -1477,7 +1551,8 @@ local function render(snap)
 	if snap.Fight and vis.Bar then
 		paintFight(snap.Fight)
 	end
-	ui.Raid:Sync(if vis.Bar and snap.Fight then snap.Fight.Score else nil)
+	local raid = vis.Bar and snap.Fight or nil
+	ui.Raid:Sync(raid and raid.Score, raid and raid.Travel)
 	setText(ui.MP, HudLogic.mpText(snap.MP))
 	setHearts(HudLogic.hearts(snap.Lives, snap.MaxLives))
 	local goal = if vis.Bar then HudLogic.starGoal(snap) else nil
@@ -1537,6 +1612,23 @@ local function render(snap)
 	ui.Summon.State = HudLogic.summonState(snap.SummonCost, snap.MP)
 	setText(ui.Summon.Cost, HudLogic.summonCostText(snap.SummonCost))
 	paintSummon()
+	if answeredWave ~= snap.Wave then
+		answeredWave = nil
+	end
+	local send = if vis.Summon then snap.Send else nil
+	local ask = HudLogic.sendAsk(send, snap.Wave, answeredWave)
+	if ask then
+		ui.SendText.Text = ask
+		ui.SendPay.Text = "+" .. send.Mp
+		for _, b in { ui.SendNo, ui.SendYes } do
+			Parts.setButton(b, { Enabled = not send.Mine })
+		end
+		if not ui.SendAsk.Visible and not SettingsLogic.get("reducedMotion") then
+			ui.SendScale.Scale = sendK * 0.7
+			TweenService:Create(ui.SendScale, TweenInfo.new(0.22, Enum.EasingStyle.Back), { Scale = sendK }):Play()
+		end
+	end
+	ui.SendAsk.Visible = ask ~= nil
 
 	renderPowerUps(snap, vis.Slots)
 

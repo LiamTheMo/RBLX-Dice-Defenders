@@ -1,10 +1,9 @@
--- Results window view: the shared menu window (Shell) over a dim, three bands and the buttons. Draws a ResultsLogic view-model;
--- owns no rule, number or remote.
---   Header   Summary (every Solo / Co-op mode): crest, outcome, mode and map. 1v1: both players' cards.
---   Stats    strips: wave, time, enemies (Summary) or DR change, total, time (1v1).
---   Rewards  one cell per reward (RewardCell), popping in one at a time; more than six scroll sideways.
---   Buttons  small: CLAIM DAILY while it waits, else the paid 2x Rewards / Restore DR; then NEXT STAGE after a won stage or the coach's
---            step after a lost one, and CONTINUE on the right (the X does the same).
+-- Results window view: the shared menu window (Shell) over a dim. Draws a ResultsLogic view-model; owns no rule, number or remote.
+--   Hero     Summary (every Solo / Co-op mode): the stage's stars (or a crest), outcome, mode and map, on a soft light. 1v1: both players' cards.
+--   Stats    one strip: wave, time, enemies (Summary) or DR change, total, time (1v1).
+--   Rewards  one cell per reward (RewardCell), popping in one at a time; more than six scroll sideways. One line of news under them.
+--   Buttons  one row, one height: CLAIM DAILY while it waits, else the paid 2x Rewards / Restore DR; the way on in yellow (NEXT STAGE, the coach's
+--            step, BRING A FRIEND); LOBBY / CONTINUE in green, just as big: nobody is pushed (the X does the same).
 -- ResultsView.new(parent, { hud, onContinue, onRestore, onNext }) -> :Render(v, animate) :Show() :Hide() :Skip() :Destroy()
 
 local Players = game:GetService("Players")
@@ -24,14 +23,14 @@ local UiSounds = require(script.Parent.Parent.UiSounds)
 
 local make = UiKit.make
 
-local W, H = 1000, 592 -- the window; its content box is CW x CH
-local CW, CH = W - 44, H - 54
-local HEAD_Y, HEAD_H = 8, 96
-local STAT_Y, STAT_H, GAP = 118, 92, 14
-local REW_Y, REW_H = 224, 224
-local BTN_Y, BTN_H, BTN_W = 462, 72, 470
-local PAID_W, PAID_H = 240, 56 -- the paid button is smaller than the free ones
-local CELL, CELL_GAP, CELL_Y, GLOW = 140, 14, 60, 16 -- GLOW: a cell's light reaches this far past it
+local W, H, TOP = 1000, 640, 34 -- the window and where its content box (CW x CH) starts
+local CW, CH = W - 44, H - TOP - 20
+local STARS_Y, HEAD_Y, PLACE_Y, LINE_Y = 58, 106, 164, 194 -- the hero: centre of the stars, then the tops of its three lines
+local CARD_Y, CARD_H = 104, 96 -- 1v1: the players' cards
+local STAT_Y, STAT_H, GAP = 230, 72, 14
+local REW_Y, REW_H = 310, 198
+local BTN_Y, BTN_H, BTN_W, PAID_W = 518, 66, 330, 236
+local CELL, CELL_GAP, CELL_Y, GLOW = 124, 14, 38, 16 -- GLOW: a cell's light reaches this far past it
 local Z_ROOT = 300 -- above the lobby HUD (its top item is Z 200 + children) and menus; the toast is at Z 400+
 local Z = Z_ROOT + 3 -- the content
 local COUNT_TIME = 0.9
@@ -43,9 +42,8 @@ local GOLD = Color3.fromRGB(255, 199, 46)
 local GREEN = Color3.fromRGB(130, 235, 110)
 local RED = Color3.fromRGB(255, 92, 84)
 local STAR_ON, STAR_OFF = Color3.fromRGB(255, 208, 64), Color3.fromRGB(58, 62, 88)
-local STARS_W = 400 -- the stars and their line, right of the outcome
 local LOSS = ColorSequence.new(Color3.fromRGB(255, 78, 70), Color3.fromRGB(150, 16, 44)) -- the window's frame after a loss
-local LEFT, RIGHT, CENTRE = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
+local LEFT, CENTRE = Enum.TextXAlignment.Left, Enum.TextXAlignment.Center
 local CELL_KIND = { Coins = "Coin", Gems = "Gem", Xp = "Xp" }
 
 local ResultsView = {}
@@ -91,7 +89,7 @@ function ResultsView.new(
 		name = "Results",
 		free = true,
 		tight = true,
-		window = { W = W, H = H },
+		window = { W = W, H = H, freeTop = TOP },
 		banner = { text = "SUMMARY" },
 		z = Z_ROOT,
 	}
@@ -149,6 +147,11 @@ local function art(parent, sprite, cx: number, cy: number, h: number)
 	}, parent)
 end
 
+local function plain(parent, props)
+	props.BackgroundTransparency = 1
+	return make("Frame", props, parent)
+end
+
 -- A panel / strip that pops in with its band. Centre-anchored, so it grows from its middle.
 function ResultsView:_box(draw, name: string, x: number, y: number, w: number, h: number)
 	local f = draw(self._body, {
@@ -175,26 +178,56 @@ end
 
 -- Header ---------------------------------------------------------------------------------------------------
 
+-- The soft light behind the hero, in the outcome's colour.
+function ResultsView:_light(tone: Color3)
+	local light = make("Frame", {
+		Name = "Light",
+		BackgroundColor3 = tone,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, 14),
+		Size = UDim2.fromOffset(CW, STAT_Y - 24),
+		ZIndex = Z,
+	}, self._body)
+	make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.78),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, light)
+end
+
 function ResultsView:_outcome(v)
-	local box = self:_box(Chrome.panel, "Outcome", 0, HEAD_Y, CW, HEAD_H)
 	local tone = if v.Stinger == "Victory" then GREEN elseif v.Failed then RED else WHITE
-	art(box, if v.Stinger == "Victory" then Sprites.TrophyGold else Sprites.CrestShieldDie, 74, HEAD_H / 2, 80)
-	local right = if v.Stars then STARS_W else 0
-	text(box, v.Headline, 146, 8, CW - 170 - right, 50, 46, { Name = "Headline", TextColor3 = tone }, 3)
-	text(box, v.Place, 146, 56, CW - 170 - right, 30, 24, { Name = "Place", TextColor3 = DIM })
+	self:_light(tone)
+	local box = self:_box(plain, "Outcome", 0, 0, CW, STAT_Y)
+	local mid = { TextXAlignment = CENTRE }
 	if v.Stars then
-		for i = 1, 3 do -- the middle one stands larger, as on the stage's node in the Play menu
-			local star = art(box, Sprites.Star, CW - 20 - STARS_W / 2 + (i - 2) * 66, 34, if i == 2 then 66 else 54)
+		for i = 1, 3 do -- the middle one stands larger and higher, as on the stage's node in the Play menu
+			local big = i == 2
+			local star = art(
+				box,
+				Sprites.Star,
+				CW / 2 + (i - 2) * 104,
+				STARS_Y + (if big then -4 else 8),
+				if big then 118 else 88
+			)
 			star.Name = `Star{i}`
+			star.Rotation = (i - 2) * 10
 			star.ImageColor3 = if PlayLogic.hasStar(v.Stars.Best, i) then STAR_ON else STAR_OFF
 			table.insert(self._pops, { scale = make("UIScale", { Name = "Pop" }, star) })
 		end
-		text(box, v.Stars.Line, CW - 20 - STARS_W, 66, STARS_W, 26, 19, {
-			Name = "StarLine",
-			TextXAlignment = CENTRE,
-			TextColor3 = GOLD,
-		})
+		local line = table.clone(mid)
+		line.Name, line.TextColor3 = "StarLine", GOLD
+		text(box, v.Stars.Line, 0, LINE_Y, CW, 26, 21, line)
+	else
+		art(box, if v.Stinger == "Victory" then Sprites.TrophyGold else Sprites.CrestShieldDie, CW / 2, STARS_Y, 96)
 	end
+	local head, place = table.clone(mid), table.clone(mid)
+	head.Name, head.TextColor3 = "Headline", tone
+	place.Name, place.TextColor3 = "Place", DIM
+	text(box, v.Headline, 0, HEAD_Y, CW, 60, 58, head, 4)
+	text(box, v.Place, 0, PLACE_Y, CW, 30, 24, place)
 end
 
 local function avatar(parent, who)
@@ -232,7 +265,7 @@ local function avatar(parent, who)
 end
 
 function ResultsView:_player(name: string, x: number, w: number, who)
-	local box = self:_box(Chrome.panel, name, x, HEAD_Y, w, HEAD_H)
+	local box = self:_box(Chrome.panel, name, x, CARD_Y, w, CARD_H)
 	avatar(box, who)
 	local tagW = if who.Winner then 120 else 0
 	local label = text(box, who.Name or "Player", 102, 12, w - 116 - tagW, 40, 32, {
@@ -254,8 +287,11 @@ end
 function ResultsView:_players(v)
 	local w, mine = (CW - 76) / 2, table.clone(v.Self)
 	mine.DRText = v.Duel.DRText
+	local tone = if v.Stinger == "Victory" then GREEN elseif v.Failed then RED else WHITE
+	self:_light(tone)
+	text(self._body, v.Title, 0, 28, CW, 64, 58, { TextXAlignment = CENTRE, TextColor3 = tone, ZIndex = Z + 1 }, 4)
 	self:_player("You", 0, w, mine)
-	text(self._body, "VS", w, HEAD_Y, 76, HEAD_H, 40, { TextXAlignment = CENTRE, ZIndex = Z + 1 }, 3)
+	text(self._body, "VS", w, CARD_Y, 76, CARD_H, 40, { TextXAlignment = CENTRE, ZIndex = Z + 1 }, 3)
 	self:_player("Opponent", w + 76, w, v.Opponent)
 end
 
@@ -283,12 +319,20 @@ function ResultsView:_stats(v)
 	if not d then
 		add("Enemies Defeated", v.Kills, Sprites.Skull)
 	end
-	local w = (CW - (#cells - 1) * GAP) / math.max(1, #cells)
+	local strip = self:_box(Chrome.strip, "Stats", 0, STAT_Y, CW, STAT_H)
+	local w = CW / math.max(1, #cells)
 	for i, cell in cells do
-		local box = self:_box(Chrome.strip, cell[1], (i - 1) * (w + GAP), STAT_Y, w, STAT_H)
-		art(box, cell[3], 52, STAT_H / 2, 58)
-		text(box, cell[1], 96, 10, w - 110, 28, 22, { Name = "Label", TextColor3 = DIM })
-		local value = text(box, cell[2], 96, 36, w - 110, 48, 42, { Name = "Value", TextColor3 = cell[4] }, 3)
+		local x = (i - 1) * w
+		if i > 1 then
+			Chrome.divider(strip, {
+				Position = UDim2.fromOffset(x - 1, 14),
+				Size = UDim2.fromOffset(2, STAT_H - 28),
+				ZIndex = Z + 2,
+			})
+		end
+		art(strip, cell[3], x + 62, STAT_H / 2, 48)
+		text(strip, cell[1], x + 104, 7, w - 116, 24, 20, { Name = "Label", TextColor3 = DIM })
+		local value = text(strip, cell[2], x + 104, 28, w - 116, 40, 36, { Name = "Value", TextColor3 = cell[4] }, 3)
 		if cell[1] == "Total DR" then
 			self:_count(value, cell[2], d.TotalFrom, d.TotalTo, function(n)
 				return `{ResultsLogic.commas(n)} DR`
@@ -302,14 +346,21 @@ end
 -- Rewards --------------------------------------------------------------------------------------------------
 
 function ResultsView:_rewards(v)
-	local box = self:_box(Chrome.panel, "Rewards", 0, REW_Y, CW, REW_H)
-	text(box, "Rewards", 20, 8, 300, 36, 28)
+	local box = self:_box(plain, "Rewards", 0, REW_Y, CW, REW_H)
+	text(box, "REWARDS", CW / 2 - 100, 0, 200, 32, 26, { TextXAlignment = CENTRE }, 3)
+	for side = 0, 1 do
+		Chrome.divider(box, {
+			Position = UDim2.fromOffset(side * (CW / 2 + 90), 15),
+			Size = UDim2.fromOffset(CW / 2 - 90, 2),
+			ZIndex = Z + 2,
+		})
+	end
 	local advice = v.Coach and v.Coach.Text or v.Friend
 	local note = advice or v.BonusLine or (v.Duel and v.Duel.InfoLine) or v.Tomorrow
 	if note then
-		text(box, note, 330, 10, CW - 350, 32, 22, {
+		text(box, note, 0, CELL_Y + CELL + 10, CW, 26, 21, {
 			Name = "Note",
-			TextXAlignment = RIGHT,
+			TextXAlignment = CENTRE,
 			TextColor3 = if v.BonusLine or advice then GREEN elseif v.Tomorrow then GOLD else DIM,
 		})
 	end
@@ -351,7 +402,13 @@ function ResultsView:_rewards(v)
 			Id = t.DieId or t.ArtKey,
 			Rarity = t.Rarity,
 			Text = if drop then `x{t.Count}` else t.Text,
-			Label = if drop and t.Cell ~= "TraitCrystal" and t.Cell ~= "RaidToken" then t.Name else nil,
+			Label = if drop
+					and t.Cell ~= "TraitCrystal"
+					and t.Cell ~= "RaidToken"
+					and t.Cell ~= "Lapis"
+					and t.Cell ~= "PassXp"
+				then t.Name
+				else nil,
 		}, 0, 0, CELL, Z + 3, i, true)
 		if not drop then
 			self:_countUp(amount, t.Text)
@@ -367,66 +424,50 @@ end
 -- Buttons --------------------------------------------------------------------------------------------------
 
 function ResultsView:_buttons(v)
-	local function button(o, x: number, w: number, h: number, size: number, cb: () -> ())
-		o.Size, o.TextSize = UDim2.fromOffset(w, h), size
-		local btn = Parts.button(self._body, o)
-		btn.Position = UDim2.fromOffset(x, BTN_Y + (BTN_H - h) / 2)
-		btn.Activated:Connect(cb)
-		return btn
+	local row = {} -- left to right
+	local function add(name: string, style: string, label: string, w: number, cb: () -> (), price: number?)
+		table.insert(row, { Name = name, Style = style, Label = label, W = w, Cb = cb, Price = price })
 	end
-	-- Left to right: CLAIM DAILY or paid (small) | NEXT STAGE or, after a Solo loss, the coach's step or BRING A FRIEND (yellow) | CONTINUE
-	-- (green), centred as one row.
-	local paid = if v.Daily or v.Restore then PAID_W + GAP else 0
-	local second = v.Next or v.Coach or v.Friend
-	local wide = if second then math.min(BTN_W, (CW - paid - GAP) / 2) else BTN_W
-	local x = (CW - paid - wide - (if second then wide + GAP else 0)) / 2
 	if v.Daily then
-		local size = Parts.fitSize("CLAIM DAILY", PAID_W - 24, 26, 14)
-		button(
-			{ Name = "Daily", Style = "Blue", Label = "CLAIM DAILY" },
-			x,
-			PAID_W,
-			PAID_H,
-			size,
-			self._handlers.onDaily
-		)
-		x += paid
+		add("Daily", "Blue", "CLAIM DAILY", PAID_W, self._handlers.onDaily)
 	elseif v.Restore then
-		local btn = button(
-			{ Name = "Restore", Style = "Purple", Label = v.Restore.Text },
-			x,
-			PAID_W,
-			PAID_H,
-			Parts.fitSize(v.Restore.Text, PAID_W - 100, 22, 14),
-			self._handlers.onRestore
-		)
-		local z = { ZIndex = btn.Label.ZIndex } -- the price sits right of the words, on its own
-		btn.Label.Size = UDim2.new(1, -88, 1, -8)
-		text(btn, tostring(v.Restore.Price), PAID_W - 50, 0, 42, PAID_H, 22, z, 3)
-		art(btn, ShopSprites.Robux, PAID_W - 66, PAID_H / 2, 26).ZIndex = z.ZIndex
-		x += paid
+		add("Restore", "Purple", v.Restore.Text, PAID_W, self._handlers.onRestore, v.Restore.Price)
 	end
 	if v.Next then
 		local label = if v.Next.Stage == 1 then "NEXT WORLD" else "NEXT STAGE"
-		button({ Name = "Next", Style = "Yellow", Label = label }, x, wide, BTN_H, 36, self._handlers.onNext)
-		x += wide + GAP
-	elseif second then
-		local str = if v.Coach then v.Coach.Button else "BRING A FRIEND"
-		local cb = if v.Coach then self._handlers.onCoach else self._handlers.onFriend
-		local size = Parts.fitSize(str, wide - 40, 36, 20)
-		button(
-			{ Name = if v.Coach then "Coach" else "Friend", Style = "Yellow", Label = str },
-			x,
-			wide,
-			BTN_H,
-			size,
-			cb
-		)
-		x += wide + GAP
+		add("Next", "Yellow", label, BTN_W, self._handlers.onNext)
+	elseif v.Coach then
+		add("Coach", "Yellow", v.Coach.Button, BTN_W, self._handlers.onCoach)
+	elseif v.Friend then
+		add("Friend", "Yellow", "BRING A FRIEND", BTN_W, self._handlers.onFriend)
 	end
-	button({ Name = "Continue", Style = "Green", Label = "CONTINUE" }, x, wide, BTN_H, 36, function()
+	add("Continue", "Green", if v.Next or v.Coach then "LOBBY" else "CONTINUE", BTN_W, function()
 		self.Shell:Close()
 	end)
+	local x = CW + GAP
+	for _, b in row do
+		x -= b.W + GAP
+	end
+	x /= 2
+	for _, b in row do
+		local room = b.W - (if b.Price then 100 else 36)
+		local btn = Parts.button(self._body, {
+			Name = b.Name,
+			Style = b.Style,
+			Label = b.Label,
+			TextSize = Parts.fitSize(b.Label, room, if b.W == PAID_W then 26 else 36, 14),
+			Size = UDim2.fromOffset(b.W, BTN_H),
+		})
+		btn.Position = UDim2.fromOffset(x, BTN_Y)
+		btn.Activated:Connect(b.Cb)
+		if b.Price then -- the price sits right of the words, on its own
+			local z = { ZIndex = btn.Label.ZIndex }
+			btn.Label.Size = UDim2.new(1, -88, 1, -8)
+			text(btn, tostring(b.Price), b.W - 50, 0, 42, BTN_H, 24, z, 3)
+			art(btn, ShopSprites.Robux, b.W - 66, BTN_H / 2, 28).ZIndex = z.ZIndex
+		end
+		x += b.W + GAP
+	end
 end
 
 -- Render ---------------------------------------------------------------------------------------------------

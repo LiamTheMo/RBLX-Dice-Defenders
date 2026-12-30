@@ -556,6 +556,9 @@ function QuestLogic.diceRows(meta)
 	local owned, locked = {}, {}
 	for _, die in DiceQuestDefs.Ids do
 		local e = byDie[die]
+		if e == nil and DiceQuestDefs.Unannounced(die) then
+			continue
+		end
 		local count = DiceQuestDefs.Count(die)
 		local state = {
 			Kills = num(e and e.Kills),

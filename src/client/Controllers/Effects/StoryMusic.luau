@@ -23,6 +23,9 @@ local culling = {
 	{ name = "CullingCourt", id = 78947441884730, gain = 0.26 },
 	{ name = "CullingStorm", id = 131128955052432, gain = 0.26 },
 }
+-- Legends of Uruk: the ids of the older raids stand in until its own are made (Assets/SFX/astra/ORDERS_URUK.csv).
+local uruk = { name = "UrukTheme", id = 83124337519634, gain = 0.26 }
+local flood = { name = "FloodTheme", id = 100359188843746, gain = 0.26 }
 -- BossWave advances when the boss spawns, so the cues use the HUD's wave schedule instead.
 local function inWaves(s)
 	return s and s.Phase == "Playing" and s.RunKind ~= "Raid" and s.Mode ~= "Duel" and (s.Wave or 0) > 0
@@ -54,6 +57,10 @@ function StoryMusic.Select(snapshot, resultsOpen: boolean)
 			local fight = snapshot.Fight or {}
 			if snapshot.Map == 6 then
 				return culling[math.clamp(fight.Index or 1, 1, #culling)]
+			elseif snapshot.Map == 7 then
+				return uruk
+			elseif snapshot.Map == 8 then
+				return flood
 			end
 			return shibuya[math.clamp(fight.Phase or 1, 1, #shibuya)]
 		end

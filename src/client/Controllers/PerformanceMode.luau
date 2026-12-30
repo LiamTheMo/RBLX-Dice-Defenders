@@ -20,7 +20,8 @@ local function strip(root: Instance, saved: { [Instance]: { [string]: any } })
 	end
 	for _, i in root:GetDescendants() do
 		if i:IsA("MeshPart") and i.TextureID ~= "" then
-			local colour = PerformanceColors[string.match(i.MeshId, "%d+") or ""]
+			local colour = PerformanceColors[string.match(i.TextureID, "%d+") or ""]
+				or PerformanceColors[string.match(i.MeshId, "%d+") or ""]
 			if colour then
 				set(i, { TextureID = "", Color = Color3.fromHex(colour) })
 			end

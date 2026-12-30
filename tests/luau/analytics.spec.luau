@@ -49,7 +49,7 @@ test("each Guidebook chapter has its own funnel in the current order (a new orde
 	local seen = 0
 	for funnel, ids in
 		{
-			GuidebookV4 = { "G3", "G18", "G2", "S1", "G11", "G5", "G6", "G9", "GF" },
+			GuidebookV5 = { "G3", "G18", "G2", "S1", "G11", "G19", "G5", "G6", "G9", "GF" },
 			Guidebook2V1 = { "G12", "G13", "G14", "G15", "G16", "G17", "G8", "G10", "GF2" },
 		}
 	do
@@ -220,6 +220,9 @@ test("Custom: value default, NaN refused", function()
 	expectEq(calls[1].args[3].CustomField02, "Lost", "field")
 	expectEq(calls[2].args[2], 1, "default value")
 	expect(not Analytics.Custom(player, "X", 0 / 0), "NaN refused")
+	for runs, name in { "Run 1", "Run 2", "Run 3-5", "Run 3-5", "Run 3-5", "Run 6+" } do
+		expectEq(Analytics.RunBucket(runs), name, "which run")
+	end
 end)
 
 test("Rate limit: burst then refill; another player is independent", function()

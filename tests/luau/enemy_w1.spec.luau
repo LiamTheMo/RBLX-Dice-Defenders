@@ -20,7 +20,7 @@ test("each World 1 look has an uploaded model, walk data and extras", function()
 			expect(EnemyFxData[look.Id] ~= nil, "extras row " .. look.Id)
 		end
 	end
-	expectEq(seen, 18, "twelve uploaded World 1 models and the raids' six")
+	expectEq(seen, 39, "twelve uploaded World 1 models, the raids' own and the figures of the drop films")
 end)
 
 test("King Ant animates both wings and pinions in its main rig", function()

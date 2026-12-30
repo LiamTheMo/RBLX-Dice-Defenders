@@ -4,6 +4,7 @@
 -- from Config/Inventory: the client sends only an action, an id and a quantity.
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
+local TradeRules = require(game:GetService("ReplicatedStorage").Shared.TradeRules)
 local Economy = require(script.Parent.Economy)
 local Rewards = require(script.Parent.Rewards)
 local Validate = require(script.Parent.Validate)
@@ -14,7 +15,7 @@ Bag.Now = os.time -- the clock a potion adds to; tests swap it
 
 Bag.MAX_QTY = 1_000_000 -- per request; the client's stepper mirrors it (BagLogic.MAX_QTY)
 
-local ACTIONS = { Sell = true, Use = true, Equip = true, Unequip = true, Tablet = true }
+local ACTIONS = { Sell = true, Use = true, Equip = true, Unequip = true, Tablet = true, Shiny = true }
 
 -- RemoteGuard validator for (action, id, qty): a known action; id a string of 0..16 bytes, "" only with
 -- Unequip (= unequip all); qty an integer in 1..MAX_QTY, and 1 unless the action is Sell, Use or Tablet.
@@ -77,7 +78,7 @@ local function use(profile, id: string, qty: number): (boolean, string?)
 	if refused then
 		return false, refused
 	end
-	local bundle = { Items = { [id] = -qty } }
+	local bundle: any = { Items = { [id] = -qty } }
 	for key, amount in entry.Use or {} do
 		if amount * qty > Economy.MAX then
 			return false, "Overflow"
@@ -87,7 +88,12 @@ local function use(profile, id: string, qty: number): (boolean, string?)
 	local ok, code = Rewards.Apply(profile, bundle)
 	local potion = entry.Potion
 	if ok and potion then
-		profile[potion.Until] = math.max(profile[potion.Until], Bag.Now()) + potion.Seconds * qty
+		local now, seconds = Bag.Now(), potion.Seconds * qty
+		if potion.Pauses and profile[potion.Pauses] > now then -- the weaker potion's time goes on after this one
+			profile[potion.Pauses] += seconds
+		end
+		profile[potion.Until] = math.max(profile[potion.Until], potion.After and profile[potion.After] or 0, now)
+			+ seconds
 	end
 	return ok, code
 end
@@ -142,6 +148,16 @@ local function unequip(profile, id: string): (boolean, string?)
 	return true, nil
 end
 
+-- Shiny: puts the Shiny look of an owned die on or off; needs a card of it (Shared/TradeRules). `id` is the die.
+local function shiny(profile, id: string): (boolean, string?)
+	local entry = profile.Dice[id]
+	if entry == nil or TradeRules.Look(profile, id) == nil then
+		return false, "NotOwned"
+	end
+	entry.ShinyOff = if entry.ShinyOff then nil else true
+	return true, nil
+end
+
 -- Runs one Shape-valid BagAction. Codes: UnknownItem, NotOwned, Insufficient, NotSellable,
 -- NotUsable, Overflow (or another Rewards.Apply code for a corrupt stored value).
 function Bag.Act(profile: any, action: string, id: string, qty: number): (boolean, string?)
@@ -155,6 +171,8 @@ function Bag.Act(profile: any, action: string, id: string, qty: number): (boolea
 		return equip(profile, id)
 	elseif action == "Unequip" then
 		return unequip(profile, id)
+	elseif action == "Shiny" then
+		return shiny(profile, id)
 	end
 	return false, "UnknownItem"
 end

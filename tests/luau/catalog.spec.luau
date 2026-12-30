@@ -150,13 +150,13 @@ test("Daily, Milestones, Achievements, Mastery and Repeat equal config", functio
 		end
 		local shown = {} -- the potions are display lines after the bundle's own
 		for _, rec in day.Rewards do
-			if rec.Kind ~= "RollPotion" and rec.Kind ~= "TabletPotion" then
+			if rec.Kind ~= "RollPotion" then
 				table.insert(shown, rec)
 			end
 		end
 		expectEq(dump(shown), dump(want), "day " .. i .. " rewards")
 	end
-	expectEq(c.Daily.Days[7].Rewards[#c.Daily.Days[7].Rewards].Kind, "TabletPotion", "day 7 ends with the potions")
+	expectEq(c.Daily.Days[7].Rewards[#c.Daily.Days[7].Rewards].Kind, "RollPotion", "day 7 ends with the potions")
 	expectEq(#c.Milestones, #MilestoneConfig.List, "milestones")
 	for i, m in c.Milestones do
 		local cfg = MilestoneConfig.List[i]
@@ -240,6 +240,10 @@ test("Roll: each pool equals Config/Roll (prices, odds summing to 10000, dice, p
 		for _, id in row.Featured do
 			expect(Dice.Types[id] ~= nil, id .. " grantable")
 		end
+		local chances = require(Server.Config.Roll).Chances(cfg, row.Featured)
+		for _, d in row.Dice do
+			expectEq(d.Pct, chances[d.Id], cfg.Id .. " chance of " .. d.Id)
+		end
 		expect(row.ByRarity == nil, "no server lookup tables")
 		expect(row.Featured ~= cfg.Featured and row.Odds ~= cfg.Odds, "own copies")
 	end
@@ -250,9 +254,9 @@ test(
 	function()
 		local ShopConfig = require(Server.Config.Shop)
 		local c = Catalog.Build()
-		expectEq(#c.Shop.Offers, #ShopConfig.Offers, "one row per offer")
+		expectEq(#c.Shop.Offers, #ShopConfig.Listed, "one row per offer")
 		for i, row in c.Shop.Offers do
-			local o = ShopConfig.Offers[i]
+			local o = ShopConfig.Listed[i]
 			expect(row.Id == o.Id and row.Tab == o.Tab and row.Name == o.Name, o.Id .. " id, tab, name")
 			expect(row.Currency == o.Currency and row.Price == o.Price, o.Id .. " currency and price")
 			expect(row.Limit == o.Limit and row.ProductId == o.ProductId, o.Id .. " limit and product")

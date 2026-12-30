@@ -5,6 +5,7 @@
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Display = require(Shared:WaitForChild("Display"))
+local OdysseyDeck = require(Shared:WaitForChild("OdysseyDeck"))
 local UnlockDefs = require(Shared:WaitForChild("UnlockDefs"))
 
 local PlayLogic = {}
@@ -45,6 +46,7 @@ local CHIP = {
 	RandomDie = "RandomDie",
 	TraitCrystals = "TraitCrystal",
 	RaidTokens = "RaidToken",
+	Lapis = "Lapis",
 }
 
 -- 950 -> "950", 1000 -> "1k", 1250 -> "1.25k", 2000000 -> "2m": up to two decimals, trailing zeros dropped, never rounded up
@@ -354,8 +356,6 @@ function PlayLogic.claimTarget(row: any, pending: { [string]: boolean }): string
 	return nil
 end
 
-local RELIC_RARITY = { L = "Legendary", M = "Mythic", S = "Secret" } -- a relic id is "Relic" .. die id
-
 -- Repeat-reward tiles: one per reward kind the server pays every wave (Catalog.Repeat.PerWave, its order), plus the boss-wave
 -- payout as one line (nil if none). Tile = { Label, Icon (view key), Text = "+5" }; real kinds only.
 local TILE = {
@@ -597,27 +597,51 @@ function PlayLogic.chips(lines: any)
 	return out
 end
 
+-- The five dice an Odyssey run is fought with (Shared/OdysseyDeck), as reward cells: the lent ones, and the player's own event dice.
+local function odysseyDeck(meta: any)
+	local levels, chips, own = {}, {}, 0
+	for _, d in (if type(meta.Dice) == "table" then meta.Dice else {}) :: { any } do
+		levels[d.Id] = d.Level
+	end
+	for slot, die in OdysseyDeck.Fill(meta.Deck) do
+		own += if die.Loan then 0 else 1
+		local level = if die.Loan then OdysseyDeck.Level else math.max(levels[die.Id] or 1, OdysseyDeck.Level)
+		chips[slot] = {
+			Kind = "Die",
+			Id = die.Id,
+			Text = `Lvl {level}`,
+			Label = Display.Dice[die.Id].Name,
+		}
+	end
+	return {
+		Chips = chips,
+		Tag = if own == 0 then "LENT TO YOU" elseif own == #chips then "ALL YOURS" else `{own} OF YOURS`,
+		Note = if own == #chips
+			then "All five are your own event dice."
+			else "Only event dice can replace the lent ones. Equip yours!",
+	}
+end
+
 -- Raids page (Meta.Raids from Rules/Raids.View, one row per raid stage): the picked stage (index), Levels = the stages of its raid and List = one
--- card per raid, whose Index is the first stage the player has not cleared.
+-- card per raid, whose Index is the first stage the player has not cleared. mode = "Odyssey": the same for the Odyssey page.
 -- Returns nil until the first Meta.
-function PlayLogic.raid(meta: any, snap: any?, index: number?)
-	local rows = meta and meta.Raids
-	local at = index or 1
-	while
-		index == nil
-		and type(rows) == "table"
-		and rows[at]
-		and rows[at].Done
-		and rows[at + 1]
-		and rows[at].Level < rows[at].Of
-	do
+function PlayLogic.raid(meta: any, snap: any?, index: number?, mode: string?)
+	local rows, r = {}, nil
+	for _, row in (if meta and type(meta.Raids) == "table" then meta.Raids else {}) :: { any } do
+		if row.Mode == mode then
+			table.insert(rows, row)
+			r = if row.Index == index then row else r
+		end
+	end
+	local at = 1
+	while r == nil and rows[at] and rows[at].Done and rows[at + 1] and rows[at].Level < rows[at].Of do
 		at += 1 -- opens on the first raid's next stage
 	end
-	local r = type(rows) == "table" and rows[at]
+	r = r or rows[at]
 	if type(r) ~= "table" or type(r.Index) ~= "number" then
 		return nil
 	end
-	local soon = snap == nil or not snap.FeatureAccess or snap.FeatureAccess.Raids ~= true -- COMING SOON for non-admins
+	local soon = snap == nil or not snap.FeatureAccess or snap.FeatureAccess[r.Feature or "Raids"] ~= true -- COMING SOON for non-admins
 	local locked = soon or r.Locked == true or (snap ~= nil and snap.CanSolo == false)
 	local chips = {}
 	for _, d in (if type(r.Dice) == "table" then r.Dice else {}) :: { any } do -- raid dice, the rarest first: a chance on every clear
@@ -674,6 +698,12 @@ function PlayLogic.raid(meta: any, snap: any?, index: number?)
 		State = if locked then "Locked" else "Ready",
 	}
 	out.Key = `{r.Index}|{out.CanCoop}|{out.State}|{soon}|{r.Done == true}|{r.Boss}`
+	if mode == "Odyssey" then
+		out.Deck = odysseyDeck(meta)
+		for _, chip in out.Deck.Chips do
+			out.Key ..= `|{chip.Id}{chip.Text}`
+		end
+	end
 	for _, card in list do
 		out.Key ..= `|{card.Need or ""}`
 	end
@@ -831,7 +861,7 @@ function PlayLogic.ranger(meta: any, snap: any?, world: number?)
 				Kind = "Item",
 				Id = d.Id,
 				Label = d.Name,
-				Rarity = RELIC_RARITY[string.sub(string.sub(d.Id, 6), 1, 1)] or "Legendary",
+				Rarity = (Display.Dice[string.sub(d.Id, 6)] or { Rarity = "Legendary" }).Rarity, -- a relic id is "Relic" .. die id
 				Text = "1",
 				Badge = PlayLogic.chance(d.Chance),
 			})
@@ -872,7 +902,7 @@ function PlayLogic.ranger(meta: any, snap: any?, world: number?)
 	}
 end
 
--- Game-mode select page: one card per mode. Page = the View page the card opens (1 story, 2 1v1, 3 challenges, 4 raids, 5 ranger); Group = its
+-- Game-mode select page: one card per mode. Page = the View page the card opens (1 story, 2 1v1, 3 challenges, 4 raids, 5 ranger, 6 odyssey); Group = its
 -- heading; Tall = a full-height card, the others stack two to a column (in this order). Sub = the coloured subtitle line.
 -- Soon = the mode's server feature is off for this player (COMING SOON ribbon; the page still opens, its buttons stay off).
 -- Need = what still locks it (Shared/UnlockDefs Unlock): a padlock and those words on the card; its page opens as a preview.
@@ -914,6 +944,15 @@ PlayLogic.MODES = table.freeze(({
 		Unlock = "UChallenges",
 	}),
 	table.freeze({
+		Id = "Odyssey",
+		Page = 6,
+		Group = "EVENT",
+		Name = "ODYSSEY",
+		Sub = "Event Gamemode",
+		Tall = true,
+		Feature = "EventUruk",
+	}),
+	table.freeze({
 		Id = "Duel",
 		Page = 2,
 		Group = "COMPETITIVE",
@@ -924,7 +963,7 @@ PlayLogic.MODES = table.freeze(({
 }) :: { any })
 
 -- A MODES id or page number -> its page (nil for anything else: the select page). Lobby passes a menu's own tab argument to Toggle,
--- which is not a mode: only a known id or a page 1-5 counts.
+-- which is not a mode: only a known id or a page 1-6 counts.
 function PlayLogic.modePage(mode: any): number?
 	for _, m in PlayLogic.MODES do
 		if mode == m.Id or mode == m.Page then
@@ -935,7 +974,7 @@ function PlayLogic.modePage(mode: any): number?
 end
 
 -- rating = RatingLogic.rating(...) (nil on an old snapshot). Returns the MODES rows plus Lines (the 1-2 info lines), Soon, and the art
--- hints the view reads: Rank ("Bronze2" RankSprites key, Duel) / Portrait (BossPortraitSprites key, Raids). Key changes with any of them.
+-- hints the view reads: Rank ("Bronze2" RankSprites key, Duel) / Portrait (BossPortraitSprites key, Raids and Odyssey). Key changes with any of them.
 function PlayLogic.modes(snap: any, meta: any, now: number, myUserId: number, rating: any?)
 	local out = {}
 	for _, m in PlayLogic.MODES do
@@ -980,6 +1019,10 @@ function PlayLogic.modes(snap: any, meta: any, now: number, myUserId: number, ra
 		elseif m.Id == "Ranger" then
 			table.insert(row.Lines, "Harder Story replays")
 			table.insert(row.Lines, "Die relics for evolutions")
+		elseif m.Id == "Odyssey" then
+			row.Portrait = "Gilgamesh" -- King Gilga, the event's face
+			table.insert(row.Lines, "LEGENDS OF URUK")
+			table.insert(row.Lines, "Dice are lent to you")
 		else
 			local r = PlayLogic.raid(meta, snap)
 			if r then

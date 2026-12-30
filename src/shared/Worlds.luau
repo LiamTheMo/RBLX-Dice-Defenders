@@ -15,7 +15,7 @@ local Worlds = {}
 
 Worlds.Count = 4
 -- Maps that belong to no world: [map] = its place name (ReplicatedStorage.Maps.World<map>); only Config/Raids names them.
-Worlds.RaidMaps = table.freeze({ [5] = "Shibuya", [6] = "The Culling" })
+Worlds.RaidMaps = table.freeze({ [5] = "Shibuya", [6] = "The Culling", [7] = "Walls of Uruk", [8] = "The Black Flood" })
 Worlds.Roles = table.freeze({ "Grunt", "Runner", "Brute", "Boss" })
 
 local function hex(s: string): Color3
@@ -106,6 +106,29 @@ Worlds.Info = table.freeze({
 			variant("RB4", "Boss", "Storm Sovereign", "StormSovereign", "#1FA9C9", 1, "StormSovereign"),
 			variant("R2N1", "Runner", "Token Runner", "TokenRunner", "#D8B35A", 1.25),
 			variant("R2E1", "Brute", "Barrier Warden", "BarrierWarden", "#7A3FC0"),
+			-- Legends of Uruk (docs/EVENT_URUK.md)
+			variant("RB5", "Boss", "Humbaba", "CedarKeeper", "#4E8F3B", 1, "CedarKeeper"),
+			variant("RB6", "Boss", "Scorpion Man", "ScorpionGuard", "#A85430", 1, "ScorpionGuard"),
+			variant("RB7", "Boss", "Gugalanna", "HeavenBull", "#3E7BD0", 1, "HeavenBull"),
+			variant("RB8", "Boss", "Drowned Boatman", "BlackFerryman", "#3FA88C", 1, "BlackFerryman"),
+			variant("RB13", "Boss", "Ereshka", "Ereshkigal", "#6FC3D0", 1, "Ereshkigal"),
+			variant("RB10", "Boss", "King Gilga", "Gilgamesh", "#D99A2B", 1, "Gilgamesh"),
+			variant("RB11", "Boss", "Ashtara", "Ishtar", "#D64678", 1, "Ishtar"),
+			variant("RB12", "Boss", "Enkiru", "Enkidu", "#7CC04A", 1, "Enkidu"),
+			variant("RB14", "Boss", "Drowned Gilga", "GilgameshDrowned", "#8E7CD0", 1, "GilgameshDrowned"),
+			variant("RB15", "Boss", "Drowned Ashtara", "IshtarDrowned", "#C4567A", 1, "IshtarDrowned"),
+			-- the figures behind older Secret dice: so far they only play in their drop films (docs/DROP_CUTSCENES.md)
+			variant("RB16", "Boss", "Jagu", "Jagu", "#FF8A1E", 1, "Jagu"),
+			variant("RB17", "Boss", "Yotta", "Yotta", "#9A5CE8", 1, "Yotta"),
+			variant("RB19", "Boss", "Rikka", "Rikka", "#C79CF0", 1, "Rikka"),
+			variant("RB18", "Boss", "Monarch Jino", "Jino", "#9A5CE8", 1, "Jino"),
+			variant("RB20", "Boss", "Shade Spearman", "ShadeSpear", "#7E4CC8", 1, "ShadeSpear"),
+			variant("RB21", "Boss", "Shade Guard", "ShadeGuard", "#7E4CC8", 1, "ShadeGuard"),
+			variant("RB22", "Boss", "Shade Giant", "ShadeGiant", "#7E4CC8", 1, "ShadeGiant"),
+			variant("R3N1", "Runner", "Clay Soldier", "ClaySoldier", "#C98B5E", 1.25),
+			variant("R3E1", "Brute", "Bronze Ram", "BronzeRam", "#C2813A"),
+			variant("R4N1", "Runner", "Drowned Guard", "DrownedGuard", "#3A5A58", 1.25),
+			variant("R4E1", "Brute", "River Hulk", "RiverHulk", "#24403C"),
 		},
 	}),
 	world({
@@ -237,6 +260,11 @@ end
 -- Display name of the place a run is played on: its own map's (snapshot.Map) or its world's; nil for an unknown id.
 function Worlds.PlaceName(id: any): string?
 	return Worlds.RaidMaps[id] or (if Worlds.Valid(id) then Worlds.Info[id].Name else nil)
+end
+
+-- What a run on a map of its own is called, nil on a world's map: the Odyssey's two maps share the raids' engine, not their name.
+function Worlds.RunName(map: any): string?
+	return if map == 7 or map == 8 then "Odyssey" elseif Worlds.RaidMaps[map] then "Raid" else nil
 end
 
 -- Look (variant id) of a spawn: a pure function of (world, role, runId, seq), so the sim stays deterministic and never touches

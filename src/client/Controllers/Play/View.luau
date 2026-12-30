@@ -1,6 +1,6 @@
 -- Play menu view, six pages in the shared window's content box (the Shell draws the title and the close X; page 0 is the game-mode select):
 --   STORY: world title + chips, stage nodes, Drops / Enemies cards, START + CO-OP, world carousel (one scrolling panel)
---   CHALLENGES / RAIDS / RANGER: the STORY look for the picked challenge / the picked raid / the picked Ranger level (title, Rewards / Drops, Effects, START, bottom cards)
+--   CHALLENGES / RAIDS / ODYSSEY / RANGER: the STORY look for the picked challenge / the picked raid / the picked Ranger level (title, Rewards / Drops, Effects, START, bottom cards)
 --   1v1:    DR leaderboard | trophy road (scrolls) | your rank, DR, progress, streak, 1V1 RANKED ready button
 -- Visual only. Design px under the shell's UIScale; one layout path from the slot's Size offset (1068 x 507 at the Full tier,
 -- smaller on phones, where the lists and the right column scroll). Fixed-shape art is drawn whole at its native aspect.
@@ -528,45 +528,78 @@ local function fadeFeet(image)
 	}, image)
 end
 
--- The page frame: `image` (a banner) fills the box under a dark left and bottom fade; the body on top holds the text and cards.
--- Everything is sized to fit the slot (only the strips and the carousel scroll sideways). Returns the metrics the pages lay out from.
+-- The shade over a page's picture: dark on the left under the text and at the foot under the cards, clear on the right.
+local FADES = {
+	FadeLeft = {
+		0,
+		NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(0.4, 0.4),
+			NumberSequenceKeypoint.new(0.7, 0.85),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	},
+	FadeBottom = {
+		90,
+		NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.55, 0.85),
+			NumberSequenceKeypoint.new(1, 0.2),
+		}),
+	},
+}
+
+-- The page frame: `image` (a banner) fills the whole window up to its rim, behind the title ribbon, under a dark left and bottom fade; the
+-- body on top holds the text and cards. Everything is sized to fit the slot (only the strips and the carousel scroll sideways). Returns
+-- the metrics the pages lay out from.
 function View:_stage(image: string?)
 	local L = self._L
 	local up = self._host.Position.Y.Offset -- the BACK row above this page
-	local pnl = make("Frame", {
-		Name = "StagePanel",
+	local slot = self._root.Parent
+	local window = slot.Parent.Size -- the Shell sets it before the slot's own size
+	local radius = UDim.new(0, Chrome.FILL_R)
+	local back = make("Frame", {
+		Name = "Backdrop",
 		BackgroundColor3 = Color3.fromRGB(14, 14, 22),
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, -up), -- the art fills the whole frame, up behind the BACK pill to the top edge
-		Size = UDim2.fromOffset(L.W, up + L.y + L.h),
-		ZIndex = self._host.ZIndex + 1,
+		Position = UDim2.fromOffset(
+			Chrome.FILL_INSET - slot.Position.X.Offset,
+			Chrome.FILL_INSET - slot.Position.Y.Offset - up
+		),
+		Size = UDim2.fromOffset(window.X.Offset - 2 * Chrome.FILL_INSET, window.Y.Offset - 2 * Chrome.FILL_INSET),
+		ZIndex = self._host.ZIndex,
 	}, self._host)
-	make("UICorner", { CornerRadius = UDim.new(0, 14) }, pnl)
+	make("UICorner", { CornerRadius = radius }, back)
 	if image then
 		local art = make("ImageLabel", {
-			Name = "Backdrop",
+			Name = "Art",
 			BackgroundTransparency = 1,
 			Image = image,
-			ImageTransparency = 0.45, -- dim: the art sits behind the text
+			ImageTransparency = 0.1,
 			ScaleType = Enum.ScaleType.Crop,
 			Size = UDim2.fromScale(1, 1),
-			ZIndex = pnl.ZIndex,
-		}, pnl)
-		make("UICorner", { CornerRadius = UDim.new(0, 14) }, art)
-		for name, fade in
-			{ FadeLeft = { 0, NumberSequence.new(0.05, 0.9) }, FadeBottom = { 90, NumberSequence.new(1, 0.1) } }
-		do
+			ZIndex = back.ZIndex,
+		}, back)
+		make("UICorner", { CornerRadius = radius }, art)
+		for name, fade in FADES do
 			local f = make("Frame", {
 				Name = name,
 				BackgroundColor3 = Color3.fromRGB(8, 8, 16),
 				BorderSizePixel = 0,
 				Size = UDim2.fromScale(1, 1),
-				ZIndex = pnl.ZIndex,
-			}, pnl)
-			make("UICorner", { CornerRadius = UDim.new(0, 14) }, f)
+				ZIndex = back.ZIndex,
+			}, back)
+			make("UICorner", { CornerRadius = radius }, f)
 			make("UIGradient", { Rotation = fade[1], Transparency = fade[2] }, f)
 		end
 	end
+	local pnl = make("Frame", {
+		Name = "StagePanel",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, -up), -- from the content's top edge, behind the BACK pill
+		Size = UDim2.fromOffset(L.W, up + L.y + L.h),
+		ZIndex = self._host.ZIndex + 1,
+	}, self._host)
 	local body = make("Frame", {
 		Name = "Info",
 		BackgroundTransparency = 1,
@@ -2612,16 +2645,17 @@ function View:_buildRanger()
 	})
 end
 
--- RAIDS page: the same look for the picked raid; the boss portrait stands on the right ----------------------------------------
+-- RAIDS and ODYSSEY pages: the same look for the picked raid; the boss portrait stands on the right ----------------------------
 
-local RAID_BANNERS = { CrimsonSiege = "BannerShibuya", Culling = "BannerCulling" } -- Config/Raids Group -> PlaySprites key
+local RAID_BANNERS = -- Config/Raids Group -> PlaySprites key
+	{ CrimsonSiege = "BannerShibuya", Culling = "BannerCulling", Walls = "BannerWalls", Flood = "BannerFlood" }
 local function raidBanner(id: string?): string
 	return PlaySprites[RAID_BANNERS[id or ""] or "BannerShibuya"].Image
 end
 
 function View:_buildRaid()
 	local L = self._L
-	local data = self._raid
+	local data = self._raids[self._page]
 	if not data then
 		local M = self:_stage(nil)
 		label(M.body, {
@@ -2711,6 +2745,36 @@ function View:_buildRaid()
 		Text = `{if string.find(data.BossName, ",") then "BOSSES" else "BOSS"}: {string.upper(data.BossName)}`,
 		Wrap = true,
 	})
+	if data.Deck then -- an Odyssey run brings no deck of its own: show the five it is fought with
+		local dx = ex + ew + 24
+		local room = L.W - pad - dx
+		dropsCard(body, {
+			Name = "LentDeck",
+			X = dx,
+			Y = S.colsY,
+			W = room,
+			H = S.colsH,
+			Z = z,
+			sc = sc,
+			hb = S.hb,
+			Heading = "YOUR DECK HERE",
+			Tag = data.Deck.Tag,
+			TagEdge = GOLD,
+			Chips = data.Deck.Chips,
+			Cell = math.min(S.cell, math.floor((room - 48) / 5)),
+		})
+		label(body, {
+			Name = "LentNote",
+			Text = data.Deck.Note,
+			Size = sc(15),
+			AX = 0,
+			X = dx,
+			Y = S.btnY,
+			W = room,
+			Stroke = 2,
+			Z = z,
+		})
+	end
 	local text = if data.Soon then "COMING SOON" elseif data.State == "Locked" then data.Need or "LOCKED" else "SOLO"
 	local ready = data.State == "Ready"
 	local hit = startButton(M, S, text, ready, "RaidStart")
@@ -2757,6 +2821,7 @@ local MODE_LOOK = {
 	Challenges = { Color = Color3.fromRGB(90, 220, 110), Art = "BannerFrost" },
 	Raids = { Color = Color3.fromRGB(255, 90, 60), Art = "BannerShibuya" },
 	Ranger = { Color = Color3.fromRGB(255, 150, 60), Art = "BannerMagma" },
+	Odyssey = { Color = Color3.fromRGB(255, 200, 80), Art = "BannerWalls" },
 }
 
 function View:_buildModes()
@@ -2778,7 +2843,7 @@ function View:_buildModes()
 		end
 	end
 	local n = #cols
-	local cw = math.clamp(math.floor((L.W - 2 * M - (n - 1) * gap) / n), 240, 300)
+	local cw = math.clamp(math.floor((L.W - 2 * M - (n - 1) * gap) / n), 200, 300)
 	local gridW = n * cw + (n - 1) * gap
 	local top = M + headH + 6
 	local gridH = L.h - top - M
@@ -2896,8 +2961,8 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 			ZIndex = cz,
 		}, c))
 	end
-	if row.Id == "Raids" and BossPortraits[row.Portrait or ""] then -- the boss stands in the art, under the fade
-		local ps = math.floor(ch * 0.62)
+	if BossPortraits[row.Portrait or ""] then -- the boss stands in the art, under the fade
+		local ps = math.floor(math.min(ch * 0.62, cw - 12))
 		fadeFeet(make("ImageLabel", {
 			Name = "Boss",
 			BackgroundTransparency = 1,
@@ -3008,7 +3073,7 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 	-- hero: whatever height the text stack leaves above it, centred there
 	local heroH = nameY - nameSize * 0.6 - 40
 	local hs = math.min(cw * 0.5, heroH)
-	local hasBossArt = row.Id == "Raids" and BossPortraits[row.Portrait or ""] ~= nil -- the "Boss" layer already shows it
+	local hasBossArt = BossPortraits[row.Portrait or ""] ~= nil -- the "Boss" layer already shows it
 	if row.Need then
 		local lk = math.clamp(round(heroH), 34, 84) -- between the ribbon and the name
 		icon(c, Shared.Padlock, cw / 2, 44 + math.max(heroH, lk) / 2, lk, lk, bz + 1).Name = "Padlock"
@@ -3020,7 +3085,7 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 			glow.ImageColor3 = look.Color
 			local art = emblem(row.Rank)
 			icon(c, art, cw / 2, cy, hs * art.Size.X / art.Size.Y, hs, bz + 1).Name = "Hero"
-		elseif row.Id ~= "Story" and row.Id ~= "Ranger" then -- the Story and Ranger cards are all art
+		elseif row.Id ~= "Story" and row.Id ~= "Ranger" then -- these cards are all art
 			local image = if row.Id == "Challenges" then Sprites.Icon.Daily else Sprites.Wave.Boss
 			make("ImageLabel", {
 				Name = "Hero",
@@ -3143,7 +3208,7 @@ function View:_build()
 	self._L = compute(self._size.X, self._size.Y - top, page == 2)
 	if page == 5 then
 		self:_buildRanger()
-	elseif page == 4 then
+	elseif page == 4 or page == 6 then
 		self:_buildRaid()
 	elseif page == 3 then
 		self:_buildChallenges()
@@ -3178,7 +3243,7 @@ function View.new(slot)
 	local self = setmetatable({}, View)
 	self._conns, self._scrolls = {}, {}
 	self._page, self._worlds, self._selected, self._rows, self._road = 0, {}, nil, {}, {}
-	self._modes, self._clockFns = {}, {}
+	self._modes, self._clockFns, self._raids, self._raidKeys = {}, {}, {}, {}
 	self._board, self._myRank = {}, nil
 	self._tiles, self._boss, self._startState = {}, nil, "Disabled"
 	self._duel, self._ratingRaw, self._rating = { State = "Disabled", Label = "FIND MATCH" }, nil, nil
@@ -3224,7 +3289,7 @@ function View.new(slot)
 	return self
 end
 
--- 0 = the game-mode select page, 1 STORY (worlds), 2 1v1, 3 CHALLENGES, 4 RAIDS, 5 RANGER.
+-- 0 = the game-mode select page, 1 STORY (worlds), 2 1v1, 3 CHALLENGES, 4 RAIDS, 5 RANGER, 6 ODYSSEY.
 function View:SetPage(i: number)
 	if self._page ~= i then
 		self._page = i
@@ -3317,13 +3382,13 @@ function View:OnRangerWorld(cb) -- cb(world)
 	self._onRangerWorld = cb
 end
 
--- data = PlayLogic.raid (nil until the first Meta). Rebuilds only when something changed.
-function View:SetRaid(data)
+-- data = PlayLogic.raid (nil until the first Meta) of the page 4 (Raids) or 6 (Odyssey). Rebuilds only when something changed.
+function View:SetRaid(data, page: number)
 	local key = if data then data.Key else ""
-	self._raid = data
-	if key ~= self._raidKey then
-		self._raidKey = key
-		if self._page == 4 then
+	self._raids[page] = data
+	if key ~= self._raidKeys[page] then
+		self._raidKeys[page] = key
+		if self._page == page then
 			self:_queue()
 		end
 	end

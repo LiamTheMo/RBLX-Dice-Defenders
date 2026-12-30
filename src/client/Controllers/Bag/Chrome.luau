@@ -12,6 +12,7 @@ local make = UiKit.make
 local Chrome = {}
 
 Chrome.Fill = { Top = Color3.fromRGB(27, 27, 32), Bottom = Color3.fromRGB(20, 20, 24) } -- window body gradient
+Chrome.FILL_INSET, Chrome.FILL_R = 6, 22 -- the window body inside its rim: inset from the window edge, corner radius
 Chrome.Dark = Color3.fromRGB(8, 8, 11) -- inner and outer line of the window rim
 Chrome.Light = Color3.fromRGB(104, 104, 114) -- the window's light rim
 Chrome.Frame = Color3.fromRGB(255, 200, 40) -- the window frame colour (rim and glow): golden yellow
@@ -103,7 +104,7 @@ function Chrome.window(window: GuiObject, z: number, snakeColors: ColorSequence?
 		:Create(snake, TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1), { Rotation = 360 })
 		:Play()
 	layer("Inner", 4, 24, Chrome.Dark)
-	local fill = layer("Fill", 6, 22, Color3.new(1, 1, 1)) -- a UIGradient multiplies BackgroundColor3: base white
+	local fill = layer("Fill", Chrome.FILL_INSET, Chrome.FILL_R, Color3.new(1, 1, 1)) -- a UIGradient multiplies BackgroundColor3: base white
 	gradient(fill, Chrome.Fill.Top, Chrome.Fill.Bottom)
 	return fill, snake -- the rim's rotating gradient: the Shell title ribbon reads its colours
 end

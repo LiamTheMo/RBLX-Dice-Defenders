@@ -52,6 +52,24 @@ local STANDS = {
 		Object = "Raid Shop",
 		Action = "Shop",
 	},
+	-- The two of the Odyssey island (Lobby_v3.Odyssey, floor y 17), on either side of its great star, looking at who comes over the bridge;
+	-- the client adds King Gilga and Ashtara.
+	{
+		Name = "UrukMarketNpc",
+		Spot = CFrame.lookAt(Vector3.new(-197, 17, 13.5), Vector3.new(-176, 17, -2)),
+		Radius = 7,
+		Prompt = "UrukMarketPrompt",
+		Object = "Odyssey Shop",
+		Action = "Shop",
+	},
+	{
+		Name = "UrukRollNpc",
+		Spot = CFrame.lookAt(Vector3.new(-197, 17, -19.5), Vector3.new(-176, 17, -4)),
+		Radius = 7,
+		Prompt = "UrukRollPrompt",
+		Object = "Legends of Uruk",
+		Action = "Roll",
+	},
 }
 
 local TraitNpcService = {}

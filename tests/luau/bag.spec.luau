@@ -173,17 +173,21 @@ test("Use: a potion adds 30 minutes each to what is left, and only its own timer
 		return now
 	end
 	local p = profile()
-	p.Items.PotionRoll, p.Items.PotionShard = 4, 1
+	p.Items.PotionRoll = 4
 	expect(Bag.Act(p, "Use", "PotionRoll", 1), "used")
 	expectEq(p.RollPotionUntil, now + 1800, "30 minutes from now")
 	now += 600
 	expect(Bag.Act(p, "Use", "PotionRoll", 2), "two more")
 	expectEq(p.RollPotionUntil, 1_000_000 + 3 * 1800, "stacked on the time left")
 	expectEq(p.Items.PotionRoll, 1, "three spent")
-	expectEq(p.TabletPotionUntil, 0, "the Shard Potion is untouched")
-	local ok, code = Bag.Act(p, "Use", "PotionShard", 2)
-	expect(not ok and code == "Insufficient" and p.TabletPotionUntil == 0, "never more than owned")
-	expect(Bag.Act(p, "Use", "PotionShard", 1), "shard potion")
-	expectEq(p.TabletPotionUntil, now + 1800, "its own timer")
+	p.Items.PotionSuper = 2
+	expect(Bag.Act(p, "Use", "PotionSuper", 1), "Super used")
+	expectEq(p.SuperRollUntil, now + 1800, "it runs at once")
+	expectEq(p.RollPotionUntil, 1_000_000 + 4 * 1800, "the normal one waits for it")
+	p.RollPotionUntil = 0
+	expect(Bag.Act(p, "Use", "PotionRoll", 1), "a normal one while the Super runs")
+	expectEq(p.RollPotionUntil, p.SuperRollUntil + 1800, "starts after it")
+	local ok, code = Bag.Act(p, "Use", "PotionSuper", 2)
+	expect(not ok and code == "Insufficient" and p.Items.PotionSuper == 1, "never more than owned")
 	Bag.Now = os.time
 end)

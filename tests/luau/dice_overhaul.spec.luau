@@ -745,7 +745,7 @@ test(
 			Parent = {},
 			CFrame = {
 				ToObjectSpace = function()
-					return "rel"
+					return "where it is right now"
 				end,
 			},
 		}
@@ -764,6 +764,13 @@ test(
 			end,
 			dieAt = function()
 				return part
+			end,
+			restAt = function()
+				return {
+					ToObjectSpace = function()
+						return "rel"
+					end,
+				}
 			end,
 			cellCf = function(side, cell, _, up)
 				return { side = side, cell = cell, up = up }
@@ -804,6 +811,7 @@ test(
 			end
 		end
 		expect(first and first.ctx.anchor == part and first.ctx.dieKey ~= nil, "anchored on the die's Body part")
+		expectEq(first.ctx.anchorLocal(), "rel", "measured from where the die rests, not from a board that is turning")
 		Wiring.Board(1, { [3] = { T = "C03", P = 1 } }, g)
 		Wiring.Step(0.5)
 		expectEq(idles(), 1, "later snapshots do not respawn it")

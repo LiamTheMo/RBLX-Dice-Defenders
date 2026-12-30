@@ -17,6 +17,7 @@ local Board = require(script.Parent.Board)
 local Economy = require(script.Parent.Economy)
 local Formulas = require(script.Parent.Formulas)
 local Duel = require(script.Parent.MovesetDuel)
+local RaidTravel = require(script.Parent.RaidTravel)
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Data = require(script.Parent.Parent.Config.Movesets)
 local PipTiers = require(game:GetService("ReplicatedStorage").Shared.PipTiers)
@@ -306,7 +307,12 @@ function FX.Dmg(ctx, e)
 	elseif shape == "Zone" then
 		local at = ctx.target or ctx.enemy
 		for _, enemy in if at then lane(ctx) else {} do
-			if (enemy ~= at or e.self) and enemy.seat == at.seat and math.abs(enemy.dist - at.dist) <= e.radius then
+			if
+				(enemy ~= at or e.self)
+				and enemy.seat == at.seat
+				and enemy.road == at.road
+				and math.abs(enemy.dist - at.dist) <= e.radius
+			then
 				deal(ctx, enemy, ref(ctx, enemy) * mul)
 			end
 		end
@@ -319,7 +325,13 @@ function FX.Dmg(ctx, e)
 		for _ = 1, T(ctx, "count", e.count or 1) do
 			local best
 			for _, enemy in lane(ctx) do
-				if from and enemy ~= from and not seen[enemy] and enemy.seat == from.seat then
+				if
+					from
+					and enemy ~= from
+					and not seen[enemy]
+					and enemy.seat == from.seat
+					and enemy.road == from.road
+				then
 					if best == nil or math.abs(enemy.dist - from.dist) < math.abs(best.dist - from.dist) then
 						best = enemy
 					end
@@ -539,10 +551,12 @@ end
 -- maxShift studs. Edits spawnAt like a rewind (dist is a pure function of time); bosses never move.
 function FX.Gather(ctx, e)
 	local seatIndex = if ctx.target then ctx.target.seat else ctx.index
+	local road = (ctx.target or lane(ctx)[1] or {}).road
 	local group, sum = {}, 0
 	for _, enemy in lane(ctx) do
 		if
 			enemy.seat == seatIndex
+			and enemy.road == road
 			and (e.shape ~= "Zone" or ctx.target == nil or math.abs(enemy.dist - ctx.target.dist) <= e.radius)
 		then
 			table.insert(group, enemy)
@@ -650,7 +664,7 @@ function FX.Boon(ctx, e)
 end
 
 local function locked(die, now: number): boolean
-	return die.lockedBy ~= nil or (die.lockedUntil ~= nil and now < die.lockedUntil)
+	return die.lockedBy ~= nil or (die.lockedUntil ~= nil and now < die.lockedUntil) or die.wet == true
 end
 
 function FX.PipUp(ctx, e)
@@ -744,11 +758,13 @@ local function run(ctx, move)
 		end
 		ids[i] = enemy.id
 	end
+	local lead = ctx.target or ctx.enemy or ctx.victims[1]
 	local rec = {
 		Cell = ctx.cell,
 		Seat = ctx.index,
 		PlayerCount = ctx.state.playerCount,
-		Arena = ctx.state.mode,
+		-- on a travelling raid: the road it happens on
+		Arena = if ctx.state.roads and lead and lead.road then RaidTravel.Key(ctx.state, lead.road) else ctx.state.mode,
 		Id = 0,
 		Type = casterType,
 		Damage = 0,
@@ -917,7 +933,7 @@ local function newCtx(env, state, index: number, cell: number, die, cfg, classMu
 		classMul = classMul,
 		tr = tr,
 		now = now,
-		reach = reach,
+		reach = env.guarded(state, index, cell, reach),
 	}
 end
 

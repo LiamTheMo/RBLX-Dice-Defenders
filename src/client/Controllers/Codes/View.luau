@@ -1,93 +1,70 @@
--- Codes view: possible-rewards cells, requirement line, heading, code field, REDEEM; every result shows in the code field itself,
--- drawn in the shared shell's Content slot (the same window as every menu). Visual only: the controller owns focus, sanitising, the
--- button state machine and the keyboard lift. Design px of the Full content box (1068 x 582, window origin + (22, 64)) under one
--- UIScale, so phones shrink it uniformly with the window; the numbers are measured on codes-revised.png (slot = mockup - (302, 150)).
+-- Codes view (mockup Assets/UI/codes menu/mockup_tickets.png): the field for secret codes with REDEEM on top, then the tickets: every
+-- public code with its rewards and CLAIM (the best one as a big ticket), and below them the claimed ones, dimmed.
+-- Visual only: the controller owns focus, sanitising, the button state machine and the keyboard lift.
 -- View.new(slot) -> .Box (TextBox) .Button (ImageButton) .Hit (its >= 44 real px TextButton) :SetButton(mode)
--- :SetField(tone) :Destroy()
+-- :SetCodes(Meta.Codes) :OnClaim((code) -> ()) :SetFieldText(text?, tone?) :SetField(tone) :Destroy()
 -- mode "Disabled" | "Ready" | "Waiting" | "Cooldown"; tone "Info" | "Error" | "Success"; field tone "Default" | "Error" | "Success".
 
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
-local HudSprites = require(script.Parent.Parent.Sprites)
-local BagSprites = require(script.Parent.Parent.Bag.BagSprites)
-local RarityCell = require(script.Parent.Parent.RarityCell)
+local CodesLogic = require(script.Parent.CodesLogic)
+local CodesSprites = require(script.Parent.CodesSprites)
+local DailyLogic = require(script.Parent.Parent.Daily.DailyLogic)
+local RewardCell = require(script.Parent.Parent.RewardCell)
+local Sprites = require(script.Parent.Parent.Sprites)
 
 local make = UiKit.make
 
-local W, H = 860, 520 -- content box: the widest piece plus a small margin; everything is centred on W / 2
-local CX = W / 2
+local W, H = 1068, 582 -- the shell's content box; the whole view scales with it
 local Z = 22 -- the shell's Content slot
 local MIN_HIT = 44 -- real px
-local CAPTION = "POSSIBLE REWARDS"
+local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+local GOLD, GREEN, GREY = Color3.fromRGB(255, 206, 60), Color3.fromRGB(86, 220, 60), Color3.fromRGB(170, 166, 184)
 local TONE = {
 	Info = UiKit.WHITE,
 	Error = Color3.fromRGB(255, 99, 99),
 	Success = UiKit.GREEN,
 	Warn = Color3.fromRGB(255, 214, 64),
 }
-local FIELD_RIM = Color3.fromRGB(205, 199, 214) -- mockup rim (215,209,225) outside, (128,119,138) at the inner edge
+local FIELD_RIM = Color3.fromRGB(112, 104, 134)
 local FIELD_TONE = { Default = FIELD_RIM, Error = TONE.Error, Success = TONE.Success, Warn = TONE.Warn }
-local FREDOKA = "rbxasset://fonts/families/FredokaOne.json"
-local PLACEHOLDER_FONT = Font.new(FREDOKA, Enum.FontWeight.Regular, Enum.FontStyle.Italic)
-local TEXT_FONT = Font.new(FREDOKA, Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-local TEXT_MIN = 24 -- typed codes shrink to fit, then clip
-local FIELD_W, FIELD_H = 721, 67 -- frame; the 4 px rim draws outside it: ink 729 x 75
-local TEXT_PAD = 60 -- field edge to the placeholder / text start (mockup x 535)
-local NOTE_PAD = 8 -- right padding of a result line (it starts where the hint does)
--- One size for every line in the field (hint, typed code, results): what "You've already claimed this code!" fits to.
-local TEXT_SIZE = Parts.fitSize("You've already claimed this code!", (FIELD_W - 2 * TEXT_PAD) * 0.95, 47, TEXT_MIN)
-local BTN_W, BTN_H = 250, 76 -- the pill ink is 90 % of the box height
-local LABEL_W = 165 -- the REDEEM label width
-
--- The reward cells: { frames } each { sprite, rarity? (default Common), name, colour? }; cells with several frames cycle through them every
--- CYCLE_SECONDS. A colour replaces the rarity's (the currencies and the potions have their own, none equal to a rarity's).
-local RARITIES = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
-local function byRarity(spriteKey: string, name: string)
-	local frames = {}
-	for _, r in RARITIES do
-		local sprite = BagSprites[spriteKey .. r]
-		if sprite then
-			table.insert(frames, { sprite, r, name })
-		end
-	end
-	return frames
-end
-local GEM_COL, GOLD_COL, POTION_COL =
-	Color3.fromRGB(150, 70, 255), Color3.fromRGB(255, 150, 20), Color3.fromRGB(30, 214, 176)
-local CRYSTAL_COL = Color3.fromRGB(255, 120, 60) -- the Trait Crystal icon's orange
-local CRYSTAL_PALETTE = { -- RewardCell's Trait Crystal cell: the icon's orange-to-pink
-	Fill = { Color3.fromRGB(120, 24, 78), Color3.fromRGB(168, 74, 20) },
-	Rim = { Color3.fromRGB(255, 64, 160), Color3.fromRGB(255, 206, 60) },
-}
-local ONE = Vector2.new(1, 1)
-local REWARDS = {
-	{ { { Image = HudSprites.Gem, Size = ONE }, nil, "Gems", GEM_COL } },
-	{ { { Image = HudSprites.Coin, Size = ONE }, nil, "Gold", GOLD_COL } },
-	{ { { Image = HudSprites.TraitCrystal, Size = ONE }, nil, "Trait", CRYSTAL_COL, CRYSTAL_PALETTE, 1.2 } }, -- the Trait Crystal cell of the other menus (RewardCell)
-	byRarity("RandomDie", "Dice"),
-	byRarity("MatTablet", "Shard"),
-	{ { BagSprites.PotionRoll, nil, "Potion", POTION_COL }, { BagSprites.PotionTablet, nil, "Potion", POTION_COL } },
-}
-local CELL, CELL_GAP, CELL_ICON = 128, 14, 84
-local CYCLE_SECONDS = 1.6
-local CAPTION_SIZE = Parts.fitSize(CAPTION, 420, 100, 20)
+local TEXT_FONT = Font.new("rbxasset://fonts/families/FredokaOne.json")
+local BTN_W, FIELD_H = 236, 58
+local FIELD_W = W - BTN_W - 12
+local TEXT_X, TEXT_PAD, TEXT_SIZE, TEXT_MIN = 76, 14, 28, 18 -- the text starts after the ticket icon
+local TOP = FIELD_H + 14
+local LIST_W, GAP = W - 22, 12 -- the scrollbar runs right of the tickets
+local BEST_H, CARD_W, CARD_H = 238, (LIST_W - GAP) / 2, 178
+local CELL, CELL_GAP = 62, 7 -- one size for every reward cell
 
 local View = {}
 View.__index = View
 
--- Image centred at (cx, cy), `w` wide at the sprite's native aspect.
-local function art(parent, sprite, name: string, cx: number, cy: number, w: number, z: number)
-	return make("ImageLabel", {
+-- Outlined text centred at (x, y) in a box `w` wide, shrunk to fit it; `left` = it starts at x instead.
+local function text(
+	parent,
+	name: string,
+	value: string,
+	size: number,
+	x: number,
+	y: number,
+	w: number,
+	color: Color3?,
+	left: boolean?
+)
+	return Parts.text(parent, {
 		Name = name,
-		BackgroundTransparency = 1,
-		Image = sprite.Image,
-		ScaleType = Enum.ScaleType.Fit,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(cx, cy),
-		Size = UDim2.fromOffset(w, w * sprite.Size.Y / sprite.Size.X),
-		ZIndex = z,
-	}, parent)
+		Text = value,
+		TextSize = Parts.fitSize(value, w, size, 12),
+		TextColor3 = color or WHITE,
+		TextTruncate = Enum.TextTruncate.None,
+		TextXAlignment = if left then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center,
+		AnchorPoint = Vector2.new(if left then 0 else 0.5, 0.5),
+		Position = UDim2.fromOffset(x, y),
+		Size = UDim2.fromOffset(w, size * 1.3),
+		ZIndex = Z + 8,
+	}, if size > 34 then 4 elseif size > 24 then 3 else 2)
 end
 
 function View.new(slot)
@@ -103,132 +80,52 @@ function View.new(slot)
 	}, slot)
 	local scale = make("UIScale", {}, root)
 
-	-- Possible rewards: a heading and a row of cells, one icon each.
-	Parts.text(root, {
-		Name = "RewardsTitle",
-		Text = CAPTION,
-		TextSize = CAPTION_SIZE,
-		TextTruncate = Enum.TextTruncate.None,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(CX, 30),
-		Size = UDim2.fromOffset(
-			math.min(560, math.ceil(Parts.measure(CAPTION, CAPTION_SIZE)) + 6),
-			math.ceil(CAPTION_SIZE * 1.05)
-		), -- tight box, as the Daily menu's text
-		ZIndex = Z + 3,
-	}, 4)
-	local x0 = (W - (#REWARDS * CELL + (#REWARDS - 1) * CELL_GAP)) / 2
-	local cycling = {} -- { frames, index, set }
-	for i, frames in REWARDS do
-		local cell = make("Frame", {
-			Name = "Reward" .. i,
-			BackgroundColor3 = Color3.fromRGB(29, 29, 31),
-			Position = UDim2.fromOffset(x0 + (i - 1) * (CELL + CELL_GAP), 82),
-			Size = UDim2.fromOffset(CELL, CELL),
-			ZIndex = Z + 1,
-		}, root)
-		-- The Play menu's reward cell (= the Bag cell): rarity cell + glow, the icon centred, the name bottom right
-		cell.BackgroundColor3 = Color3.new(1, 1, 1)
-		make("UICorner", { CornerRadius = UDim.new(0, 14) }, cell)
-		local glow = RarityCell.glow(root, Parts.RarityColor.Common, 0, Z)
-		glow.Position = UDim2.fromOffset(cell.Position.X.Offset - 16, cell.Position.Y.Offset - 16)
-		glow.Size = UDim2.fromOffset(CELL + 32, CELL + 32)
-		local look = RarityCell.apply(cell, Parts.RarityColor.Common, 14, i * 0.2, 3)
-		local icon = art(cell, frames[1][1], "Icon", CELL / 2, CELL / 2, CELL_ICON, Z + 2)
-		local nameLbl = Parts.text(cell, {
-			Name = "RewardName",
-			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -8, 1, -4),
-			Size = UDim2.fromOffset(CELL - 16, 30),
-			TextSize = 26,
-			TextXAlignment = Enum.TextXAlignment.Right,
-			ZIndex = Z + 3,
-		}, 2)
-		local entry = { frames = frames, index = 1 }
-		local function setFrame(f)
-			icon.Image = f[1].Image
-			local px = CELL_ICON * (f[6] or 1) -- a thin icon (the crystal) is drawn larger
-			icon.Size = UDim2.fromOffset(px, px * f[1].Size.Y / f[1].Size.X)
-			local col = f[4] or Parts.RarityColor[f[2] or "Common"]
-			look.P = f[5] or RarityCell.palette(col)
-			glow.ImageColor3 = col
-			nameLbl.Text = f[3] or ""
-		end
-		entry.set = setFrame
-		setFrame(frames[1])
-		if #frames > 1 then
-			table.insert(cycling, entry)
-		end
-	end
-	local alive = true
-	task.spawn(function()
-		while alive do
-			task.wait(CYCLE_SECONDS)
-			for _, e in cycling do
-				e.index = e.index % #e.frames + 1
-				e.set(e.frames[e.index])
-			end
-		end
-	end)
-	table.insert(conns, {
-		Disconnect = function()
-			alive = false
-		end,
-	})
-
-	-- Field: code-drawn (Chrome), fill (47,47,50), 4 px lilac rim. The TextBox spans the field (a tap anywhere focuses), padded to the
-	-- text area, and grows to >= 44 real px tall on phones.
+	-- The TextBox spans the field (a tap anywhere focuses) and grows to >= 44 real px tall on phones.
 	local field = Chrome.panel(root, {
 		Name = "Field",
-		Position = UDim2.fromOffset((W - FIELD_W) / 2, 324),
 		Size = UDim2.fromOffset(FIELD_W, FIELD_H),
-		BackgroundColor3 = Color3.fromRGB(29, 29, 31),
+		BackgroundColor3 = Color3.fromRGB(24, 22, 32),
 		NoGradient = true,
-		Radius = 22,
-		Rim = 4,
+		Radius = 16,
+		Rim = 3,
 		ZIndex = Z + 1,
 	})
 	local fieldRim = field:FindFirstChildOfClass("UIStroke")
 	fieldRim.Color = FIELD_RIM
-	local box = make("TextBox", {
-		Name = "Box",
+	make("ImageLabel", {
+		Name = "Icon",
 		BackgroundTransparency = 1,
-		ClearTextOnFocus = false,
-		ClipsDescendants = true,
-		FontFace = PLACEHOLDER_FONT,
-		TextSize = TEXT_SIZE,
-		TextColor3 = UiKit.WHITE,
-		PlaceholderText = "Enter code here...",
-		PlaceholderColor3 = Color3.fromRGB(198, 195, 198), -- mockup placeholder
-		Text = "",
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Center,
-		TextTruncate = Enum.TextTruncate.AtEnd, -- unfocused overflow (None while focused, below)
+		Image = Sprites.HudIcon.Codes,
+		ImageColor3 = GOLD,
+		ScaleType = Enum.ScaleType.Fit,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(FIELD_W, FIELD_H),
+		Position = UDim2.fromOffset(40, FIELD_H / 2),
+		Size = UDim2.fromOffset(44, 44),
 		ZIndex = Z + 2,
 	}, field)
-	make("UIPadding", { PaddingLeft = UDim.new(0, TEXT_PAD), PaddingRight = UDim.new(0, TEXT_PAD) }, box)
-	local textW = FIELD_W - 2 * TEXT_PAD
-	-- A result shown in the field itself: covers the typed code until it is cleared (a timer, or the player typing again).
-	local note = make("TextLabel", {
-		Name = "Note",
-		BackgroundTransparency = 1,
-		Visible = false,
-		FontFace = TEXT_FONT,
-		TextSize = TEXT_SIZE,
-		TextColor3 = TONE.Error,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.None,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(FIELD_W, FIELD_H),
-		ZIndex = Z + 3,
-	}, field)
-	make("UIPadding", { PaddingLeft = UDim.new(0, TEXT_PAD), PaddingRight = UDim.new(0, NOTE_PAD) }, note)
-	self._note, self._noteW = note, FIELD_W - TEXT_PAD - NOTE_PAD
-	-- Unfocused overflow ends in "..."; while typing the box clips and follows the cursor instead (AtEnd would hide the caret's end).
+	local function line(class: string, name: string, z: number)
+		local label = make(class, {
+			Name = name,
+			BackgroundTransparency = 1,
+			FontFace = TEXT_FONT,
+			TextSize = TEXT_SIZE,
+			TextColor3 = WHITE,
+			Text = "",
+			TextXAlignment = Enum.TextXAlignment.Left,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(FIELD_W, FIELD_H),
+			ZIndex = z,
+		}, field)
+		make("UIPadding", { PaddingLeft = UDim.new(0, TEXT_X), PaddingRight = UDim.new(0, TEXT_PAD) }, label)
+		return label
+	end
+	local box = line("TextBox", "Box", Z + 2)
+	box.ClearTextOnFocus, box.ClipsDescendants = false, true
+	box.PlaceholderText, box.PlaceholderColor3 = "Enter a secret code...", Color3.fromRGB(150, 144, 168)
+	box.TextTruncate = Enum.TextTruncate.AtEnd -- unfocused overflow; while typing the box follows the cursor instead
+	local note = line("TextLabel", "Note", Z + 3) -- a result: covers the typed code until it is cleared (a timer, or the player typing again)
+	note.Visible = false
 	table.insert(
 		conns,
 		box.Focused:Connect(function()
@@ -244,32 +141,25 @@ function View.new(slot)
 	table.insert(
 		conns,
 		box:GetPropertyChangedSignal("Text"):Connect(function()
-			local t = box.Text
-			box.FontFace = if t == "" then PLACEHOLDER_FONT else TEXT_FONT
-			box.TextSize = if t == "" then TEXT_SIZE else Parts.fitSize(t, textW * 0.95, TEXT_SIZE, TEXT_MIN)
+			box.TextSize = Parts.fitSize(box.Text, (FIELD_W - TEXT_X - TEXT_PAD) * 0.95, TEXT_SIZE, TEXT_MIN)
 		end)
 	)
 
-	-- REDEEM: the shared green pill (Parts.button), live label, a Hit box >= 44 real px.
 	local button = Parts.button(root, {
 		Name = "Redeem",
 		Style = "Green",
 		Label = "REDEEM",
-		TextSize = Parts.fitSize("REDEEM", LABEL_W, 68, 20),
-		Size = UDim2.fromOffset(BTN_W, BTN_H),
+		TextSize = 32,
+		Size = UDim2.fromOffset(BTN_W, FIELD_H),
 	})
-	button.AnchorPoint, button.Position, button.ZIndex = Vector2.new(0.5, 0), UDim2.fromOffset(CX, 430), Z + 1
-	local label = button.Label
-	label.TextTruncate = Enum.TextTruncate.None
-	label.ZIndex = Z + 2
-	label:FindFirstChildOfClass("UIStroke").Thickness = 4
+	button.Position, button.ZIndex, button.Label.ZIndex = UDim2.fromOffset(W - BTN_W, 0), Z + 1, Z + 2
 	local hit = make("TextButton", {
 		Name = "Hit",
 		BackgroundTransparency = 1,
 		Text = "",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(BTN_W, BTN_H),
+		Size = UDim2.fromOffset(BTN_W, FIELD_H),
 		ZIndex = Z + 3,
 		Selectable = false, -- the button stays the one gamepad stop
 	}, button)
@@ -277,41 +167,213 @@ function View.new(slot)
 		button:SetAttribute("DebugState", if state == "Normal" then nil else state)
 	end)
 
-	-- Uniform fit to the slot (design px); the field and REDEEM hit boxes grow to >= 44 real px (real px per design px = root / W).
+	local list = make("ScrollingFrame", {
+		Name = "Tickets",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, TOP),
+		Size = UDim2.fromOffset(W, H - TOP),
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ZIndex = Z,
+	}, root)
+	Chrome.scrollBar(list, 8)
+
 	local function fit()
 		local s = slot.Size
-		scale.Scale = math.min(s.X.Offset / W, s.Y.Offset / H)
+		scale.Scale = math.max(0.01, math.min(s.X.Offset / W, s.Y.Offset / H))
 		local minD = math.ceil(MIN_HIT / math.max(root.AbsoluteSize.X / W, 0.05))
 		box.Size = UDim2.fromOffset(FIELD_W, math.max(FIELD_H, minD))
-		hit.Size = UDim2.fromOffset(BTN_W, math.max(BTN_H, minD))
+		hit.Size = UDim2.fromOffset(BTN_W, math.max(FIELD_H, minD))
 	end
 	fit()
 	table.insert(conns, slot:GetPropertyChangedSignal("Size"):Connect(fit))
 	table.insert(conns, root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
 
-	self._root, self._conns = root, conns
-	self._fieldRim = fieldRim
+	self._root, self._conns, self._list = root, conns, list
+	self._fieldRim, self._note = fieldRim, note
 	self.Box, self.Button, self.Hit = box, button, hit
 	return self
 end
 
+-- One code at (x, y): its name, the rewards, a dashed line and CLAIM; a claimed one is dimmed with a green tick.
+function View:_ticket(parent, row, x: number, y: number)
+	local big = row.Best == true and not row.Claimed
+	local w, h = if big then LIST_W else CARD_W, if big then BEST_H else CARD_H
+	local mid = w / 2
+	local art = (if big then CodesSprites.TicketBest else CodesSprites.Ticket).Image
+	local card = make("ImageLabel", {
+		Name = "Ticket_" .. row.Code,
+		BackgroundTransparency = 1,
+		Image = art,
+		Position = UDim2.fromOffset(x, y),
+		Size = UDim2.fromOffset(w, h),
+		ZIndex = Z + 1,
+	}, parent)
+	text(card, "Code", row.Code, if big then 46 else 30, mid, if big then 38 else 26, w * (if big then 0.5 else 0.8))
+	local chips = {}
+	for _, reward in row.Rewards do
+		local chip = DailyLogic.chip(reward)
+		if chip then
+			table.insert(chips, chip)
+		end
+	end
+	local x0, top = mid - (#chips * (CELL + CELL_GAP) - CELL_GAP) / 2, if big then 76 else 48
+	for i, chip in chips do
+		RewardCell.Build(card, chip, x0 + (i - 1) * (CELL + CELL_GAP), top, CELL, Z + 3, i, true)
+	end
+	if row.Claimed then
+		make("ImageLabel", { -- the ticket's own shape, so its corners and notches stay clean
+			Name = "Dim",
+			BackgroundTransparency = 1,
+			Image = art,
+			ImageColor3 = BLACK,
+			ImageTransparency = 0.35,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = Z + 7,
+		}, card)
+		local tick = make("ImageLabel", {
+			Name = "Tick",
+			BackgroundTransparency = 1,
+			ImageColor3 = GREEN,
+			ScaleType = Enum.ScaleType.Fit,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(mid - 76, h - 34),
+			Size = UDim2.fromOffset(30, 30),
+			ZIndex = Z + 8,
+		}, card)
+		Parts.image(tick, Parts.CheckKey)
+		text(card, "Claimed", "CLAIMED", 26, mid + 16, h - 34, 150, GREEN)
+		return
+	end
+	local dashW, y0 = if big then w * 0.56 else w - 72, if big then 152 else 119
+	local n = math.floor(dashW / 20)
+	for i = 1, n do
+		make("Frame", {
+			Name = "Dash",
+			BackgroundColor3 = GOLD,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(mid - n * 10 + (i - 1) * 20 + 4, y0),
+			Size = UDim2.fromOffset(12, 2),
+			ZIndex = Z + 2,
+		}, card)
+	end
+	local bw, bh = if big then w * 0.46 else w - 96, if big then 56 else 40
+	local claim = Parts.button(card, {
+		Name = "Claim_" .. row.Code,
+		Style = "Green",
+		Label = "CLAIM",
+		TextSize = if big then 36 else 26,
+		Size = UDim2.fromOffset(bw, bh),
+	})
+	claim.Position = UDim2.fromOffset(mid - bw / 2, if big then 165 else 127)
+	claim.ZIndex, claim.Label.ZIndex = Z + 5, Z + 6
+	claim.Activated:Connect(function()
+		self._onClaim(row.Code)
+	end)
+	if big then
+		local tag = Chrome.strip(card, {
+			Name = "Best",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = Color3.fromRGB(255, 160, 30),
+			Position = UDim2.fromOffset(98, 30),
+			Rotation = -8,
+			Size = UDim2.fromOffset(104, 36),
+			Radius = 8,
+			ZIndex = Z + 5,
+		})
+		tag.UIStroke.Color = GOLD
+		text(tag, "Label", "BEST", 25, 52, 18, 90)
+	end
+end
+
+function View:SetCodes(codes: { any }?)
+	local ready, claimed = CodesLogic.tickets(codes)
+	local key = #ready .. "|"
+	for _, group in { ready, claimed } do
+		for _, row in group do
+			key ..= row.Code .. ","
+		end
+	end
+	if key == self._key then -- most Meta pushes change nothing here
+		return
+	end
+	self._key = key
+	if self._page then
+		self._page:Destroy()
+	end
+	local page = make("Frame", {
+		Name = "Page",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(LIST_W, 0),
+		ZIndex = Z,
+	}, self._list)
+	self._page = page
+	local y = 0
+	local function place(rows)
+		local col = 0
+		for _, row in rows do
+			local big = row.Best == true and not row.Claimed
+			self:_ticket(page, row, col * (CARD_W + GAP), y)
+			if big or col == 1 then
+				y += (if big then BEST_H else CARD_H) + GAP
+				col = 0
+			else
+				col = 1
+			end
+		end
+		if col == 1 then
+			y += CARD_H + GAP
+		end
+	end
+	if codes == nil then
+		text(page, "Loading", "Loading...", 32, LIST_W / 2, 120, LIST_W)
+	elseif #ready > 0 then
+		local head = text(page, "Ready", "READY TO CLAIM", 28, 6, 18, 260, GOLD, true)
+		local badge = make("Frame", {
+			Name = "Count",
+			BackgroundColor3 = GOLD,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromOffset(6 + math.ceil(Parts.measure(head.Text, head.TextSize)) + 14, 18),
+			Size = UDim2.fromOffset(34, 34),
+			ZIndex = Z + 1,
+		}, page)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, badge)
+		text(badge, "Label", tostring(#ready), 22, 17, 17, 28)
+		y = 42
+		place(ready)
+	else
+		text(page, "None", "You claimed every code. New ones come with updates!", 26, LIST_W / 2, 30, LIST_W - 40)
+		y = 66
+	end
+	if #claimed > 0 then
+		text(page, "Redeemed", "REDEEMED", 28, 6, y + 20, 260, GREY, true)
+		y += 44
+		place(claimed)
+	end
+	self._list.CanvasSize = UDim2.fromOffset(0, y)
+end
+
+function View:OnClaim(cb: (string) -> ())
+	self._onClaim = cb
+end
+
 -- Ready / Waiting keep the green look (Waiting shows a live label); Disabled / Cooldown use the shared disabled look.
 function View:SetButton(mode: string)
-	local text = if mode == "Waiting" then "REDEEMING..." else "REDEEM"
-	Parts.setButton(self.Button, { Label = text, Enabled = mode == "Ready" or mode == "Waiting" })
+	local label = if mode == "Waiting" then "REDEEMING..." else "REDEEM"
+	Parts.setButton(self.Button, { Label = label, Enabled = mode == "Ready" or mode == "Waiting" })
 	self.Button.Interactable = mode ~= "Waiting"
 	self.Hit.Interactable = mode ~= "Waiting"
 end
 
--- nil text = back to the typed code; otherwise the message replaces what the field shows (the typed code is kept underneath).
-function View:SetFieldText(text: string?, tone: string?)
+-- nil = back to the typed code; otherwise the message replaces what the field shows (the typed code is kept underneath).
+function View:SetFieldText(message: string?, tone: string?)
 	local note = self._note
-	note.Visible = text ~= nil
-	self.Box.TextTransparency = if text ~= nil then 1 else 0
-	if text then
-		note.Text = text
+	note.Visible = message ~= nil
+	self.Box.TextTransparency = if message ~= nil then 1 else 0
+	if message then
+		note.Text = message
 		note.TextColor3 = TONE[tone or "Error"] or TONE.Error
-		note.TextSize = Parts.fitSize(text, self._noteW * 0.98, TEXT_SIZE, TEXT_MIN)
+		note.TextSize = Parts.fitSize(message, (FIELD_W - TEXT_X - TEXT_PAD) * 0.98, TEXT_SIZE, TEXT_MIN)
 	end
 end
 

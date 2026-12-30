@@ -354,7 +354,7 @@ test("stepQty: 1..owned, MAX picks owned, never above the server's 1e6 cap", fun
 	expectEq(BagLogic.stepQty(1, "max", 5e6), 1e6, "MAX never above 1e6")
 end)
 
-test("items detail: USE / SELL states, the Catalog price and the header by kind", function()
+test("items detail: only buttons that work, the price, the plates by sentence", function()
 	local items = Tabs[1]
 	local frag = {
 		Kind = "Items",
@@ -366,13 +366,12 @@ test("items detail: USE / SELL states, the Catalog price and the header by kind"
 		Sell = 2,
 	}
 	local d = items.Detail(frag, 3)
-	expectEq(d.Header, "COMMON", "header is the rarity")
-	expect(not button(d, "Use").Enabled and button(d, "Use").Hint == "Can't be used", "material: USE off")
+	expect(button(d, "Use") == nil, "nothing to use: no USE")
 	expect(button(d, "Sell").Enabled and button(d, "Sell").Send, "SELL live")
-	expect(string.find(d.Description, "2 Gold", 1, true) ~= nil, "server price shown: " .. d.Description)
+	expectEq(d.Stats[2].Value, "2 Gold", "server price shown")
 	local ore =
 		items.Detail({ Kind = "Items", Id = "Ore", Name = "O", Rarity = "Rare", Quantity = 1, Description = "Rock." })
-	expect(not button(ore, "Sell").Enabled and button(ore, "Sell").Hint == "Can't be sold", "no price: SELL off")
+	expectEq(#ore.Buttons, 0, "no price: no SELL")
 
 	local pouch = {
 		Kind = "Items",
@@ -384,11 +383,25 @@ test("items detail: USE / SELL states, the Catalog price and the header by kind"
 		Use = "+200 Gold",
 	}
 	local p = items.Detail(pouch, 2)
-	expectEq(p.Header, "COMMON", "item header is the rarity")
+	expectEq(p.Stats[2].Value, "+200 Gold", "what one gives")
 	expect(button(p, "Use").Enabled and button(p, "Use").Send, "USE live")
-	expect(not button(p, "Sell").Enabled, "no Sell: SELL off")
-	local frag2 = items.Detail({ Id = "X", Name = "X", Rarity = "Common", Quantity = 1, Description = "X.", Sell = 5 })
-	expect(not button(frag2, "Use").Enabled and button(frag2, "Use").Hint == "Can't be used", "no Use: USE off")
+	local relic = items.Detail({
+		Id = "RelicL01",
+		Name = "R",
+		Rarity = "Legendary",
+		Quantity = 1,
+		Material = true,
+		Description = "A pincer. Dropped by Ranger levels. Used to evolve Borru.",
+	})
+	expect(#relic.Buttons == 1 and button(relic, "Evolve").Enabled, "a material leads to the Evolve menu")
+	local said = {}
+	for _, row in relic.Tiers do
+		table.insert(said, row.Label .. ": " .. row.Text)
+	end
+	expectEq(
+		table.concat(said, " | "),
+		"USE: Used to evolve Borru. | FROM: Dropped by Ranger levels. | INFO: A pincer."
+	)
 	local tab = items.Detail({
 		Kind = "Items",
 		Id = "TabletRare",

@@ -53,6 +53,8 @@ test("every boss of every world has a kit, every ability id resolves, every libr
 	end
 end)
 
+-- Raid guards share one fight with the bosses after them: two abilities and one turn each.
+local GUARDS = { CedarKeeper = true, ScorpionGuard = true, BlackFerryman = true }
 test("kit variety: 3-6 distinct abilities per boss, 3 phases and a breakable-object ability in every kit", function()
 	for name, kit in Kits.Kits do
 		local seen, n, objects = {}, 0, 0
@@ -64,8 +66,8 @@ test("kit variety: 3-6 distinct abilities per boss, 3 phases and a breakable-obj
 				end
 			end
 		end
-		expect(n >= 3 and n <= 6, `{name} has {n} abilities`)
-		expectEq(#kit.Phases, 3, name .. " phases")
+		expect(n >= (if GUARDS[name] then 2 else 3) and n <= 6, `{name} has {n} abilities`)
+		expectEq(#kit.Phases, if GUARDS[name] then 2 else 3, name .. " phases")
 		expect(objects >= 1, name .. " has a breakable-object ability")
 	end
 end)
@@ -1088,6 +1090,18 @@ test(
 			RimeNeedles = true,
 			WinterMirror = false,
 			PaleGarden = false,
+			SapHeart = false,
+			VenomSac = true,
+			HeavenChain = true,
+			DrownedLantern = true,
+			GateLock = true,
+			WakingMountain = false,
+			FallingStars = true,
+			MorningStar = false,
+			CityGate = true,
+			SunkenGate = true,
+			DrownedStars = true,
+			PaleStar = false,
 		}
 		local seen = 0
 		for id, def in Lib.Abilities do

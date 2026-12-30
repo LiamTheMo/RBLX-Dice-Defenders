@@ -48,7 +48,6 @@ test("only world 4 is the event, and the Cursed School update is open to players
 	expect(FeatureLocks.CanAccess("World3", false), "world 3 is open to players")
 	expect(FeatureLocks.CanAccess("Challenges", false) and FeatureLocks.CanAccess("Ranger", false), "both are open")
 	expect(FeatureLocks.CanAccess("Raids", false), "raids are open")
-	expect(FeatureLocks.CanAccess("UpdateLog03", false), "the update's log is readable")
 	for _, rel in
 		require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.UpdateLog.UpdateLogData)
 	do

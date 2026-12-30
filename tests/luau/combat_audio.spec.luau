@@ -26,7 +26,7 @@ test("Every die has attack, impact, summon and merge cues, with no ambient spam"
 		end
 		count += 1
 	end
-	expectEq(count, 77)
+	expectEq(count, 92)
 end)
 
 test("All move and boss variants start on their cast or visual layer", function()
@@ -49,7 +49,7 @@ test("All move and boss variants start on their cast or visual layer", function(
 					for _, layer in beat.layers do
 						starts[layer.start_ms or 0] = true
 					end
-					if cue.preferred and Assets[cue.preferred].id == Assets.SigS05.id then
+					if cue.preferred and Assets[cue.preferred] and Assets[cue.preferred].id == Assets.SigS05.id then
 						expectEq(cue.onset, 0, key)
 						expectEq(cue.accent, nil, key)
 					else
@@ -107,21 +107,20 @@ test("Each Legendary, Mythic and Secret ultimate has its own opening sound", fun
 			local cue = Cues.Dice(id, "ability", {}, { moveId = lead, markerDelayMs = step.ms })
 			expectEq(cue.priority, 3, id)
 			expectEq(cue.preferredPitch, 1, id)
-			if Assets.SigL01 then
-				expect(Assets[cue.preferred], cue.preferred)
-			end
+			local own = Assets[cue.preferred] or Assets["Mix/" .. id .. "." .. lead] -- the newer dice have no separate opening
+			expect(own, id .. " " .. cue.preferred)
 			if (step.ms or 0) > 0 then
 				expectEq(cue.preferred, if id == "L08" then "ArbiterSlam" else "Hit" .. cue.voice, id)
 				expectEq(cue.accent, nil, id)
 			else
-				expect(cue.preferred and Assets[cue.preferred], id .. " has a recording of its own")
+				expect(cue.preferred and own, id .. " has a recording of its own")
 				opens += 1
 			end
 		end
 		expect(opens >= 1, id .. " has no opening cue")
 		count += 1
 	end
-	expectEq(count, 29)
+	expectEq(count, 38)
 end)
 
 test("The dice bank starts at the real cast for every live move, with no repeated opening", function()

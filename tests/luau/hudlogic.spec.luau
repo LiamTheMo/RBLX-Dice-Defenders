@@ -138,6 +138,9 @@ test("fight: the raid's clock and the one thing to do now", function()
 	f.OpenUntil = 41
 	expectEq(HudLogic.fight(f, 38, 1).Text, "STUNNED! x3 DAMAGE  3s")
 	expectEq(HudLogic.fight(f, 42, 1).Kind, "Dodge", "the opening is over")
+	f.Left = 0
+	expectEq(HudLogic.fight(f, 42, 1).Text, "BOSS DEFEATED!", "nothing to do while the last one falls")
+	f.Left = nil
 	f.Clash = { At = 50, Have = 2, Need = 6 }
 	expectEq(HudLogic.fight(f, 40, 1).Text, "DOMAIN CLASH! MERGE TOGETHER 2/6  10s")
 	expectEq(HudLogic.fight(f, 600, 1).Clock, "0:00", "never below zero")
@@ -145,6 +148,24 @@ test("fight: the raid's clock and the one thing to do now", function()
 	expectEq(HudLogic.fight(f, 38, 2).Clock, "BOSS 2/3", "a raid with several bosses counts them")
 	expectEq(HudLogic.fight(f, 38, 2).Text, "NEXT BOSS IN 3s")
 	expectEq(HudLogic.fight(f, 440, 1).Clock, "1:00", "the last minute shows the clock")
+end)
+
+test("fight: a travelling raid says where it goes and what is new", function()
+	local fight = { EndsAt = 100, Travel = { Kind = "Wagon", Stop = "Forest", N = 1 } }
+	local function said(change): string
+		for key, value in change or {} do
+			fight.Travel[key] = value
+		end
+		return HudLogic.fight(fight, 0, 1).Text :: string
+	end
+	expect(string.find(said(), "GOLD", 1, true), "the rule of the first stop")
+	expect(string.find(said({ Next = { At = 2 } }), "CHANGES ROADS!  2s", 1, true), "a hop")
+	expect(string.find(said({ RideUntil = 5, RideTo = "Market" }), "THE RIVER MARKET  5s", 1, true), "a ride")
+	fight.Travel = { Kind = "Barge", Stop = "Canal", N = 2, Water = 0.7 }
+	expect(string.find(said(), "MERGE", 1, true), "water")
+	fight.Cuts = {}
+	expect(string.find(said({ Leak = true }), "GATE", 1, true), "his gate")
+	expect(string.find(said({ Plug = true }), "BREAK THE PALE STAR", 1, true), "her star")
 end)
 
 test("the stage's third star is followed during a run", function()
@@ -165,4 +186,16 @@ test("the stage's third star is followed during a run", function()
 	expect(HudLogic.starGoal(snap).Lost, "a deck rule that is not")
 	snap.StageStars.W1S2 = 5
 	expectEq(HudLogic.starGoal(snap), nil, "already won")
+end)
+
+test("SKIP WAVE? asks once per wave", function()
+	local send = { Mp = 20, Mine = false, Votes = 0 }
+	expectEq(HudLogic.sendAsk(nil, 3, nil), nil, "not allowed now")
+	expectEq(HudLogic.sendAsk(send, 3, nil), "SKIP WAVE?", "a new wave asks")
+	expectEq(HudLogic.sendAsk(send, 3, 3), nil, "answered")
+	expectEq(HudLogic.sendAsk(send, 4, 3), "SKIP WAVE?", "the next wave asks again")
+	send.Votes = 1
+	expectEq(HudLogic.sendAsk(send, 4, nil), "SKIP? 1/2", "the teammate said yes")
+	send.Mine = true
+	expectEq(HudLogic.sendAsk(send, 4, 4), "WAITING 1/2", "mine is in")
 end)

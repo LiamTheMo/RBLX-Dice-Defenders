@@ -3,6 +3,7 @@ local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
 
 local Net = require(script.Parent.Parent.Infrastructure.Net)
+local Dice = require(script.Parent.Parent.Config.Dice)
 local Passes = require(script.Parent.Parent.Config.Passes)
 local Admin = require(script.Parent.Parent.Rules.Admin)
 local Gift = require(script.Parent.Parent.Rules.Gift)
@@ -47,6 +48,8 @@ local function edit(action, userId, kind, id, quantity)
 		local text = if bundle
 			then Gift.Describe(bundle)
 			elseif kind == "Passes" then `Gift: {Passes[id].Name} game pass`
+			elseif kind == "Shiny" then `Gift: Shiny {Dice.Types[id].name}`
+			elseif kind == "OdysseyPass" then `Gift: Odyssey Pass {if id == "Skip" then "+10 levels" else id}`
 			else ("Gift: %d %s"):format(quantity, if id ~= "" then id else kind)
 		if kind == "Passes" then
 			Net.Fire("PurchaseFx", player, { Offer = "gain", Gift = text, Pass = id })

@@ -107,10 +107,15 @@ test("gold: every stage costs at least 15k; short gold spends nothing", function
 	end
 end)
 
-test("who can evolve: Legendary, Mythic and Secret only; the second stage only for the listed dice", function()
+test("who can evolve: Legendary and better only; the second stage only for the listed dice", function()
 	for id, info in Dice.Types do
 		local want = 0
-		if info.rarity == "Legendary" or info.rarity == "Mythic" or info.rarity == "Secret" then
+		if
+			info.rarity == "Legendary"
+			or info.rarity == "Mythic"
+			or info.rarity == "Exclusive"
+			or info.rarity == "Secret"
+		then
 			want = if info.rarity == "Legendary" then 1 else 2 -- Legendary one stage, Mythic and Secret two (PipTiers.SecondEvo)
 		end
 		expectEq(Evolution.MaxStage(id), want, id)

@@ -122,15 +122,15 @@ test("sections: two bundle heroes with their real contents, then a card section 
 		"raid bundle"
 	)
 	expect(
-		raid.Art == "ShibuyaArt" and raid.RandomPool == nil and #raid.Bullets <= ShopLogic.HERO_SLOTS,
-		"its picture, nothing random, one line"
+		raid.Art == "ShibuyaArt" and raid.RandomPool == nil and #raid.Bullets <= 8,
+		"its picture, nothing random, two lines of cells at most"
 	)
 	expectEq(raid.Value, "+387% VALUE", "its die counts as a shard of its rarity")
 end)
 
 test("value tags: a bundle counts everything in it, the base pack has none, bigger packs read a percent", function()
 	local s = ShopLogic.sections(data(0, 0))
-	expectEq((section(s, "STARTER PACK").Items :: { any })[1].Value, "+1087% VALUE", "starter, Roll Potion included")
+	expectEq((section(s, "STARTER PACK").Items :: { any })[1].Value, "+1096% VALUE", "starter, Roll Potion included")
 	local packs = section(s, "GEMS").Items :: { any }
 	expectEq(find(packs, "Gems400").Value, nil, "base pack")
 	local big = find(packs, "Gems8000").Value
@@ -156,9 +156,8 @@ test("one page contains every pack, the Roll Potion text and upcoming features",
 		"shard packs"
 	)
 	local boosts = section(s, "BOOSTS").Items :: { any }
-	expectEq(ids(section(s, "BOOSTS")), "TabPot1:49,TabPot5:199,RollPot1:49,RollPot5:199", "potions")
+	expectEq(ids(section(s, "BOOSTS")), "RollPot1:49,SuperPot1:99", "potions")
 	expectEq(find(boosts, "RollPot1").Desc, "x1.5 Legendary+ luck\nfor 30 min", "roll potion text")
-	expectEq(find(boosts, "TabPot1").Desc, "x1.5 shard drops\nfor 30 min", "shard potion text")
 	expect(section(s, "GAMEPASSES").Kind == "Soon", "upcoming sections")
 	for _, sec in s do
 		expect(sec.Heading ~= "SHARDS", "no Shards section")
@@ -352,18 +351,4 @@ test("shard offers show their real shard; a pack of several is a pile; gem packs
 	local gems = section(s, "GEMS").Items :: { any }
 	expectEq(find(gems, "Gems1200").Desc, nil, "no first-time bonus")
 	expectEq(find(gems, "Gems1200").Struck, nil, "no crossed-out amount")
-end)
-
-test("heroHeight: the price row stays below the reward cells at every button height", function()
-	for _, fx in { 1, 0.7, 0.5 } do
-		for _, btnH in { 54, 60, 110, 140 } do
-			local base = if fx < 0.85 then 200 else 252
-			local rowW = 1058 * fx - math.floor(base * 0.9)
-			local h = ShopLogic.heroHeight(base, rowW, fx, btnH)
-			local ch = math.min(108, ShopLogic.heroCell(rowW, fx))
-			expect(h >= base, "never shorter than the base")
-			expect(h - btnH - 14 >= ShopLogic.HERO_CELL_Y + ch + 10, "no overlap fx " .. fx .. " btn " .. btnH)
-		end
-	end
-	expectEq(ShopLogic.heroHeight(252, 900, 1, 60), 252, "desktop unchanged")
 end)

@@ -40,7 +40,7 @@ function Ranger.Find(world: any, level: any)
 		World = world,
 		Level = level,
 		Stage = Config.Stage,
-		HpMul = Config.HpMul[level] * Stages.StoryHpMul(world, Config.Stage),
+		HpMul = Config.HpMul[level] * Stages.HardHpMul(world),
 		RewardMul = Config.RewardMul[level],
 		Flag = Config.Flag(world, level),
 	}
@@ -49,7 +49,13 @@ end
 -- The Gold / Gems / XP of a clear after `waves` (nil = all of them): the world's own Story stage 6 pay x RewardMul; the first clear pays FirstMul
 -- times that plus its Trait Crystals.
 function Ranger.Pay(world: number, level: number, first: boolean, waves: number?): any
-	local pay = Stages.Reward(world, Config.Stage, false, Config.RewardMul[level] * (if first then Config.FirstMul else 1), waves)
+	local pay = Stages.Reward(
+		world,
+		Config.Stage,
+		false,
+		Config.RewardMul[level] * (if first then Config.FirstMul else 1),
+		waves
+	)
 	pay.TraitCrystals = if first then Config.FirstTraitCrystals[level] else nil
 	return pay
 end

@@ -158,6 +158,54 @@ Kits.Kits = {
 		{ From = 0.34, Abilities = { "StormAnchor", "SkySpear", "ChargeMarks" } },
 		{ From = 0.67, Abilities = { "ThunderBeast", "StormAnchor", "SkySpear", "ChargeMarks" }, Interval = 11 },
 	}),
+	-- Legends of Uruk (RB5-RB9): as above.
+	CedarKeeper = kit(3, 13, {
+		{ From = 0, Abilities = { "CedarFist" } },
+		{ From = 0.5, Abilities = { "SapHeart", "CedarFist" }, Interval = 11 },
+	}),
+	ScorpionGuard = kit(3, 13, {
+		{ From = 0, Abilities = { "TwinSting" } },
+		{ From = 0.5, Abilities = { "VenomSac", "TwinSting" }, Interval = 11 },
+	}),
+	HeavenBull = kit(3, 13, {
+		{ From = 0, Abilities = { "HoofQuake" } },
+		{ From = 0.34, Abilities = { "StarFall", "HoofQuake" } },
+		{ From = 0.67, Abilities = { "HeavenChain", "StarFall", "HoofQuake" }, Interval = 11 },
+	}),
+	BlackFerryman = kit(3, 13, {
+		{ From = 0, Abilities = { "BlackWave" } },
+		{ From = 0.5, Abilities = { "DrownedLantern", "BlackWave" }, Interval = 11 },
+	}),
+	Ereshkigal = kit(3, 13, {
+		{ From = 0, Abilities = { "KeyTurn" } },
+		{ From = 0.34, Abilities = { "AshWings", "KeyTurn" } },
+		{ From = 0.67, Abilities = { "GateLock", "AshWings", "KeyTurn" }, Interval = 11 },
+	}),
+	Gilgamesh = kit(3, 13, {
+		{ From = 0, Abilities = { "Rampart" } },
+		{ From = 0.34, Abilities = { "CedarAxe", "Rampart" } },
+		{ From = 0.67, Abilities = { "CityGate", "CedarAxe", "Rampart" }, Interval = 11 },
+	}),
+	Ishtar = kit(3, 13, {
+		{ From = 0, Abilities = { "VeilDance" } },
+		{ From = 0.34, Abilities = { "FallingStars", "VeilDance" } },
+		{ From = 0.67, Abilities = { "MorningStar", "FallingStars", "VeilDance" }, Interval = 11 },
+	}),
+	GilgameshDrowned = kit(3, 13, {
+		{ From = 0, Abilities = { "SunkenWall" } },
+		{ From = 0.34, Abilities = { "TarAxe", "SunkenWall" } },
+		{ From = 0.67, Abilities = { "SunkenGate", "TarAxe", "SunkenWall" }, Interval = 11 },
+	}),
+	IshtarDrowned = kit(3, 13, {
+		{ From = 0, Abilities = { "Undertow" } },
+		{ From = 0.34, Abilities = { "DrownedStars", "Undertow" } },
+		{ From = 0.67, Abilities = { "PaleStar", "DrownedStars", "Undertow" }, Interval = 11 },
+	}),
+	Enkidu = kit(3, 13, {
+		{ From = 0, Abilities = { "TwinFists" } },
+		{ From = 0.34, Abilities = { "WildHerd", "TwinFists" } },
+		{ From = 0.67, Abilities = { "WakingMountain", "WildHerd", "TwinFists" }, Interval = 11 },
+	}),
 }
 
 -- [world][boss variant id (Bosses.ByWorld)] = kit name. W3 / W4 reuse the six variant ids (and so their walk, portrait and model keys)
@@ -171,7 +219,17 @@ Kits.Assign = {
 		HighRoller = "HighRoller",
 		GrandMagistrate = "GrandMagistrate",
 		StormSovereign = "StormSovereign",
-	}, -- the last four = raid bosses (never rolled); RiftWarden, FrostMatriarch, OrcWarlord (retired World 1 kits) stay defined
+		CedarKeeper = "CedarKeeper",
+		ScorpionGuard = "ScorpionGuard",
+		HeavenBull = "HeavenBull",
+		BlackFerryman = "BlackFerryman",
+		Ereshkigal = "Ereshkigal",
+		Gilgamesh = "Gilgamesh",
+		Ishtar = "Ishtar",
+		Enkidu = "Enkidu",
+		GilgameshDrowned = "GilgameshDrowned",
+		IshtarDrowned = "IshtarDrowned",
+	}, -- from HexEmperor on = raid bosses (never rolled); RiftWarden, FrostMatriarch, OrcWarlord (retired World 1 kits) stay defined
 	[2] = { AvalancheKing = "CrescentReaper", BlizzardShaman = "MeridianFist", IceDragon = "LotusOracle" },
 	[3] = { GoblinKing = "HighwayHag", CursedKing = "CrimsonAcrobat", CourtJester = "VoidSeer" },
 	[4] = { AvalancheKing = "AbyssalTide", BlizzardShaman = "BriarSentinel", IceDragon = "SeamShifter" },

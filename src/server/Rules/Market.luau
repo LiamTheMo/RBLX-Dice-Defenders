@@ -3,6 +3,7 @@
 local Config = require(script.Parent.Parent.Config.Market)
 local Dice = require(script.Parent.Parent.Config.Dice)
 local EvoMats = require(script.Parent.Parent.Config.EvoMats)
+local FeatureLocks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)
 local Display = require(game:GetService("ReplicatedStorage").Shared.Display)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Rewards = require(script.Parent.Rewards)
@@ -47,10 +48,11 @@ local function bundleOn(o: any, day: number): any
 	return table.clone(o.Bundle)
 end
 
--- The fixed offer a shop sells cheaper on `day`: another one every day, each once before any comes back (as long as the number of offers is no multiple of 3).
+-- The fixed offer a shop sells cheaper on `day`: another one every day, each once before any comes back.
 function Market.Deal(shop: string, day: number): string
 	local offers = Config.Shops[shop].Offers
-	return offers[(day * 3) % #offers + 1].Id
+	local step = if #offers % 3 == 0 then 1 else 3 -- a step that divides the count would skip offers
+	return offers[(day * step) % #offers + 1].Id
 end
 
 local function priceOn(shop: string, o: any, day: number): number
@@ -97,11 +99,16 @@ function Market.Clean(stored: any): any
 	return out
 end
 
--- Buys one offer. Codes: BadArgs, SoldOut (today's limit, or not on today's shelf), Insufficient, or another Rewards.Apply code. A refusal changes nothing.
-function Market.Buy(profile: any, shop: any, id: any, now: number): (boolean, string?)
+-- Buys one offer. Codes: BadArgs, Locked (the shop's feature is closed to this player), SoldOut (today's limit, or not on today's shelf),
+-- Insufficient, or another Rewards.Apply code. A refusal changes nothing.
+function Market.Buy(profile: any, shop: any, id: any, now: number, isAdmin: boolean?): (boolean, string?)
 	local o = find(shop, id)
 	if o == nil then
 		return false, "BadArgs"
+	end
+	local lock = Config.Shops[shop].Lock
+	if lock and not FeatureLocks.CanAccess(lock, isAdmin == true) then
+		return false, "Locked"
 	end
 	local day, key = now // DAY, `{shop}.{id}`
 	local n = bought(profile, day, key)
@@ -121,7 +128,7 @@ function Market.Buy(profile: any, shop: any, id: any, now: number): (boolean, st
 	return true, nil
 end
 
--- Meta.Market: { EndsAt (the next restock), Gold = rows, Raid = rows }, row = { Id, Give (one Rewards.Lines line), Name?, Rarity?, About?, Own,
+-- Meta.Market: { EndsAt (the next restock), Gold = rows, Raid = rows, Uruk = rows }, row = { Id, Give (one Rewards.Lines line), Name?, Rarity?, About?, Own,
 -- Section, Price, Was? (today's deal: the usual price), Left?, Limit? (both nil: no limit) }.
 function Market.View(profile: any, now: number): any
 	local day = now // DAY

@@ -275,9 +275,9 @@ test("Bump counts single events, rolls an elapsed period and ignores bad input",
 	expectEq(p.Weekly.C.Rolls, 6, "the same week keeps counting")
 end)
 
-test("dice quests: 247 quests for the 77 dice, original names, 56,300 gems in all", function()
+test("dice quests: 299 quests for the 92 dice, original names, 74,300 gems in all", function()
 	local quests, gems, claims = 0, 0, {}
-	expectEq(#DiceQuestDefs.Ids, 77, "77 dice")
+	expectEq(#DiceQuestDefs.Ids, 92, "92 dice")
 	for _, die in DiceQuestDefs.Ids do
 		local count = DiceQuestDefs.Count(die)
 		local letter = string.sub(die, 1, 1)
@@ -297,8 +297,8 @@ test("dice quests: 247 quests for the 77 dice, original names, 56,300 gems in al
 			claims[DiceQuestDefs.QuestId(die, slot)] = true
 		end
 	end
-	expectEq(quests, 247, "247 quests")
-	expectEq(gems, 56300, "56,300 gems across the roster")
+	expectEq(quests, 299, "299 quests")
+	expectEq(gems, 74300, "74,300 gems across the roster")
 	expectEq(DiceQuestDefs.Name("M04", 1), "Void Walker", "per-die names follow the design table")
 	expect(string.find(DiceQuestDefs.Desc("M04", 3), "Awaken Gajou", 1, true) ~= nil, "showcase wording")
 	expectEq(DiceQuestDefs.Parse("DQ_C01_0"), nil, "slot 0")
@@ -484,7 +484,7 @@ test("Guidebook II: its steps pay after chapter I, in order, with their own comp
 	end
 	local view = Quests.View(p, N)
 	expectEq(find(view, "GF2").Progress, 8, "eight chapter II steps")
-	expectEq(find(view, "GF").Progress, 8, "chapter I counts only its own eight")
+	expectEq(find(view, "GF").Progress, 9, "chapter I counts only its own nine")
 	local dice = 0
 	for _ in p.Dice do
 		dice += 1

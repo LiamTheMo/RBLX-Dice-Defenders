@@ -18,7 +18,7 @@ local function sync(player: Player)
 	local profile = ProfileService.Get(player)
 	if profile then
 		local cap = LobbyFollowers.maxFollowerDice(VipService.Owns(player, "DisplayAll"))
-		local value = LobbyFollowerLogic.encode(profile.Deck, profile.Dice, cap)
+		local value = LobbyFollowerLogic.encode(profile.Deck, profile, cap)
 		if player:GetAttribute(LobbyFollowerLogic.ATTRIBUTE) ~= value then
 			player:SetAttribute(LobbyFollowerLogic.ATTRIBUTE, value)
 		end

@@ -262,6 +262,9 @@ test("CritNext: after a kill the OTHER fang's next shot is a guaranteed crit, on
 		seat = function(state)
 			return state
 		end,
+		guarded = function(_, _, _, reach)
+			return reach
+		end,
 	}
 	local state = { out = { F = {} }, playerCount = 1, mode = "Solo", wave = 1 }
 	state.meters = nil

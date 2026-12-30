@@ -118,9 +118,12 @@ test("points: kills, merges, broken objects, a won task, the boss's health", fun
 	walk(s, 0.1)
 	expectEq(score.have - have, math.floor(0.28 * 0.5 * P.HealthSteps + 1e-9) * P.Health, "half of the first boss")
 	s.board[1] = die(1, 1)
-	expect(walk(s, 20, function()
-		return s.fight.play ~= nil
-	end), "a task comes")
+	expect(
+		walk(s, 20, function()
+			return s.fight.play ~= nil
+		end),
+		"a task comes"
+	)
 	have = score.have
 	for _, want in s.fight.play.wants[1] do
 		s.board[want.Cell] = die(want.Cell, want.Pip)

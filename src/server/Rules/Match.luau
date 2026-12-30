@@ -22,11 +22,14 @@ local Formulas = require(script.Parent.Formulas)
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
 local ProjectileFlight = require(game:GetService("ReplicatedStorage").Shared.ProjectileFlight)
 local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
+local TradeRules = require(game:GetService("ReplicatedStorage").Shared.TradeRules)
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local BossAbilities = require(script.Parent.BossAbilities)
 local BossPrims = require(script.Parent.BossPrims)
 local Burn = require(script.Parent.Burn)
 local RaidFight = require(script.Parent.RaidFight)
+local RaidPlay = require(script.Parent.RaidPlay)
+local RaidTravel = require(script.Parent.RaidTravel)
 local Quests = require(script.Parent.Quests)
 local Abilities = require(script.Parent.Abilities)
 local StatusStamps = require(script.Parent.StatusStamps)
@@ -74,6 +77,7 @@ local function newSeat(
 		nextDieId = 1,
 		mastery = {}, -- die mastery damage fraction by type id (Rules/Mastery.DamageBy); MatchService sets it for Solo / Co-op, a Duel has none
 		evo = {}, -- dice evolution stage by type id (Rules/Evolution); MatchService sets it for Solo / Co-op, a Duel has none
+		shiny = {}, -- [type id] = true: drawn with the Shiny look (Match.SetShiny); changes nothing else
 		autoUlt = "Default", -- Auto Ultimate (Moveset): "Default" = on in Solo / Co-op, off in Duel; MatchService sets the player's choice
 	}
 end
@@ -226,7 +230,7 @@ function Match.Finish(state, result: string): boolean
 		return false
 	end
 	state.phase = "Ended"
-	state.result = result
+	state.result = if state.fight and state.fight.fellAt then "Cleared" else result -- who leaves while the last boss falls has won
 	state.out.dirty = true
 	return true
 end
@@ -317,6 +321,11 @@ function Match.TrySummon(state, index: number?): (boolean, string?)
 	end
 	local cell = empty[state.rng:NextInteger(1, #empty)]
 	local typeId = seat.deck[state.rng:NextInteger(1, #seat.deck)]
+	if seat.firstPair and seat.summons == 1 then -- a first run: the second die repeats the first, so there is a merge to make at once
+		for i = 1, Balance.BoardCells do
+			typeId = if seat.board[i] then seat.board[i].type else typeId
+		end
+	end
 	local ok, code = Economy.TryChange(seat, "mp", -cost)
 	if not ok then
 		return false, if code == "Insufficient" then "NoMP" else code
@@ -363,6 +372,16 @@ function Match.SetEvo(state, index: number?, stages: any): boolean
 		end
 	end
 	return true
+end
+
+-- Which of the seat's dice wear their Shiny look; `owner` = a profile or a Raids.Fighter.
+function Match.SetShiny(state, index: number?, owner: any)
+	local seat = Match.Seat(state, index)
+	for typeId in owner.Dice do
+		if TradeRules.Look(owner, typeId) then
+			seat.shiny[typeId] = true
+		end
+	end
 end
 
 -- Sets the seat's mastery damage fractions ({[typeId] = 0.04}, Rules/Mastery.DamageBy); non-numbers and unknown ids are ignored.
@@ -506,13 +525,23 @@ function Match.DuoView(state, index: number)
 	return { N = state.duos or 0, Cells = state.duoCells, Mate = open or nil }
 end
 
+-- What a merge does to the raid: fire and taint go out, and the boss's task hears of it.
+local function settled(state, seat, index: number, from: number, to: number)
+	Burn.Douse(seat, to, state.lastNow)
+	seat.board[to].taint = nil
+	local fight = state.fight
+	if fight and fight.play then
+		RaidPlay.Merged(fight.play, index, from, to)
+	end
+end
+
 -- Patchwork: like a merge, but it keeps its type and carries the other die's abilities.
 local function sew(state, seat, index: number, from: number, to: number): (boolean, string?)
 	local board = seat.board
 	local pip = board[from].pip
 	local id = if Dice.Types[board[to].type].sews then board[to].type else board[from].type
 	Board.Sew(board, from, to, MovesetData.Dice[id].sews[1 + (seat.evo and seat.evo[id] or 0)])
-	Burn.Douse(seat, to, state.lastNow)
+	settled(state, seat, index, from, to)
 	if pip < Board.MAX_PIP then
 		recordPip(seat, board[to])
 	end
@@ -582,7 +611,7 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 		return false, mergeCode
 	end
 	local now = state.lastNow
-	Burn.Douse(seat, to, now)
+	settled(state, seat, index or 1, from, to)
 	seat.merges = (seat.merges or 0) + 1
 	recordPip(seat, board[to])
 	mirrored(state, index, board, to, Abilities.Copy(board, to, now))
@@ -660,7 +689,7 @@ local function startWave(state)
 	state.queue, state.carriedHp = CoopWaves.Next(wave, base, duel)
 	state.pass, state.passHp = 0, 0
 	if not duel then -- every stage multiplies enemy HP (later stages scale harder); Infinite mode uses the last stage's multiplier
-		local mul = state.runHpMul -- Challenge / Ranger runs: their number x the map's last Story stage
+		local mul = state.runHpMul -- Challenge / Ranger runs: their number x Stages.HardHpMul
 			or (
 				if state.stage
 					then Stages.StoryHpMul(state.world or 1, state.stage)
@@ -692,6 +721,9 @@ local function startWave(state)
 		-- The Duel list repeats until the round timer ends: each pass continues the HP ramp where the last one stopped (one pass =
 		-- the wave's whole base step) instead of dropping back to the first slot's HP.
 		state.passHp = (state.carriedHp - base) * mul
+	end
+	for _, entry in state.queue do
+		entry.wave = wave
 	end
 	state.qi = 1
 	state.nextSpawnAt = state.nextWaveAt
@@ -912,6 +944,7 @@ local function spawn(state, now: number)
 				bornAt = state.nextSpawnAt,
 				dist = 0,
 				seat = index,
+				wave = entry.wave,
 				ability = if variant
 					then BossAbilities.New(variant, state.nextSpawnAt, abilitySeed(state), state.world)
 					else nil,
@@ -935,8 +968,70 @@ local function spawn(state, now: number)
 			Moveset.Fire(moveEnv, state, "Spawn", index, { enemy = enemy })
 		end
 		state.qi += 1
-		state.nextSpawnAt += interval
+		state.nextSpawnAt += interval * (entry.gap or 1)
+		if entry.wave ~= state.wave then
+			state.out.dirty = true -- the last wave's mobs run out: the next one may be sent soon (CanSend)
+		end
 	end
+end
+
+-- May a player send the next wave while this one is on the road? Never past a stage's last wave or two waves ahead, and a boss wave always
+-- comes alone. Bots in Stage 1 (2026-12-29): two waves sent are safe for a quick player, every wave sent loses it.
+function Match.CanSend(state): boolean
+	if state.phase ~= "Playing" or state.waveState ~= "Active" or state.mode == "Duel" or state.fight then
+		return false
+	end
+	if state.stage and state.wave >= Stages.ClearWave(state.world, state.stage) then
+		return false
+	end
+	if CoopWaves.IsBoss(state.wave) or CoopWaves.IsBoss(state.wave + 1) then
+		return false
+	end
+	for i = state.qi, #state.queue do
+		if state.queue[i].wave ~= state.wave then
+			return false
+		end
+	end
+	return true
+end
+
+-- Sends the next wave now; the mobs of this one still to come take turns with it, twice as close. Co-op: every one of the `humans` in the
+-- match has to ask during the same wave.
+function Match.TrySend(state, index: number, humans: number?): (boolean, string?)
+	if not Match.CanSend(state) then
+		return false, "Gone"
+	end
+	Match.Seat(state, index).sendWave = state.wave
+	state.out.dirty = true
+	if Match.SendVotes(state) < (humans or 1) then
+		return true, nil
+	end
+	local late = table.move(state.queue, state.qi, #state.queue, 1, {})
+	state.shared = true -- two waves on the road: Step clears them one by one
+	state.nextWaveAt = state.lastNow
+	startWave(state)
+	local mixed = {}
+	for i = 1, math.max(#state.queue, #late) do
+		local both = state.queue[i] and late[i]
+		for _, entry in { state.queue[i] or late[i], both and late[i] or nil } do
+			entry.gap = if both then 0.5 else nil
+			table.insert(mixed, entry)
+		end
+	end
+	state.queue = mixed
+	for _, seat in { state, state.partner } do
+		Economy.TryChange(seat, "mp", Balance.SendWaveMp)
+	end
+	return true, nil
+end
+
+-- How many seats have asked for the next wave during this one.
+function Match.SendVotes(state): number
+	local votes = 0
+	for _, seat in { state, state.partner } do
+		votes += if seat.sendWave == state.wave then 1 else 0
+	end
+	return votes
 end
 
 -- Admin: puts one extra Boss (a named variant, or the next in the run's chain) or Brute on every seat's lane right now. Co-op / Solo only.
@@ -1034,6 +1129,8 @@ local function updateEnemy(state, enemy, held: boolean?)
 		SpawnAt = spawnAt,
 		Wd = if enemy.wk then enemy.wk.at + state.paused else nil, -- broken by taps: the clock his extra damage ends at
 		Bk = Match.BreakShare(state, enemy),
+		Arena = if enemy.standing and enemy.road then RaidTravel.Key(state, enemy.road) else nil, -- he may have changed roads
+		RideUntil = if enemy.away and state.travel.rideUntil then state.travel.rideUntil + state.paused else nil, -- he waits at the next stop
 	}
 	for field, t in StatusStamps.Build(enemy, state.lastNow, state.paused) do -- dice statuses: only the active ones
 		record[field] = t
@@ -1093,7 +1190,7 @@ local function damage(state, enemy, amount: number)
 			})
 		end
 	end
-	enemy.hp -= amount
+	enemy.hp = math.max(enemy.hp - amount, enemy.floor or -math.huge) -- floor: his next phase waits at the next stop (RaidFight)
 	updateEnemy(state, enemy)
 end
 
@@ -1265,6 +1362,11 @@ local function spawnPending(state, now: number)
 		end
 		local hp = p.hp or math.max(1, math.floor(summonHp(state) * (p.hpMul or 1) + 0.5)) -- p.hp: a raid curse (RaidFight)
 		local look = p.look or takeLook(state, p.kind, p.variant, p.lookWorld)
+		local road = if not state.roads
+			then nil
+			elseif p.dist > 0 then state.travel.place.road -- out of the boss
+			else RaidTravel.Road(state)
+		local seat = if road then RaidTravel.SeatOf(state, road) else p.seat
 		local enemy = {
 			id = state.nextEnemyId,
 			kind = p.kind,
@@ -1275,7 +1377,8 @@ local function spawnPending(state, now: number)
 			bornAt = p.at,
 			summoned = true, -- not part of the wave: the wave ends and the next one starts without it
 			dist = p.dist,
-			seat = p.seat,
+			seat = seat,
+			road = road,
 			ability = if p.variant -- a boss visiting the raid (RaidFight)
 				then BossAbilities.New(p.variant, p.at, abilitySeed(state), p.lookWorld)
 				else nil,
@@ -1291,9 +1394,9 @@ local function spawnPending(state, now: number)
 			Speed = speed,
 			MaxHp = hp,
 			Hp = hp,
-			Seat = p.seat,
+			Seat = seat,
 			PlayerCount = state.playerCount,
-			Arena = state.mode,
+			Arena = if road then RaidTravel.Key(state, road) else state.mode,
 		})
 		state.out.dirty = true
 	end
@@ -1661,6 +1764,11 @@ local function tapBoss(state, boss, seat)
 	state.out.dirty = true
 end
 
+-- The player in seat `index` swings the wagon's board round (remote TurnBoard; Rules/RaidTravel).
+function Match.TurnBoard(state, index: number): boolean
+	return state.phase == "Playing" and RaidTravel.Turn(state, index, state.lastNow)
+end
+
 -- One tap of the player in seat `index` (remote Tap): a boss, a boss object or a boss-locked die. In a Duel only on the own lane.
 function Match.Tap(state, index: number, kind: string, id: number): (boolean, string?)
 	if state.phase ~= "Playing" then
@@ -1679,11 +1787,11 @@ function Match.Tap(state, index: number, kind: string, id: number): (boolean, st
 			and (own or seat) == seat
 			and Match.LockHit(state, seat, (id - 1) % Balance.BoardCells + 1)
 	else
-		for _, target in (if kind == "Boss" then state.enemies else state.objects) or {} do
+		for _, target in (if kind == "Object" then state.objects else state.enemies) or {} do
 			if target.id == id and (own or target.seat) == target.seat then
 				if kind == "Object" then
 					hit = Match.ObjectHit(state, id)
-				elseif target.kind == "Boss" and target.hp > 0 then
+				elseif target.kind == "Boss" and target.hp > 0 and not target.away then
 					tapBoss(state, target, Match.Seat(state, index))
 					hit = true
 				end
@@ -1797,11 +1905,24 @@ local PYRE_RANGE = 10 -- studs along the lane
 local function reachFor(state, index: number, now: number): (any) -> boolean
 	local restrictLane = state.partner ~= nil
 	local duel = state.mode == "Duel"
-	local grace = if duel then Balance.DuelSpawnGrace else Balance.SpawnGrace
+	if state.roads then
+		restrictLane = false -- a travelling raid: guarded() decides
+	end
 	return function(enemy): boolean
 		return enemy.hp > 0
-			and (enemy.bornAt == nil or now - enemy.bornAt >= grace)
+			and not enemy.away
+			and (enemy.bornAt == nil or now - enemy.bornAt >= Balance.SpawnGrace)
 			and (not restrictLane or enemy.seat == index or (not duel and enemy.dist >= Layout.CoopJunction))
+	end
+end
+
+-- The same for one die of a board that travels: only what its cell guards.
+local function guarded(state, index: number, cell: number, reach)
+	if not (state.roads and state.roads.guard) then
+		return reach
+	end
+	return function(enemy): boolean
+		return reach(enemy) and RaidTravel.Reaches(state, index, cell, enemy)
 	end
 end
 
@@ -1835,6 +1956,7 @@ moveEnv = {
 	pathLength = pathLengthOf,
 	seat = Match.Seat,
 	reach = reachFor,
+	guarded = guarded,
 	cfgOf = Match.DieCfg,
 	classMul = Match.ClassMul,
 	trait = Match.Trait,
@@ -1853,15 +1975,18 @@ local function attack(state, seat, index: number, now: number)
 	local enemies = state.enemies
 	local auras = Match.Auras(seat)
 	local singularity = Formulas.HasSingularity(seat.board)
-	local reachable = reachFor(state, index, now)
+	local reach = reachFor(state, index, now)
 	for cell = 1, Balance.BoardCells do
 		local die = seat.board[cell]
-		if die and (die.lockedBy or (die.lockedUntil and now < die.lockedUntil)) then
+		local reachable = if die then guarded(state, index, cell, reach) else reach
+		if die and (die.lockedBy or (die.lockedUntil and now < die.lockedUntil) or die.wet) then
 			die.cd = math.max(die.cd, now) -- a locked die neither fires nor banks shots
 		elseif die then
 			local cfg = Match.DieCfg(seat, die.type)
 			local bonusDmg, bonusSpd = Moveset.Bonus(seat, die, now, cell) -- placeholder pip-tier and evolution bonus of a die with no moveset yet
-			local classMul = Match.ClassMul(seat, die.type) * (1 + bonusDmg)
+			local classMul = Match.ClassMul(seat, die.type)
+				* (1 + bonusDmg)
+				* (if die.taint then Balance.TaintMul else 1)
 			local hitMul = classMul * Formulas.PipDamage(state, die.pip)
 			local tr = Match.Trait(seat, die.type)
 			die.tDot = tr and tr.Dot or nil -- Abilities.addDot reads it for every DoT this die applies
@@ -2021,7 +2146,9 @@ local function attack(state, seat, index: number, now: number)
 								index,
 								target.seat,
 								target.dist,
-								state.mode or state.playerCount
+								if target.road
+									then RaidTravel.Key(state, target.road)
+									else state.mode or state.playerCount
 							)
 							else nil,
 						Boosted = if showProjectile
@@ -2079,7 +2206,8 @@ end
 
 -- A raid boss takes the field: both seats can reach him, he stands where the lanes meet above the boards.
 local function standBoss(state, cfg, now: number, variant: string, hp: number)
-	local dist = if state.partner then Layout.CoopJunction + 1 else cfg.SoloDist
+	local place = state.travel and state.travel.place
+	local dist = if place then place.dist elseif state.partner then Layout.CoopJunction + 1 else cfg.SoloDist
 	local boss = {
 		id = state.nextEnemyId,
 		kind = "Boss",
@@ -2090,6 +2218,7 @@ local function standBoss(state, cfg, now: number, variant: string, hp: number)
 		bornAt = now,
 		dist = dist,
 		standing = dist,
+		road = if place then place.road else nil,
 		variant = variant,
 		pctMul = cfg.PctMul,
 		unstoppable = true, -- no freeze, no rewind
@@ -2111,7 +2240,7 @@ local function standBoss(state, cfg, now: number, variant: string, hp: number)
 		Hp = hp,
 		Seat = 1,
 		PlayerCount = state.playerCount,
-		Arena = state.mode,
+		Arena = if place then RaidTravel.Key(state, place.road) else state.mode,
 	})
 	return boss
 end
@@ -2122,6 +2251,19 @@ local fightEnv = { -- what Rules/RaidFight needs from Match (it cannot require M
 	stand = standBoss,
 	update = updateEnemy,
 	pathLength = pathLengthOf,
+	clear = function(state, boss) -- the raid rides on: everything else on the roads is left behind
+		state.pending = {}
+		for i = #state.enemies, 1, -1 do
+			local enemy = state.enemies[i]
+			if enemy ~= boss then
+				table.insert(state.out.R, { Id = enemy.id, Why = "Left", Arena = state.mode, Seat = enemy.seat })
+				table.remove(state.enemies, i)
+			end
+		end
+		for _, obj in state.objects or {} do
+			obj.left = true
+		end
+	end,
 	fire = function(state, event: string)
 		Moveset.Fire(moveEnv, state, event, nil, nil)
 	end,
@@ -2132,6 +2274,9 @@ local fightEnv = { -- what Rules/RaidFight needs from Match (it cannot require M
 local function startFight(state, cfg, now: number)
 	state.wave, state.queue, state.qi, state.waveState = 1, {}, 1, "Active"
 	state.waveStartAt, state.bossAt = now, nil
+	if cfg.Travel then
+		state.travel = RaidTravel.Start(state, cfg.Travel, cfg.Bosses[1].Phases[1].Stop)
+	end
 	local boss = standBoss(state, cfg, now, takeBossVariant(state), RaidFight.Hp(cfg, state.playerCount))
 	Moveset.Fire(moveEnv, state, "Wave", nil, nil)
 	RaidFight.Start(state, cfg, boss, now)
@@ -2260,7 +2405,7 @@ function Match.Step(state, now: number)
 		Burn.Tick(state, run.Burn, now)
 	end
 	if state.fight and state.waveState == "Active" then
-		RaidFight.Tick(fightEnv, state, run.Fight, now, Stages.ClearWave(state.world, state.stage))
+		RaidFight.Tick(fightEnv, state, run.Fight, now, Stages.FightWaves, dt)
 		if state.phase ~= "Playing" then
 			return -- his timer ran out
 		end
@@ -2408,20 +2553,33 @@ function Match.Step(state, now: number)
 	-- Wave clear.
 	-- Goblin King portal summons (enemy.summoned, and the ones still queued) never hold a wave open; they just keep walking.
 	local waveAlive = 0
+	local done = state.wave - 1 -- the last wave whose own mobs are all gone (after TrySend)
 	for _, enemy in alive do
 		if not enemy.summoned then
 			waveAlive += 1
+			done = math.min(done, (enemy.wave or state.wave) - 1)
 		end
+	end
+	if state.shared then
+		for i = state.qi, #state.queue do
+			done = math.min(done, state.queue[i].wave - 1)
+		end
+		while state.wavesCompleted < done do
+			state.wavesCompleted += 1
+			state.out.dirty = true
+			Moveset.Fire(moveEnv, state, "Clear", nil, nil)
+		end
+		state.shared = done < state.wave - 1
 	end
 	if
 		state.waveState == "Active"
 		and state.qi > #state.queue
 		and waveAlive == 0
 		and (state.mode ~= "Duel" or state.bossSpawned)
-		and not (state.fight and RaidFight.More(state, run.Fight))
+		and not (state.fight and RaidFight.Holds(state, run.Fight, now))
 	then
 		if state.fight then -- the raid boss is dead: the whole run counts
-			state.wave = Stages.ClearWave(state.world, state.stage)
+			state.wave = Stages.FightWaves
 		end
 		state.wavesCompleted = state.wave
 		state.out.dirty = true

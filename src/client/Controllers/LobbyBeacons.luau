@@ -8,7 +8,9 @@ local UiKit = require(script.Parent.UiKit)
 
 -- Map pins floating over the lobby's areas, each in the area's colour with its name underneath. They name the places from
 -- far away, and a click (or tap) teleports the player to the spot in front of that place.
-local LobbyBeacons = {}
+local LobbyBeacons = {
+	Go = {} :: { [string]: () -> () }, -- place -> puts the player there (the Areas menu uses them too)
+}
 
 local ICON_STUDS, CAPTION_STUDS = 9, 2.6 -- world size: the hologram shrinks with distance like any object in the lobby
 local PINS = { -- Fade = studs from the player: fully faded at the first, fully shown at the second
@@ -16,7 +18,7 @@ local PINS = { -- Fade = studs from the player: fully faded at the first, fully 
 	Play = { Color = Color3.fromRGB(70, 150, 255), Fade = { 50, 80 } },
 	-- Areas of the map that stream in and out, so their places are written down (move them with the map). At = the pin, 16 studs
 	-- over the ground in front like the Play one (owner: eye level, never over a roof); Stand = where a
-	-- click puts the player, facing the area (every one of them faces -Z).
+	-- click puts the player, facing the area. Out = the way the area faces (-Z when not written).
 	Upgrades = {
 		Color = Color3.fromRGB(40, 230, 190),
 		Fade = { 30, 55 },
@@ -41,7 +43,19 @@ local PINS = { -- Fade = studs from the player: fully faded at the first, fully 
 		At = Vector3.new(112, 37.4, 51), -- on the portal's face, like the Play one
 		Stand = Vector3.new(112, 21.4, 27),
 	},
+	Odyssey = {
+		Color = Color3.fromRGB(255, 200, 80),
+		Fade = { 50, 80 },
+		At = Vector3.new(-214, 33, -3), -- in front of the gate on its island
+		Stand = Vector3.new(-190, 17, -3), -- on the great star
+		Out = Vector3.xAxis,
+	},
+	Rewards = { -- no pin of its own: the Areas menu only
+		Color = Color3.fromRGB(110, 225, 90),
+		Stand = Vector3.new(-29, 18.7, -61), -- inside the Rewards NPC's walk-up ring
+	},
 }
+LobbyBeacons.Pins = PINS
 local SHOWN = 0.12 -- a touch of see-through: it is a hologram
 local STAND_ROLL = 27 -- studs in front of the Roll station: on its stairs, inside the walk-up trigger (29)
 local STAND_PLAY = 22 -- studs in front of the Play arch face (the walk-up box is 8 deep)
@@ -235,10 +249,14 @@ end
 
 function LobbyBeacons.Start()
 	for name, pin in PINS do
+		if pin.Stand then
+			LobbyBeacons.Go[name] = function()
+				local out = pin.Out or -Vector3.zAxis
+				teleport(CFrame.lookAlong(pin.Stand - out * 20, out), 20)
+			end
+		end
 		if pin.At then
-			addBeacon(name, pin.At, function()
-				teleport(CFrame.new(pin.Stand + Vector3.zAxis * 20), 20)
-			end)
+			addBeacon(name, pin.At, LobbyBeacons.Go[name])
 		end
 	end
 	task.spawn(function()
@@ -259,12 +277,14 @@ function LobbyBeacons.Start()
 			local at = pivot.Position + pivot.LookVector * HOLO_OUT -- in front of the station, low over the flower
 			at = Vector3.new(at.X, ground + HOLO_UP, at.Z)
 			LobbyBeacons.AddRing(Vector3.new(pivot.Position.X, ground + 0.1, pivot.Position.Z), ROLL_RING_RADIUS)
-			addBeacon("Roll", at, function()
+			LobbyBeacons.Go.Roll = function()
 				teleport(station:GetPivot(), STAND_ROLL)
-			end)
-			addBeacon("Play", face.Position, function()
+			end
+			LobbyBeacons.Go.Play = function()
 				teleport(face.CFrame, STAND_PLAY)
-			end)
+			end
+			addBeacon("Roll", at, LobbyBeacons.Go.Roll)
+			addBeacon("Play", face.Position, LobbyBeacons.Go.Play)
 		end
 	end)
 end

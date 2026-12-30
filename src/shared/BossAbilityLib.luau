@@ -9,6 +9,7 @@
 --   Object          optional breakable object (docs 3.2): Kind, Mode ("Cancel" = spawns at the windup, breaking it before the cast
 --                   cancels the whole ability; "Persist" = spawns at the cast, the Ops' seal lasts until it is broken or expires),
 --                   Anchor (Route / Cell / Socket), Hits (player taps), Seconds (Persist life), OnBreak / OnExpire (op lists),
+--                   Leak (the water of the barge climbs that many times faster while it stands), Plug (no merge bails water while it stands),
 --                   KeepAfterBossDeath (optional bool; default = Persist and not boss-only: see A() and docs/BOSS_ABILITY_AUTHORING.md)
 --   Marks           VFX beat keys ("B.<id>.<beat>"): Windup, Cast, Cancel; objects add Object (spawn), Break, Expire
 --   Color           placeholder VFX colour; Hits = what it touches (doc only): Lane (enemies), Board (dice), Boss (self)
@@ -37,7 +38,8 @@ Lib.OpNames = table.freeze({
 	"Consume", -- the boss eats summoned lane ants and heals per ant
 	"Slow", -- dice attack speed -Mul for Seconds (a gravity field on the board)
 	"Mark", -- dice marked now lose Pips after Delay seconds unless the object that placed the mark is broken
-	"Slash", -- silences every die of one board Row / Col
+	"Slash", -- silences every die of one board Row / Col; Taint = and leaves black water on them
+	"Bail", -- the barge of a travelling raid (Rules/RaidTravel) loses Share of its height in water
 })
 Lib.ObjectModes = table.freeze({ "Cancel", "Persist" })
 Lib.ObjectAnchors = table.freeze({ "Route", "Cell", "Socket" })
@@ -988,6 +990,313 @@ A("StormAnchor", "Storm", "Storm Anchor", {
 		Hits = 6,
 		Seconds = 10,
 		OnBreak = { { Op = "Cleanse" }, { Op = "Stun", Seconds = 2.5 }, { Op = "BossHit", Pct = 0.04 } },
+	},
+})
+
+-- ===== Legends of Uruk (docs/EVENT_URUK.md). Rules/RaidFight runs these; the first of each boss is the blow his tasks end in =====
+A("CedarFist", "Uruk", "Cedar Fist", {
+	Hits = "Board",
+	Color = "#8FD14A",
+	CastAt = 1.4,
+	ClipSeconds = 2.2,
+	Ops = { { Op = "Slash", Line = "Row", Seconds = 5 } },
+})
+A("SapHeart", "Uruk", "Sap Heart", {
+	Hits = "Boss",
+	Color = "#FFB02E",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = { { Op = "Regen", Pct = 0.004, Seconds = 8 } }, -- a raid boss: 3% of his health if nobody breaks it
+	Object = {
+		Kind = "SapHeart",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 6,
+		Seconds = 8,
+		KeepAfterBossDeath = false,
+		OnBreak = { { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("TwinSting", "Uruk", "Twin Sting", {
+	Hits = "Board",
+	Color = "#D6F26A",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Slash", Line = "Col", Seconds = 5 } },
+})
+A("VenomSac", "Uruk", "Venom Sac", {
+	Hits = "Board",
+	Color = "#B8E83A",
+	CastAt = 1.2,
+	ClipSeconds = 2.0,
+	Ops = { { Op = "Mark", Dice = 3, Delay = 6, Pips = 1, Pick = "Top" } },
+	Object = {
+		Kind = "VenomSac",
+		Mode = "Persist",
+		Anchor = "Cell",
+		Hits = 3,
+		Seconds = 6,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("HoofQuake", "Uruk", "Hoof Quake", {
+	Hits = "Board",
+	Color = "#48DDF4",
+	CastAt = 1.3,
+	ClipSeconds = 2.1,
+	Ops = { { Op = "Slash", Line = "Col", Seconds = 5 } },
+})
+A("StarFall", "Uruk", "Star Fall", {
+	Hits = "Board",
+	Color = "#9CE8FF",
+	CastAt = 1.4,
+	ClipSeconds = 2.2,
+	Ops = { { Op = "Silence", Dice = 3, Seconds = 5, Pick = "Random" } },
+})
+A("HeavenChain", "Uruk", "Heaven Chain", {
+	Hits = "Board",
+	Color = "#FFC24A",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = { { Op = "Silence", Dice = 4, Seconds = 9, Pick = "Random", Seal = true } },
+	Object = {
+		Kind = "HeavenChain",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 6,
+		Seconds = 9,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("BlackWave", "Flood", "Black Wave", {
+	Hits = "Board",
+	Color = "#63E0B4",
+	CastAt = 1.4,
+	ClipSeconds = 2.2,
+	Ops = { { Op = "Slash", Line = "Row", Seconds = 5 } },
+})
+A("DrownedLantern", "Flood", "Drowned Lantern", {
+	Hits = "Board",
+	Color = "#63E0B4",
+	CastAt = 1.4,
+	ClipSeconds = 2.2,
+	Ops = { { Op = "Slow", Dice = 5, Mul = 0.5, Seconds = 8, Pick = "Random", Seal = true } },
+	Object = {
+		Kind = "DrownedLantern",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 5,
+		Seconds = 8,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("KeyTurn", "Flood", "Seventh Key", {
+	Hits = "Board",
+	Color = "#C9F4F2",
+	CastAt = 1.3,
+	ClipSeconds = 2.1,
+	Ops = { { Op = "Slash", Line = "Col", Seconds = 5 } },
+})
+A("AshWings", "Flood", "Ash Owls", {
+	Hits = "Board",
+	Color = "#B9C8CC",
+	CastAt = 1.4,
+	ClipSeconds = 2.2,
+	Ops = { { Op = "Silence", Dice = 3, Seconds = 5, Pick = "Random" } },
+})
+A("GateLock", "Flood", "Seven Gates", {
+	Hits = "Board",
+	Color = "#6FE8F2",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = { { Op = "Silence", Dice = 4, Seconds = 9, Pick = "Random", Seal = true } },
+	Object = {
+		Kind = "GateLock",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 6,
+		Seconds = 9,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+-- King Gilga and Ashtara, drowned: they fight the barge itself.
+A("SunkenWall", "Flood", "Silver Chains", {
+	Hits = "Board",
+	Color = "#9A8AD0",
+	CastAt = 1.4,
+	ClipSeconds = 2.2,
+	Ops = { { Op = "Slash", Line = "Row", Seconds = 5 } },
+})
+A("TarAxe", "Flood", "Drowned Armory", {
+	Hits = "Board",
+	Color = "#4FE8AE",
+	CastAt = 1.3,
+	ClipSeconds = 2.1,
+	Ops = { { Op = "Slash", Line = "Col", Seconds = 3, Taint = true } },
+})
+A("SunkenGate", "Flood", "Sunken Vault", {
+	Hits = "Board",
+	Color = "#9A8AD0",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = { { Op = "Silence", Dice = 3, Seconds = 10, Pick = "Random", Seal = true } },
+	Object = {
+		Kind = "SunkenGate",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 6,
+		Seconds = 10,
+		Leak = 2.5,
+		OnBreak = {
+			{ Op = "Cleanse" },
+			{ Op = "BossHit", Pct = 0.03 },
+			{ Op = "Sp", Amount = 10 },
+			{ Op = "Bail", Share = 0.25 },
+		},
+	},
+})
+A("Undertow", "Flood", "Undertow", {
+	Hits = "Board",
+	Color = "#C4567A",
+	CastAt = 1.4,
+	ClipSeconds = 2.2,
+	Ops = { { Op = "Slash", Line = "Row", Seconds = 4 }, { Op = "Swap", Pairs = 2 } },
+})
+A("DrownedStars", "Flood", "Drowned Stars", {
+	Hits = "Board",
+	Color = "#4FE8AE",
+	CastAt = 1.3,
+	ClipSeconds = 2.1,
+	Ops = { { Op = "Mark", Dice = 4, Delay = 6, Pips = 1, Pick = "Random", Taint = true } }, -- a clean die is tainted instead
+	Object = {
+		Kind = "DrownedStars",
+		Mode = "Persist",
+		Anchor = "Cell",
+		Hits = 3,
+		Seconds = 6,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("PaleStar", "Flood", "Pale Star", {
+	Hits = "Boss",
+	Color = "#4FE8AE",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = { { Op = "Ward", Self = true, Bind = true, Mul = 0.4, Seconds = 9 } },
+	Object = {
+		Kind = "PaleStar",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 6,
+		Seconds = 9,
+		Plug = true,
+		KeepAfterBossDeath = false,
+		OnBreak = {
+			{ Op = "Stun", Seconds = 2 },
+			{ Op = "BossHit", Pct = 0.03 },
+			{ Op = "Sp", Amount = 10 },
+			{ Op = "Bail", Share = 0.2 },
+		},
+	},
+})
+A("Rampart", "Uruk", "Golden Chains", {
+	Hits = "Board",
+	Color = "#FFC02E",
+	CastAt = 1.4,
+	ClipSeconds = 2.2,
+	Ops = { { Op = "Slash", Line = "Row", Seconds = 5 } },
+})
+A("CedarAxe", "Uruk", "Royal Armory", {
+	Hits = "Board",
+	Color = "#FFD98A",
+	CastAt = 1.3,
+	ClipSeconds = 2.1,
+	Ops = { { Op = "Slash", Line = "Col", Seconds = 5 } },
+})
+A("CityGate", "Uruk", "Royal Vault", {
+	Hits = "Board",
+	Color = "#E0303C",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = { { Op = "Silence", Dice = 4, Seconds = 9, Pick = "Random", Seal = true } },
+	Object = {
+		Kind = "CityGate",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 6,
+		Seconds = 9,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("VeilDance", "Uruk", "Veil Dance", {
+	Hits = "Board",
+	Color = "#F27C8D",
+	CastAt = 1.4,
+	ClipSeconds = 2.2,
+	Ops = { { Op = "Slash", Line = "Row", Seconds = 4 }, { Op = "Swap", Pairs = 2 } },
+})
+A("FallingStars", "Uruk", "Falling Stars", {
+	Hits = "Board",
+	Color = "#FFC24A",
+	CastAt = 1.3,
+	ClipSeconds = 2.1,
+	Ops = { { Op = "Mark", Dice = 3, Delay = 6, Pips = 1, Pick = "Random" } },
+	Object = {
+		Kind = "FallingStars",
+		Mode = "Persist",
+		Anchor = "Cell",
+		Hits = 3,
+		Seconds = 6,
+		OnBreak = { { Op = "Cleanse" }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("MorningStar", "Uruk", "Morning Star", {
+	Hits = "Boss",
+	Color = "#FFE08A",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = { { Op = "Ward", Self = true, Bind = true, Mul = 0.4, Seconds = 9 } }, -- she takes 60% less while the star burns
+	Object = {
+		Kind = "MorningStar",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 6,
+		Seconds = 9,
+		KeepAfterBossDeath = false,
+		OnBreak = { { Op = "Stun", Seconds = 2 }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
+	},
+})
+A("TwinFists", "Uruk", "Twin Fists", {
+	Hits = "Board",
+	Color = "#C9694A",
+	CastAt = 1.4,
+	ClipSeconds = 2.2,
+	Ops = { { Op = "Slash", Line = "Row", Seconds = 4 }, { Op = "Slash", Line = "Col", Seconds = 4 } },
+})
+A("WildHerd", "Uruk", "Wild Herd", {
+	Hits = "Board",
+	Color = "#9BE04A",
+	CastAt = 1.3,
+	ClipSeconds = 2.1,
+	Ops = {
+		{ Op = "Slow", Dice = 5, Mul = 0.4, Seconds = 6, Pick = "Random" },
+		{ Op = "Haste", Mul = 1.3, Seconds = 6, Radius = 60 },
+	},
+})
+A("WakingMountain", "Uruk", "Waking Mountain", {
+	Hits = "Lane",
+	Color = "#F3D2AC",
+	CastAt = 1.5,
+	ClipSeconds = 2.3,
+	Ops = { { Op = "Ward", Bind = true, Mul = 0.5, Seconds = 9, Radius = 60 } }, -- he and everybody on the roads take half while the hill sits
+	Object = {
+		Kind = "WakingMountain",
+		Mode = "Persist",
+		Anchor = "Socket",
+		Hits = 6,
+		Seconds = 9,
+		KeepAfterBossDeath = false,
+		OnBreak = { { Op = "Stun", Seconds = 2 }, { Op = "BossHit", Pct = 0.03 }, { Op = "Sp", Amount = 10 } },
 	},
 })
 

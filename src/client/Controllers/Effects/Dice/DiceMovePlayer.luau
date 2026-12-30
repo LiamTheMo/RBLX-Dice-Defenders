@@ -81,6 +81,24 @@ end
 local CROWD = 14 -- studs: enemies this close share one big effect
 local MARKS, MARKS_LOW = 6, 2
 
+-- `cf` turned so that its X runs along the row these parts stand in, from the viewer's left to the right (down the screen on a road that leads there).
+local function alongRow(cf, parts)
+	local row = Vector3.xAxis
+	local widest = 1
+	for i, a in parts do
+		for j = i + 1, #parts do
+			local d = (parts[j].Position - a.Position) * Vector3.new(1, 0, 1)
+			if d.Magnitude > widest then
+				row, widest = d.Unit, d.Magnitude
+			end
+		end
+	end
+	if row.X + row.Z * 0.3 < 0 then
+		row = -row
+	end
+	return CFrame.lookAlong(cf.Position, Vector3.yAxis:Cross(row))
+end
+
 -- Where most of the enemies stand (ground CFrame): the big effect of a move that hits the lane lands on them, not on the boards.
 local function crowdCf(env, enemies)
 	local best
@@ -98,7 +116,7 @@ local function crowdCf(env, enemies)
 			best = near
 		end
 	end
-	return if best then env.world.centroid(best) else nil
+	return if best then env.world.centroid(best) else nil, best
 end
 
 -- Runs the steps of `moveId` for the marker. Returns true when the die is an overhaul die with a table for the move.
@@ -129,7 +147,7 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 		or live(env, rec.VisualIds and rec.VisualIds[1])
 	local others = victims(env, rec, 12)
 	local hurt = victims(env, rec, DiceMoves.EACH_MAX * 4, true, rec.Hi or {})
-	local crowd -- one place for all beats of this cast
+	local crowd, row -- one place for all beats of this cast, and the enemies that stand there
 	local marked = {} -- enemies a beat plays on; the other damaged ones get the die's own hit
 	-- Damage may remove a recipient before a staged one-shot lands. Capture only actual
 	-- recipients now, and use their live parts whenever they still exist.
@@ -199,11 +217,11 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 		end
 	end
 
-	local function play(step, ctx, part, kind)
+	local function play(step, ctx, part, kind, n)
 		ctx.moveId = moveId
 		ctx.markerDelayMs = step.ms or 0
 		ctx.castOrigin = step.at == "die"
-		local idx = DiceMoves.index(step, kind)
+		local idx = DiceMoves.index(step, kind, n)
 		local key = "mv" .. step.idx
 		if step.loop then
 			startLoop(step, ctx, idx, key .. ":" .. id, part)
@@ -265,7 +283,7 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 		elseif step.from == "prior" and prior then
 			ctx.from, ctx.to = prior, endpoint
 		end
-		play(step, ctx, part, e.kind)
+		play(step, ctx, part, e.kind, i)
 	end
 
 	local function snapshotHit(step, sample, i, previous)
@@ -527,16 +545,18 @@ function DiceMovePlayer.run(env, rec, id, moveId): boolean
 		elseif at == "centre" then
 			local lane = env.world.lane and env.world.lane(side, arena)
 			if crowd == nil then
-				crowd = crowdCf(
+				crowd, row = crowdCf(
 					env,
 					if #hurt > 0
 						then hurt
 						elseif #others > 0 then others
 						else victims(env, rec, 12, true, rec.VisualIds or {})
-				) or (lane and lane.centre)
+				)
+				crowd = crowd or (lane and lane.centre)
 			end
 			if crowd then
-				play(step, merge(base, { dieKey = k, cf = crowd }))
+				local cf = if step.along and typeof(crowd) == "CFrame" then alongRow(crowd, row or {}) else crowd
+				play(step, merge(base, { dieKey = k, cf = cf }))
 			end
 		end
 		if step.feel and env.feel then

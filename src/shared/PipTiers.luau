@@ -10,13 +10,13 @@ PipTiers.Rows = table.freeze({
 	table.freeze({ pip = 7, dmg = 0.10, spd = 0.06, placeholder = true }),
 })
 
--- Evolution rows (Legendary, Mythic and Secret only), on top of pip 7: stage 1, then stage 2 for the dice in SecondEvo.
+-- Evolution rows (Legendary and better), on top of pip 7: stage 1, then stage 2 for the dice in SecondEvo.
 PipTiers.Evo = table.freeze({
 	table.freeze({ stage = 1, dmg = 0.35, spd = 0.15, placeholder = true }), -- a major upgrade: more than all three pip rows together
 	table.freeze({ stage = 2, dmg = 0.45, spd = 0.20, placeholder = true }),
 })
 
-PipTiers.EvoRarities = table.freeze({ Legendary = true, Mythic = true, Secret = true })
+PipTiers.EvoRarities = table.freeze({ Legendary = true, Mythic = true, Exclusive = true, Secret = true })
 
 -- Dice with a second evolution (framework open question 8, default).
 PipTiers.SecondEvo = table.freeze({
@@ -36,6 +36,13 @@ PipTiers.SecondEvo = table.freeze({
 	S05 = true,
 	S06 = true,
 	S07 = true,
+	M10 = true,
+	M11 = true,
+	S08 = true,
+	S09 = true,
+	S10 = true,
+	S11 = true,
+	S12 = true,
 })
 
 -- Cumulative (damage, attack speed) fractions for a die at `pip` with evolution `evo` (0 = none).

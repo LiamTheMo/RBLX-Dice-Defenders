@@ -251,6 +251,24 @@ local LAYERS = {
 			}
 		end,
 	},
+	Steam = { -- pale and thin
+		"Smoke1",
+		9,
+		function(k)
+			return {
+				Color = hues(k.mid, k.mid, k.mid:Lerp(k.dark, 0.5)),
+				LightEmission = 0.15,
+				Size = seq(k.s, 0, 1.2, 1, 8),
+				Transparency = seq(1, 0, 1, 0.12, 0.5, 0.5, 0.72, 1, 1),
+				Lifetime = R(1.8, 3),
+				Speed = R(6 * k.s, 9 * k.s),
+				Acceleration = V3(1, 0, 0),
+				SpreadAngle = V2(6, 6),
+				Rotation = R(0, 360),
+				RotSpeed = R(-30, 30),
+			}
+		end,
+	},
 	Glow = { -- the fire inside that smoke
 		"Smoke2",
 		7,
@@ -339,6 +357,21 @@ local LAYERS = {
 				Lifetime = R(0.25, 0.45),
 				Speed = R(150, 260),
 				SpreadAngle = V2(3, 3),
+			}
+		end,
+	},
+	Ash = { -- falls as slowly as snow: Dir = Bottom, Wide = the room it falls through
+		"Ember",
+		40,
+		function(k)
+			return {
+				Color = hues(k.mid, k.mid, k.mid),
+				LightEmission = 0.1,
+				Size = seq(k.s, 0, 0, 0.12, 1, 0.85, 0.9, 1, 0),
+				Lifetime = R(4, 7),
+				Speed = R(1.5, 4),
+				Acceleration = V3(0.3, -0.2, 0.2),
+				SpreadAngle = V2(24, 24),
 			}
 		end,
 	},

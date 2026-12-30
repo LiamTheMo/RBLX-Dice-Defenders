@@ -16,7 +16,7 @@ local SCREENS = { -- w, h, notch, smallest cell allowed per mode (px): an iPhone
 
 local function each(fn)
 	for _, screen in SCREENS do
-		for world = 1, 6 do
+		for world = 1, 8 do
 			for arena, seats in { Solo = 1, Coop = 2, Duel = 2 } do
 				for seat = 1, seats do
 					local base = Layout.CameraFor(arena, seat, world)
@@ -29,7 +29,7 @@ local function each(fn)
 end
 
 test("the dice are big enough to grab, and never bigger than the screen can take", function()
-	each(function(v, screen, _, arena, seat, name)
+	each(function(v, screen, world, arena, seat, name)
 		local a = CameraFit.Project(
 			Layout.CellPosition(8, seat, arena),
 			v.Position,
@@ -46,7 +46,8 @@ test("the dice are big enough to grab, and never bigger than the screen can take
 			screen[1],
 			screen[2]
 		)
-		expect(b - a >= screen[4][arena], `{name}: a cell is {b - a} px`)
+		local least = screen[4][arena] - (if world > 6 then 2 else 0) -- an Odyssey also shows the boss behind the board
+		expect(b - a >= least, `{name}: a cell is {b - a} px`)
 		expect((b - a) * 5 <= screen[1] * 0.5, `{name}: the board takes {(b - a) * 5} px`)
 	end)
 end)
@@ -76,18 +77,34 @@ end)
 
 test("a raid boss stands on the screen under his health bar, not behind it", function()
 	each(function(v, screen, world, arena, seat, name)
-		if world < 5 or arena == "Duel" then
+		if world < 5 or world > 6 or arena == "Duel" then
 			return
 		end
 		local stand = Layout.PositionAt(if arena == "Coop" then Layout.CoopJunction + 1 else 32, seat, arena, world)
-		local _, y = CameraFit.Project(
-			stand + Vector3.new(0, 13, 0),
-			v.Position,
-			v.LookAt,
-			v.FieldOfView,
-			screen[1],
-			screen[2]
-		)
+		local _, y =
+			CameraFit.Project(stand + Vector3.new(0, 13, 0), v.Position, v.LookAt, v.FieldOfView, screen[1], screen[2])
 		expect(y >= HudLogic.blocks(screen[1], screen[2], screen[3], screen[3]).RaidTop, `{name}: his head is at {y}`)
 	end)
+end)
+
+-- The two Odyssey maps: a boss may stand on the road behind the board. PC sizes count here too, the maps have a view of their own.
+test("an Odyssey boss shows his face at every place he can stand at", function()
+	local screens = table.clone(SCREENS)
+	for _, pc in { { 1920, 1080, 0 }, { 1232, 751, 0 }, { 1280, 800, 0 } } do
+		table.insert(screens, pc)
+	end
+	for _, screen in screens do
+		for arena, seats in { Solo = 1, Coop = 2 } do
+			for seat = 1, seats do
+				local w, h = screen[1], screen[2]
+				local v = CameraFit.View(Layout.CameraFor(arena, seat, 7), arena, seat, 7, w, h, screen[3], screen[3])
+				local top = HudLogic.blocks(w, h, screen[3], screen[3]).RaidTop
+				for _, p in CameraFit.Stands(arena, seat) do
+					local x, y = CameraFit.Project(p + Vector3.new(0, 12, 0), v.Position, v.LookAt, v.FieldOfView, w, h)
+					local under = x > w * 0.3 and x < w * 0.7
+					expect(y >= (if under then top else 0), `{w}x{h} {arena} seat {seat}: his chin is at {x}, {y}`)
+				end
+			end
+		end
+	end
 end)

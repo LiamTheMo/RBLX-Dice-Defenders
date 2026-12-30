@@ -8,6 +8,9 @@ local WORLDS = {
 	{ name = "Rift", bed = { "RiftAmbience", 130255022667799, 0.068 } },
 	{ name = "Rooms", bed = { "RoomsAmbience", 137580537145134, 0.06 } },
 	{ name = "Spiral", bed = { "SpiralAmbience", 140516921918312, 0.058 } },
+	-- Legends of Uruk: the ids of the spiral town and the rooms stand in until its own loops are made (Assets/SFX/astra/ORDERS_URUK.csv)
+	[7] = { name = "Uruk", bed = { "UrukAmbience", 111051917545012, 0.07 } },
+	[8] = { name = "Flood", bed = { "FloodAmbience", 95385513188425, 0.075 } },
 }
 local SCHOOL = {
 	name = "School",

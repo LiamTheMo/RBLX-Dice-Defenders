@@ -74,6 +74,21 @@ local motions: { [string]: Motion } = {
 	S05 = motion(4.4, 2.2, -6, 0.13, "float"), -- Soulbound
 	S06 = motion(4, -2.1, 7, 0.18, "float"), -- Caldera
 	S07 = motion(3.4, 1.8, -5, -0.19, "snap"), -- Patchwork
+	C21 = motion(2.2, 0.7, 2, 0.12, "snap"), -- Clay Scribe
+	C22 = motion(3.2, 1.1, 2, 0.14, "float"), -- Reed Boatman
+	R17 = motion(2.3, -1, 4, 0.22, "punch"), -- Temple Lion
+	R18 = motion(2.05, 1.3, -5, -0.2, "snap"), -- Scorpion Man
+	E13 = motion(2.5, -1.4, 5, 0.26, "sweep"), -- Cedar Cutter
+	E14 = motion(2.9, 1.6, -4, 0.16, "float"), -- Storm Bird
+	L14 = motion(3.6, 1.8, 5, -0.18, "pulse"), -- Humbaba
+	L15 = motion(3.3, -1.2, -3, 0.2, "punch"), -- Lamassu
+	M10 = motion(2.7, 2, -6, 0.32, "punch"), -- Gugalanna
+	M11 = motion(4.2, 1.4, 6, 0.08, "float"), -- Shamash
+	S08 = motion(3.8, -1.9, 7, 0.24, "punch"), -- King Gilga
+	S09 = motion(4.3, 2.3, -8, 0.17, "float"), -- Ashtara
+	S10 = motion(3, 2, 6, -0.28, "punch"), -- Enkiru
+	S11 = motion(4.6, -2, -6, -0.12, "float"), -- Ereshka
+	S12 = motion(4.1, 2.1, 5, 0.22, "float"), -- Tiamat
 }
 
 local rank: { [string]: number } = { C = 1, R = 2, E = 3, L = 4, M = 5, S = 6 }

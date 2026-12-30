@@ -1,4 +1,4 @@
--- The lobby's next-update pedestal (now: the Raids update, in red): a hologram name and a live countdown floating over workspace.UpdatePedestal.Holo
+-- The lobby's next-update pedestal (now: Legends of Uruk, in lapis blue and gold): a hologram name and a live countdown floating over workspace.UpdatePedestal.Holo
 -- (move that model / part in Studio to move it). Same look as the Trait NPC's hologram text.
 
 local ExperienceNotificationService = game:GetService("ExperienceNotificationService")
@@ -10,46 +10,46 @@ local UiKit = require(script.Parent.UiKit)
 
 local make = UiKit.make
 
-local RAIDS_AT = 1798239600 -- epoch seconds: Friday 2026-12-25 17:00 at UTC-6 (23:00 UTC). One fixed moment for everyone.
+local EVENT_AT = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("FeatureLocks")).ReleaseAt
 local function line(text: string) -- one feature per line, in the event colours
 	return {
 		text,
-		{ Color3.fromRGB(255, 175, 120), Color3.fromRGB(255, 110, 95), Color3.fromRGB(255, 130, 140) },
-		Color3.fromRGB(60, 0, 8),
+		{ Color3.fromRGB(255, 226, 150), Color3.fromRGB(255, 190, 90), Color3.fromRGB(150, 205, 255) },
+		Color3.fromRGB(12, 16, 52),
 	}
 end
 -- Stacked blocks, top to bottom: title, what it brings (text, left-to-right gradient stops, outline colour) and a live countdown.
 -- Sizes = studs the block's title / each line / timer take.
 local BLOCKS = {
 	{
-		Title = "RAIDS UPDATE",
-		TitleStops = { Color3.fromRGB(255, 110, 70), Color3.fromRGB(215, 0, 25) },
-		TimerStroke = Color3.fromRGB(170, 0, 20),
-		At = RAIDS_AT,
+		Title = "LEGENDS OF URUK",
+		TitleStops = { Color3.fromRGB(255, 214, 96), Color3.fromRGB(70, 120, 255) },
+		TimerStroke = Color3.fromRGB(28, 52, 150),
+		At = EVENT_AT,
 		Sizes = { 2.4, 0.95, 2 },
 		Lines = {
-			line("- New Raid Mode!"),
-			line("- Merchant"),
-			line("- Raid Currency"),
-			line("- Settings Revamp"),
-			line("- More features & bug fixes"),
+			line("- King Gilga & Ashtara"),
+			line("- 14 New Dice"),
+			line("- New Mode: Odyssey"),
+			line("- Event Banner"),
+			line("- Secret Cutscenes"),
 		},
 	},
 }
 local BOARD_W, BOARD_H = 15, 9.15 -- studs (title 2.4 + 5 lines x 0.95 + timer 2)
 local BOB = 0.3 -- studs
 local ORBIT_R, ORBIT_LOW, ORBIT_HIGH, ORBIT_SPEED = 4.4, 2.6, 9, 1.7 -- studs from the pedestal axis; rad/s; the orbs ride up and down in a spiral
-local ORBS = { { Color3.fromRGB(255, 10, 25), 0 }, { Color3.fromRGB(255, 95, 10), math.pi } } -- red and ember orange, opposite sides
+local ORBS = { { Color3.fromRGB(45, 95, 255), 0 }, { Color3.fromRGB(255, 176, 30), math.pi } } -- lapis blue and gold, opposite sides
 -- The event's colours over the place's own pedestal parts (by name; the light cone fades from CONE_LOW at the bottom to CONE_HIGH).
 local PART_COLORS = {
-	Base = Color3.fromRGB(62, 40, 46),
-	Step = Color3.fromRGB(84, 50, 56),
-	TrimInlay = Color3.fromRGB(255, 20, 30),
-	TrimInlayIn = Color3.fromRGB(56, 6, 12),
-	Core = Color3.fromRGB(255, 90, 50),
+	Base = Color3.fromRGB(44, 46, 66),
+	Step = Color3.fromRGB(60, 62, 92),
+	TrimInlay = Color3.fromRGB(255, 184, 48),
+	TrimInlayIn = Color3.fromRGB(12, 18, 62),
+	Core = Color3.fromRGB(80, 130, 255),
 }
-local RUNE = Color3.fromRGB(255, 35, 30)
-local CONE_LOW, CONE_HIGH, CONES = Color3.fromRGB(255, 85, 45), Color3.fromRGB(190, 0, 30), 17
+local RUNE = Color3.fromRGB(70, 120, 255)
+local CONE_LOW, CONE_HIGH, CONES = Color3.fromRGB(255, 190, 80), Color3.fromRGB(30, 60, 200), 17
 
 local function paint(part: Instance)
 	local spark = part.Parent ~= nil and part.Parent.Name == "Spark" -- the place's own light and sparkle, never the orbs'
@@ -74,7 +74,7 @@ local function makeEmbers(parent: Instance)
 	local embers = Instance.new("ParticleEmitter")
 	embers.Name = "Embers"
 	embers.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	embers.Color = ColorSequence.new(Color3.fromRGB(255, 150, 50), Color3.fromRGB(255, 20, 10))
+	embers.Color = ColorSequence.new(Color3.fromRGB(255, 214, 120), Color3.fromRGB(60, 110, 255))
 	embers.LightEmission, embers.LightInfluence = 1, 0
 	embers.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 0) })
 	embers.Lifetime, embers.Rate, embers.Speed = NumberRange.new(1.6, 2.6), 22, NumberRange.new(3, 5)
@@ -241,7 +241,8 @@ function UpdatePedestal.Start()
 				KeyboardKeyCode = Enum.KeyCode.E,
 			}, axis) -- the floor disc: the hologram floats well above where players stand
 			prompt.Triggered:Connect(function()
-				local ok, still = pcall(ExperienceNotificationService.CanPromptOptInAsync, ExperienceNotificationService)
+				local ok, still =
+					pcall(ExperienceNotificationService.CanPromptOptInAsync, ExperienceNotificationService)
 				if ok and still then -- it can change after the prompt was made; asking anyway logs an error
 					pcall(ExperienceNotificationService.PromptOptIn, ExperienceNotificationService)
 				end

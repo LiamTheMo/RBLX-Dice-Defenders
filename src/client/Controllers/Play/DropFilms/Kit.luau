@@ -1,6 +1,6 @@
 -- The tools of a drop film (Play/DropFilms/<die id>.luau): meshes, actors, light and camera paths on a ShowStage. Everything is posed from the
 -- film's own clock, so a shot looks the same at second t however the film got there (played, or skipped to).
---   Kit.Load(keys, seconds)            yields until those Meshes are here, or the time is up
+--   Kit.Load(film, seconds)            yields until everything of that film is here and ready to be drawn, or the time is up
 --   Kit.ramp(t, a, b)                  0..1
 --   Kit.path(keys, t)                  { { time, value }, ... }: glides through the values, still at both ends; a value twice = a hold
 --   Kit.Enter() / Kit.Leave()          the film's own lighting on, and everything back
@@ -9,20 +9,26 @@
 --   Kit.Open(stage) -> kit
 --     kit.piece(key, props?) -> { part, put(cf, scale?), hide() }     cf = foot of the model, from the middle of the stage
 --     kit.block(size, colour, material?, props?) -> the same, for a plain part (cf = its centre)
---     kit.actor(look) -> { model, stand(cf, clip?, seconds?), walk(cf, studs, clip?, seconds?, weight?), mirror(on), bone(name) -> CFrame, hide(),
+--     kit.actor(look, scale?) -> { model, stand(cf, clip?, seconds?), walk(cf, studs, clip?, seconds?, weight?), mirror(on), bone(name) -> CFrame, hide(),
 --       on(name) -> CFrame = where his feet would be if all of him hung stiff on that bone: for a piece modelled on him at rest }
 --     kit.lamp(colour, range) -> light, put(pos)
 --     kit.card(picture, colour, white?) = stage.card
+--     kit.disc(picture, light?, colour?) -> { put(cf, studs, alpha?), hide() }     a picture (PICTURES) flat in the air, upright, seen from both sides; light 1 = it
+--       glows on top of what is behind it, 0 = it covers it
+--     kit.ripple() -> the same, rings of golden light, but its size counts like that of a piece: 1 = 6.4 studs across
+--     kit.stream(n) -> { put(at(u), wide(u), alpha(u)), paint(colour) for a plain line of light instead of a red one, hide() }     a glowing ribbon of n pieces along a curve, u = 0..1
 --     kit.shots(film, sky, { { from, enter(), step(t) }, ... }, always(t)) -> step(t)     at a cut everything above leaves the set
 --     kit.words(text, colour, pos, size, from)     stays to the end
 --     kit.skin(handle, picture, studs) -> Texture     a tiled picture on top of a block (PICTURES)
 --     kit.sky({ { x, z, turn }, ... }) -> set(light, fire?)     far walls, 1900 studs wide, seen from inside: a glow on the horizon, clouds and
---       a moon, mirrored below for wet ground. light = the light of the shot with Sky, Glow, Cloud and Moon = { wall, x, y, studs, colour, ring? };
+--       a moon, mirrored below for wet ground. light = the light of the shot with Sky, Glow, Cloud (Thin = how clear 0..1) and Moon = { wall, x, y, studs, colour, ring? } (Bare = no glow round it, for a camera far from the middle)
+--       (Dry = true: no second moon below);
 --       fire 0..1 = how much a blaze lights them
 local AssetService = game:GetService("AssetService")
 local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Controllers = script.Parent.Parent.Parent
@@ -40,7 +46,15 @@ local make = UiKit.make
 local GONE = CFrame.new(0, -3000, 0)
 local WORKERS, TRIES = 12, 4
 local SKY = Vector3.new(1900, 1400, 1)
-local PICTURES = { Road = 78679446470338, Water = 113536404519152, Clouds = 97707162981608 } -- tools/film/textures.py
+local PICTURES = { -- tools/film/textures.py
+	Road = 78679446470338,
+	Water = 113536404519152,
+	Clouds = 97707162981608,
+	Ripple = 121916830473230,
+	Swirl = 92148647209473,
+	Hole = 130866945772661,
+	Streak = 112583221418494,
+}
 local BLACK, WHITE, EMBER, AMBER =
 	Color3.new(0, 0, 0), Color3.new(1, 1, 1), Color3.fromRGB(255, 84, 20), Color3.fromRGB(255, 168, 60)
 
@@ -112,10 +126,74 @@ local function fetch(key: string): boolean
 	return true
 end
 
-function Kit.Load(keys: { string }, seconds: number)
+-- As in Effects/FxLib: the engine readies a mesh for drawing only once it is on screen, preloaded or not, and the first shots stay empty until
+-- then. So everything of a film stands before the camera from the moment it is fetched, each a dot too faint to see.
+local DOT_SECONDS, READY_AFTER = 40, 6
+local shown: { [string]: number } = {} -- by mesh key or look: since when
+
+local function show(film)
+	local parts, models = {}, {}
+	for _, key in film.Keys() do
+		if templates[key] and not shown[key] then
+			shown[key] = os.clock()
+			local part = templates[key]:Clone()
+			part.Size *= 0.05 / math.max(part.Size.X, part.Size.Y, part.Size.Z)
+			part.Transparency = 0.97
+			part.Parent = workspace
+			table.insert(parts, part)
+		end
+	end
+	for _, look in film.Cast do
+		local template = if shown[look] then nil else EnemyRig.Model(look)
+		if template then
+			shown[look] = os.clock()
+			local model = template:Clone()
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+					d.Transparency = math.max(d.Transparency, 0.97)
+				end
+			end
+			model:ScaleTo(0.01)
+			model.Parent = workspace
+			table.insert(models, model)
+		end
+	end
+	if #parts + #models == 0 then
+		return
+	end
+	local follow = RunService.RenderStepped:Connect(function()
+		local eye, at = workspace.CurrentCamera.CFrame, {}
+		for i in parts do
+			at[i] = eye * CFrame.new((i / #parts - 0.5) * 5, -1, -12)
+		end
+		workspace:BulkMoveTo(parts, at, Enum.BulkMoveMode.FireCFrameChanged)
+		for i, model in models do
+			model:PivotTo(eye * CFrame.new(i - 2, 1, -12))
+		end
+	end)
+	task.delay(DOT_SECONDS, function()
+		follow:Disconnect()
+		for _, list in { parts, models } do
+			for _, dot in list do
+				dot:Destroy()
+			end
+		end
+	end)
+end
+
+function Kit.Load(film, seconds: number)
+	local keys = film.Keys()
 	local waiting = true
+	local untilTime = os.clock() + seconds
 	task.spawn(function()
 		LoadQueue.Run(keys, WORKERS, TRIES, fetch)
+		for _, look in film.Cast do
+			while EnemyRig.Model(look) == nil and os.clock() < untilTime do -- a new server is still fetching the bosses
+				task.wait(0.5)
+			end
+		end
+		show(film)
 		local parts = {}
 		for _, key in keys do
 			table.insert(parts, templates[key])
@@ -124,9 +202,15 @@ function Kit.Load(keys: { string }, seconds: number)
 			table.insert(parts, picture(name))
 		end
 		pcall(ContentProvider.PreloadAsync, ContentProvider, parts)
+		local last = 0
+		for _, list in { keys, film.Cast } do
+			for _, name in list do
+				last = math.max(last, shown[name] or 0)
+			end
+		end
+		task.wait(last + READY_AFTER - os.clock())
 		waiting = false
 	end)
-	local untilTime = os.clock() + seconds
 	while waiting and os.clock() < untilTime do
 		task.wait()
 	end
@@ -359,6 +443,99 @@ function Kit.Open(stage)
 		return card
 	end
 
+	local function sheet(name: string, light: number)
+		return {
+			Texture = picture(name),
+			TextureMode = Enum.TextureMode.Stretch,
+			TextureSpeed = 0,
+			LightEmission = light,
+			LightInfluence = 0,
+			Brightness = 1 + light,
+			CurveSize0 = 0,
+			CurveSize1 = 0,
+			Enabled = false,
+		}
+	end
+
+	local DOWN = CFrame.Angles(0, 0, -math.pi / 2) -- the X axis of both ends runs along the beam, or it is not drawn
+	function kit.disc(name: string, light: number?, colour: Color3?)
+		local host = plain(Vector3.one * 0.2, BLACK, nil, { Transparency = 1 }).part
+		local a, b = make("Attachment", {}, host), make("Attachment", {}, host)
+		local beam = make("Beam", sheet(name, light or 1), host)
+		beam.Attachment0, beam.Attachment1, beam.Segments = a, b, 1
+		beam.Color = ColorSequence.new(colour or WHITE)
+		local disc = {}
+		function disc.put(cf: CFrame, wide: number, alpha: number?)
+			local seen = math.min(alpha or 1, 1)
+			beam.Enabled = wide > 0.05 and seen > 0.01
+			if beam.Enabled then
+				host.CFrame = stage.origin * cf
+				a.CFrame, b.CFrame = CFrame.new(0, wide / 2, 0) * DOWN, CFrame.new(0, -wide / 2, 0) * DOWN
+				beam.Width0, beam.Width1 = wide, wide
+				beam.Transparency = NumberSequence.new(1 - seen)
+			end
+		end
+		function disc.hide()
+			beam.Enabled = false
+		end
+		table.insert(made, disc.hide)
+		return disc
+	end
+
+	function kit.ripple()
+		local disc = kit.disc("Ripple", 1, Color3.fromRGB(255, 204, 138))
+		return {
+			put = function(cf: CFrame, scale: number?, alpha: number?)
+				disc.put(cf, 7 * (scale or 1), alpha) -- the outermost ring lies a little inside the picture
+			end,
+			hide = disc.hide,
+		}
+	end
+
+	function kit.stream(n: number)
+		local host = plain(Vector3.one * 0.2, BLACK, nil, { Transparency = 1, CFrame = stage.origin }).part
+		local joints, beams = {}, {}
+		for i = 0, n do
+			joints[i] = make("Attachment", {}, host)
+		end
+		for i = 1, n do
+			local beam = make("Beam", sheet("Streak", 1), host)
+			beam.Attachment0, beam.Attachment1, beam.Segments, beam.FaceCamera = joints[i - 1], joints[i], 6, true
+			beams[i] = beam
+		end
+		local stream = {}
+		function stream.put(at: (number) -> Vector3, wide: (number) -> number, alpha: (number) -> number)
+			for i = 0, n do
+				local u = i / n
+				local way = at(u + 0.004) - at(u - 0.004)
+				joints[i].CFrame = CFrame.lookAlong(at(u), way) * CFrame.Angles(0, math.pi / 2, 0) -- its X axis runs along the curve
+			end
+			for i, beam in beams do
+				local from, to = (i - 1) / n, i / n
+				local a, b = alpha(from), alpha(to)
+				beam.Enabled = a + b > 0.02
+				if beam.Enabled then
+					local curve = (joints[i].Position - joints[i - 1].Position).Magnitude / 3
+					beam.CurveSize0, beam.CurveSize1 = curve, curve
+					beam.Width0, beam.Width1 = wide(from), wide(to)
+					beam.Transparency = NumberSequence.new(1 - math.clamp(a, 0, 1), 1 - math.clamp(b, 0, 1))
+				end
+			end
+		end
+		function stream.paint(colour: Color3)
+			for _, beam in beams do
+				beam.Color, beam.Texture = ColorSequence.new(colour), ""
+			end
+		end
+		function stream.hide()
+			for _, beam in beams do
+				beam.Enabled = false
+			end
+		end
+		table.insert(made, stream.hide)
+		return stream
+	end
+
 	function kit.shots(film, sky, shots, always)
 		local current = nil
 		return function(t: number)
@@ -393,13 +570,14 @@ function Kit.Open(stage)
 		local walls = {}
 		local shine, ray = stage.card("SoftGlow", WHITE)
 		for i, row in rows do
-			local wall = plain(SKY, BLACK, Enum.Material.Neon)
+			local wall, side = plain(SKY, BLACK, Enum.Material.Neon), math.abs(row[3]) == 90
 			wall.put(CFrame.new(row[1], 0, row[2]) * CFrame.Angles(0, math.rad(row[3]), 0))
 			local face = make("SurfaceGui", {
 				Face = Enum.NormalId.Back,
 				LightInfluence = 0,
 				SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud,
 				PixelsPerStud = 0.5,
+				ZOffset = -600, -- drawn before everything see-through that stands in front of it
 			}, wall.part)
 			local paint = make("Frame", {
 				BackgroundColor3 = WHITE,
@@ -418,6 +596,9 @@ function Kit.Open(stage)
 				w.clouds[half + 1] = make("ImageLabel", {
 					BackgroundTransparency = 1,
 					Image = picture("Clouds"),
+					-- the side walls mirror it, so that the clouds meet in the corners
+					ImageRectOffset = Vector2.new(if side then 1024 else 0, 0),
+					ImageRectSize = Vector2.new(if side then -1024 else 1024, 1024),
 					Position = UDim2.fromScale(0, half / 2),
 					Size = UDim2.fromScale(1, 0.5),
 					Rotation = 180 * half,
@@ -440,12 +621,13 @@ function Kit.Open(stage)
 			local moon = light.Moon
 			for i, w in walls do
 				w.fade.Color = colours
-				w.part.Color = high -- the picture comes a frame late when a wall turns up at a cut
+				w.part.Color = high:Lerp(glow, 0.25):Lerp(BLACK, 0.2) -- the engine drops the picture now and then, for half a second
 				for half = 1, 2 do
 					local m, c = w.moons[half], w.clouds[half]
 					c.Visible = cloud ~= nil
 					c.ImageColor3 = cloud or BLACK
-					m.disc.Visible = moon ~= nil and moon[1] == i
+					c.ImageTransparency = light.Thin or 0
+					m.disc.Visible = moon ~= nil and moon[1] == i and not (half == 2 and light.Dry)
 					if m.disc.Visible then
 						local y = moon[3] / SKY.Y
 						m.disc.Position = UDim2.fromScale(0.5 + moon[2] / SKY.X, if half == 1 then 0.5 - y else 0.5 + y)
@@ -456,7 +638,7 @@ function Kit.Open(stage)
 					end
 				end
 			end
-			if moon then
+			if moon and not light.Bare then
 				local row = rows[moon[1]]
 				ray.Color = ColorSequence.new(moon[6] or moon[5])
 				shine(
@@ -464,9 +646,9 @@ function Kit.Open(stage)
 						moon[2],
 						moon[3],
 						8
-					)).Position,
-					moon[4] * 3.4,
-					moon[4] * 3.4,
+					)).Position * 0.6, -- nearer and smaller: it turns to the camera, and at the wall half of it would stand behind the wall
+					moon[4] * 2.04,
+					moon[4] * 2.04,
 					0,
 					0.5
 				)
@@ -476,7 +658,8 @@ function Kit.Open(stage)
 		end
 	end
 
-	function kit.actor(look: string)
+	function kit.actor(look: string, scale: number?)
+		local big = scale or 1
 		local rig = EnemyRig.New("Boss", stage.folder, Worlds.Looks[look].Model, nil, look)
 		if rig == nil then -- his model is not here yet: the film plays without him
 			local function none() end
@@ -498,7 +681,10 @@ function Kit.Open(stage)
 				p.CastShadow = false
 			end
 		end
-		local actor = { model = rig.model, tall = rig.model:GetAttribute("Height") or 12 }
+		if big ~= 1 then
+			rig.model:ScaleTo(big)
+		end
+		local actor = { model = rig.model, tall = (rig.model:GetAttribute("Height") or 12) * big }
 		local upside = false
 		local rest = {}
 		for name, bone in rig.bones do
@@ -506,12 +692,20 @@ function Kit.Open(stage)
 		end
 		local function step(cf: CFrame, distance: number, still: boolean, poses)
 			local at = stage.origin * cf
-			EnemyRig.Step(rig, distance, at.Position, at.Position + at.LookVector, still, poses)
+			EnemyRig.Step(rig, distance / big, at.Position, at.Position + at.LookVector, still, poses)
+			if big ~= 1 then -- the engine scales where a bone rests, not how far a pose moves it
+				for _, list in { rig.bones, rig.twins } do -- the twins move what glows on him
+					for _, bone in list do
+						bone.Transform += bone.Transform.Position * (big - 1)
+					end
+				end
+			end
 			if upside then -- his image in the wet road
 				local g = CFrame.lookAlong(at.Position, at.LookVector)
 				rig.model:PivotTo(g * CFrame.Angles(0, 0, math.pi) * g:Inverse() * rig.model:GetPivot())
 			elseif math.abs(cf.UpVector.Y) < 0.999 then
-				rig.model:PivotTo(at * CFrame.lookAlong(at.Position, at.LookVector):Inverse() * rig.model:GetPivot())
+				local flat = at.LookVector * Vector3.new(1, 0, 1) -- the rig itself stays upright
+				rig.model:PivotTo(at * CFrame.lookAlong(at.Position, flat):Inverse() * rig.model:GetPivot())
 			end
 		end
 		local function acting(clipName: string?, seconds: number?, weight: number)

@@ -4,6 +4,8 @@
 --       opts = { black = 0.55, skipAfter = seconds?, score = key?, origin = CFrame? }   score starts at the first frame of the blackout
 --         skipTo = seconds?, onSkip = fn?   a tap before skipTo jumps there instead of ending the show
 --         scene = key?   paired effects track with the same scene clock as the score
+--         clock = fn(t, dt) -> t?, seconds   for a show whose length is not known yet: may hold t, change its length, or end it at once (nil)
+--         quiet = 0.12   seconds in which the sound fades at the end
 --         enter = fn?, leave = fn?   run under the black, when the stage takes the camera and when it gives it back (own lighting)
 --   stage.reduced, .folder (3D), .gui (2D, over it), .origin (CFrame, the middle of the set; the camera looks down -Z)
 --   stage.at(time, fn)                       runs once at that time
@@ -123,6 +125,7 @@ local function run(name, seconds, build, opts, undo)
 
 	local stage = { reduced = reduced, folder = folder, gui = gui, origin = ORIGIN }
 	local score, scene = opts.score, opts.scene
+	local quiet = opts.quiet or 0.12 -- seconds in which the sound fades at the end
 	local function stopAudio()
 		score, scene = nil, nil
 		Feedback.StopShow(stage)
@@ -140,9 +143,13 @@ local function run(name, seconds, build, opts, undo)
 	function stage.sound(key: string)
 		Feedback.PlayShow(stage, key)
 	end
-	local events, jolt, view = {}, 0, { Vector3.new(0, 0, 16), Vector3.zero, 50, 0 }
+	local events, nextEvent, jolt, view = {}, 1, 0, { Vector3.new(0, 0, 16), Vector3.zero, 50, 0 }
 	function stage.at(time: number, fn)
-		table.insert(events, { time, fn })
+		local i = #events
+		while i >= nextEvent and events[i][1] > time do
+			i -= 1
+		end
+		table.insert(events, i + 1, { time, fn }) -- in order, also while the show runs
 	end
 	function stage.camera(from: Vector3, to: Vector3, fov: number, roll: number?)
 		view = { from, to, fov, roll or 0 }
@@ -288,9 +295,6 @@ local function run(name, seconds, build, opts, undo)
 	end
 
 	local step = build(stage)
-	table.sort(events, function(a, b)
-		return a[1] < b[1]
-	end)
 
 	-- The menu and the camera change hands under the black, both ways.
 	local cam, air = workspace.CurrentCamera, Lighting:FindFirstChildOfClass("Atmosphere")
@@ -350,7 +354,7 @@ local function run(name, seconds, build, opts, undo)
 	end)
 
 	local blackUntil = opts.black or 0.55
-	local t, nextEvent, clock = 0, 1, 0
+	local t, clock = 0, 0
 	-- Ramp down the current shot before seeking. Run the seek and its
 	-- picture on the same render step. Never replay an imminent reveal.
 	local skipAt, destination
@@ -384,8 +388,15 @@ local function run(name, seconds, build, opts, undo)
 		local now = os.clock()
 		local dt = now - previous
 		previous = now
-		t += dt
 		clock += dt
+		if opts.clock then
+			t, seconds = opts.clock(t, dt)
+			if t == nil then
+				break
+			end
+		else
+			t += dt
+		end
 		if skipAt and t >= skipAt + skipFade then
 			stopAudio()
 			t, skipAt = destination, nil
@@ -401,8 +412,8 @@ local function run(name, seconds, build, opts, undo)
 			end
 		elseif skipAt then
 			Feedback.SetShowGain(stage, 0.5 + 0.5 * math.cos(math.pi * (t - skipAt) / skipFade))
-		elseif t >= seconds - 0.12 and t < seconds then
-			Feedback.SetShowGain(stage, (seconds - t) / 0.12)
+		elseif t >= seconds - quiet and t < seconds then
+			Feedback.SetShowGain(stage, (seconds - t) / quiet)
 		end
 		if t >= FADE_IN and not onStage and t < seconds then
 			takeOver()

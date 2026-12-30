@@ -19,9 +19,9 @@ local ShopService = {}
 -- The client's reward animation: what the receipt paid, in display terms (the random die of a bundle comes as a roll).
 local function fxPayload(player: Player, offer, bundle)
 	local profile = ProfileService.Get(player)
-	local payload = { Offer = offer.Id, Gift = offer.Gift, Dice = {}, DiceCount = {}, Items = {} }
+	local payload = { Offer = offer.Id, Gift = offer.Gift, Code = offer.Code, Dice = {}, DiceCount = {}, Items = {} }
 	for key, amount in bundle do
-		if key == "Gold" or key == "Gems" or key == "TraitCrystals" or key == "RaidTokens" then
+		if key == "Gold" or key == "Gems" or key == "TraitCrystals" or key == "RaidTokens" or key == "Lapis" then
 			if amount > 0 then
 				payload[key] = amount
 			end
@@ -122,6 +122,7 @@ function ShopService.Holdings(profile)
 		Gems = profile.Gems,
 		TraitCrystals = profile.TraitCrystals or 0,
 		RaidTokens = profile.RaidTokens or 0,
+		Lapis = profile.Lapis or 0,
 		Items = table.clone(profile.Items),
 		Dice = dice,
 	}
@@ -131,10 +132,18 @@ end
 -- and gem / gold shop buys all go through this, so every gain is shown the same way.
 -- `random`: { [rarity] = any } of the dice drawn at grant time, so the client plays the roll cutscene for them.
 -- `gift`: the notice line of an admin gift; the show then says ADMIN GIFT (in a match it is a banner with that line).
+-- `code`: a redeemed code: like a gift, its rewards were not shown before, so each gets a card of its own.
 -- Returns false when nothing that has a reward card was gained.
-function ShopService.FireGain(player: Player, profile, before, random: { [string]: any }?, gift: string?): boolean
+function ShopService.FireGain(
+	player: Player,
+	profile,
+	before,
+	random: { [string]: any }?,
+	gift: string?,
+	code: boolean?
+): boolean
 	local bundle = { Dice = {}, Items = {} }
-	for _, key in { "Gold", "Gems", "TraitCrystals", "RaidTokens" } do
+	for _, key in { "Gold", "Gems", "TraitCrystals", "RaidTokens", "Lapis" } do
 		local gain = (profile[key] or 0) - (before[key] or 0)
 		if gain > 0 then
 			bundle[key] = gain
@@ -157,11 +166,16 @@ function ShopService.FireGain(player: Player, profile, before, random: { [string
 		or bundle.Gems
 		or bundle.TraitCrystals
 		or bundle.RaidTokens
+		or bundle.Lapis
 		or next(bundle.Items)
 		or next(bundle.Dice)
 	then
 		pcall(function()
-			Net.Fire("PurchaseFx", player, fxPayload(player, { Id = "gain", Random = random, Gift = gift }, bundle))
+			Net.Fire(
+				"PurchaseFx",
+				player,
+				fxPayload(player, { Id = "gain", Random = random, Gift = gift, Code = code }, bundle)
+			)
 		end)
 		return true
 	end

@@ -37,7 +37,7 @@ test("all assigned boss kits have effects and object routes", function()
 	for _ in unique do
 		count += 1
 	end
-	expectEq(count, 69, "assigned abilities")
+	expectEq(count, 96, "assigned abilities")
 end)
 
 -- Every assigned boss: its kit and the clip file of the model that plays it (W2 and W4 share the World 2 rigs' names).
@@ -58,6 +58,16 @@ local CLIPS = {
 	HighRoller = "HighRoller",
 	GrandMagistrate = "GrandMagistrate",
 	StormSovereign = "StormSovereign",
+	CedarKeeper = "CedarKeeper",
+	ScorpionGuard = "ScorpionGuard",
+	HeavenBull = "HeavenBull",
+	BlackFerryman = "BlackFerryman",
+	Ereshkigal = "Ereshkigal",
+	Gilgamesh = "Gilgamesh",
+	Ishtar = "Ishtar",
+	Enkidu = "Enkidu",
+	GilgameshDrowned = "GilgameshDrowned",
+	IshtarDrowned = "IshtarDrowned",
 }
 
 test("every boss plays its own clips and strikes on the server beat", function()
@@ -66,7 +76,9 @@ test("every boss plays its own clips and strikes on the server beat", function()
 			local data = require(Controllers.BossClipData[CLIPS[kit]])
 			local boss = CLIPS[kit]:gsub("New$", "")
 			for _, suffix in { "Entrance", "Phase2", "Phase3", "Stagger", "Death" } do
-				expectEq(Logic.Validate(data.Clips[boss .. "_" .. suffix]), nil, boss .. suffix)
+				if suffix ~= "Phase3" or #Kits.Kits[kit].Phases > 2 then
+					expectEq(Logic.Validate(data.Clips[boss .. "_" .. suffix]), nil, boss .. suffix)
+				end
 			end
 			for _, phase in Kits.Kits[kit].Phases do
 				for _, id in phase.Abilities do

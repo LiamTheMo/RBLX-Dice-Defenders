@@ -29,6 +29,7 @@ function Titles.Stats(profile, level: number)
 		GuideDone = if profile.Claimed.GF then 1 else 0,
 		Legendary = rarities.Legendary or 0,
 		Mythic = rarities.Mythic or 0,
+		Exclusive = rarities.Exclusive or 0,
 		Secret = rarities.Secret or 0,
 	}
 end

@@ -30,6 +30,8 @@ local Evolution = require(script.Parent.Evolution)
 local Refund = require(script.Parent.Refund)
 local Challenges = require(script.Parent.Challenges)
 local Market = require(script.Parent.Market)
+local Trade = require(script.Parent.Trade)
+local Pass = require(script.Parent.Pass)
 local RangerConfig = require(script.Parent.Parent.Config.Ranger)
 local Teams = require(script.Parent.Teams)
 local Unlocks = require(script.Parent.Unlocks)
@@ -54,13 +56,13 @@ local function deepCopy(value)
 end
 ProfileSchema.DeepCopy = deepCopy
 
--- Rolls since the last Pity.Rarity die per Config/Roll pool: an integer in 0..Max-1, else 0. Walks the pools, so a
--- huge stored table costs nothing.
-local function cleanRollPity(stored: any)
+-- Rolls since the last guaranteed die per Config/Roll pool (`key`: "Max" = its Pity.Rarity, "Secret"): an integer in 0..limit-1, else 0.
+-- Walks the pools, so a huge stored table costs nothing.
+local function cleanRollPity(stored: any, key: string)
 	local pity = {}
 	for _, pool in RollConfig.Pools do
 		local n = if type(stored) == "table" then stored[pool.Id] else nil
-		pity[pool.Id] = if Validate.IsInt(n, 0, pool.Pity.Max - 1) then n else 0
+		pity[pool.Id] = if Validate.IsInt(n, 0, pool.Pity[key] - 1) then n else 0
 	end
 	return pity
 end
@@ -177,6 +179,7 @@ function ProfileSchema.Default()
 		Gems = NEW_PLAYER_GEMS,
 		TraitCrystals = 0,
 		RaidTokens = 0, -- raids pay them, Config/EvoMats.Raid spends them
+		Lapis = 0, -- the event modes pay it, the event banner spends it (a save without it loads 0)
 		Xp = 0,
 		Items = { TabletCommon = 1 }, -- the Guidebook's "Use a Shard" step needs one in the Bag from the first join
 		Cosmetics = { Owned = {}, Equipped = {} },
@@ -195,7 +198,6 @@ function ProfileSchema.Default()
 		},
 		Weekly = { Week = 0, C = {}, Claimed = {} },
 		Login = { Streak = 0, LastDay = 0, LastAt = 0 }, -- LastAt = os.time of the last Daily claim (0 in older saves: LastDay decides)
-		ChestAt = 0, -- os.time the away chest was last opened (Shared/AwayRewards); 0 = a save from before the chest: its first one is full
 		NotifyId = "", -- the Roblox notification scheduled by the last Daily claim (Services/NotificationService)
 		Milestones = {}, -- claimed ids: rank rewards (Config/RankRewards), unlocks (Shared/UnlockDefs), old play milestones
 		LevelSeen = 1, -- the account level last celebrated (Rules/Unlocks)
@@ -203,15 +205,17 @@ function ProfileSchema.Default()
 		Mastery = {},
 		Settings = {},
 		Titles = { Equipped = "", Granted = {} }, -- Shared/TitleDefs id; earned titles are derived (Rules/Titles), Granted = quest-granted ones
-		RollPity = cleanRollPity(nil),
+		RollPity = cleanRollPity(nil, "Max"),
+		RollSecretPity = cleanRollPity(nil, "Secret"),
 		Purchases = {},
 		Receipts = {},
 		Gifts = {},
 		GrantedPasses = {},
+		Pass = Pass.Clean(nil), -- the Odyssey Pass (Rules/Pass); a save without it starts at level 1
 		Market = { Day = 0, B = {} }, -- today's market purchases (Rules/Market); a save without it loads empty
 		Challenges = {}, -- paid Hourly / Daily challenge keys (Rules/Challenges); a save without it loads as {} (no VERSION bump)
 		RollPotionUntil = 0,
-		TabletPotionUntil = 0,
+		SuperRollUntil = 0,
 		Rating = {
 			DR = 0,
 			Streak = 0,
@@ -225,12 +229,6 @@ function ProfileSchema.Default()
 			Recent = {},
 		},
 	}
-end
-
-local function newProfile()
-	local profile = ProfileSchema.Default() -- starter dice are available, but the deck starts empty
-	profile.ChestAt = os.time() -- the away chest starts empty: a new player has not been away
-	return profile
 end
 
 -- v10 -> v11: retired die -> same-rarity replacement.
@@ -502,6 +500,7 @@ local function cleanDice(stored: any)
 					Mas = if Validate.IsInt(entry.Mas, 1, DieMastery.Max(Dice.Types[id].rarity))
 						then entry.Mas
 						else nil, -- mastery set by Rules/Mastery
+					ShinyOff = if entry.ShinyOff == true or entry.Shiny == false then true else nil, -- the look of its card is switched off
 				}
 			end
 		end
@@ -682,6 +681,22 @@ local function cleanFlags(stored: any, list, accept: ((any) -> boolean)?)
 		end
 	end
 	return flags
+end
+
+-- Shard Potions are gone (2026-12-30): each one in the Bag, and each started half hour still running, is a Roll Potion now.
+local function currentItems(data: any)
+	local items = if type(data.Items) == "table" then table.clone(data.Items) else {}
+	for id, entry in if type(data.Dice) == "table" then data.Dice else {} do -- a look saved on the die (before cards) becomes its card
+		if type(entry) == "table" and type(entry.Shiny) == "boolean" then
+			items["Shiny" .. tostring(id)] = math.min(Validate.MAX_INT, count(items["Shiny" .. tostring(id)]) + 1)
+		end
+	end
+	local left = math.clamp(cleanTime(data.TabletPotionUntil) - os.time(), 0, 86400 * 30)
+	local n = count(items.PotionShard) + math.ceil(left / 1800)
+	if n > 0 then
+		items.PotionRoll = math.min(Validate.MAX_INT, count(items.PotionRoll) + n)
+	end
+	return items
 end
 
 local function cleanBoardClaims(stored: any)
@@ -985,7 +1000,7 @@ end
 
 function ProfileSchema.Migrate(stored: any)
 	if stored == nil then
-		return newProfile()
+		return ProfileSchema.Default()
 	end
 	if type(stored) ~= "table" or not Validate.IsInt(stored.Version, 1, 2 ^ 31) then
 		return nil, "Corrupt"
@@ -1056,8 +1071,9 @@ function ProfileSchema.Migrate(stored: any)
 		Gems = count(data.Gems),
 		TraitCrystals = count(data.TraitCrystals),
 		RaidTokens = count(data.RaidTokens),
+		Lapis = count(data.Lapis),
 		Xp = count(data.Xp),
-		Items = cleanCounts(data.Items, Inventory.Items),
+		Items = cleanCounts(currentItems(data), Inventory.Items),
 		Cosmetics = cleanCosmetics(data.Cosmetics),
 		Stats = {
 			Kills = count(stats.Kills),
@@ -1074,11 +1090,11 @@ function ProfileSchema.Migrate(stored: any)
 		},
 		Weekly = cleanWeekly(data.Weekly),
 		Login = {
-			Streak = if Validate.IsInt(login.Streak, 0, 28) then login.Streak else 0,
+			-- 8-28 = a save from the old 28-day calendar: the same day of the week
+			Streak = if Validate.IsInt(login.Streak, 1, 28) then (login.Streak - 1) % 7 + 1 else 0,
 			LastDay = count(login.LastDay),
 			LastAt = cleanTime(login.LastAt),
 		},
-		ChestAt = cleanTime(data.ChestAt),
 		NotifyId = if type(data.NotifyId) == "string"
 				and string.match(data.NotifyId, "^[%w%-]+$")
 				and #data.NotifyId <= 64
@@ -1090,15 +1106,18 @@ function ProfileSchema.Migrate(stored: any)
 		Mastery = cleanMastery(data.Mastery),
 		Settings = cleanSettings(data.Settings),
 		Titles = cleanTitles(data.Titles),
-		RollPity = cleanRollPity(data.RollPity),
+		RollPity = cleanRollPity(data.RollPity, "Max"),
+		RollSecretPity = cleanRollPity(data.RollSecretPity, "Secret"),
 		Purchases = cleanPurchases(data.Purchases),
 		Receipts = cleanReceipts(data.Receipts),
 		Gifts = cleanGifts(data.Gifts),
 		GrantedPasses = cleanGrantedPasses(data.GrantedPasses),
 		Challenges = Challenges.Clean(data.Challenges),
 		Market = Market.Clean(data.Market),
+		Trade = Trade.Clean(data.Trade), -- a trade a crash or a leave cut in half (Infrastructure/TradeDeal)
+		Pass = Pass.Clean(data.Pass),
 		RollPotionUntil = cleanTime(data.RollPotionUntil), -- os.time the Roll Potion lasts to
-		TabletPotionUntil = cleanTime(data.TabletPotionUntil), -- same for the Shard Potion
+		SuperRollUntil = cleanTime(data.SuperRollUntil), -- same for the Super Roll Potion
 		Rating = cleanRating(data.Rating),
 	}
 	if data.LevelSeen == nil then

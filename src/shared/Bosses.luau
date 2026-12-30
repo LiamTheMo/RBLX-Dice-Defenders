@@ -81,6 +81,67 @@ Bosses.Info = table.freeze({
 		Portrait = "StormSovereign",
 		Abilities = table.freeze({ "SkySpear" }),
 	}),
+	-- Legends of Uruk (docs/EVENT_URUK.md): the three bosses of "Walls of Uruk", then the two of "The Black Flood"
+	CedarKeeper = table.freeze({
+		Name = "Humbaba",
+		Color = Color3.fromHex("#4E8F3B"),
+		Portrait = "CedarKeeper",
+		Abilities = table.freeze({ "CedarFist" }),
+	}),
+	ScorpionGuard = table.freeze({
+		Name = "Scorpion Man",
+		Color = Color3.fromHex("#A85430"),
+		Portrait = "ScorpionGuard",
+		Abilities = table.freeze({ "TwinSting" }),
+	}),
+	HeavenBull = table.freeze({
+		Name = "Gugalanna",
+		Color = Color3.fromHex("#3E7BD0"),
+		Portrait = "HeavenBull",
+		Abilities = table.freeze({ "HoofQuake" }),
+	}),
+	BlackFerryman = table.freeze({
+		Name = "Drowned Boatman",
+		Color = Color3.fromHex("#3FA88C"),
+		Portrait = "BlackFerryman",
+		Abilities = table.freeze({ "BlackWave" }),
+	}),
+	Ereshkigal = table.freeze({
+		Name = "Ereshka",
+		Color = Color3.fromHex("#6FC3D0"),
+		Portrait = "Ereshkigal",
+		Abilities = table.freeze({ "KeyTurn" }),
+	}),
+	Gilgamesh = table.freeze({
+		Name = "King Gilga",
+		Color = Color3.fromHex("#D99A2B"),
+		Portrait = "Gilgamesh",
+		Abilities = table.freeze({ "Rampart" }),
+	}),
+	Ishtar = table.freeze({
+		Name = "Ashtara",
+		Color = Color3.fromHex("#D64678"),
+		Portrait = "Ishtar",
+		Abilities = table.freeze({ "VeilDance" }),
+	}),
+	Enkidu = table.freeze({
+		Name = "Enkiru",
+		Color = Color3.fromHex("#7CC04A"),
+		Portrait = "Enkidu",
+		Abilities = table.freeze({ "TwinFists" }),
+	}),
+	GilgameshDrowned = table.freeze({
+		Name = "Drowned Gilga",
+		Color = Color3.fromHex("#8E7CD0"),
+		Portrait = "GilgameshDrowned",
+		Abilities = table.freeze({ "SunkenWall" }),
+	}),
+	IshtarDrowned = table.freeze({
+		Name = "Drowned Ashtara",
+		Color = Color3.fromHex("#C4567A"),
+		Portrait = "IshtarDrowned",
+		Abilities = table.freeze({ "Undertow" }),
+	}),
 	IceDragon = table.freeze({
 		Name = "Rainbow Demon",
 		Color = Color3.fromHex("#2F72BE"),

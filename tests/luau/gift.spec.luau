@@ -158,6 +158,7 @@ end)
 test("Describe and CleanId", function()
 	expectEq(Gift.Describe({ Gems = 500 }), "Gift: 500 Gems", "gems")
 	expectEq(Gift.Describe({ TraitCrystals = 5 }), "Gift: 5 Trait Crystals", "crystals")
+	expectEq(Gift.Describe({ Dice = { S12 = 2 } }), "Gift: 2 Tiamat die", "a die by name")
 	expect(
 		Gift.Bundle("TraitCrystals", "", 5) ~= nil and Admin.Shape("Give", 123, "TraitCrystals", "", 5),
 		"bundle and per-player"

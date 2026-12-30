@@ -67,12 +67,13 @@ local function entry(
 	key: string,
 	startsAt: number,
 	endsAt: number,
-	modifier: string?
+	modifier: string?,
+	top: number? -- the map comes from the first `top` worlds
 )
 	local tier = Config.Tiers[kind]
 	local worlds = Config.Worlds()
 	local twist = modifier or Config.Order[rand(#Config.Order)] -- drawn before the map: the order is part of the clock's pick
-	local world = worlds[rand(#worlds)]
+	local world = worlds[rand(math.min(top or #worlds, #worlds))]
 	return {
 		Key = key,
 		Kind = kind,
@@ -89,8 +90,9 @@ local function entry(
 	}
 end
 
+-- Every other half hour, and one or two of the three Daily ones, stay on maps a player who has just cleared World 1 has open.
 local function half(n: number)
-	return entry("Half", 1, stream(n * 7 + 3), `M{n}`, n * HALF, (n + 1) * HALF)
+	return entry("Half", 1, stream(n * 7 + 3), `M{n}`, n * HALF, (n + 1) * HALF, nil, if n % 2 == 0 then 1 else nil)
 end
 
 -- Unix day 0 was a Thursday, so a Monday-start week index is (day + 3) // 7.
@@ -101,7 +103,17 @@ end
 local function daily(day: number, index: number)
 	-- its own seed per slot: each of the day's three picks its own map and essence; the three modifiers always differ
 	local modifier = shuffled(Config.Order, stream(day * 7 + 3))[index]
-	return entry("Daily", index, stream(day * 7 + 3 + index), `D{day}_{index}`, day * DAY, (day + 1) * DAY, modifier)
+	local top = if index < 3 then index else nil
+	return entry(
+		"Daily",
+		index,
+		stream(day * 7 + 3 + index),
+		`D{day}_{index}`,
+		day * DAY,
+		(day + 1) * DAY,
+		modifier,
+		top
+	)
 end
 
 local function weekly(week: number)

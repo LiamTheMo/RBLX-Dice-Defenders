@@ -551,7 +551,9 @@ test("v5 fields keep only valid counts, known ids, true flags and milestone leve
 		expectEq(q.Mastery.C01.Xp, 0, "bad mastery xp -> 0")
 	end
 	expectEq(ProfileSchema.Migrate({ Version = 5, Login = { Streak = 29 } }).Login.Streak, 0, "past the calendar")
-	expectEq(ProfileSchema.Migrate({ Version = 5, Login = { Streak = 28 } }).Login.Streak, 28, "day 28 kept")
+	for old, new in { [1] = 1, [7] = 7, [8] = 1, [10] = 3, [28] = 7 } do
+		expectEq(ProfileSchema.Migrate({ Version = 5, Login = { Streak = old } }).Login.Streak, new, "day " .. old)
+	end
 	for _, bad in { "x", 5, true } do
 		local q = ProfileSchema.Migrate({
 			Version = 5,
@@ -637,7 +639,7 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 		elseif key ~= "Version" and key ~= "Settings" then
 			if key == "Milestones" then -- an old save's open modes stay open (Rules/Unlocks.Keep)
 				value = table.clone(value)
-				value.UCoop, value.UTraits = true, true
+				value.UTraits = true
 			end
 			expectEq(snap(p[key]), snap(value), key .. " kept")
 		end
@@ -647,15 +649,16 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 			key == "Settings"
 				or key == "TraitCrystals"
 				or key == "RaidTokens"
-				or key == "ChestAt"
+				or key == "Lapis"
 				or key == "LevelSeen"
 				or key == "NotifyId"
 				or key == "Teams"
 				or key == "RollPity"
+				or key == "RollSecretPity"
 				or key == "Purchases"
 				or key == "Receipts"
 				or key == "RollPotionUntil"
-				or key == "TabletPotionUntil"
+				or key == "SuperRollUntil"
 				or key == "Rating"
 				or key == "DoubleRun"
 				or key == "StageWaveReward"
@@ -676,6 +679,7 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 				or key == "Challenges" -- added without a version bump, defaulted by the cleaner
 				or key == "Endless" -- added without a version bump, defaulted by the cleaner
 				or key == "Market" -- added without a version bump, defaulted by the cleaner
+				or key == "Pass" -- added without a version bump, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v5 sample covers " .. key
 		)
@@ -788,7 +792,7 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 		elseif key ~= "Version" and key ~= "Cosmetics" then
 			if key == "Milestones" then -- an old save's open modes stay open (Rules/Unlocks.Keep)
 				value = table.clone(value)
-				value.UCoop, value.UTraits = true, true
+				value.UTraits = true
 			end
 			expectEq(snap(p[key]), snap(value), key .. " kept")
 		end
@@ -798,14 +802,15 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 			key == "Teams"
 				or key == "TraitCrystals"
 				or key == "RaidTokens"
-				or key == "ChestAt"
+				or key == "Lapis"
 				or key == "LevelSeen"
 				or key == "NotifyId"
 				or key == "RollPity"
+				or key == "RollSecretPity"
 				or key == "Purchases"
 				or key == "Receipts"
 				or key == "RollPotionUntil"
-				or key == "TabletPotionUntil"
+				or key == "SuperRollUntil"
 				or key == "Rating"
 				or key == "DoubleRun"
 				or key == "StageWaveReward"
@@ -826,6 +831,7 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 				or key == "Challenges" -- added without a version bump, defaulted by the cleaner
 				or key == "Endless" -- added without a version bump, defaulted by the cleaner
 				or key == "Market" -- added without a version bump, defaulted by the cleaner
+				or key == "Pass" -- added without a version bump, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v6 sample covers " .. key
 		)
@@ -906,7 +912,7 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 	local stored = f(fields)
 	local p = ProfileSchema.Migrate(stored)
 	expectEq(p.Version, ProfileSchema.VERSION, "version")
-	expectEq(snap(p.RollPity), snap({ Standard = 0 }), "stray RollPity dropped")
+	expectEq(snap(p.RollPity), snap({ Standard = 0, Event = 0 }), "stray RollPity dropped")
 	expectEq(snap(p.Stats), snap(newStats({ Kills = 500, Wins = 3 })), "stray Stats.Rolls dropped, the rest kept")
 	for key, value in fields do
 		if key == "Daily" then
@@ -917,10 +923,10 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				snap({ Week = 9, C = { Kills = 9, Runs = 9 }, Claimed = {} }),
 				"Weekly folded into C"
 			)
-		elseif key ~= "Version" and key ~= "RollPity" and key ~= "Stats" then
+		elseif key ~= "Version" and key ~= "RollPity" and key ~= "RollSecretPity" and key ~= "Stats" then
 			if key == "Milestones" then -- an old save's open modes stay open (Rules/Unlocks.Keep)
 				value = table.clone(value)
-				value.UCoop, value.UTraits = true, true
+				value.UTraits = true
 			end
 			expectEq(snap(p[key]), snap(value), key .. " kept")
 		end
@@ -930,13 +936,14 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 			key == "Teams"
 				or key == "TraitCrystals"
 				or key == "RaidTokens"
-				or key == "ChestAt"
+				or key == "Lapis"
 				or key == "LevelSeen"
 				or key == "NotifyId"
+				or key == "RollSecretPity"
 				or key == "Purchases"
 				or key == "Receipts"
 				or key == "RollPotionUntil"
-				or key == "TabletPotionUntil"
+				or key == "SuperRollUntil"
 				or key == "Rating"
 				or key == "DoubleRun"
 				or key == "StageWaveReward"
@@ -957,6 +964,7 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				or key == "Challenges" -- added without a version bump, defaulted by the cleaner
 				or key == "Endless" -- added without a version bump, defaulted by the cleaner
 				or key == "Market" -- added without a version bump, defaulted by the cleaner
+				or key == "Pass" -- added without a version bump, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v7 sample covers " .. key
 		)
@@ -970,10 +978,12 @@ end)
 test("v8 RollPity keeps an integer in 0..Max-1 per Config/Roll pool; Stats.Rolls is a count", function()
 	local p = ProfileSchema.Migrate({
 		Version = 8,
-		RollPity = { Standard = 79, Event = 5, [1] = 3 },
+		RollPity = { Standard = 79, Event = 5, Gone = 5, [1] = 3 },
 		Stats = { Rolls = 1234 },
 	})
-	expectEq(snap(p.RollPity), snap({ Standard = 79 }), "79 kept, unknown pools dropped")
+	expectEq(snap(p.RollPity), snap({ Standard = 79, Event = 5 }), "79 kept, unknown pools dropped")
+	local s = ProfileSchema.Migrate({ Version = 8, RollSecretPity = { Standard = 9999, Event = 1000, Gone = 5 } })
+	expectEq(snap(s.RollSecretPity), snap({ Standard = 9999, Event = 0 }), "the Secret counter has its own limit")
 	expectEq(p.Stats.Rolls, 1234, "rolls kept")
 	for _, bad in { 1500, 1501, -1, 1.5, 0 / 0, math.huge, "5", true, {} } do
 		local q = ProfileSchema.Migrate({ Version = 8, RollPity = { Standard = bad } })
@@ -998,7 +1008,7 @@ test("v8 RollPity keeps an integer in 0..Max-1 per Config/Roll pool; Stats.Rolls
 	local started = os.clock()
 	local q = ProfileSchema.Migrate({ Version = 8, RollPity = junk })
 	expect(os.clock() - started < 0.5, "bounded by Config/Roll")
-	expectEq(snap(q.RollPity), snap({ Standard = 7 }), "junk dropped")
+	expectEq(snap(q.RollPity), snap({ Standard = 7, Event = 0 }), "junk dropped")
 	expectEq(snap(ProfileSchema.Migrate(ProfileSchema.DeepCopy(p))), snap(p), "idempotent")
 end)
 
@@ -1424,4 +1434,15 @@ test("v21 -> v22: a corrupt deck or ids unknown to the old roster are not turned
 	expectEq(table.concat(p.Deck, ","), "C01,C02,C03,C04,C05", "reset to the starter deck")
 	expectEq(p.Dice.ZZZ, nil, "unknown die dropped")
 	expect(p.Refund == nil, "and not refunded")
+end)
+
+test("Shard Potions of an old save become Roll Potions, the ones still running too", function()
+	local p = ProfileSchema.Default()
+	p.Items.PotionRoll, p.Items.PotionShard = 1, 3
+	p.TabletPotionUntil = os.time() + 2000 -- a full half hour and a started one
+	local back = ProfileSchema.Migrate(p)
+	expectEq(back.Items.PotionRoll, 1 + 3 + 2)
+	expectEq(back.Items.PotionShard, nil)
+	expectEq(back.TabletPotionUntil, nil)
+	expectEq(ProfileSchema.Migrate(back).Items.PotionRoll, 6, "once")
 end)

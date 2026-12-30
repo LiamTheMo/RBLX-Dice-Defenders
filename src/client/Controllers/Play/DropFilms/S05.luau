@@ -1,1002 +1,807 @@
--- "All In": the drop film of S05 (storyboard: docs/DROP_CUTSCENES.md). Three champions walk into the arena at night: one throws a coin, one lets
--- his gavel fall, one is struck by lightning. They run at each other, and in the silence after the clash a spirit closes her hands round the light
--- that is left. Props: tools/dice_props/YOT.py; the arena is that of The Culling. The three look down -Z, where we stand.
+-- "The Promise": the drop film of S05 (storyboard: docs/DROP_CUTSCENES.md; pictures: Assets/Models/Enemies/_v2/_heroes/Yotta_film.png).
+-- Rain at the foot of a long stair. He sits under a lamp, his sword wrapped in cloth, and turns a ring in his fingers; through the ring one sees a white
+-- hand come down on his shoulder, very lightly. He gets up, and the dark on the stair opens hundreds of eyes. The cloth comes off the sword. Behind him she
+-- rises, as tall as the night, and closes her hands round him without touching him. One cut, and the rain stands still, halved. Then the two of them pour a
+-- light up the stair and no eye is left. In the end it only rains. Her hands open like a nest, the die lies in them, and he smiles up at her.
+-- He looks to -Z; most shots stand there and look at him, so the right of the picture is -X. Set: tools/dice_props/VOW.py.
 local Effects = script.Parent.Parent.Parent.Effects
 local Quality = require(Effects.Dice.Quality)
 local Fx = require(script.Parent.Parent.RaidDropFx)
 local Kit = require(script.Parent.Kit)
+local Meshes = require(script.Parent.Meshes)
 
 local V3, CF, rad = Vector3.new, CFrame.new, math.rad
 local rgb, turned = Color3.fromRGB, CFrame.Angles
 local ramp, path = Kit.ramp, Kit.path
-local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+local WHITE = Color3.new(1, 1, 1)
 local NEON = Enum.Material.Neon
-local JADE, GOLD, STORM = rgb(70, 255, 120), rgb(255, 176, 54), rgb(70, 200, 255)
-local VIOLET, PALE, DUST = rgb(170, 90, 255), rgb(226, 206, 255), rgb(120, 104, 170)
-local BOLT, LINES, BONE = rgb(170, 236, 255), rgb(54, 38, 80), rgb(112, 100, 128)
+local VIOLET, PALE, LAMP = rgb(168, 96, 255), rgb(226, 206, 255), rgb(255, 186, 104)
+local RAIN, MIST = rgb(150, 140, 206), rgb(112, 84, 168)
+local HOT = rgb(122, 74, 204) -- what burns violet: neon shows a colour much brighter than it is
+local EYES = rgb(132, 66, 220)
 
 local Film = {
-	Total = 32.4,
+	Total = 42,
 	Scene = "FilmSceneS05",
 	Score = "FilmScoreS05",
-	Land = 29.4, -- the die stands: a tap before that jumps here
+	Land = 37.9, -- her hands are open: a tap before that jumps here
 }
 
 -- The shots, by the second they begin.
-local SKY, COIN, KNOCK, STRIKE, RUN, CLASH, HANDS, DIE = 0, 4.2, 9.2, 13.4, 17.6, 21, 22.5, 27.5
-local FLIP, CATCH, WIN = COIN + 0.44, COIN + 3.05, COIN + 4.2
-local BLOW = KNOCK + 2.56 -- the gavel is down
-local HIT = STRIKE + 1.38 -- the bolt is in him
-local LEAP = RUN + 2.9
-local FALLEN = HANDS + 4.2 -- the ring lies still
-local OPENS = DIE + 0.2
-local RINGED = Film.Land + 0.75 -- the ring is round the die
-local DIE_SIZE = 4.6
+local LAMPLIT, RING, WATCHED, DRAW, SHE, CUT, POUR, GIFT = 0, 5.6, 10, 14.6, 19.4, 25, 29.4, 34.4
+local LAYS = RING + 1.7 -- her hand is on him
+local OPEN = WATCHED + 1.2 -- the first eyes
+local BIG = WATCHED + 3 -- the last two
+local SWINGS, POINTS = DRAW + 1.4, DRAW + 1.62
+local RISES = SHE + 0.2
+local SLICE = CUT + 0.55
+local FALLS = CUT + 3.55 -- the rain goes on
+local FIRES = POUR + 0.82
 
-local NIGHT = {
-	Sky = rgb(12, 7, 30),
-	Glow = rgb(74, 38, 138),
-	Ambient = rgb(92, 82, 142),
-	Fog = rgb(40, 26, 84),
-	Density = 0.1,
-	Contrast = 0.08,
-	Bloom = 0.24,
-	Cloud = rgb(58, 40, 104),
-	Moon = { 1, 250, 330, 190, rgb(236, 226, 255), rgb(150, 110, 255) },
-}
+local K = 1.266 -- he is 12 high
+local FIST = V3(1.8, 4.15, -0.12) -- where his swords are held, in their own measure
+local STAIR = V3(0.62, 1, 1)
+local DIE_SIZE = 2.7
+
 local function light(base, more)
 	local out = table.clone(base)
 	for name, value in more do
-		out[name] = value
+		out[name] = if value == false then nil else value
 	end
 	return out
 end
-local DARK =
-	{ Sky = BLACK, Glow = BLACK, Ambient = rgb(30, 26, 40), Fog = BLACK, Density = 0.1, Contrast = 0.1, Bloom = 0.22 }
-local STORMY = light(NIGHT, {
-	Sky = rgb(8, 14, 34),
-	Glow = rgb(26, 62, 110),
-	Ambient = rgb(76, 92, 138),
-	Fog = rgb(18, 38, 74),
-	Cloud = rgb(70, 112, 170),
-})
-STORMY.Moon = nil
-local FLASHED = light(STORMY, { Sky = rgb(70, 120, 190), Glow = rgb(170, 220, 255), Cloud = rgb(216, 240, 255) })
-Film.Light = {
-	light(NIGHT, { Ambient = rgb(124, 112, 178), Density = 0.05 }),
-	light(NIGHT, { Ambient = rgb(96, 84, 128), Density = 0 }),
-	DARK,
-	STORMY,
-	light(NIGHT, { Ambient = rgb(104, 94, 150) }),
-	{ Sky = WHITE, Glow = WHITE, Ambient = BLACK, Density = 0, Contrast = 0.15, Bloom = 0 },
-	light(NIGHT, {
-		Ambient = rgb(58, 48, 104),
-		Sky = rgb(6, 4, 18),
-		Glow = rgb(38, 20, 80),
-		Density = 0.05,
-		Focus = 15,
-		Sharp = 8,
-		Blur = 0.45,
-	}),
-	light(
-		NIGHT,
-		{ Ambient = rgb(120, 104, 170), Sky = rgb(8, 4, 24), Glow = rgb(60, 28, 124), Density = 0, Contrast = 0.1 }
-	),
+
+local NIGHT = {
+	Sky = rgb(11, 8, 28),
+	Glow = rgb(70, 46, 124),
+	Ambient = rgb(108, 90, 140),
+	Fog = rgb(46, 32, 84),
+	Density = 0.1,
+	Contrast = 0.04,
+	Saturation = 0,
+	Bloom = 0.5,
+	Cloud = rgb(72, 52, 122),
+	Thin = 0.3,
 }
+local LIGHT = {
+	lamp = light(NIGHT, { Glow = rgb(92, 60, 158), Ambient = rgb(128, 108, 162), Density = 0.07 }),
+	ring = light(NIGHT, { Ambient = rgb(116, 102, 144), Density = 0, Focus = 23, Sharp = 6, Blur = 0.45 }),
+	watched = light(NIGHT, { Sky = rgb(4, 3, 12), Glow = rgb(24, 14, 50), Density = 0.04, Cloud = false }),
+	draw = light(NIGHT, { Ambient = rgb(110, 100, 150), Density = 0.08 }),
+	she = light(
+		NIGHT,
+		{ Glow = rgb(92, 58, 160), Ambient = rgb(106, 94, 150), Fog = rgb(66, 44, 116), Density = 0.06 }
+	),
+	cut = light(NIGHT, { Glow = rgb(44, 30, 86), Ambient = rgb(112, 102, 152), Density = 0.05 }),
+	pour = light(NIGHT, { Ambient = rgb(124, 104, 166), Density = 0.03 }),
+	gift = light(NIGHT, { Glow = rgb(58, 40, 104), Ambient = rgb(116, 104, 154), Density = 0.03, Cloud = false }),
+}
+Film.Light = { LIGHT.lamp, LIGHT.ring, LIGHT.watched, LIGHT.draw, LIGHT.she, LIGHT.cut, LIGHT.pour, LIGHT.gift }
+
+Film.Cast = { "RB17", "RB19" } -- the figures in it
 
 function Film.Keys(): { string }
 	local keys = {}
-	for key in require(script.Parent.Meshes) :: any do
-		if key:match("^Yot") or key:match("^Arena") then
+	for key in Meshes do
+		if key:match("^Vow") then
 			table.insert(keys, key)
 		end
 	end
 	return keys
 end
 
+local function rise(u: number): number -- up fast, and settles
+	return 1 - (1 - u) ^ 3
+end
+
+local function ease(u: number): number
+	return u * u * (3 - 2 * u)
+end
+
+local function noise(i: number, salt: number): number -- 0..1, the same every time
+	return (math.sin(i * 12.99 + salt * 78.23) * 43758.55) % 1
+end
+
+local function tread(z: number): number -- how high the stair is there
+	return z / 3 * 1.7
+end
+
 function Film.Build(stage, kit, die)
 	local low = Quality.current() == "Low"
 	local still = stage.reduced
 	stage.folder.Dark.Transparency = 1
-	local function lit(colour: Color3, clear: number?)
-		return { Material = NEON, Color = colour, TextureID = "", Transparency = clear or 0 }
+
+	local sky = kit.sky({ { 0, 900, 180 }, { 0, -500, 0 }, { -900, 160, 90 }, { 900, 160, -90 } })
+	local above = kit.block(V3(1900, 1, 1900), NIGHT.Sky, NEON) -- close the set: the walls of the sky end there
+	local below = kit.block(V3(1900, 1, 1900), rgb(4, 3, 10))
+	local floor = kit.block(V3(1800, 0.4, 1800), rgb(20, 16, 40))
+	local function world(now, clear: number) -- clear = how far one sees the sky in the wet ground
+		above.part.Color = now.Sky
+		above.put(CF(0, 690, 0))
+		below.put(CF(0, -640, 0))
+		floor.put(CF(0, -0.2, 0))
+		floor.part.Transparency = clear
+		floor.part.Color = rgb(20, 16, 40)
 	end
+	local function lit(colour: Color3)
+		return { Material = NEON, Color = colour, TextureID = "" }
+	end
+
+	-- the place
+	local stair, shine = kit.piece("VowStair"), kit.piece("VowShine", lit(rgb(104, 62, 168)))
+	local gate, gateGlow = kit.piece("VowGate"), kit.piece("VowGateGlow", lit(HOT))
+	local ruins = { kit.piece("VowRuins"), kit.piece("VowRuinsB"), kit.piece("VowRuins") }
+	local pillars, bowls, glints = {}, {}, {}
+	for i = 1, 4 do
+		pillars[i] = { kit.piece("VowPillar"), kit.piece("VowBanner") }
+		glints[i] = kit.piece("VowGlints", lit(rgb(120, 70, 190)))
+	end
+	for i = 1, 10 do
+		bowls[i] = {
+			kit.piece("VowBowl"),
+			kit.piece("VowFlame", lit(rgb(128, 78, 208))),
+			kit.piece("VowFlameB", lit(rgb(112, 60, 196))),
+		}
+	end
+	local post, lantern, seat =
+		kit.piece("VowLamp"), kit.piece("VowLampGlow", lit(rgb(190, 94, 58))), kit.piece("VowSeat")
+	local function pillar(i: number, at: Vector3, yaw: number)
+		local cf = CF(at) * turned(0, yaw, 0)
+		pillars[i][1].put(cf)
+		pillars[i][2].put(cf * CF(0, 37.4, -7.2))
+	end
+	local function steps(at: Vector3)
+		stair.put(CF(at), STAIR)
+		shine.put(CF(at), STAIR)
+		shine.part.Color = rgb(116, 72, 190)
+	end
+	local function glint(i: number, x: number, z: number, colour: Color3, scale: Vector3?)
+		glints[i].put(CF(x, 0.02, z), scale)
+		glints[i].part.Color = colour
+	end
+	local function bowl(i: number, at: Vector3, scale: number, t: number?) -- t = it burns
+		bowls[i][1].put(CF(at), scale)
+		if t then
+			local flick = 1 + 0.12 * math.sin(t * 11 + 2 * i)
+			local a, b = 0.3 * math.sin(t * 5 + i), 0.05 * math.sin(t * 7 + i)
+			bowls[i][2].put(CF(at + V3(0, 8.6 * scale, 0)) * turned(0, a, b), V3(1, flick, 1) * 1.1 * scale)
+			bowls[i][3].put(
+				CF(at + V3(0, 8.6 * scale, -0.4)) * turned(0, -a, -b),
+				V3(0.8, 1.7 - 0.8 * flick, 0.8) * scale
+			)
+		end
+	end
+
+	-- where the rain meets the ground
+	local rings = {}
+	for i = 1, if low then 5 else 14 do
+		rings[i] = kit.disc("Ripple", 1, rgb(150, 130, 220))
+	end
+	local function wet(t: number, middle: Vector3, wide: number, deep: number)
+		if still then
+			return
+		end
+		for i, ring in rings do
+			local life = 0.7 + 0.3 * noise(i, 9)
+			local n = math.floor(t / life + noise(i, 8))
+			local u = (t / life + noise(i, 8)) % 1
+			ring.put(
+				CF(middle + V3((noise(i + 31 * n, 1) - 0.5) * wide, 0.08, (noise(i + 31 * n, 2) - 0.5) * deep))
+					* turned(math.pi / 2, 0, 0),
+				(1 + 3 * noise(i, 3)) * (0.2 + 0.8 * u),
+				0.45 * (1 - u)
+			)
+		end
+	end
+
+	-- him and her
+	local yotta, rikka = kit.actor("RB17", K), kit.actor("RB19", 5.3)
+	local near, touch = kit.actor("RB17", 5), kit.actor("RB19", 3.7) -- for what one sees through the ring
+	local gives = kit.actor("RB19", 3.4)
+	local wrapped, sword, edge = kit.piece("VowWrapped"), kit.piece("VowSword"), kit.piece("VowBlade", lit(HOT))
+	local function armed(t: number, bright: number) -- the bare sword in his hand; bright 0..1
+		local cf = yotta.on("Hand_R")
+		sword.put(cf, K)
+		if bright > 0 then
+			edge.put(cf, K)
+			edge.part.Color = rgb(84, 50, 160):Lerp(rgb(146, 104, 226), bright * (0.9 + 0.1 * math.sin(t * 13)))
+		end
+		return cf * (FIST * K), (cf * ((FIST + V3(0, 0, -5.9)) * K)) -- his fist, and the point
+	end
+	local ring, fingers = kit.piece("VowRing"), kit.piece("VowFingers")
+
+	-- the cloth, once it is off
+	local strips = {}
+	for i, s in
+		{
+			{ "VowClothA", 0, 1.1, 1 },
+			{ "VowClothB", 2.4, 0.9, -1 },
+			{ "VowClothC", 4.2, 1, 1 },
+			{ "VowClothB", 1.2, 0.7, 1 },
+		}
+	do
+		strips[i] = { piece = kit.piece(s[1]), turn = s[2], size = s[3], way = s[4] }
+	end
+	local function cloth(s: number, at: Vector3) -- s = seconds since it came off
+		for i, c in strips do
+			if s <= 0 or (low and i > 2) then
+				c.piece.hide()
+				continue
+			end
+			local out = rise(ramp(s, 0, 0.7))
+			local round = c.turn + c.way * (2.6 * out + 0.5 * s)
+			c.piece.put(
+				CF(at + V3(0.8 * i - 2, 1.2 * out + 0.5 * s * (i % 2) + 0.3 * math.sin(2 * s + i), 3 * out + 0.4 * i))
+					* turned(0.2 * math.sin(1.7 * s + i), round, 0.16 * math.sin(1.3 * s + 2 * i)),
+				V3(1, 0.4 + 0.5 * out, 1) * c.size * (0.25 + 0.95 * out + 0.05 * s)
+			)
+		end
+	end
+
+	-- the eyes on the stair, from the bottom up
+	local eyes = {}
+	for i = 1, if low then 8 else 14 do
+		local z = 8 + 11 * i
+		eyes[i] = {
+			piece = kit.piece(({ "VowEyesA", "VowEyesB", "VowEyesC" })[i % 3 + 1], lit(EYES)),
+			at = V3(5 * (noise(i, 1) - 0.5), tread(z) + 4 + 3 * noise(i, 2), z),
+			size = 1.15 + 0.085 * i,
+			from = OPEN + 0.1 * i + 0.5 * noise(i, 3),
+			blink = 2 + 1.5 * noise(i, 4),
+		}
+	end
+	local great = kit.piece("VowEyesBig", lit(rgb(150, 92, 230)))
+	local GREAT = V3(0, 106, 150)
+	local function lids(piece, at: Vector3, size: number, open: number)
+		if open <= 0.02 then
+			piece.hide()
+		else
+			piece.put(CF(at), V3(size, size * open, size))
+		end
+	end
+
+	-- the rain that stands still
+	local drops = {}
+	for i = 1, if low then 22 else 58 do
+		local cutThrough = i % 4 == 0
+		local z = -7 + 17 * noise(i, 3)
+		local size = 0.22 + 0.62 * noise(i, 4) ^ 2
+		drops[i] = {
+			whole = kit.piece("VowDrop", { Transparency = 0.3 }),
+			top = if cutThrough then kit.piece("VowDropTop", { Transparency = 0.25 }) else nil,
+			bottom = if cutThrough then kit.piece("VowDropLow", { Transparency = 0.25 }) else nil,
+			at = V3(-4.6 - 11 * noise(i, 1), if cutThrough then 0 else 2.6 + 11.6 * noise(i, 2), z),
+			size = size,
+			tilt = 0.24 * (noise(i, 5) - 0.5),
+			from = 0.012 * i,
+		}
+	end
+	local line = kit.block(V3(1, 1, 1), rgb(170, 120, 240), NEON)
+	local lineGlow = kit.block(V3(1, 1, 1), HOT, NEON, { Transparency = 0.7 })
+
+	-- the light they pour
+	local burning, edges = kit.piece("VowTreadsIn", lit(HOT)), kit.piece("VowTreadsOut", lit(rgb(112, 58, 176)))
+	local beam = kit.block(V3(1, 1, 1), rgb(236, 214, 255), NEON)
+	local beamGlow = kit.block(V3(1, 1, 1), rgb(126, 82, 214), NEON, { Transparency = 0.6 })
+
+	-- light
+	local glowA, glowB = kit.card("SoftGlow", VIOLET), kit.card("SoftGlow", VIOLET)
+	local warmth = kit.card("SoftGlow", LAMP)
+	local key, keyAt = kit.lamp(LAMP, 40)
+	local back, backAt = kit.lamp(VIOLET, 46)
+
+	local rowsFx = {
+
+		{ LAMPLIT, "Steam", V3(10, 0.6, -14), Color = MIST, Wide = V3(40, 0.4, 24), Scale = 1, To = RING, N = 0.8 },
+		-- close
+
+		{ LAYS, "Embers", V3(-4, 0, 14), Color = PALE, Wide = V3(8, 3, 6), Scale = 0.24, To = WATCHED, N = 0.6 },
+		-- the eyes
+
+		{ OPEN, "Smoke", V3(0, 12, 40), Color = rgb(30, 14, 56), Wide = V3(60, 10, 40), Scale = 2, To = DRAW, N = 0.5 },
+		-- the sword
+
+		{ SWINGS, "Spray", V3(1, 5, -3), Color = PALE, Wide = V3(6, 6, 3), Scale = 0.35, N = 1.6 },
+		{ POINTS, "Halo", V3(1.6, 7.6, -3), Color = VIOLET, Scale = 0.35 },
+		{ POINTS, "Sparks", V3(1.8, 7.4, -4), Color = VIOLET, Scale = 0.3, N = 1 },
+		{ POINTS, "Dust", V3(0, 0.6, 0), Color = MIST, Scale = 0.8, N = 0.8 },
+		{ POINTS, "Embers", V3(3, 5, -5), Color = VIOLET, Wide = V3(6, 4, 5), Scale = 0.2, To = SHE, N = 0.8 },
+		-- she
+
+		{ RISES, "Dust", V3(0, 0.6, 8), Color = MIST, Wide = V3(30, 0.4, 14), Scale = 1.8, N = 1.4 },
+		{ RISES + 0.5, "Billow", V3(0, 1, 10), Color = MIST, Wide = V3(50, 1, 14), Scale = 1.6, N = 1.4 },
+		{ RISES, "Steam", V3(0, 0.6, 6), Color = MIST, Wide = V3(76, 0.4, 16), Scale = 2, To = CUT, N = 2.4 },
+		{ RISES + 0.4, "Embers", V3(0, 2, 4), Color = VIOLET, Wide = V3(60, 1, 14), Scale = 0.5, To = CUT, N = 1.6 },
+		-- the cut
+
+		{ SLICE, "Sparks", V3(-4.6, 8.9, -1), Color = VIOLET, Scale = 0.35, N = 1.4 },
+		{
+			SLICE + 0.2,
+			"Embers",
+			V3(-8, 8.9, 0),
+			Color = PALE,
+			Wide = V3(14, 0.4, 4),
+			Scale = 0.16,
+			To = FALLS,
+			N = 0.8,
+		},
+
+		{ FALLS + 0.2, "Spray", V3(-8, 3, 0), Color = PALE, Wide = V3(16, 1, 8), Scale = 0.3, N = 1.6 },
+		-- the light
+
+		{ POUR, "Inward", V3(0, 8, -14), Color = VIOLET, Scale = 0.7, To = FIRES, N = 1 },
+		{ FIRES, "Nova", V3(0, 8, -8), Color = VIOLET, Scale = 0.6 },
+		{ FIRES, "Wave", V3(0, 0.8, -10), Color = VIOLET, Scale = 0.8 },
+		{ FIRES, "Dust", V3(0, 0.6, -8), Color = MIST, Scale = 2, N = 1.4 },
+		{ FIRES + 0.2, "Embers", V3(0, 40, 60), Color = VIOLET, Wide = V3(50, 60, 120), Scale = 1, To = GIFT, N = 2.4 },
+		{ FIRES, "Steam", V3(-28, 30, 30), Color = MIST, Wide = V3(4, 20, 60), Scale = 2.4, To = GIFT, N = 2.4 },
+		{ FIRES, "Steam", V3(28, 30, 30), Color = MIST, Wide = V3(4, 20, 60), Scale = 2.4, To = GIFT, N = 2.4 },
+		-- the gift
+
+		{ GIFT, "Embers", V3(4, 3, -1), Color = PALE, Wide = V3(14, 2, 8), Scale = 0.16, To = Film.Total, N = 0.8 },
+		{ GIFT + 2, "Sparks", V3(3.4, 7.6, -2), Color = VIOLET, Scale = 0.2, N = 0.6 },
+		{ Film.Land, "Nova", V3(3.4, 8.3, -2), Color = VIOLET, Scale = 0.2 },
+	}
+	for _, r in -- the rain: from, to, where it starts, over how much, how large, how many clouds of it
+		{
+			{ LAMPLIT, RING, V3(0, 50, -30), V3(70, 2, 40), 0.4, 3 },
+			{ LAMPLIT, RING, V3(-20, 90, 60), V3(170, 2, 90), 0.8, 3 },
+			{ RING, WATCHED, V3(0, 34, 12), V3(50, 2, 24), 0.3, 3 },
+			{ WATCHED, DRAW, V3(0, 46, -34), V3(56, 2, 30), 0.35, 2 },
+			{ WATCHED, DRAW, V3(0, 90, 40), V3(130, 2, 80), 0.7, 2 },
+			{ DRAW, SHE, V3(0, 44, 0), V3(50, 2, 24), 0.35, 3 },
+			{ DRAW, SHE, V3(0, 70, 50), V3(120, 2, 40), 0.7, 2 },
+			{ SHE, CUT, V3(0, 56, -10), V3(80, 2, 34), 0.45, 4 },
+			{ CUT, SLICE, V3(-4, 40, 2), V3(36, 2, 20), 0.35, 3 },
+			{ FALLS, POUR, V3(-4, 40, 2), V3(36, 2, 20), 0.35, 4 },
+			{ POUR, GIFT, V3(0, 110, -20), V3(130, 2, 110), 0.7, 3 },
+			{ GIFT, Film.Total, V3(0, 40, 12), V3(50, 2, 20), 0.3, 2 },
+		}
+	do
+		for _ = 1, r[6] do
+			table.insert(rowsFx, {
+				r[1],
+				"Lines",
+				r[3],
+				Color = RAIN,
+				Wide = r[4],
+				Scale = r[5],
+				To = r[2],
+				Dir = Enum.NormalId.Bottom,
+			})
+		end
+	end
+	local particles = Fx.Build(stage, rowsFx)
+
+	-- the die
+	local cube = stage.die(die.Id, DIE_SIZE, die.Light).model
+	cube:PivotTo(CF(0, -3000, 0))
+	kit.words("SECRET!", die.Light, UDim2.fromScale(0.5, 0.75), UDim2.fromScale(0.8, 0.055), Film.Land + 0.5)
+	kit.words(string.upper(die.Name), WHITE, UDim2.fromScale(0.5, 0.84), UDim2.fromScale(0.8, 0.12), Film.Land + 0.8)
+	local function hit(at: number, shake: number, flash: number?, colour: Color3?)
+		stage.at(at, function()
+			if flash then
+				stage.flash(colour or PALE, flash, 0.3)
+			end
+			stage.shake(shake)
+		end)
+	end
+	hit(LAYS, 0.1)
+	hit(BIG, 0.3)
+	hit(POINTS, 0.7, 0.3, VIOLET)
+	hit(RISES + 0.3, 0.5)
+	hit(RISES + 1.1, 0.5)
+	hit(SHE + 3, 0.35)
+	hit(SLICE, 0.5, 0.35, PALE)
+	hit(FALLS + 0.25, 0.4)
+	hit(FIRES, 1.2, 0.45, PALE)
+	for i = 1, 5 do
+		hit(FIRES + 0.5 * i, 0.5)
+	end
+	hit(GIFT - 0.12, 0, 0.8, PALE)
+	hit(Film.Land, 0.12, 0.2, VIOLET)
+
+	local cam = stage.camera
 	-- Reduced motion: the camera stands in the middle of its move.
-	local function hold(t: number, from: number, to: number): number
+	local function slow(t: number, from: number, to: number): number
 		return if still then (from + to) / 2 else t
 	end
 
-	local clock = 0
-	local sky = kit.sky({ { 0, 900, 180 }, { 0, -900, 0 }, { -900, 0, 90 }, { 900, 0, -90 } })
-	local above, below = kit.block(V3(1900, 1, 1900), NIGHT.Sky, NEON), kit.block(V3(1900, 1, 1900), BLACK)
+	local SEAT = V3(7, 0, -24)
+	local HIM = CF(SEAT + V3(0, 2.7, -3.6)) * turned(0, rad(34), 0)
+	local PLACE = CF(6.6, -38, 16) * turned(0, math.pi, 0) -- him, large, his right shoulder behind the ring
+	local BY = CF(-0.2, 1.2, 14.4)
+		* turned(0, -math.pi / 2, 0)
+		* turned(0, 0, rad(24))
+		* turned(rad(-26), 0, 0)
+		* CF(V3(1.25, 6.85, -3.5) * -3.7) -- her hand on it
 
-	-- The arena: rows of { piece, cf, scale }.
-	local arena, crowds, eyes = {}, {}, {}
-	local function add(list, key: string, cf: CFrame, scale: number, props)
-		local p = kit.piece(key, props)
-		table.insert(list, { p, cf, scale })
-		return p
-	end
-	local function round(angle: number, far: number, turn: number?): CFrame -- on a circle, its front to the middle
-		local a = rad(angle)
-		return CF(math.sin(a) * far, 0, math.cos(a) * far) * turned(0, a + rad(turn or 0), 0)
-	end
-	for i = 0, 13 do
-		local a = i * 360 / 14
-		if i == 5 or i == 9 then
-			add(arena, "ArenaBreach", round(a, 61), 2.1)
-		elseif i == 3 then
-			add(arena, "ArenaStandBroken", round(a, 62), 2)
-		else
-			add(arena, "ArenaStand", round(a, 62), 2)
-			table.insert(crowds, { kit.piece("YotCrowd"), round(a, 62), 2, i })
-			table.insert(eyes, { kit.piece("YotEyes", lit(VIOLET)), round(a, 62), 2, i })
-		end
-		add(
-			arena,
-			if i % 2 == 0 then "ArenaPillar" else "ArenaPost",
-			round(a + 180 / 14, 51.5),
-			if i % 2 == 0 then 1.7 else 1.9
-		)
-		add(arena, "ArenaCrystal", round(a + 9, 50, 40 * i), 1.1 + 0.3 * (i % 3))
-		add(arena, "ArenaTower", round(a + 11, 88 + 9 * (i % 3), 31 * i), 2.6 + 0.35 * (i % 4))
-		if i % 2 == 1 then
-			add(arena, "ArenaRubble", round(a + 5, 47.5, 70 * i), 1.3)
-		end
-	end
-	add(arena, "ArenaWheel", CF(-52, 0, 128) * turned(0, rad(-14), 0), 5.2)
-	add(arena, "ArenaCage", round(38, 45, 20), 1.8)
-	add(arena, "ArenaCage", round(-64, 46, -30), 1.8)
-	add(arena, "ArenaClaw", round(70, 46, 10), 1.3)
-	add(arena, "ArenaClaw", round(-28, 47, -20), 1.3)
-	local floods = {}
-	for i, a in { 45, -45, 135, -135 } do
-		add(arena, "ArenaFlood", round(a, 76), 3)
-		floods[i] = { kit.card("SoftGlow", rgb(200, 190, 255)), round(a, 74).Position + V3(0, 35, 0) }
-	end
-	local ground = kit.block(V3(150, 0.4, 150), rgb(30, 25, 48))
-	local mirror = kit.block(V3(150, 0.4, 150), rgb(14, 11, 26), nil, { Transparency = 0.3 }) -- polished, over a black pit
-	local pit = kit.block(V3(150, 1, 150), rgb(4, 3, 10))
-	local court = {} -- the lines of the board they fight on
-	for i = 0, 5 do
-		table.insert(court, { kit.block(V3(0.5, 0.12, 42), BONE), CF(-35 + 14 * i, 0.03, 0) })
-	end
-	for i = 0, 3 do
-		table.insert(court, { kit.block(V3(70.5, 0.12, 0.5), BONE), CF(0, 0.03, -21 + 14 * i) })
-	end
-	local circle = kit.piece("YotSeal", lit(LINES))
-	local function set(high: number, wet: boolean?)
-		above.part.Color = NIGHT.Sky
-		above.put(CF(0, 690, 0))
-		below.put(CF(0, -640, 0))
-		for _, list in { arena, crowds } do
-			for _, s in list do
-				s[1].put(CF(0, high, 0) * s[2], s[3])
-			end
-		end
-		for _, c in court do
-			c[1].put(CF(0, high, 0) * c[2])
-		end
-		if wet then
-			mirror.put(CF(0, high - 0.2, 0))
-			pit.put(CF(0, high - 40, 0))
-		else
-			ground.put(CF(0, high - 0.2, 0))
-		end
-		circle.put(CF(0, high + 0.04, 0), 4.5)
-	end
-	local function watch(high: number, open, bounce: number?) -- the crowd: open(i) = how far its eyes are, 0..1
-		for n, e in eyes do
-			local at = CF(0, high + (bounce or 0) * math.abs(math.sin(7 * clock + n * 1.9)), 0) * e[2]
-			local o = open(e[4])
-			if o > 0.02 then
-				e[1].part.Color = BLACK:Lerp(VIOLET, o)
-				e[1].put(at, 2)
-			else
-				e[1].hide()
-			end
-			if bounce then
-				crowds[n][1].put(at, 2)
-			end
-		end
-		for _, f in floods do
-			f[1](f[2] + V3(0, high, 0), 26, 26, 0, 0.35)
-		end
-	end
-
-	-- The three
-	local roller, judge, storm = kit.actor("RB2"), kit.actor("RB3"), kit.actor("RB4")
-	local three = {
-		{ man = roller, colour = JADE },
-		{ man = judge, colour = GOLD },
-		{ man = storm, colour = STORM },
-	}
-	for i, m in three do
-		m.lamp, m.lampAt = kit.lamp(m.colour, 30)
-		m.glow = kit.card("SoftGlow", m.colour)
-		m.beam = kit.block(V3(70, 9, 9), m.colour, NEON, { Transparency = 0.93, Shape = Enum.PartType.Cylinder })
-		m.pool = kit.block(V3(0.1, 11, 11), m.colour:Lerp(BLACK, 0.45), NEON, { Shape = Enum.PartType.Cylinder })
-		m.tails = {}
-		for n = 1, if low then 3 else 6 do
-			m.tails[n] = kit.piece("YotStreak", lit(m.colour:Lerp(WHITE, 0.25 * (n % 3)), 0.25))
-		end
-		m.i = i
-	end
-	local key, keyAt = kit.lamp(rgb(255, 230, 210), 44)
-	local rim, rimAt = kit.lamp(VIOLET, 44)
-
-	-- 2: the coin and the show
-	local coin = kit.piece("YotCoin")
-	local glint = kit.card("Flare", rgb(255, 236, 170))
-	local arch, bulbs = kit.piece("YotArch"), kit.piece("YotBulbs", lit(rgb(255, 200, 90)))
-	local shows, stars = {}, {}
-	for i = 1, 3 do
-		shows[i] = kit.piece("YotDie")
-	end
-	for i = 1, 2 do
-		stars[i] = kit.piece("YotStar", lit(rgb(255, 214, 90)))
-	end
-	local coins = {}
-	for i = 1, if low then 14 else 34 do
-		local a, r = i * 2.4, 3.5 + (i * 37 % 100) / 100 * 13
-		coins[i] = {
-			kit.piece("YotCoin"),
-			V3(math.sin(a) * r, 24 + (i * 53 % 100) / 100 * 22, math.cos(a) * r * 0.8 + 3),
-			i * 1.3,
-			0.55 + 0.3 * (i % 3) / 2,
-		}
-	end
-
-	-- 3: the court
-	local bench = kit.piece("YotBench")
-	local post, beam, pans =
-		kit.piece("YotScalePost"), kit.piece("YotScaleBeam"), { kit.piece("YotScalePan"), kit.piece("YotScalePan") }
-	local seal = kit.piece("YotSeal", lit(rgb(255, 176, 60)))
-	local cone =
-		kit.block(V3(46, 17, 17), rgb(255, 214, 150), NEON, { Transparency = 0.975, Shape = Enum.PartType.Cylinder })
-	local pool = kit.block(V3(0.1, 17, 17), rgb(120, 92, 50), nil, { Shape = Enum.PartType.Cylinder })
-	local columns = {}
-	for i = 0, 7 do
-		local x, z = (i % 2 * 2 - 1) * 19, -10 + 13 * (i // 2)
-		columns[i + 1] = { kit.piece("ArenaPillar"), CF(x, 0, z), kit.card("SoftGlow", GOLD), 0.1 + 0.11 * (i // 2) }
-	end
-	local pages = {}
-	for i = 1, if low then 8 else 20 do
-		pages[i] = { kit.piece("YotPage"), i * 2.4, 0.6 + (i * 37 % 100) / 100, i }
-	end
-	local courtLamps = {}
-	for i = 1, 3 do
-		local lamp, put = kit.lamp(rgb(255, 180, 80), 60)
-		courtLamps[i] = { lamp, put, ({ V3(-14, 15, 12), V3(14, 15, 12), V3(0, 34, 26) })[i] }
-	end
-
-	-- 4: the storm
-	local pillar, cracks = kit.piece("YotPillar"), kit.piece("YotCracks", lit(BOLT))
-	local bolts = { kit.piece("YotBolt1", lit(BOLT)), kit.piece("YotBolt2", lit(BOLT)) }
-	local far = { kit.piece("YotBolt2", lit(BOLT)), kit.piece("YotBolt1", lit(BOLT)) }
-	local arcs, rocks = {}, {}
-	for i = 1, if low then 4 else 9 do
-		arcs[i] = kit.piece(`YotArc{i % 2 + 1}`, lit(BOLT))
-	end
-	for i = 1, if low then 6 else 14 do
-		rocks[i] = {
-			kit.piece("YotRock"),
-			rad(-112 + 224 * (i * 5 % 14) / 13),
-			9.5 + (i * 29 % 60) / 10,
-			(i * 41 % 100) / 100,
-			0.5 + 0.9 * (i * 17 % 10) / 10,
-		}
-	end
-	local halo = kit.card("SoftGlow", STORM)
-	local gleam = kit.card("SoftGlow", rgb(255, 220, 90))
-
-	-- 6: the clash
-	local sheet = kit.block(V3(260, 160, 1), WHITE, NEON)
-	local burst, core = kit.piece("YotBurst", lit(VIOLET)), kit.piece("YotBurst", lit(WHITE))
-	local shards = {}
-	for i, c in { JADE, GOLD, STORM } do
-		shards[i] = { kit.piece("YotStreak", lit(c)), ({ 90, 180, -90 })[i] }
-	end
-
-	-- 7, 8: the spirit
-	local left, right = Kit.hand(kit, "Yot", 1), Kit.hand(kit, "Yot", -1) -- of the picture
-	local ring, image = kit.piece("YotRing"), kit.piece("YotRing")
-	local spirit, gaze = kit.piece("YotSpirit"), kit.piece("YotGaze", lit(PALE))
-	local crownRing = kit.piece("YotRing")
-	local veils = {}
-	for i = 1, 6 do
-		veils[i] = kit.piece("YotVeil")
-	end
-	local soul, soulGlow = kit.piece("YotBurst", lit(PALE)), kit.card("SoftGlow", VIOLET)
-	local warm = kit.card("SoftGlow", PALE)
-
-	-- particles, by the clock
-	local rows = {
-		{ FLIP, "Strike", V3(-1.8, 7.4, -2), Color = GOLD, Scale = 0.12 },
-		{ CATCH, "Strike", V3(-1.7, 6.2, -2.2), Color = GOLD, Scale = 0.2 },
-		{
-			WIN,
-			"Coins",
-			V3(0, 26, 2),
-			Color = GOLD,
-			Scale = 0.6,
-			Wide = V3(30, 1, 16),
-			Dir = Enum.NormalId.Bottom,
-			To = KNOCK,
-		},
-		{ WIN, "Spikes", V3(0, 11, 14), Color = GOLD, Scale = 1.2 },
-		{ WIN, "Sparks", V3(0, 9, 12), Color = GOLD, Scale = 1.2 },
-		{ BLOW, "Slam", V3(0.4, 0.4, -6), Color = GOLD, Scale = 0.3 },
-		{ BLOW + 0.04, "Dome", V3(0.4, 0.4, -6), Color = GOLD, Scale = 0.6 },
-		{ BLOW + 0.1, "Dust", V3(0, 0.3, 8), Color = rgb(150, 110, 60), Scale = 1.6, N = 0.5 },
-		{ KNOCK, "Embers", V3(0, 0, 0), Color = GOLD, Wide = V3(15, 1, 15), Scale = 0.3, To = BLOW, N = 0.5 },
-		{ BLOW, "Embers", V3(0, 0, 6), Color = GOLD, Wide = V3(40, 1, 40), Scale = 0.6, To = STRIKE },
-		{
-			STRIKE,
-			"Drift",
-			V3(0, 6, -34),
-			Color = STORM,
-			Wide = V3(40, 20, 2),
-			Dir = Enum.NormalId.Back,
-			Scale = 0.5,
-			To = RUN,
-			N = 0.7,
-		},
-		{
-			STRIKE,
-			"Smoke",
-			V3(0, -12, 0),
-			Color = rgb(60, 90, 140),
-			Wide = V3(70, 1, 70),
-			Scale = 1.3,
-			To = RUN,
-			N = 0.5,
-		},
-		{ HIT, "Crash", V3(0, 9, 0), Color = STORM, Scale = 1.1 },
-		{ HIT + 0.02, "Slam", V3(0, 0.3, 0), Color = STORM, Scale = 0.6 },
-		{ HIT + 0.25, "Crash", V3(0, 5, -1), Color = STORM, Scale = 0.6 },
-		{ LEAP, "Dust", V3(0, 0.4, -18), Color = DUST, Scale = 1.1 },
-		{
-			RUN,
-			"Lines",
-			V3(0, 8, 30),
-			Color = PALE,
-			Wide = V3(60, 26, 2),
-			Dir = Enum.NormalId.Front,
-			To = CLASH,
-			N = 0.8,
-		},
-		{ HANDS, "Embers", V3(0, 0, 0), Color = VIOLET, Wide = V3(50, 1, 50), Scale = 0.5, To = DIE, N = 0.6 },
-		{ HANDS + 0.9, "Inward", V3(0, 6, 0), Color = PALE, Scale = 0.5, To = DIE, N = 0.5 },
-		{
-			DIE,
-			"Feathers",
-			V3(0, 26, 0),
-			Color = PALE,
-			N = 0.5,
-			Wide = V3(50, 1, 24),
-			Dir = Enum.NormalId.Bottom,
-			To = Film.Total,
-		},
-		{ OPENS + 0.45, "Nova", V3(0, 5, -6), Color = VIOLET, Scale = 0.34 },
-		{ OPENS + 0.5, "Feathers", V3(0, 5, -6), Color = PALE, Scale = 1.1 },
-		{ RINGED, "Strike", V3(0, 5, -6), Color = PALE, Scale = 0.45 },
-		{ RINGED, "Dome", V3(0, 5, -6), Color = VIOLET, Scale = 0.5, N = 0.8 },
-	}
-	for i, x in { -11, 11, -15, 15 } do -- green fire beside his show
-		table.insert(rows, { COIN, "Fire", V3(x, 0.4, 15 - 3 * (i // 3)), Color = JADE, Scale = 0.7, To = KNOCK })
-	end
-	local particles = Fx.Build(stage, rows)
-
-	-- the die
-	local body = stage.die(die.Id, DIE_SIZE, die.Light)
-	local cube = body.model
-	cube:PivotTo(CF(0, -3000, 0))
-	kit.words("SECRET DROP!", die.Light, UDim2.fromScale(0.5, 0.75), UDim2.fromScale(0.8, 0.055), RINGED + 0.2)
-	kit.words(string.upper(die.Name), WHITE, UDim2.fromScale(0.5, 0.84), UDim2.fromScale(0.8, 0.12), RINGED + 0.5)
-	stage.at(BLOW, function()
-		stage.shake(1.1)
-	end)
-	stage.at(HIT, function()
-		stage.flash(rgb(190, 236, 255), 0.55, 0.4)
-		stage.shake(1)
-	end)
-	stage.at(OPENS + 0.45, function()
-		stage.flash(PALE, 0.4, 0.6)
-	end)
-
-	local function sweep() -- a cut leaves no sparks of the last place behind
-		for _, e in stage.folder:GetDescendants() do
-			if e:IsA("ParticleEmitter") then
-				e:Clear()
-			end
-		end
-	end
-	local cam = stage.camera
-	local shots = {
-		{ -- 1: the arena at night
-			from = SKY,
+	local film = {
+		{ -- under the lamp
+			from = LAMPLIT,
 			enter = function()
-				sweep()
-				set(0)
+				world(LIGHT.lamp, 0.4)
+				steps(V3(-36, 0, 14))
+				gate.put(CF(-36, 95, 200))
+				gateGlow.put(CF(-36, 95, 200))
+				ruins[1].put(CF(90, 0, 80), 1.1)
+				ruins[2].put(CF(60, 0, 150), 1.5)
+				ruins[3].put(CF(-190, 0, 130), 1.4)
+				pillar(1, V3(52, 0, 18), rad(-20))
+				post.put(CF(SEAT + V3(13.4, 0, 9)))
+				lantern.put(CF(SEAT + V3(13.4, 0, 9)))
+				seat.put(CF(SEAT), V3(0.8, 1.67, 1))
+				glint(1, -32, 12, rgb(116, 72, 190), V3(2.4, 1, 1))
+				glint(2, 3, -30, rgb(160, 92, 34), V3(1.2, 1, 0.4))
 			end,
 			step = function(t)
-				watch(0, function(i)
-					return ramp(t, 2.1 + 0.11 * (i * 5 % 14), 2.5 + 0.11 * (i * 5 % 14))
-				end)
-				for _, m in three do
-					local a = ({ 118, 0, -118 })[m.i]
-					local r = 37 - 4.7 * t
-					local at = round(a, r)
-					m.man.walk(at, 4.7 / 30)
-					m.lampAt(at.Position + V3(0, 9, 0) + at.LookVector * 5)
-					m.lamp.Brightness = 1.7
-					m.glow(at.Position + V3(0, 4.5, 0), 17, 17, 0, 0.42)
-					m.beam.put(CF(at.Position + V3(0, 35, 0)) * turned(0, 0, math.pi / 2))
-					m.pool.put(CF(at.Position + V3(0, 0.05, 0)) * turned(0, 0, math.pi / 2))
-				end
-				keyAt(V3(0, -50, 0))
-				rimAt(V3(0, -50, 0))
-				local c = hold(t, 0, COIN)
+				yotta.stand(HIM, "FilmSit", t)
+				local held = yotta.bone("FingersB_R").Position + V3(0, 0.3, -0.95)
+				ring.put(CF(held) * turned(0, 0.5 + 0.5 * math.sin(t * 2), 0), 0.06)
+				glowB(held + V3(0, 0, -0.4), 2.2, 2.2, 0, 0.3 + 0.12 * math.sin(t * 3))
+				wrapped.put(
+					CFrame.lookAlong((HIM * CF(V3(-1.5, 4.5, -2.9) * K)).Position, HIM.Rotation * V3(-1.3, -4.4, -2.9))
+						* CF(FIST * -K),
+					K
+				)
+				local flick = 1 + 0.06 * math.sin(t * 9) + 0.04 * math.sin(t * 23)
+				local lampAt = SEAT + V3(3.9, 19.6, 8)
+				warmth(lampAt + V3(0, 0, -3), 26 * flick, 24 * flick, 0, 0.32)
+				glowA(V3(-36, 112, 186), 150, 90, 0, 0.3)
+				key.Color = LAMP
+				keyAt(lampAt + V3(-1, -2, -6))
+				key.Brightness = 0.8 * flick
+				back.Color = VIOLET
+				backAt(V3(-10, 12, -10))
+				back.Brightness = 0.2
+				wet(t, V3(-2, 0, -38), 40, 24)
+				local c = slow(t, 2.4, 5.6)
 				cam(
-					path({ { -0.6, V3(0, 88, -92) }, { 4.6, V3(0, 15, -48) } }, c),
-					path({ { -0.6, V3(0, 0, 14) }, { 4.6, V3(0, 7, 8) } }, c),
+					path({ { -0.3, V3(-5, 10, -62) }, { 5.8, V3(0, 8, -49) } }, c),
+					path({ { -0.3, V3(-6, 17.6, 0) }, { 5.8, V3(-2.4, 13.4, 0) } }, c),
+					path({ { 0, 52 }, { 5.6, 48 } }, c)
+				)
+			end,
+		},
+		{ -- through the ring
+			from = RING,
+			enter = function()
+				world(LIGHT.ring, 0)
+				floor.hide()
+				fingers.put(CFrame.identity)
+			end,
+			step = function(t)
+				local s = t - RING
+				ring.put(turned(0.05 * math.sin(s * 1.3), 0.14 * math.sin(s * 0.9 + 0.4), 0))
+				near.stand(PLACE, "FilmTouch", s)
+				touch.stand(BY, "FilmTouch", s)
+				key.Color = LAMP
+				keyAt(V3(16, 4, -12))
+				key.Brightness = 0.5
+				back.Color = VIOLET
+				backAt(V3(-13, 10, -8))
+				back.Brightness = 0.4 + 0.3 * ramp(t, LAYS - 0.4, LAYS + 0.4)
+				local c = slow(s, 2.2, 4.4)
+				local turn = path({ { 0.9, 23 }, { 1.7, 37 }, { 9, 37 } }, s)
+				Kit.Grade(light(LIGHT.ring, { Focus = turn, Sharp = path({ { 0.9, 6 }, { 1.7, 15 }, { 9, 15 } }, s) }))
+				cam(
+					path({ { -0.3, V3(1.6, 1, -25) }, { 4.6, V3(0.2, 0.2, -20) } }, c),
+					path({ { -0.3, V3(0.2, 0, 0) }, { 4.6, V3(0, 0, 0) } }, c),
+					path({ { 0, 44 }, { 4.4, 41 } }, c)
+				)
+			end,
+		},
+		{ -- the dark has eyes
+			from = WATCHED,
+			enter = function()
+				world(LIGHT.watched, 0.3)
+				steps(V3(0, 0, 0))
+				stair.part.Color = rgb(150, 144, 176)
+				shine.part.Color = rgb(66, 38, 112)
+				pillar(1, V3(37, 0, -5), 0)
+				pillar(2, V3(-37, 0, -5), 0)
+				glint(1, 0, 0, rgb(92, 52, 150), V3(1.6, 1, 1))
+				glint(2, 24, -10, HOT, V3(0.6, 1, 0.5))
+				glint(3, -24, -10, HOT, V3(0.6, 1, 0.5))
+			end,
+			step = function(t)
+				local s = t - WATCHED
+				yotta.stand(CF(0, 0, -40) * turned(0, math.pi, 0), "FilmFaces", s)
+				wrapped.put(yotta.on("Hand_R"), K)
+				for i, e in eyes do
+					local open = rise(ramp(t, e.from, e.from + 0.22))
+					local shut = (s + e.blink) % e.blink
+					lids(e.piece, e.at, e.size, open * (if shut < 0.12 and t > e.from + 0.6 then 0.15 else 1))
+				end
+				local wide = rise(ramp(t, BIG, BIG + 0.35))
+				lids(great, GREAT, 2, wide)
+				glowA(GREAT + V3(0, 1, -4), 80 * wide, 34 * wide, 0, 0.3 * wide)
+				local fires = if t > OPEN then t else nil
+				bowl(1, V3(23, 0, -9), 0.9, fires)
+				bowl(2, V3(-23, 0, -9), 0.9, fires)
+				key.Color = VIOLET
+				keyAt(V3(0, 15, -30))
+				key.Brightness = 0.3 * ramp(t, OPEN, OPEN + 0.8) + 0.4 * wide
+				back.Color = PALE
+				backAt(V3(8, 14, -52))
+				back.Brightness = 0.14
+				wet(t, V3(0, 0, -22), 46, 26)
+				local c = slow(s, 2.4, 4.6)
+				cam(
+					path({ { -0.3, V3(1.6, 10, -52.6) }, { 4.8, V3(0, 9, -57) } }, c),
+					path({ { -0.3, V3(0, 15, 4) }, { 4.8, V3(0, 17, 4) } }, c),
 					52
 				)
 			end,
 		},
-		{ -- 2: the coin
-			from = COIN,
+		{ -- the cloth comes off
+			from = DRAW,
 			enter = function()
-				sweep()
-				set(0)
-				arch.put(CF(0, 0, 18), 1.7)
+				world(LIGHT.draw, 0.3)
+				ruins[1].put(CF(30, 0, 90), 1.2)
+				ruins[2].put(CF(-90, 0, 120), 1.5)
+				ruins[3].put(CF(120, 0, 130), 1.6)
+				pillar(1, V3(26, 0, 38), rad(10))
+				pillar(2, V3(-30, 0, 46), rad(-10))
+				glint(1, -16, 24, HOT, V3(1, 1, 0.5))
+				glint(2, 15, 24, HOT, V3(1, 1, 0.5))
 			end,
 			step = function(t)
-				local s = t - COIN
-				local won = ramp(t, WIN - 0.25, WIN)
-				roller.stand(CF(0, 0, 0) * turned(0, rad(8), 0), "FilmFlip", s)
-				watch(0, function()
-					return 0.7 + 0.3 * won
-				end, if won > 0 and not still then 0.6 else nil)
-				local fist = roller.bone("Hand_L").Position + V3(0, 0.75, -0.2)
-				local u = math.clamp((t - FLIP) / (CATCH - FLIP), 0, 1)
-				local fly = 1 - (2 * u - 1) ^ 2
-				local at = fist + V3(0, 7.2 * fly ^ 0.8, 0)
-				if t < CATCH then
-					local spin = 13 * math.pi * (u + 0.13 * math.sin(2 * math.pi * u)) + 0.2
-					coin.put(CF(at) * turned(-spin, 0.35, 0), 0.62)
-					local flat = math.max(math.cos(spin * 2), 0) ^ 6
-					glint(at + V3(0.2, 0.3, -0.5), 5 * flat * fly, 5 * flat * fly, 0.4, 0.9)
-				elseif t > COIN + 3.55 and t < WIN then -- his fist opens: it is the star
-					coin.put(CF(fist + V3(0, 0.1, -0.35)) * turned(0, 0.15, 0), 0.62)
+				local s = t - DRAW
+				yotta.stand(CFrame.identity, "FilmDraw", s)
+				local gone = t - SWINGS
+				if gone < 0 then
+					wrapped.put(yotta.on("Hand_R"), K)
 				else
-					coin.hide()
-					glint(at, 0, 0, 0, 0)
+					wrapped.hide()
+					local fist, point = armed(t, ramp(t, SWINGS, POINTS))
+					glowA(fist:Lerp(point, 0.6), 7, 5, 0, 0.25)
 				end
-				for i, d in shows do -- they tumble slower and slower and stop, one after the other, on the star
-					local stop = COIN + 3.05 + 0.24 * i
-					local left_ = math.max(stop - t, 0)
-					local a = 1.5 * left_ + 0.75 * left_ * left_
-					local settle = if left_ == 0 then math.max(1 - (t - stop) / 0.22, 0) * 0.18 else 0
-					d.put(
-						CF(
-							(2 - i) * 6,
-							11.4 + 0.25 * math.sin(t * 1.7 + i) + 0.8 * won * math.abs(math.sin(t * 6 + i)),
-							16.5
-						)
-							* turned(a * (1 + 0.2 * i), a * 0.7 * (i % 2 * 2 - 1), a * 0.3)
-							* turned(settle, 0, 0),
-						1.75 + settle
-					)
-				end
-				local head = roller.on("Head")
-				for i, p in stars do
-					local x = (i * 2 - 3) * 0.4
-					local turn = if t < COIN + 3.3 then 9 * (t - COIN - 3.3) else 0
-					if t > FLIP + 0.3 then
-						p.put(
-							head * CF(x, 8.27, -1.3) * turned(0, 0, turn),
-							0.9 + 0.35 * won * math.abs(math.sin(t * 9))
-						)
-					end
-				end
-				bulbs.part.Color = rgb(96, 56, 20):Lerp(
-					rgb(255, 210, 110),
-					if won > 0 then 0.75 + 0.25 * math.sin(t * 16) else 0.25 + 0.1 * math.sin(t * 5)
-				)
-				bulbs.put(CF(0, 0, 18), 1.7)
-				for _, c in coins do
-					local age = t - WIN - 0.02 * c[3]
-					if age > 0 then
-						local y = c[2].Y - 6 * age - 26 * age * age
-						c[1].put(CF(c[2].X, math.max(y, 0.2), c[2].Z) * turned(age * 7 + c[3], c[3], age * 3), c[4])
-					end
-				end
-				keyAt(V3(-5, 11, -9))
-				key.Color = rgb(255, 226, 190)
-				key.Brightness = 0.55 + 0.25 * won
-				rim.Color = JADE
-				rimAt(V3(5, 9, 7))
-				rim.Brightness = 0.8
-				local lamp = three[1]
-				lamp.lampAt(V3(0, 9, 11))
-				lamp.lamp.Color = JADE:Lerp(GOLD, won)
-				lamp.lamp.Brightness = 0.5 + 0.7 * won
-				local c = hold(s, 0, 5)
+				cloth(gone, V3(0, 5.6, 0.6))
+				local flash = if t > POINTS then 1 - ramp(t, POINTS, POINTS + 0.8) else 0
+				key.Color = VIOLET
+				keyAt(V3(4, 6, -8))
+				key.Brightness = 0.5 * ramp(t, SWINGS, POINTS) + 0.6 * flash
+				back.Color = PALE
+				backAt(V3(-8, 13, -9))
+				back.Brightness = 0.22
+				wet(t, V3(0, 0, -2), 26, 16)
+				local c = slow(s, 3, 4.8)
 				cam(
 					path({
-						{ 0, V3(-1.6, 7.6, -11.5) },
-						{ 1.7, V3(-1.5, 6.6, -12.5) },
-						{ 3.05, V3(-1.5, 7.4, -10) },
-						{ 3.75, V3(-1.5, 7.5, -9.4) },
-						{ 4.7, V3(-0.6, 4.4, -20) },
-						{ 5.2, V3(-0.5, 4.2, -20.6) },
+						{ -0.3, V3(-5.4, 5.4, -19) },
+						{ 1.3, V3(-4.4, 5.2, -19.6) },
+						{ 1.9, V3(-2.6, 5.2, -18) },
+						{ 5, V3(-1, 5.6, -16.6) },
 					}, c),
-					path({
-						{ 0, V3(-0.6, 7.2, 0) },
-						{ 0.45, V3(-0.6, 7.7, 0) },
-						{ 1.75, V3(-0.6, 10.9, 0) },
-						{ 3.05, V3(-0.6, 7.6, 0) },
-						{ 3.75, V3(-0.6, 7.6, 0) },
-						{ 4.7, V3(0, 9.2, 4) },
-						{ 5.2, V3(0, 9.4, 4) },
-					}, c),
-					path({ { 0, 46 }, { 3.75, 42 }, { 4.7, 58 } }, c)
+					path({ { -0.3, V3(0.4, 7, 0) }, { 1.3, V3(0.6, 7.8, 0) }, { 5, V3(1.3, 7.6, 0) } }, c),
+					path({ { 0, 46 }, { 1.4, 48 }, { 5, 45 } }, c)
 				)
 			end,
 		},
-		{ -- 3: the gavel
-			from = KNOCK,
+		{ -- she
+			from = SHE,
 			enter = function()
-				sweep()
-				pit.put(CF(0, -40, 0))
-				mirror.put(CF(0, -0.2, 0))
-				above.put(CF(0, 690, 0))
-				below.put(CF(0, -640, 0))
-				bench.put(CF(0, 0, 27), 1)
-				post.put(CF(0, 0, 47), 1.5)
-				cone.put(CF(0, 22, 0) * turned(0, 0, math.pi / 2))
-				pool.put(CF(0, 0.02, 0) * turned(0, 0, math.pi / 2))
-				for _, c in columns do
-					c[1].put(c[2], 2)
-				end
+				world(LIGHT.she, 0)
+				ruins[1].put(CF(70, 0, 90), 1.3)
+				ruins[2].put(CF(-90, 0, 100), 1.5)
+				pillar(1, V3(36, 0, 24), rad(8))
+				pillar(2, V3(-36, 0, 24), rad(-8))
+				glint(1, 0, 0, rgb(130, 78, 200), V3(0.8, 1, 0.5))
+				glint(2, 17, -2, rgb(112, 66, 176), V3(0.9, 1, 0.5))
+				glint(3, -17, -2, rgb(112, 66, 176), V3(0.9, 1, 0.5))
 			end,
 			step = function(t)
-				local s, after = t - KNOCK, t - BLOW
-				judge.stand(CF(0, 0, 0), "FilmKnock", s)
-				local lightUp = ramp(after, 0.1, 0.9)
-				local swing = if after > 0 then 0.13 * math.exp(-1.1 * after) * math.sin(after * 5) else 0.1
-				local top = CF(0, 36.3, 47) * turned(0, 0, swing)
-				beam.put(top, 1.5)
-				for i, p in pans do
-					local arm = (i * 2 - 3) * 11.4 * 1.5
-					p.put(CF((top * CF(arm, -0.75, 0)).Position) * turned(0, 0, -swing * 1.6), 1.5)
-				end
-				if after > 0 then
-					local wide = 4.6 * (1 - math.exp(-3.2 * after)) + 0.2 * after
-					seal.part.Transparency = 0.1 + 0.55 * ramp(after, 0.7, 1.6)
-					seal.put(CF(0.4, 0.05, -4) * turned(0, 0.4 * wide, 0), wide)
-				end
-				for _, c in columns do
-					local on = ramp(after, c[4], c[4] + 0.14)
-					c[3](c[2].Position + V3(0, 25, 0), 16 * on, 16 * on, 0, 0.8 * on)
-					if after < c[4] then
-						c[1].hide()
+				local s = t - SHE
+				yotta.stand(CFrame.identity, "FilmStands", s)
+				armed(t, 0.8)
+				local up = ease(ramp(s, 0.2, 2.2))
+				rikka.stand(CF(0, -72 + 45 * up + 0.5 * math.sin(s * 1.7), 9), "FilmHolds", s)
+				glowA(V3(0, 16, 26), 90 * up, 60 * up, 0, 0.3 * up)
+				key.Color = VIOLET
+				keyAt(V3(0, 9, -9))
+				key.Brightness = 0.35 + 0.25 * up
+				back.Color = PALE
+				backAt(V3(0, 26, -10))
+				back.Brightness = 0.5 * up
+				wet(t, V3(0, 0, -12), 50, 20)
+				local c = slow(s, 3.2, 5.6)
+				cam(
+					path({ { -0.3, V3(0, 4.4, -28) }, { 1.8, V3(0, 3.8, -38) }, { 5.8, V3(0, 4.4, -42) } }, c),
+					path({ { -0.3, V3(0, 7.6, 0) }, { 1.8, V3(0, 11.4, 0) }, { 5.8, V3(0, 11.8, 0) } }, c),
+					path({ { 0, 48 }, { 5.6, 50 } }, c)
+				)
+			end,
+		},
+		{ -- one cut
+			from = CUT,
+			enter = function()
+				world(LIGHT.cut, 0.3)
+				ruins[1].put(CF(-20, 0, 120), 1.2)
+				ruins[2].put(CF(90, 0, 150), 1.5)
+			end,
+			step = function(t)
+				local s = t - CUT
+				yotta.stand(CF(1.4, 0, 0) * turned(0, math.pi / 2, 0), "FilmCut", s)
+				local fist = armed(t, 0.9)
+				local since = t - SLICE
+				if since > 0 then -- the line it leaves in the air
+					local long = 60 * rise(ramp(since, 0, 0.16))
+					local thin = 1 - ramp(t, FALLS - 0.3, FALLS + 0.15)
+					local at = CF(fist + V3(-7 - long / 2, 0, 0))
+					if thin > 0.01 then
+						line.put(at, V3(long, 0.13 * thin + 0.3 * (1 - ramp(since, 0, 0.3)), 0.13 * thin))
+						lineGlow.put(at, V3(long, 0.6 * thin, 0.5 * thin))
 					else
-						c[1].put(c[2], 2)
+						line.hide()
+						lineGlow.hide()
 					end
+					glowA(fist + V3(-5, 0, 0.6), 20, 5 * thin, 0, 0.3 * thin)
 				end
-				for _, p in pages do -- the law flies up and comes sailing down
-					local age = after - 0.03 * p[4] % 0.3
-					if age > 0 then
-						local r = 3 + 12 * p[3] * (1 - math.exp(-2.4 * age))
-						local y = 1 + 17 * p[3] * (1 - math.exp(-3 * age)) - 2.2 * age * age
-						p[1].put(
-							CF(math.sin(p[2]) * r, math.max(y, 0.2), 6 + math.cos(p[2]) * r * 0.7)
-								* turned(age * 2 + p[2], age * 1.4, p[2] + age),
-							0.9
+				for _, d in drops do
+					if since < d.from * 0.3 then
+						continue
+					end
+					local come = d.size * ramp(since, d.from * 0.3, d.from * 0.3 + 0.12)
+					local down = math.max(t - FALLS - 0.2 * d.size, 0)
+					local y = -32 * down * down
+					local at = d.at + V3(0, 0.12 * math.sin(since * 1.1 + d.at.X), 0)
+					if at.Y + y < -3 then
+						d.whole.hide()
+					elseif d.top then
+						local apart = 0.09 + 0.14 * ramp(since, 0.1, 2.4) + 0.9 * ramp(t, FALLS, FALLS + 0.6)
+						local mid = CF(at.X, fist.Y + y, at.Z)
+						d.top.put(mid * CF(0, apart, 0) * turned(0, 0, d.tilt * 2 * ramp(since, 0.1, 2.4)), come * 1.4)
+						d.bottom.put(
+							mid * CF(0, -apart, 0) * turned(0, 0, -d.tilt * 2 * ramp(since, 0.1, 2.4)),
+							come * 1.4
 						)
+					else
+						d.whole.put(CF(at + V3(0, y, 0)) * turned(0, 0, d.tilt), come)
 					end
 				end
-				for i, l in courtLamps do
-					l[2](l[3])
-					l[1].Brightness = (if i == 3 then 0.8 else 0.75) * lightUp
-				end
-				Kit.Grade(light(DARK, { Ambient = rgb(24, 20, 32):Lerp(rgb(112, 88, 70), lightUp) }))
-				keyAt(V3(0, 15, -5))
-				key.Color = rgb(255, 214, 150)
-				key.Brightness = 1.2 - 0.6 * lightUp
-				rim.Color = GOLD
-				rimAt(V3(2.5, 12, 6))
-				rim.Brightness = 0.8
-				local c = hold(s, 0, 4.2)
+				key.Color = VIOLET
+				keyAt(fist + V3(-3, 0.6, -5))
+				key.Brightness = 0.3 + 0.7 * (if since > 0 then 1 - ramp(since, 0, 0.7) else 0)
+				back.Color = PALE
+				backAt(V3(2, 13, -10))
+				back.Brightness = 0.25
+				local c = slow(s, 2.4, 4.4)
 				cam(
 					path({
-						{ 0, V3(3.6, 1.2, -17) },
-						{ 2.4, V3(3.3, 1.1, -16.4) },
-						{ 2.62, V3(3.3, 1.1, -16.4) },
-						{ 4.3, V3(1.6, 2.6, -15) },
+						{ -0.3, V3(-1.4, 8.6, -20) },
+						{ 0.5, V3(-2.2, 8.6, -19) },
+						{ 0.9, V3(-7, 9.2, -16.6) },
+						{ 4.6, V3(-8, 9.2, -15.4) },
 					}, c),
 					path({
-						{ 0, V3(0, 6.2, 0) },
-						{ 0.6, V3(0, 6.4, 0) },
-						{ 1.8, V3(0, 8.8, 0) },
-						{ 2.42, V3(0, 9, 0) },
-						{ 2.62, V3(0, 5, -1) },
-						{ 4.3, V3(0, 7.2, 2) },
+						{ -0.3, V3(-0.6, 7.6, 0) },
+						{ 0.5, V3(-1.2, 7.8, 0) },
+						{ 0.9, V3(-4.4, 8.6, 0) },
+						{ 4.6, V3(-4.8, 8.6, 0) },
 					}, c),
-					path({ { 0, 46 }, { 2.5, 44 }, { 4.3, 58 } }, c)
+					path({ { 0, 42 }, { 4.4, 40 } }, c)
 				)
 			end,
 		},
-		{ -- 4: the storm
-			from = STRIKE,
+		{ -- a light up the stair
+			from = POUR,
 			enter = function()
-				sweep()
-				set(-26)
-				pillar.put(CF(0, 0, 0))
+				world(LIGHT.pour, 0)
+				floor.part.Color = rgb(46, 38, 84)
+				steps(V3(0, 0, 6))
+				stair.part.Color = WHITE
+				shine.part.Color = rgb(66, 38, 112)
+				gate.put(CF(0, 95, 194))
+				pillar(1, V3(40, 0, -10), 0)
+				pillar(2, V3(-40, 0, -10), 0)
+				glint(1, 22, 4, HOT, V3(0.6, 1, 0.8))
+				glint(2, -22, 4, HOT, V3(0.6, 1, 0.8))
 			end,
 			step = function(t)
-				local s, after = t - STRIKE, t - HIT
-				storm.stand(CF(0, 0, 0), "FilmStorm", s)
-				watch(-26, function()
-					return 0.8
-				end)
-				local flash = if after > 0 then math.max(1 - after / 0.45, 0) else 0
-				local sheetOn = (after > 0 and after < 0.12) or (after > 0.2 and after < 0.28 and not still)
-				if sheetOn then
-					sky(FLASHED)
-					above.part.Color = rgb(34, 62, 104)
+				local s = t - POUR
+				local AT = V3(0, 0, -14)
+				yotta.stand(CF(AT) * turned(0, math.pi, 0), "FilmCast", s)
+				armed(t, 0.8)
+				gives.stand(CF(AT + V3(0, -14, 9)) * turned(0, math.pi, 0), "FilmPours", s)
+				local since = t - FIRES
+				local go = rise(ramp(since, 0, 0.45))
+				local calm = 1 - ramp(since, 3.2, 3.8)
+				if since > 0 then
+					local from, to = V3(0, 9, -8), V3(0, 103, 176)
+					local tip = from:Lerp(to, go)
+					local long = (tip - from).Magnitude
+					local beat = 1 + 0.1 * math.sin(t * 31) + 0.06 * math.sin(t * 47)
+					local cf = CFrame.lookAlong((from + tip) / 2, to - from)
+					beam.put(cf, V3(4.6 * beat, 3, long) * V3(calm + 0.02, calm + 0.02, 1))
+					beamGlow.put(cf, V3(10.5 * beat, 5, long) * V3(calm + 0.02, calm + 0.02, 1))
+					burning.put(CF(0, 0.03, 6), V3(0.62, 1, go))
+					burning.part.Transparency = 1 - (0.75 + 0.1 * math.sin(t * 19)) * calm
+					edges.put(CF(0, 0.03, 6), V3(0.62, 1, 1))
+					edges.part.Transparency = 1 - 0.8 * ramp(since, 0.2, 0.6) * (0.3 + 0.7 * calm)
+					glowA(from + V3(0, 1, -4), 44, 36, 0, 0.5)
+					glowB(V3(0, 60, 80), 70, 170, 0, 0.3 * go)
 				else
-					sky(STORMY)
-					above.part.Color = STORMY.Sky
+					burning.part.Transparency = 1
+					edges.part.Transparency = 1
+					glowA(V3(0, 9, -16), 26 * ramp(s, 0, 0.7), 20 * ramp(s, 0, 0.7), 0, 0.4)
 				end
-				Kit.Grade(light(STORMY, { Ambient = STORMY.Ambient:Lerp(rgb(190, 226, 255), flash) }))
-				for i, b in bolts do -- it stands in him for half a second and changes its shape
-					if after > 0 and after < 0.5 and (math.floor(after * 14) + i) % 2 == 0 then
-						b.part.Transparency = ramp(after, 0.3, 0.5)
-						b.put(CF(0, 8.4, 0) * turned(0, 0.6 * i, 0), 1)
-					else
-						b.hide()
+				for _, e in eyes do
+					local gone = ramp(since, 0.1 + 0.0026 * e.at.Z, 0.3 + 0.0026 * e.at.Z)
+					lids(e.piece, e.at + V3(0, 0, 6), 0.9, 1 - gone)
+				end
+				for i = 1, 5 do
+					for side = -1, 1, 2 do
+						local n = 2 * i + (side - 1) // 2
+						local z = if i == 1 then -16 else 21 * (i - 1) - 0.5
+						local y = if i == 1 then 0 else tread(z - 10.5) + 20.4
+						bowl(n, V3(side * (if i == 1 then 23 else 28), y, z), if i == 1 then 0.9 else 0.62, t)
 					end
 				end
-				for i, b in far do
-					local at = ({ 0.45, 3.35 })[i]
-					local age = s - at
-					if age > 0 and age < 0.22 then
-						b.part.Transparency = 0.2 + 3 * age
-						b.put(CF(({ 90, -120 })[i], -20, 230), 2.6)
-					else
-						b.hide()
-					end
-				end
-				local power = if after < 0 then 0.35 * ramp(s, 0.5, 1.3) else 0.55 + 0.45 * math.exp(-2 * after)
-				if after > 0 then
-					cracks.part.Color = rgb(20, 70, 110):Lerp(BOLT, 0.3 + 0.7 * math.exp(-1.6 * after))
-					cracks.put(CF(0, 0, 0))
-				end
-				local beat = math.floor(t * 13)
-				for i, a in arcs do -- crackling over his skin, another place thirteen times a second
-					local n = (beat * 7 + i * 31) % 97 / 97
-					if n < power then
-						local q, h = i * 2.1 + beat * 1.7, 1.5 + 8 * ((beat * 13 + i * 17) % 53) / 53
-						a.put(CF(math.sin(q) * 1.9, h, math.cos(q) * 1.6) * turned(q, q * 1.3, q * 0.7), 0.7 + 0.8 * n)
-					else
-						a.hide()
-					end
-				end
-				for _, r in rocks do -- stones that forget to fall
-					local rise = (if after > 0 then 2.4 * (1 - math.exp(-1.4 * after)) else 0)
-						+ 0.5 * math.sin(t * 1.1 + r[2])
-					local a = r[2] + 0.12 * s
-					r[1].put(
-						CF(math.sin(a) * r[3], -6 + 12 * r[4] + rise, math.cos(a) * r[3])
-							* turned(t * 0.4 + r[2], t * 0.3, r[2]),
-						r[5]
-					)
-				end
-				local staff = storm.on("Head") * V3(0, 7.45, -1.2)
-				halo(V3(0, 7, 1), 30 * power, 30 * power, 0, 0.5 * power)
-				local see = ramp(s, 2.45, 2.6)
-				gleam(staff, 3.6 * see, 1.1 * see, 0, 0.7 * see)
-				keyAt(V3(-5, 10, -9))
-				key.Color = rgb(214, 232, 255)
-				key.Brightness = 0.95 + flash
-				rim.Color = STORM
-				rimAt(V3(3, 12, 6))
-				rim.Brightness = 1 + 2 * flash
-				local lamp = three[3]
-				lamp.lampAt(V3(0, 1.5, -5))
-				lamp.lamp.Color = STORM
-				lamp.lamp.Brightness = 1.1 * power
-				local c = hold(s, 0, 4.2)
-				local a = path({ { -0.3, rad(-44) }, { 2.4, rad(6) }, { 4.6, rad(14) } }, c)
-				local r = path({ { 0, 21 }, { 1.4, 20 }, { 2.5, 13.5 }, { 4.6, 11.5 } }, c)
-				cam(
-					V3(
-						math.sin(a) * r,
-						path({ { 0, 1.4 }, { 1.4, 2 }, { 2.5, 5.6 }, { 4.6, 5.8 } }, c),
-						-math.cos(a) * r
-					),
-					path(
-						{ { 0, V3(0, 5.6, 0) }, { 1.4, V3(0, 8.6, 0) }, { 2.5, V3(0, 7.3, 0) }, { 4.6, V3(0, 7.4, 0) } },
-						c
-					),
-					path({ { 0, 54 }, { 1.5, 58 }, { 2.6, 46 } }, c)
-				)
-			end,
-		},
-		{ -- 5: they run
-			from = RUN,
-			enter = function()
-				sweep()
-				set(0)
-			end,
-			step = function(t)
-				local s = t - RUN
-				watch(0, function()
-					return 1
-				end, if still then nil else 1)
-				local front = 42 - 23 * s
-				local jump = math.max(t - LEAP, 0)
-				for _, m in three do
-					local side = ({ 1, 0, -1 })[m.i]
-					local x = side * path({ { 0, 12.5 }, { 2.9, 6.6 }, { 3.4, 5.2 } }, s)
-					local z = front + (if m.i == 2 then 11 - 2.2 * s else 0)
-					local at = CF(x, 9 * jump - 9 * jump * jump, z) * turned(0, rad(side * 13), 0)
-					if jump > 0 then
-						m.man.stand(at, "FilmLeap", jump)
-					else
-						m.man.stand(at, "FilmRun", (s + 0.17 * m.i) % (if m.i == 3 then 0.48 else 0.56))
-					end
-					m.lampAt(at.Position + V3(0, 7, 4))
-					m.lamp.Color = m.colour
-					m.lamp.Brightness = 1
-					m.glow(at.Position + V3(0, 5, 3), 20, 16, 0, 0.45)
-					for n, p in m.tails do
-						local q = n * 1.9
-						p.put(
-							at * CF(math.sin(q) * 2.3, 1.2 + 1.3 * n % 8, 1.5 + 0.8 * math.sin(t * 9 + q)),
-							V3(0.55 + 0.35 * (n % 2), 0.55, 0.55 + 0.2 * (n % 3))
-						)
-					end
-				end
-				keyAt(V3(0, 12, front - 16))
 				key.Color = PALE
-				key.Brightness = 0.6
-				rim.Color = VIOLET
-				rimAt(V3(0, 12, front + 14))
-				rim.Brightness = 0.9
-				local shake = if still then 0 else 0.12
-				local jolt = V3(shake * math.sin(t * 31), shake * math.sin(t * 27), 0)
-				if s > 1.1 and s < 2.2 then -- beside them, low: three in a row against the crowd
-					cam(V3(-27, 2.6, front - 11 + 5 * (s - 1.1)) + jolt, V3(0, 5.8, front + 3.6), 50)
-				else
-					cam(
-						V3(0.6, 1.5 + 1.6 * jump, front - path({ { 0, 22 }, { 2.9, 15.5 }, { 3.4, 15 } }, s)) + jolt,
-						V3(0, 6.4 + 2.4 * jump, front + 4),
-						path({ { 0, 58 }, { 3, 66 } }, s)
-					)
-				end
-			end,
-		},
-		{ -- 6: the clash
-			from = CLASH,
-			enter = function()
-				sweep()
-				above.put(CF(0, 690, 0))
-				below.put(CF(0, -640, 0))
-			end,
-			step = function(t)
-				local s = t - CLASH
-				local gone = ramp(s, 0.85, 1.3) -- the white drains away until only the light is left
-				sheet.part.Color = WHITE:Lerp(BLACK, gone)
-				sheet.put(CF(0, 6, 40))
-				Kit.Grade(light(Film.Light[6], { Bloom = 0.3 * gone }))
-				key.Brightness, rim.Brightness = 0, 0
-				roller.stand(CF(9.4, 0.6, 0) * turned(0, rad(84), 0), "FilmLeap", 0.6)
-				storm.stand(CF(-9.6, 0.6, 0) * turned(0, rad(-84), 0), "FilmLeap", 0.6)
-				judge.stand(CF(-0.4, 8.6, 5) * turned(0, rad(34), 0), "FilmLeap", 0.55)
-				local open = math.min(s / 0.07, 1)
-				local at = V3(0, 6.6, -3)
-				for _, d in shards do
-					d[1].part.Transparency = gone
-					d[1].put(
-						CF(at) * turned(0, rad(d[2]), 0) * turned(if d[2] == 180 then rad(-90) else 0, 0, 0),
-						V3(0.9, 0.9, 0.24) * open
-					)
-				end
-				burst.put(CF(at + V3(0, 0, -0.2)) * turned(0, 0, 0.12 * s), (0.74 - 0.34 * gone) * open)
-				core.put(CF(at + V3(0, 0, -0.5)) * turned(0, 0, 0.4 - 0.12 * s), (0.4 - 0.2 * gone) * open)
-				cam(V3(0, 7.4, -30 - 0.8 * s), V3(0, 8.4, 0), 46)
-			end,
-		},
-		{ -- 7: her hands
-			from = HANDS,
-			enter = function()
-				sweep()
-				set(0, true)
-				coin.put(CF(-4.5, 0.15, -13.5) * turned(-math.pi / 2, 0, 0.4), 0.62)
-			end,
-			step = function(t)
-				local s = t - HANDS
-				watch(0, function(i)
-					return (1 - ramp(s, 0.2 + 0.06 * i, 0.7 + 0.06 * i)) * 0.8
-				end)
-				local close = ramp(s, 2.6, 4.7)
-				local x = path({ { 0.5, 62 }, { 3.3, 27 }, { 4.8, 21.5 } }, s)
-				local breathe = 0.35 * math.sin(s * 1.3)
-				local at = V3(0, 7 + breathe * 0.4, 0)
-				left(CF(x, 5.5 + breathe, 4.5) * turned(0, rad(16), rad(84)), 1.05, 9 + 33 * close, 5 - 3 * close)
-				right(CF(-x, 5.5 + breathe, 4.5) * turned(0, rad(-16), rad(-84)), 1.05, 9 + 33 * close, 5 - 3 * close)
-				local pulse = 1 + 0.12 * math.sin(s * 5)
-				soul.put(CF(at) * turned(0, 0, 0.3 * s), 0.3 * pulse)
-				soulGlow(at, 15 * pulse, 15 * pulse, 0, 0.75)
-				warm(at, 5 * pulse, 5 * pulse, 0.2, 0.9)
-				rim.Color = PALE
-				rimAt(at + V3(0, 0, -2))
-				rim.Brightness = 0.85 * pulse
-				keyAt(V3(4, 9, -22))
-				key.Color = PALE
-				key.Brightness = 0.3 * ramp(s, 0.4, 1.4)
-				-- the ring: drops out of the light, rolls to us, leans, and spins itself to rest
-				local size = 0.46
-				local r = 4.4 * size
-				local go = path({ { 0.55, 0 }, { 2.7, 1 }, { 3, 1 } }, s)
-				local drop = math.max(1 - (s - 0.3) / 0.35, 0)
-				local lean = ramp(t, HANDS + 2.3, FALLEN) ^ 1.6
-				local spot = V3(3.2 * math.sin(go * 2.6), 0, -1 - 17.5 * go)
-				local heading = math.atan2(3.2 * 2.6 * math.cos(go * 2.6), -17.5) + math.pi
-				local spin = if s < 2.7 then -go * 18.5 / r else -18.5 / r
-				local wobble = 2.4 * (s - 2.3) + 5.5 * math.max(s - 2.3, 0) ^ 2
-				local place
-				if s < 2.3 then
-					place = CF(spot + V3(0, r + 5 * drop * drop, 0))
-						* turned(0, heading, 0)
-						* turned(spin, 0, 0)
-						* turned(0, 0, math.pi / 2)
-				else
-					local tip = math.pi / 2 * (1 - lean) -- how upright it still is
-					place = CF(spot + V3(0, r * math.sin(tip) + 0.62 * size * math.cos(tip), 0))
-						* turned(0, heading + (wobble * lean), 0)
-						* turned(spin, 0, 0):Lerp(CFrame.identity, lean)
-						* turned(0, 0, tip)
-				end
-				if s > 0.3 then
-					ring.put(place, size)
-					if not low then
-						local p = place.Position
-						image.put(CF(p.X, -p.Y - 0.05, p.Z) * place.Rotation * turned(0, 0, 0), size)
-					end
-				end
-				local c = hold(s, 0, 5)
+				keyAt(V3(0, 16, -4))
+				key.Brightness = if since > 0 then 1.2 * calm else 0.4
+				back.Color = VIOLET
+				backAt(V3(0, 40, 40))
+				back.Brightness = if since > 0 then 1 * calm else 0.1
+				local c = slow(s, 3, 5)
 				cam(
 					path({
-						{ 0, V3(-1.5, 4.6, -24) },
-						{ 1.2, V3(-1.8, 3.4, -23.5) },
-						{ 2.7, V3(-2.6, 2.1, -25) },
-						{ 5, V3(-2, 2.6, -25.6) },
+						{ -0.3, V3(0, 24, -46) },
+						{ 0.8, V3(0, 27, -52) },
+						{ 1.8, V3(0, 66, -84) },
+						{ 5.2, V3(0, 78, -90) },
 					}, c),
 					path({
-						{ 0, V3(0, 6.6, 0) },
-						{ 0.7, V3(0.4, 5.6, -2) },
-						{ 1.6, V3(1.8, 3.4, -9) },
-						{ 2.7, V3(0.6, 3.2, -14) },
-						{ 5, V3(0.4, 4.2, -10) },
+						{ -0.3, V3(0, 12, 0) },
+						{ 0.8, V3(0, 12, 0) },
+						{ 1.8, V3(0, 18, 24) },
+						{ 5.2, V3(0, 20, 26) },
 					}, c),
-					path({ { 0, 48 }, { 5.2, 54 } }, c)
+					path({ { 0, 46 }, { 0.8, 48 }, { 5, 50 } }, c)
 				)
 			end,
 		},
-		{ -- 8: the die
-			from = DIE,
+		{ -- it only rains
+			from = GIFT,
 			enter = function()
-				sweep()
-				set(-20)
+				world(LIGHT.gift, 0.2)
+				ruins[1].put(CF(-40, 0, 110), 1.1)
 			end,
 			step = function(t)
-				local s = t - DIE
-				local open = ramp(t, OPENS, OPENS + 1.3)
-				local breathe = 0.3 * math.sin(s * 1.2)
-				local at = V3(0, 5.2, -6)
-				watch(-20, function()
-					return 0.5 * open
-				end)
-				local function cradle(put, side)
-					put(
-						CF(side * (4.5 + 5.5 * open), -5.6 - 2.4 * open + breathe, 1.5)
-							* turned(rad(-14 - 22 * open), 0, 0)
-							* turned(0, 0, rad(-side * (4 + 30 * open)))
-							* turned(0, rad(side * (78 - 40 * open)), 0),
-						0.82,
-						34 - 20 * open,
-						3 + 4 * open
-					)
-				end
-				cradle(left, 1)
-				cradle(right, -1)
-				local born = ramp(t, OPENS + 0.35, OPENS + 0.9)
-				if born > 0 then
-					local turn = path({ { 0, -4.5 }, { Film.Land - DIE, 0.55 }, { 5.5, 1.1 } }, s)
-					local scale = born
-					body.model:PivotTo(
-						stage.origin
-							* CF(at + V3(0, 0.2 * math.sin(s * 1.6), 0))
-							* turned(rad(-10), 0, 0)
-							* turned(0, turn, 0)
-					)
-					if scale < 1 then
-						body.model:PivotTo(
-							stage.origin
-								* CF(at + V3(0, 0, 3 * (1 - scale)))
-								* turned(rad(-10), 0, 0)
-								* turned(0, turn, 0)
-						)
-					end
-				end
-				local fade = 1 - ramp(t, OPENS + 0.4, OPENS + 1.1)
-				soul.part.Transparency = 1 - fade
-				soul.put(CF(at) * turned(0, 0, 0.4 * s), 0.5 + 0.8 * (1 - fade))
-				soulGlow(at + V3(0, 0, 6), 26, 26, 0, 0.4)
-				warm(at + V3(0, 0, 3), 13, 13, 0, 0.12 + 0.68 * fade)
-				local up = path({ { OPENS - DIE + 0.7, 0 }, { RINGED - DIE - 0.05, 1 }, { 9, 1 } }, s)
-				if up > 0.01 then -- the ring comes up round it
-					local size = 1.05 + 0.5 * (1 - up)
-					crownRing.put(
-						CF(at + V3(0, -12 * (1 - up), 0))
-							* turned(rad(-16) + 2.4 * (1 - up), 0, rad(9))
-							* turned(0, 0.8 * s + 3 * (1 - up), 0),
-						size
-					)
-				end
-				local seen = ramp(t, OPENS + 0.5, Film.Land + 0.2)
-				if seen > 0 then
-					spirit.part.Transparency = 1 - 0.5 * seen
-					local lady = CF(0, -18 + 2.5 * seen + 0.5 * breathe, 33) * turned(rad(-4), 0, 0)
-					spirit.put(lady, 0.95)
-					if t > Film.Land then
-						gaze.part.Transparency = 1 - ramp(t, Film.Land, Film.Land + 0.5)
-						gaze.put(lady, 0.95)
-					end
-				end
-				for i, v in veils do
-					local side = i % 2 * 2 - 1
-					local a = t * 0.7 + i * 1.3
-					v.part.Transparency = 1 - 0.6 * open
-					v.put(
-						CF(side * (13 + 4 * (i // 2)) - 12, -2 + 6 * (i // 2) + 1.2 * math.sin(a), 20 + 3 * i)
-							* turned(
-								0.1 * math.sin(a),
-								if side < 0 then 0 else math.pi,
-								side * 0.35 + 0.12 * math.cos(a)
-							),
-						1.1
-					)
-				end
-				keyAt(V3(-5, 11, -17))
+				local s = t - GIFT
+				yotta.stand(CF(-3.6, 0, 0) * turned(0, -math.pi / 2, 0), "FilmGift", s)
+				gives.stand(CF(11, -15.6 + 0.2 * math.sin(s * 1.5), 9.6) * turned(0, rad(35), 0), "FilmGives", s)
+				-- the die lies in her hands, and comes up a little
+				local up = ease(ramp(s, 1.6, 3.5))
+				local open = ramp(s, 1.7, 2.7)
+				local at = V3(3.4, 5.4 + 2.9 * up + 0.12 * math.sin(s * 1.6) * up, -1.8)
+				cube:PivotTo(
+					stage.origin * CF(at) * turned(rad(-18), rad(-36) - 1.6 * (1 - up) + 0.1 * math.sin(s * 0.9), 0)
+				)
+				glowA(at + V3(0, 0.3, 2.4), 13 * open + 3, 11 * open + 3, 0, 0.1 + 0.24 * open)
 				key.Color = PALE
-				key.Brightness = 0.5
-				rim.Color = VIOLET
-				rimAt(V3(0, 6, 3))
-				rim.Brightness = 0.7
-				local lamp = three[1]
-				lamp.lamp.Color = PALE
-				lamp.lampAt(V3(0, 16, 8))
-				lamp.lamp.Brightness = 0.8 * seen
-				local c = hold(s, 0, 5)
+				keyAt(at + V3(-1, 1, -4))
+				key.Brightness = 0.06 + 0.34 * open
+				back.Color = VIOLET
+				backAt(V3(-9, 13, -6))
+				back.Brightness = 0.3
+				local c = slow(s, 4.4, 7)
 				cam(
-					path({ { 0, V3(0, 5.4, -29) }, { 5.2, V3(0, 5.2, -23) } }, c),
-					path({ { 0, V3(0, 5.2, 0) }, { 2, V3(0, 5.6, 0) }, { 5.2, V3(0, 5.4, 0) } }, c),
-					50
+					path({ { -0.3, V3(1.6, 8.8, -20) }, { 7.8, V3(0.4, 9, -16.4) } }, c),
+					path({ { -0.3, V3(1, 7.4, 0) }, { 7.8, V3(0.4, 8.2, 0) } }, c),
+					path({ { 0, 42 }, { 7.6, 41 } }, c)
 				)
 			end,
 		},
 	}
-	return kit.shots(Film, sky, shots, function(t)
-		clock = t
-		particles(t)
-	end)
+	local step = kit.shots(Film, sky, film, particles)
+	return function(t: number)
+		if t < GIFT then
+			cube:PivotTo(CF(0, -3000, 0))
+		end
+		step(t)
+	end
 end
 
 return Film

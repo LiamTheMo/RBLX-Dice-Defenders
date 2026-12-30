@@ -353,7 +353,7 @@ end
 function Abilities.SpreadPoison(dead, alive: { any }, now: number): (any?, number?)
 	local best, gap
 	for _, e in alive do
-		if e.hp > 0 and e.seat == dead.seat then
+		if e.hp > 0 and e.seat == dead.seat and e.road == dead.road then
 			local d = math.abs(e.dist - dead.dist)
 			if gap == nil or d < gap then
 				best, gap = e, d

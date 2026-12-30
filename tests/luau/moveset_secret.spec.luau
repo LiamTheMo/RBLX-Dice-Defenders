@@ -37,13 +37,16 @@ test("Abductor's tug moves one enemy at most once every 3 seconds, whichever Abd
 		tug = if move.id == "tug" then move.effects[1] else tug
 	end
 	local function pullAt(now)
-		local ctx =
-			{ now = now, victims = {}, env = {
+		local ctx = {
+			now = now,
+			victims = {},
+			env = {
 				pathLength = function()
 					return 100
 				end,
 				updateEnemy = function() end,
-			} }
+			},
+		}
 		Fx.FX.Pull(ctx, tug, {
 			recipients = function()
 				return { enemy }

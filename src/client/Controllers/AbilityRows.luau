@@ -3,6 +3,7 @@
 -- A row = its icon and label in the ability's colour on a plate that fades to dark, one short line with every value in green, and an AOE
 -- mark or a padlock with what is missing.
 --   AbilityRows.draw(parent, rows, { Width, Size, Z, Gap? }) -> height
+--   row.Look = { icon, colour } draws a line that is no ability (the Bag's items); its Kind is then "merge" (no heading).
 --   row.On == false dims the row; row.Need ("3 PIPS") then says what is missing, in place of the AOE mark.
 local TextService = game:GetService("TextService")
 
@@ -108,7 +109,7 @@ local function drawRow(parent, row, y: number, o, z: number): number
 	local size, narrow = o.Size, o.Width < NARROW
 	local lineH, pad = math.ceil(size * 1.2), math.floor(size * 0.45)
 	local off = row.On == false
-	local look = if row.Kind == "skill" and row.Key == "skill" then PRESSED else AbilityRows.Look[row.Key]
+	local look = row.Look or (if row.Kind == "skill" and row.Key == "skill" then PRESSED else AbilityRows.Look[row.Key])
 	local color = look[2]
 	local iconS, labelS = math.ceil(size * 1.65), math.floor(size * (if narrow then 0.78 else 0.9))
 	local tagW = if narrow then math.ceil(size * 3.4) else iconS + 5 + widthOf("PASSIVE", labelS)

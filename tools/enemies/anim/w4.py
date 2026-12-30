@@ -5,7 +5,7 @@ _w4 = {**globals()}
 for f in (os.path.join("w3", "gait.py"), os.path.join("w4", "moves.py"), os.path.join("w4", STEM + "_anim.py")):
     exec(open(os.path.join(HERE, "..", f), encoding="utf-8").read(), _w4)
 LIMBS, RIG = _w4["LIMBS"], next(o.name for o in bpy.data.objects if o.type == "ARMATURE")
-LOOSE = {k: v for k, v in _w4["LOOSE"].items() if k in bpy.data.objects[RIG].data.bones}
+LOOSE = {k: v for k, v in _w4.get("LOOSE", {}).items() if k in bpy.data.objects[RIG].data.bones}
 FIST, OPEN = both(Fingers=(0, 34, 0)), both(Fingers=(0, -40, 0))
 
 
@@ -27,6 +27,28 @@ def flat(s, rx=0, ry=0, rz=0):
 
 def flats(rx=0, ry=0, rz=0):
     return {**flat("L", rx, ry, rz), **flat("R", rx, ry, rz)}
+
+
+PALM_L = (-1, 0, 0)  # where a left palm looks at rest: at the thigh
+
+
+def aimed(pose, fingers, palm, side="L"):
+    """The free hand turned so its fingers and its palm point along these directions, whatever the arm does (clips of the films)."""
+    n, rest = f"Hand_{side}", PO.head
+    out = PO.solve({k: v for k, v in pose.items() if k != n})[0]
+
+    def turn(b):
+        up = turn(PO.parent[b]) if PO.parent[b] else Matrix.Identity(3)
+        return up @ PO.R[b] @ out[b][1].to_matrix() @ PO.R[b].inverted()
+
+    def frame(f, p):
+        f = Vector(f).normalized()
+        p = (Vector(p) - f * Vector(p).dot(f)).normalized()
+        return Matrix((f, p, f.cross(p))).transposed()
+    f0 = rest[f"Fingers_{side}"] - rest[n]
+    want = frame(fingers, palm) @ frame(f0, PALM_L).transposed()
+    e = (turn(PO.parent[n]).inverted() @ want).to_euler("XYZ")
+    return {**pose, n: tuple(math.degrees(a) for a in e)}
 
 
 def grip(s, curl):

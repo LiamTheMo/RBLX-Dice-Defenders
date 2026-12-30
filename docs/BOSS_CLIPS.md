@@ -1,6 +1,8 @@
 # Boss cast clips (Blender action -> BossClipData -> in-game)
 
-Status 2026-12-23: all 12 bosses have newly authored clips, every one seen in Studio.
+Status 2026-12-23: all 12 bosses have newly authored clips, every one seen in Studio. 2026-12-28: the bosses of Legends of Uruk too, and four new
+figures that so far only act in films and are built as complete bosses for later updates: Jagu (RB16), Yotta (RB17), Jino (RB18) and Rikka (RB19), with
+Jino's soldiers ShadeSpear, ShadeGuard and ShadeGiant (RB20 to RB22). They have a walk and `Film…` clips, no fight clips yet.
 
 ## How it plays
 
@@ -9,6 +11,7 @@ Status 2026-12-23: all 12 bosses have newly authored clips, every one seen in St
 - Events (`{ t, name, feel?, scale? }`) fire once each, in order, when the clip time passes them: `opts.OnEvent(name, t, event)` is called (inside `task.spawn`, an error never stalls the rig), and an event that carries `feel = "<Preset>"` plays `Feel.Play(preset, <ground under the boss>, scale)`.
 - Phase hook: `BossAbilityPlayer.On` calls `BossClips.OnPhase(model, abilityId, phase, castAt)`. If the model has a clip named `<ModelName>_<AbilityId>` it starts at the `windup` record, playback speed fitted (0.5x..2x) so the clip's `impact` event lands `castAt` seconds later (the server cast time); a `cast` record with no clip running starts it at its `impact` event (late join). `<ModelName>` is the rig template name (KingAnt, MageOrc, CrimsonKnight), `<AbilityId>` the `BossAbilityLib` ability id.
 - **Do not fire the same preset twice.** If a clip event carries `feel`, the BossFx `Impact` hook must not play that preset again (and vice versa). Use the event for body-synced beats (the slam frame), the hook for server-synced ones.
+- `<Boss>_Film…` clips belong to the drop films (`Play/DropFilms`), `Ishtar_Roll…` to Ashtara's roll on the Odyssey island (`Roll/Cutscene/EventRoll`).
 - Other clips (`<Boss>_Death`, `<Boss>_Roar`, anything) are started by code: `BossClips.Play(model, "KingAnt_Roar", opts)`.
 
 ## Format: `Controllers/BossClipData/<Boss>.luau`
@@ -39,6 +42,7 @@ return {
 2. `sh tools/enemies/anim/make.sh <Boss> <sheet folder>` bakes the clips into `BossClipData` and draws a contact sheet. Look at the sheet.
 3. The `impact` event must sit on the ability's `CastAt`, or the clip plays faster or slower to fit.
 4. Sync with Rojo and test. There is no registry to edit.
+5. A pose that shows an open hand or a weapon: `aimed(pose, fingers, palm)` in `anim/w4.py` turns the hand so that the fingers and the palm point where you say. Check on the sheet that a blade looks forward, not sideways.
 
 ## Public API (client)
 

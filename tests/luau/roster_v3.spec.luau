@@ -1,4 +1,4 @@
--- The 77-die roster (docs/DICE_ROSTER_V3.md): counts, ids, names, every table that must know every die, evolution stages, and the admin
+-- The 92-die roster (docs/DICE_ROSTER_V3.md): counts, ids, names, every table that must know every die, evolution stages, and the admin
 -- tools that let the owner grant any of them (Rules/Admin Give / Unlock / Revoke take their ids from Config/Dice, no whitelist).
 local Server = game:GetService("ServerScriptService").Server
 local Shared = game:GetService("ReplicatedStorage").Shared
@@ -13,30 +13,37 @@ local PipAbilities = require(Shared.PipAbilities)
 local PipTiers = require(Shared.PipTiers)
 local DiceVfx = require(Controllers.Effects.Dice)
 
-local COUNTS = { Common = 20, Rare = 16, Epic = 12, Legendary = 13, Mythic = 9, Secret = 7 }
+local COUNTS = { Common = 22, Rare = 18, Epic = 14, Legendary = 15, Mythic = 11, Secret = 11, Exclusive = 1 }
 local PREFIX = { C = "Common", R = "Rare", E = "Epic", L = "Legendary", M = "Mythic", S = "Secret" }
 
-test("77 dice: the per-rarity counts, ids C01..S07, and a rarity that matches the id letter", function()
-	local counts, total = {}, 0
-	for id, d in Dice.Types do
-		total += 1
-		counts[d.rarity] = (counts[d.rarity] or 0) + 1
-		expectEq(PREFIX[id:sub(1, 1)], d.rarity, id .. " letter = rarity")
-		expect(id:match("^%u%d%d$") ~= nil, id .. " shape")
-	end
-	expectEq(total, 77, "total")
-	for rarity, n in COUNTS do
-		expectEq(counts[rarity], n, rarity)
-		for i = 1, n do
-			local id = ("%s%02d"):format(rarity == "Common" and "C" or rarity:sub(1, 1), i)
-			expect(Dice.Types[id] ~= nil and Dice.Types[id].rarity == rarity, id .. " exists")
+test(
+	"92 dice: the per-rarity counts, ids C01..S12, and a rarity that matches the id letter (an Exclusive die keeps S)",
+	function()
+		local counts, total = {}, 0
+		for id, d in Dice.Types do
+			total += 1
+			counts[d.rarity] = (counts[d.rarity] or 0) + 1
+			expectEq(
+				PREFIX[id:sub(1, 1)],
+				if d.rarity == "Exclusive" then "Secret" else d.rarity,
+				id .. " letter = rarity"
+			)
+			expect(id:match("^%u%d%d$") ~= nil, id .. " shape")
+		end
+		expectEq(total, 92, "total")
+		for rarity, n in COUNTS do
+			expectEq(counts[rarity], n, rarity)
+			for i = 1, if rarity == "Exclusive" then 0 else n do
+				local id = ("%s%02d"):format(rarity == "Common" and "C" or rarity:sub(1, 1), i)
+				expect(Dice.Types[id] ~= nil and Dice.Types[id].rarity == rarity, id .. " exists")
+			end
+		end
+		expectEq(#Dice.Deck, 5, "starter deck")
+		for i, id in { "C01", "C02", "C03", "C04", "C05" } do
+			expectEq(Dice.Deck[i], id, "starter " .. i)
 		end
 	end
-	expectEq(#Dice.Deck, 5, "starter deck")
-	for i, id in { "C01", "C02", "C03", "C04", "C05" } do
-		expectEq(Dice.Deck[i], id, "starter " .. i)
-	end
-end)
+)
 
 test(
 	"every die has a Display row (unique name of at most 12 characters, same rarity), a PipAbilities entry and a VFX profile",
@@ -59,9 +66,12 @@ test(
 	end
 )
 
-test("evolution stages: Legendary one, Mythic and Secret two", function()
+test("evolution stages: Legendary one, Mythic and better two", function()
 	for id, d in Dice.Types do
-		local want = if d.rarity == "Legendary" then 1 elseif d.rarity == "Mythic" or d.rarity == "Secret" then 2 else 0
+		local want = if d.rarity == "Legendary"
+			then 1
+			elseif table.find({ "Mythic", "Exclusive", "Secret" }, d.rarity) then 2
+			else 0
 		expectEq(Evolution.MaxStage(id), want, id)
 		expectEq(PipTiers.SecondEvo[id] == true, want == 2, id .. " SecondEvo")
 	end
@@ -71,7 +81,7 @@ local function fresh()
 	return ProfileSchema.Default()
 end
 
-test("admin Give takes every one of the 77 dice and unlocks it at Level 1", function()
+test("admin Give takes every one of the 92 dice and unlocks it at Level 1", function()
 	for id in Dice.Types do
 		expect(Admin.Shape("Give", 1, "Dice", id, 1), id .. " passes the shape check")
 		local p = fresh()
@@ -81,7 +91,7 @@ test("admin Give takes every one of the 77 dice and unlocks it at Level 1", func
 	expectEq(Admin.Apply(fresh(), "Give", "Dice", "ZZZ", 1), false, "unknown id refused")
 end)
 
-test("admin Unlock owns all 77 dice at each rarity's top level; Revoke removes a non-starter die", function()
+test("admin Unlock owns all 92 dice at each rarity's top level; Revoke removes a non-starter die", function()
 	local p = fresh()
 	expect(Admin.Apply(p, "Unlock", "All", "UNLOCK", 0), "unlock")
 	local n = 0
@@ -89,7 +99,7 @@ test("admin Unlock owns all 77 dice at each rarity's top level; Revoke removes a
 		n += 1
 		expectEq(p.Dice[id].Level, Progression.MaxLevel(d.rarity), id .. " level")
 	end
-	expectEq(n, 77, "77 dice")
+	expectEq(n, 92, "92 dice")
 	expect(Admin.Apply(p, "Revoke", "Dice", "L07", 1), "revoke")
 	expectEq(p.Dice.L07, nil, "gone")
 	expectEq(select(2, Admin.Apply(p, "Revoke", "Dice", "C01", 1)), "StarterDie", "starters stay")

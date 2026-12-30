@@ -356,4 +356,42 @@ return {
 			},
 		},
 	},
+	C21 = {
+		hit = { txt = "Clay seals deal 100% damage." },
+		skill = {
+			id = "mark",
+			on = "Nth",
+			every = 5,
+			txt = "Every {every:ord} hit marks an enemy: +{fx1.amount:pct} damage taken, {fx1.secs:secs}.",
+			effects = { { fx = "Weak", amount = 0.2, secs = 3 } },
+		},
+		merge = {
+			id = "bricks",
+			name = "Fresh Clay",
+			txt = "Bricks fall on all enemies: {fx1.mul:pct} damage per pip.",
+			effects = { { fx = "Dmg", shape = "All", mul = 2.6, perPip = "dmg" } },
+		},
+	},
+	C22 = {
+		hit = { txt = "Reed spears deal 100% damage." },
+		skill = {
+			id = "wake",
+			on = "Nth",
+			every = 5,
+			txt = "Every {every:ord} hit: a wave hits {fx1.count} enemies, {fx2.amount:pct} slower.",
+			effects = {
+				{ fx = "Dmg", shape = "Front", count = 3, spread = true, mul = 0.6 },
+				{ fx = "Slow", amount = 0.2, secs = 2, to = "victims" },
+			},
+		},
+		merge = {
+			id = "tide",
+			name = "High Tide",
+			txt = "River hits all enemies: {fx1.mul:pct} per pip, {fx2.amount:pct} slower.",
+			effects = {
+				{ fx = "Dmg", shape = "All", mul = 2.2, perPip = "dmg" },
+				{ fx = "Slow", amount = 0.3, secs = 3, to = "all" },
+			},
+		},
+	},
 }

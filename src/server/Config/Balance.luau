@@ -9,6 +9,7 @@ Balance.TrialWave = 10 -- clearing this wave counts as a Trial clear (the run it
 Balance.MaxAlive = 90
 Balance.FirstWaveDelay = 4 -- seconds after Start
 Balance.WaveGap = 4 -- seconds after a wave is cleared
+Balance.SendWaveMp = 20 -- MP each player gets for sending the next wave early (Match.TrySend): what one early mob pays (*tune*)
 -- Attacks one die may fire per Match.Step. A Step covers at most MaxStep s, so this must be at least
 -- MaxStep x the fastest die (highest rate x 7 pips x (1 + AuraCap)); Needle 1.75 x 7 x 1.3 x 0.25 s = 4.0. Spec-checked.
 Balance.MaxAttacksPerTick = 8
@@ -27,9 +28,9 @@ Balance.AuraCap = 0.30
 -- Account-wide crit (every die, every player): Chance is a percent per shot; Damage the starter multiplier (a crit hits for
 -- 2x) before the crit damage earned from die levels (Upgrade.CritBonus). Astral's Singularity keeps its own, higher chance.
 Balance.Crit = table.freeze({ Chance = 3, Damage = 2 })
--- Seconds a new enemy cannot be hit, so a strong board never kills it before the player sees it spawn and walk in (*tune*).
-Balance.SpawnGrace = 1
-Balance.DuelSpawnGrace = 0.5 -- a Duel keeps its own pace
+-- Seconds a new enemy cannot be hit: just its pop-in (EnemyView EXPAND_TIME 0.25), so the player sees it and the dice fire at once
+-- (owner, 2026-12-28: as short as it can be; *tune*).
+Balance.SpawnGrace = 0.3
 -- No enemy can be held for good: one that needs more than HoldLimit seconds to get HoldStep further along the route than it has ever
 -- been cannot be frozen, stunned or pulled back until it got there (slows still work). Each time, its next stretch is twice as long (*tune*).
 Balance.HoldStep = 12.4 -- balance studs, a tenth of the route
@@ -59,8 +60,15 @@ Balance.BossDieDrop = table.freeze({ From = 1, StartPct = 0.025, PerWavePct = 0.
 Balance.BossDice = table.freeze({ CourtJester = "S04", IceDragon = "S07" })
 -- Dice no roll, banner, bundle or random reward ever gives: the boss drops above and the raid drops (Config/Raids names their chances).
 Balance.RaidDice = table.freeze({ "L09", "L10", "L12", "L13", "M07", "M09", "S05", "S06" })
+-- Legends of Uruk (docs/EVENT_URUK.md): Banner = only in the event pool of Config/Roll, Drops = only from its two modes, Pass = only from the Odyssey Pass.
+Balance.EventDice = table.freeze({
+	Banner = table.freeze({ "C21", "C22", "R17", "R18", "E13", "E14", "L14", "L15", "M10", "M11", "S08" }),
+	Drops = table.freeze({ "S09", "S10", "S11" }),
+	Pass = table.freeze({ "S12" }),
+})
 Balance.DropOnly = {} -- [dieId] = true
-for _, list in { Balance.BossDice, Balance.RaidDice } :: { any } do
+local EVENT_DICE = Balance.EventDice
+for _, list in { Balance.BossDice, Balance.RaidDice, EVENT_DICE.Banner, EVENT_DICE.Drops, EVENT_DICE.Pass } :: { any } do
 	for _, id in list do
 		Balance.DropOnly[id] = true
 	end
@@ -74,9 +82,12 @@ Balance.WorldPay = table.freeze({
 	table.freeze({ Gold = 25, Gems = 20, CrystalPct = 0.75 }),
 	table.freeze({ Gold = 30, Gems = 25, CrystalPct = 0.75 }), -- the event world
 })
--- Enemy HP of each world (*tune*): Config/Stages multiplies it by the stage's own 1 to 5. The step between worlds shrinks (x4, x2.5, x2.4) and
--- a world's stage 1 is easier than the last stage of the world before it. Infinite is twice the world's stage 6.
-Balance.WorldHpMul = table.freeze({ 0.5, 2, 5, 12 })
+-- Enemy HP of each world's Story (*tune*): Config/Stages multiplies it by the stage's own 1 to 5. The step between worlds shrinks (x4, x3.75, x3.6)
+-- and a world's stage 1 is easier than the last stage of the world before it. Bots (2026-12-30), 20 waves: one Legendary and Epics finish World 3,
+-- Legendaries get to stage 2 or 3 of World 4 and Mythics finish it.
+Balance.WorldHpMul = table.freeze({ 0.5, 2, 7.5, 27 })
+-- Infinite, Ranger and Challenges keep a ladder of their own: enemy HP of each world over World 1's.
+Balance.HardWorldMul = table.freeze({ 1, 4, 10, 24 })
 -- Worlds 2-4: harder and richer. Enemy HP: WorldHpMul, Xp and shard drop chances x RewardMul (Gold and Gems: WorldPay);
 -- no boss dice; a crystal drop is CrystalMin..CrystalMax Trait Crystals. Closed to players for now:
 -- only admins can pick it while the World2 feature lock is enabled. World 2 waves never raise BestWave. *tune*
@@ -87,7 +98,6 @@ Balance.World2 = table.freeze({
 })
 Balance.Tap = require(game:GetService("ReplicatedStorage").Shared.TapConfig)
 Balance.IcicleGems = 2500 -- weapons are gone: what an owned Icicle pays, once (ProfileSchema v24)
-Balance.TabletPotionMul = 1.5 -- Shard Potion: every shard drop chance (after its cap) is multiplied while it lasts
 Balance.TabletDrops = table.freeze({
 	drop("TabletCommon", 1, 4, 0.2, 30),
 	drop("TabletRare", 5, 1, 0.1, 12),
@@ -117,6 +127,7 @@ Balance.ChallengeTiers = table.freeze({
 })
 -- Duo Merge (Co-op): both players merge within Window seconds and every enemy loses this share of its full health. *tune*
 Balance.DuoMerge = table.freeze({ Window = 8, Cooldown = 10, Mob = 0.12, Brute = 0.06, Boss = 0.03, RaidBoss = 0.004 })
+Balance.TaintMul = 0.5 -- damage of a die the black water touched, until it is merged (Rules/RaidPlay Flood). *tune*
 Balance.CoopFriendGemBonus = 0.15 -- extra run gems when the two Co-op players are Roblox friends
 Balance.VipGemBonus = 0.10 -- extra run gems for a VIP pass holder; additive with the friend bonus (together +25%)
 Balance.PremiumGemBonus = 0.10 -- extra run gems for a Roblox Premium member (player.MembershipType); additive with the others
@@ -192,6 +203,8 @@ Balance.Remotes = table.freeze({
 	Surrender = table.freeze({ rate = 1, burst = 2 }), -- *tune*
 	LeaveDuel = table.freeze({ rate = 1, burst = 2 }), -- *tune*
 	PickRule = table.freeze({ rate = 2, burst = 4 }), -- *tune*
+	SendWave = table.freeze({ rate = 2, burst = 4 }), -- *tune*
+	TurnBoard = table.freeze({ rate = 2, burst = 4 }), -- *tune* (the reload itself is in RaidTravel.Turn)
 	Summon = table.freeze({ rate = 10, burst = 12 }),
 	Merge = table.freeze({ rate = 10, burst = 12 }),
 	EquipDeck = table.freeze({ rate = 10, burst = 12 }),
@@ -201,7 +214,6 @@ Balance.Remotes = table.freeze({
 	RedeemCode = table.freeze({ rate = 1, burst = 3 }),
 	ClaimBoardRewards = table.freeze({ rate = 1, burst = 3 }),
 	ClaimCommunity = table.freeze({ rate = 1, burst = 3 }),
-	ClaimChest = table.freeze({ rate = 1, burst = 3 }),
 	Afk = table.freeze({ rate = 0.2, burst = 3 }), -- each one can reserve a server
 	SetWorld = table.freeze({ rate = 2, burst = 4 }),
 	SetChallenge = table.freeze({ rate = 2, burst = 4 }),
@@ -220,6 +232,7 @@ Balance.Remotes = table.freeze({
 	Cast = table.freeze({ rate = 2, burst = 4 }), -- *tune* (Config/Movesets.CastGap is the real gap between two taps)
 	EvolveDie = table.freeze({ rate = 2, burst = 4 }), -- *tune*
 	BuyMarket = table.freeze({ rate = 4, burst = 6 }), -- *tune*
+	TradeAction = table.freeze({ rate = 8, burst = 12 }), -- *tune*
 	RaiseMastery = table.freeze({ rate = 4, burst = 6 }), -- *tune*
 	EquipTitle = table.freeze({ rate = 4, burst = 6 }), -- *tune*
 	ClaimRefund = table.freeze({ rate = 1, burst = 3 }),

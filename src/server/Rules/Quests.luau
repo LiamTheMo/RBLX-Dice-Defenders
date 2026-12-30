@@ -15,6 +15,7 @@ local Dice = require(script.Parent.Parent.Config.Dice)
 local Economy = require(script.Parent.Economy)
 local Formulas = require(script.Parent.Formulas)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
+local Pass = require(script.Parent.Pass)
 local Rewards = require(script.Parent.Rewards)
 local Shop = require(script.Parent.Shop)
 local Stages = require(script.Parent.Parent.Config.Stages)
@@ -153,6 +154,9 @@ local Derived = {
 	end,
 	FirstStage = function(profile) -- World 1 Stage 1 cleared (Config/Stages flag "W1S1")
 		return if profile.StagesCleared.W1S1 then 1 else 0
+	end,
+	SecondStage = function(profile) -- World 1 Stage 2 cleared
+		return if profile.StagesCleared.W1S2 then 1 else 0
 	end,
 	QuestsClaimed = function(profile) -- any quest but a Guide step (a Dice quest counts too)
 		local n = countKeys(profile.Daily.Claimed) + countKeys(profile.Weekly.Claimed)
@@ -383,7 +387,7 @@ function Quests.View(profile: any, now: number, isAdmin: boolean?)
 	}
 end
 
--- The claim-time surprise for a Daily or Weekly quest (Config.Bonus): { Die = id } or { Potion = "RollPotion" | "TabletPotion",
+-- The claim-time surprise for a Daily or Weekly quest (Config.Bonus): { Die = id } or { Potion = "RollPotion",
 -- Seconds } or nil. One roll: a random die first, then a potion; both are rare.
 local function rollBonus(quest)
 	local cfg = Config.Bonus[quest.Period or ""]
@@ -395,7 +399,7 @@ local function rollBonus(quest)
 		return { Die = Shop.RandomDie(cfg.DieRarity) }
 	elseif roll < cfg.DiePct + cfg.PotionPct then
 		return {
-			Potion = if Quests.Rng:NextNumber() < 0.5 then "RollPotion" else "TabletPotion",
+			Potion = "RollPotion",
 			Seconds = cfg.PotionSecs,
 		}
 	end
@@ -489,6 +493,7 @@ function Quests.Claim(profile: any, id: any, now: any, isAdmin: boolean?): (bool
 	if not ok then
 		return false, code
 	end
+	Pass.Quest(profile, quest.Period, now, isAdmin)
 	if quest.Period == "Endless" then -- what is over the Goal counts for the next round, but never finishes it: one claim per round
 		local left = math.min(profile.Endless.C[quest.Counter] - quest.Goal, quest.Goal - 1)
 		profile.Endless.C[quest.Counter] = if left > 0 then left else nil
@@ -578,7 +583,7 @@ end
 
 -- Whether a settled run feeds the quests: the seat's own Active rule (docs/QUESTS_V2.md 6.3) and the per-day run cap.
 -- `runStats` = { Summons, Merges, BossKills, Pip5, Pip7, Peak = {[die] = pip}, KillsBy = {[die] = n}, BossBy = {[die] = n}, Coop, Ranger, Flawless }
--- (Ranger = a cleared Ranger level, Flawless = a Story stage cleared with every heart).
+-- (Cleared, Odyssey, Admin: for the Odyssey Pass; Ranger = a cleared Ranger level, Flawless = a Story stage cleared with every heart).
 function Quests.RunCounts(profile: any, waves: number, runStats: any): boolean
 	local gate = Config.Gate
 	return type(runStats) == "table"
@@ -676,9 +681,8 @@ function Quests.BossDieDrop(wave: number, variant: string?, world: number?): str
 end
 
 -- {[tabletId] = count} dropped by the one cleared wave `wave` (every shard rolls once), or nil when nothing dropped.
-function Quests.WaveDrops(wave: number, boosted: boolean?, world: number?): { [string]: number }?
-	local mul = (if boosted then Balance.TabletPotionMul else 1)
-		* (if Worlds.Hard(world) then Balance.World2.RewardMul else 1)
+function Quests.WaveDrops(wave: number, world: number?): { [string]: number }?
+	local mul = if Worlds.Hard(world) then Balance.World2.RewardMul else 1
 	local items = nil
 	for _, drop in Balance.TabletDrops do
 		if Quests.Rng:NextNumber() * 100 < Quests.DropPct(drop, wave) * mul then
@@ -690,12 +694,11 @@ function Quests.WaveDrops(wave: number, boosted: boolean?, world: number?): { [s
 end
 
 -- {[tabletId] = count} for the waves 1..`waves` of a run (each wave rolls every shard once), or nil when nothing dropped.
-function Quests.TabletDrops(waves: number, boosted: boolean?): { [string]: number }?
-	local mul = if boosted then Balance.TabletPotionMul else 1
+function Quests.TabletDrops(waves: number): { [string]: number }?
 	local items = nil
 	for _, drop in Balance.TabletDrops do
 		for wave = drop.From, waves do
-			if Quests.Rng:NextNumber() * 100 < Quests.DropPct(drop, wave) * mul then
+			if Quests.Rng:NextNumber() * 100 < Quests.DropPct(drop, wave) then
 				items = items or {}
 				items[drop.Item] = (items[drop.Item] or 0) + 1
 			end
@@ -720,7 +723,7 @@ end
 -- Pays the run reward once per run id as one Rewards bundle {Gold?, Xp?, Items?}
 -- (zero parts left out), then updates the stats, adds the run's kills to today's and
 -- this week's totals and gives each owned die of the match `deck` Mastery Xp = waves.
--- Returns (true, bundle) or (false, code); codes: BadKills, BadTime, BadRun,
+-- Returns (true, bundle, pass XP) or (false, code); codes: BadKills, BadTime, BadRun,
 -- BadWaves, BadResult, AlreadyGranted (a replay: no kills), or a Rewards.Apply code
 -- (Overflow): on any refusal nothing changes, LastRewardRunId included.
 function Quests.SettleRun(
@@ -737,7 +740,7 @@ function Quests.SettleRun(
 	crystals: number?, -- Trait Crystals rolled wave by wave in World 2
 	stage: { Bundle: any, TotalBundle: any?, Flag: string? }?, -- Bundle is unpaid remainder; TotalBundle includes previously paid waves
 	runStats: any? -- this seat's run record (RunCounts); nil = the run feeds no quest counters, only Stats.Kills and Wins
-): (boolean, any)
+): (boolean, any, number?)
 	if not Validate.IsInt(kills, 0, MAX_KILLS_PER_RUN) then
 		return false, "BadKills"
 	end
@@ -767,9 +770,7 @@ function Quests.SettleRun(
 		Gems = if gems > 0 then gems else nil,
 		Xp = if xp > 0 then xp else nil,
 		Dice = if dieDrops and next(dieDrops) then dieDrops else nil,
-		Items = if drops
-			then (if next(drops) then drops else nil)
-			else Quests.TabletDrops(waves, profile.TabletPotionUntil > now),
+		Items = if drops then (if next(drops) then drops else nil) else Quests.TabletDrops(waves),
 	}
 	if stage then
 		bundle = stage.Bundle -- stage runs pay by stage, not by wave (and never drop dice, shards or crystals: those are Infinite mode)
@@ -794,7 +795,9 @@ function Quests.SettleRun(
 	local won = waves >= Balance.TrialWave
 	profile.TrialCleared = profile.TrialCleared or won
 	rollPeriods(profile, now)
+	local passXp = 0
 	if Quests.RunCounts(profile, waves, runStats) then
+		passXp = Pass.Run(profile, waves, runStats.Cleared == true, runStats.Odyssey == true, now, runStats.Admin)
 		countRun(profile, waves, kills, deck, runStats, stage)
 	end
 	profile.Stats.Kills = math.min(Economy.MAX, profile.Stats.Kills + kills)
@@ -810,7 +813,7 @@ function Quests.SettleRun(
 			end
 		end
 	end
-	return true, resultBundle
+	return true, resultBundle, passXp
 end
 
 return Quests

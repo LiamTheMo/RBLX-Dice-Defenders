@@ -108,6 +108,7 @@ test("quest catalog is well formed", function()
 		Merges = true,
 		PeakPip = true,
 		FirstStage = true,
+		SecondStage = true,
 		TopDieLevel = true,
 		DiceQuestClaims = true,
 		GuideClaimed2 = true,

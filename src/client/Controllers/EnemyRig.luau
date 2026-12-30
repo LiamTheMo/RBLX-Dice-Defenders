@@ -94,6 +94,12 @@ local function template(name: string, clip: string): Model?
 	return if m and m:IsA("Model") and CLIPS[clip] then m else nil
 end
 
+-- The model of a look (Worlds.Looks) to clone, or nil while it is not here.
+function EnemyRig.Model(look: string): Model?
+	local name = Worlds.Looks[look].Model
+	return template(name, name)
+end
+
 -- Template and clip for a record. `look` (the server's Worlds variant id) names its own model (Worlds.Looks[look].Model); while
 -- that template is not built yet (or has no Height) the current model of the kind / boss is used, so rendering never breaks.
 local function resolve(kind: string, variant: string?, look: string?): (string, string, boolean)

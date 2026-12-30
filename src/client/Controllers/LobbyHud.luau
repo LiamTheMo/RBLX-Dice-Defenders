@@ -1,7 +1,7 @@
 -- Lobby HUD (Assets/UI/new/lobby hud/mockup.png): Lv. pill + XP bar, gear, tile grid, coin / gem pills and the 5 deck slots,
 -- laid out in design px (1672x941) under one UIScale (no Init/Start). Menu open: the coin / gem row and the slots move down and the slots shrink.
 -- LobbyHud.build(parent, { open = (panel, tab?) -> (), toast = (text) -> () }) -> hud; hud:SetGold(n), hud:SetGems(n), hud:SetXp(level, into, need),
--- hud:SetDeck(ids), hud:SetBagMode(on, menu), hud:GetBagInsets().
+-- hud:SetDeck(ids), hud:SetBagMode(on, menu), hud:GetBagInsets(). cb.key(name): the tile's keyboard shortcut was pressed.
 
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
@@ -49,10 +49,18 @@ local NATIVE = { -- export size per HUD sprite (manifest.json)
 local CELL_W = 100
 local CELL_H = math.floor(CELL_W * NATIVE.Slot[2] / NATIVE.Slot[1] + 0.5)
 local CELL_GAP, CELL_MARGIN, SHOP_H = 12, 20, 84
+local DAILY_H, DAILY_TIMER = 62, 30 -- the wide Daily Rewards under the rows, its countdown below it (the owner's reference)
 local LEFT_ROWS = {
 	{ { "Bag", "Dice" }, { "Play", "Play" } },
 	{ { "Roll", "Items" }, { "Quests", "Quests" } },
-	{ { "Profile", "Profile" }, { "Guide", "Guide" } },
+	{ { "Areas", "Areas" }, { "Guide", "Guide" } },
+}
+local RIGHT = { { "Pass", "Pass" }, { "Codes", "Codes" }, { "Index", "Index" }, { "Profile", "Profile" } } -- one column; Pass only while the Odyssey Pass runs (SetPass)
+-- Keyboard shortcuts, printed on their tiles (the owner: only these three).
+local KEYS = {
+	Shop = Enum.KeyCode.F,
+	Bag = Enum.KeyCode.H,
+	Roll = Enum.KeyCode.J, -- the Items tile
 }
 local RAINBOW = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 230, 40)),
@@ -69,8 +77,10 @@ local CELL_HUE = { -- rim colour per cell (reference); Shop is the rainbow
 	Profile = Color3.fromRGB(100, 170, 255),
 	Guide = Color3.fromRGB(255, 205, 70),
 	Codes = Color3.fromRGB(70, 200, 255),
-	Daily = Color3.fromRGB(170, 110, 255),
-	Chest = Color3.fromRGB(255, 150, 60),
+	Daily = Color3.fromRGB(255, 62, 100),
+	Areas = Color3.fromRGB(50, 215, 200),
+	Index = Color3.fromRGB(255, 105, 175),
+	Pass = Color3.fromRGB(225, 40, 50),
 }
 local GEAR_RIGHT, GEAR_Y = 64.5, 51 -- gear centre: from the right edge / the top
 
@@ -267,7 +277,8 @@ local function cell(parent, o)
 	corner(pattern, UDim.new(0, 12))
 	local id = Sprites.HudIcon[o.Name]
 	local iconPos = if wide then UDim2.fromScale(0.2, 0.5) else UDim2.fromScale(0.5, 0.43) -- exactly centred across; up a touch for the label
-	local iconSize = if wide then UDim2.fromOffset(74, 74) else UDim2.fromOffset(80, 80)
+	local wideIcon = math.min(74, o.Size.Y - 8)
+	local iconSize = if wide then UDim2.fromOffset(wideIcon, wideIcon) else UDim2.fromOffset(80, 80)
 	local lifted -- the art icon: it tilts up and to the right on hover
 	if id and id ~= "" then
 		local icon = make("ImageLabel", {
@@ -305,12 +316,40 @@ local function cell(parent, o)
 	text({
 		Name = "Label",
 		Text = o.Label,
-		TextSize = if wide then 40 else 22,
+		TextSize = if wide then Parts.fitSize(o.Label, o.Size.X * 0.6, 40, 16) else 22,
 		AnchorPoint = if wide then Vector2.new(0.5, 0.5) else Vector2.new(0.5, 1),
-		Position = if wide then UDim2.fromScale(0.62, 0.5) else UDim2.new(0.5, 0, 1, -4),
-		Size = if wide then UDim2.fromScale(0.55, 0.6) else UDim2.new(1, -6, 0, 26),
+		Position = if wide then UDim2.fromScale(0.65, 0.5) else UDim2.new(0.5, 0, 1, -4),
+		Size = if wide then UDim2.fromScale(0.62, 0.6) else UDim2.new(1, -6, 0, 26),
 		ZIndex = 9,
 	}, art)
+	local key = KEYS[o.Name]
+	if key then -- a small key cap in the top right corner; hidden without a keyboard (LobbyHud.build)
+		local cap = make("Frame", {
+			Name = "Key",
+			BackgroundColor3 = hue:Lerp(STROKE, 0.35), -- the lip under the face
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -9, 0, 9),
+			Size = UDim2.fromOffset(24, 26),
+			ZIndex = 12,
+		}, art)
+		corner(cap, UDim.new(0, 7))
+		make("UIStroke", { Color = STROKE, Thickness = 2 }, cap)
+		local face = make("Frame", { BackgroundColor3 = WHITE, Size = UDim2.new(1, 0, 1, -4), ZIndex = 13 }, cap)
+		corner(face, UDim.new(0, 7))
+		make("UIGradient", {
+			Color = ColorSequence.new(Color3.fromRGB(78, 80, 98), Color3.fromRGB(40, 41, 54)),
+			Rotation = 90,
+		}, face)
+		make("TextLabel", {
+			BackgroundTransparency = 1,
+			Font = FONT,
+			Text = key.Name,
+			TextColor3 = WHITE,
+			TextSize = 18,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 14,
+		}, face)
+	end
 	UiKit.wire(btn, function(state)
 		scale.Scale = if state == "Pressed" then 0.93 elseif state == "Hover" then 1.07 else 1
 		if lifted then
@@ -451,21 +490,23 @@ function LobbyHud.build(parent, cb)
 	end))
 	rescale()
 
-	-- Left column (reference): wide Shop on top, then two cells per row. Right column: Codes, Daily, Chest. Every cell is the hotbar slot's size.
-	local function column(name, anchorX, x, size)
+	-- Left: the wide Shop on top, then two cells per row. Right: one column. Each cell is the hotbar slot's size.
+	local block =
+		Vector2.new(2 * CELL_W + CELL_GAP, SHOP_H + #LEFT_ROWS * (CELL_H + CELL_GAP) + CELL_GAP + DAILY_H + DAILY_TIMER)
+	local function column(name, anchorX, x, w, h)
 		local f = make("Frame", {
 			Name = name,
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(anchorX, 0.5),
 			Position = UDim2.new(anchorX, x, 0.5, 0),
-			Size = UDim2.fromOffset(size.X, size.Y),
+			Size = UDim2.fromOffset(w, h),
 		}, hud)
 		return f
 	end
-	local grid =
-		column("LeftGrid", 0, CELL_MARGIN, Vector2.new(2 * CELL_W + CELL_GAP, SHOP_H + 3 * (CELL_H + CELL_GAP)))
+	local grid = column("LeftGrid", 0, CELL_MARGIN, block.X, block.Y)
 	self.LeftGrid = grid
-	local rightCol = column("RightCol", 1, -CELL_MARGIN, Vector2.new(CELL_W, 3 * CELL_H + 2 * CELL_GAP))
+	local rightH = #RIGHT * (CELL_H + CELL_GAP) - CELL_GAP
+	local rightCol = column("RightCol", 1, -CELL_MARGIN, CELL_W, rightH)
 	local buttons = {}
 	local function addCell(holder, name, label, x, y, w, h)
 		buttons[name] = cell(holder, {
@@ -478,23 +519,47 @@ function LobbyHud.build(parent, cb)
 			end,
 		})
 	end
-	addCell(grid, "Shop", "Shop", 0, 0, 2 * CELL_W + CELL_GAP, SHOP_H)
+	addCell(grid, "Shop", "Shop", 0, 0, block.X, SHOP_H)
 	for r, rowNames in LEFT_ROWS do
 		for c, entry in rowNames do
-			addCell(
-				grid,
-				entry[1],
-				entry[2],
-				(c - 1) * (CELL_W + CELL_GAP),
-				SHOP_H + CELL_GAP + (r - 1) * (CELL_H + CELL_GAP),
-				CELL_W,
-				CELL_H
-			)
+			local x, y = (c - 1) * (CELL_W + CELL_GAP), SHOP_H + CELL_GAP + (r - 1) * (CELL_H + CELL_GAP)
+			addCell(grid, entry[1], entry[2], x, y, CELL_W, CELL_H)
 		end
 	end
-	for i, entry in { { "Codes", "Codes" }, { "Daily", "Daily" }, { "Chest", "Chest" } } do
-		addCell(rightCol, entry[1], entry[2], 0, (i - 1) * (CELL_H + CELL_GAP), CELL_W, CELL_H)
+	local dailyY = SHOP_H + CELL_GAP + #LEFT_ROWS * (CELL_H + CELL_GAP)
+	addCell(grid, "Daily", "Daily Rewards", 0, dailyY, block.X, DAILY_H)
+	self.DailyTimer = text({
+		Name = "DailyTimer",
+		TextSize = 22,
+		Position = UDim2.fromOffset(0, dailyY + DAILY_H + 3),
+		Size = UDim2.fromOffset(block.X, DAILY_TIMER - 4),
+		TextColor3 = Color3.fromRGB(255, 176, 190),
+		ZIndex = 3,
+	}, grid)
+	for r, entry in RIGHT do
+		addCell(rightCol, entry[1], entry[2], 0, (r - 1) * (CELL_H + CELL_GAP), CELL_W, CELL_H)
 	end
+	local keys = make("InputContext", { Name = "LobbyKeys" }, hud)
+	for name, code in KEYS do
+		local action = make("InputAction", { Name = name, Type = Enum.InputActionType.Bool }, keys)
+		make("InputBinding", { KeyCode = code }, action)
+		action.Pressed:Connect(function()
+			if hudShown() and not UserInputService:GetFocusedTextBox() then
+				cb.key(name)
+			end
+		end)
+	end
+	local function showKeys()
+		local on = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+		for name in KEYS do
+			buttons[name].Art.Key.Visible = on
+		end
+	end
+	local inputConn = UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(showKeys)
+	hud.Destroying:Connect(function()
+		inputConn:Disconnect()
+	end)
+	showKeys()
 	local quests = buttons.Quests
 	local gear = artButton(hud, {
 		Name = "Gear",
@@ -626,7 +691,7 @@ function LobbyHud.build(parent, cb)
 			)
 		end)
 	end
-	-- Starter Pack promo under the right column: a gold pill that opens the Shop's Featured tab while the pack is unbought
+	-- Starter Pack promo under the right block: a gold pill that opens the Shop's Featured tab while the pack is unbought
 	-- (SetStarterOffer shows it; Lobby decides when).
 	local promo = make("TextButton", {
 		Name = "StarterPromo",
@@ -634,8 +699,8 @@ function LobbyHud.build(parent, cb)
 		AutoButtonColor = false,
 		Text = "",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -(CELL_MARGIN + CELL_W / 2), 0.5, 1.5 * CELL_H + 86),
-		Size = UDim2.fromOffset(150, 64),
+		Position = UDim2.new(1, -(CELL_MARGIN + block.X / 2), 0.5, rightH / 2 + CELL_GAP + 36),
+		Size = UDim2.fromOffset(block.X, 72),
 		Visible = false,
 	}, hud)
 	corner(promo, UDim.new(0, 14))
@@ -666,13 +731,13 @@ function LobbyHud.build(parent, cb)
 	self.Buttons, self.Gear, self.Quests = buttons, gear, quests
 	-- Red "!" on a tile's top right corner (hidden until set); a child of the hit box, so hover scale skips it.
 	-- The tile itself rises above its neighbours (ZIndex) so the badge is never drawn under them.
-	local function makeBadge(tile, left)
+	local function makeBadge(tile)
 		tile.ZIndex = 10
 		local badge = make("Frame", {
 			Name = "Badge",
 			BackgroundColor3 = Color3.new(1, 1, 1), -- the gradient below carries the red
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = if left then UDim2.fromOffset(14, 12) else UDim2.new(1, -14, 0, 12),
+			Position = UDim2.new(1, -14, 0, 12),
 			Size = UDim2.fromOffset(38, 38),
 			Visible = false,
 			ZIndex = 16,
@@ -751,8 +816,9 @@ function LobbyHud.build(parent, cb)
 		end
 	end)
 	self.GuideArrow = arrow
-	self.DailyBadge = makeBadge(buttons.Daily, true)
-	self.ChestBadge = makeBadge(buttons.Chest, true)
+	self.DailyBadge = makeBadge(buttons.Daily)
+	self.RightCol, self.PassTile, self.PassBadge = rightCol, buttons.Pass, makeBadge(buttons.Pass)
+	self:SetPass(false, false)
 
 	-- XP bar along the bottom edge (below the hotbar): a dark rounded track, an orange fill and "Lvl N (into/need XP)" centred.
 	-- One hit box opens Profile. XpBar is also where XP reward icons fly to.
@@ -870,6 +936,11 @@ function LobbyHud.build(parent, cb)
 		Color3.fromRGB(235, 45, 45),
 		Color3.fromRGB(230, 40, 40),
 	})
+	self.LapisLabel = counter(currencies, 5, "Lapis", Sprites.Lapis, Vector2.new(42, 42), {
+		Color3.fromRGB(170, 205, 255),
+		Color3.fromRGB(45, 95, 215),
+		Color3.fromRGB(70, 130, 255),
+	})
 	self.Picker = CurrencyPicker.build(currencies, {
 		{ Id = "showGold", Name = "Gold", Icon = Sprites.Coin, Box = currencies.Gold },
 		{ Id = "showGems", Name = "Gems", Icon = Sprites.Gem, Box = currencies.Gems },
@@ -886,6 +957,7 @@ function LobbyHud.build(parent, cb)
 			Box = currencies.RaidTokens,
 			Hide0 = true,
 		},
+		{ Id = "showLapis", Name = "Lapis", Icon = Sprites.Lapis, Box = currencies.Lapis, Hide0 = true },
 	})
 	-- Gem bonus tag (Premium / VIP): "+N%" on the pill's top right, hidden until Meta says there is one (SetGemBonus).
 	self.GemBonusTag = text({
@@ -916,11 +988,17 @@ function LobbyHud.build(parent, cb)
 		Gem = Scroller.new(),
 		Crystal = Scroller.new(),
 		RaidToken = Scroller.new(),
+		Lapis = Scroller.new(),
 		Xp = Scroller.new(0.002),
 	}
 	self._lastShown = {}
-	local numberLabels = -- hoisted: no per-frame table
-		{ Coin = self.GoldLabel, Gem = self.GemLabel, Crystal = self.CrystalLabel, RaidToken = self.TokenLabel }
+	local numberLabels = { -- hoisted: no per-frame table
+		Coin = self.GoldLabel,
+		Gem = self.GemLabel,
+		Crystal = self.CrystalLabel,
+		RaidToken = self.TokenLabel,
+		Lapis = self.LapisLabel,
+	}
 	register(always, function(dt, now)
 		for kind, label in numberLabels do
 			local value = self.Scrollers[kind]:Step(dt, now)
@@ -1273,23 +1351,8 @@ end
 -- in the mockup), and the bottom (window region ends WINDOW_BOTTOM_GAP design px above the bottom: the mockup's window y 86..752).
 function LobbyHud:GetBagInsets()
 	local screen, s = UiKit.screenSize(self.Hud.Parent), self.UiScale.Scale
-	local left = 144 * s - 2
-	if screen.Y < UiKit.PHONE_H then -- phones: menus start to the right of the six menu buttons, never over them
-		local gui = self.Hud:FindFirstAncestorOfClass("ScreenGui")
-		local right = 0
-		for _, name in { "Shop", "Roll", "Play", "Bag", "Quests", "Profile", "Guide" } do
-			local b = self.Buttons[name]
-			if typeof(b) == "Instance" and b:IsA("GuiObject") and b.Visible then
-				right = math.max(
-					right,
-					b.AbsolutePosition.X + b.AbsoluteSize.X - (if gui then gui.AbsolutePosition.X else 0)
-				)
-			end
-		end
-		if right > 0 then
-			left = right + 6
-		end
-	end
+	local grid = self.LeftGrid -- phones: menus start to the right of the left button column, never over it
+	local left = grid.AbsolutePosition.X - self.Hud.AbsolutePosition.X + grid.AbsoluteSize.X + 6
 	return {
 		leftReal = if screen.Y < UiKit.PHONE_H then left else WINDOW_LEFT * s,
 		bottomTopReal = if screen.Y < UiKit.PHONE_H then screen.Y else screen.Y - WINDOW_BOTTOM_GAP * s,
@@ -1310,14 +1373,34 @@ function LobbyHud:SetQuestBadge(n: number)
 	self.QuestBadge.Visible = n > 0
 end
 
--- The same on the Chest tile: shown while the away chest is full.
-function LobbyHud:SetChestBadge(on: boolean)
-	self.ChestBadge.Visible = on
+-- The Odyssey Pass tile, and the red "!" on it while a level waits to be claimed. Without the tile the others stay centred.
+function LobbyHud:SetPass(on: boolean, ready: boolean)
+	self.PassTile.Visible, self.PassBadge.Visible = on, ready
+	self.RightCol.Position = UDim2.new(1, -CELL_MARGIN, 0.5, if on then 0 else -(CELL_H + CELL_GAP) / 2)
 end
 
--- The red "!" on the Daily tile (top left): shown while a daily reward can be claimed.
-function LobbyHud:SetDailyBadge(on: boolean)
-	self.DailyBadge.Visible = on
+-- The Daily Rewards button: the red "!" and "Ready to claim!", or the time left until `nextAt` (os.time; nil = the whole week is claimed).
+function LobbyHud:SetDaily(ready: boolean, nextAt: number?)
+	self.DailyBadge.Visible = ready
+	self._daily = { Ready = ready, NextAt = nextAt }
+	if self._dailyLoop == nil then
+		self._dailyLoop = task.spawn(function()
+			while self.Hud.Parent do
+				self:_paintDaily()
+				task.wait(1)
+			end
+		end)
+	end
+	self:_paintDaily()
+end
+
+function LobbyHud:_paintDaily()
+	local d = self._daily
+	local left = if d.NextAt then math.max(0, d.NextAt - os.time()) else 0
+	self.DailyTimer.Text = if d.Ready
+		then "Ready to claim!"
+		elseif left > 0 then ("Next in %dh %02dm %02ds"):format(left // 3600, left % 3600 // 60, left % 60)
+		else ""
 end
 
 -- The red "!" on the Guide tile: shown while a guide step's reward is waiting to be claimed.
@@ -1386,6 +1469,12 @@ end
 function LobbyHud:SetRaidTokens(n: number)
 	self.Picker.SetCount("showRaidTokens", n)
 	self.Scrollers.RaidToken:Set(n, os.clock())
+end
+
+-- Lapis (event currency): shown like the Raid Tokens.
+function LobbyHud:SetLapis(n: number)
+	self.Picker.SetCount("showLapis", n)
+	self.Scrollers.Lapis:Set(n, os.clock())
 end
 
 -- RewardFx hooks: `count` icons of that kind (Coin / Gem / Xp) are flying in; each landing hands out a share of the rise.

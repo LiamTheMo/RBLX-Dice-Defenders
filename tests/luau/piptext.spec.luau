@@ -357,7 +357,10 @@ test(
 		Movesets.Dice.L04.moves[1].pip = 7
 		Movesets.Dice.L04.ready = nil
 		Movesets.Normalize(Movesets.Dice.L04)
-		expect(math.abs(Moveset.Bonus(state, state.board[1], 0, 1) - PipTiers.Evo[1].dmg) < 1e-9, "Evo moves come on top of the stat row, never instead of it")
+		expect(
+			math.abs(Moveset.Bonus(state, state.board[1], 0, 1) - PipTiers.Evo[1].dmg) < 1e-9,
+			"Evo moves come on top of the stat row, never instead of it"
+		)
 		Movesets.Dice.L04 = nil
 	end
 )

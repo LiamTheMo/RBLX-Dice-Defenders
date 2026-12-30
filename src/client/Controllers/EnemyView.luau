@@ -19,6 +19,7 @@ local BossFxRegistry = require(script.Parent.Effects.Boss.BossFxRegistry)
 local BossClips = require(script.Parent.BossClips)
 local BossClipDirector = require(script.Parent.BossClipDirector)
 local NetClient = require(script.Parent.NetClient)
+local RaidRide = require(script.Parent.RaidRide)
 local Projectiles = require(script.Parent.Effects.Projectiles)
 local RarityEffects = require(script.Parent.Effects.RarityEffects)
 local DiceWiring = require(script.Parent.Effects.DiceWiring)
@@ -97,7 +98,7 @@ local function settle(id: number, e, now: number, afterProjectiles: boolean?)
 		if afterProjectiles and shot.at <= clock then
 			table.remove(flying, i)
 			landed = true
-			DamageText.Add(id, e.part.Position, shot.amount, shot.critical)
+			DamageText.Add(id, e.part.Position, shot.amount, shot.critical, shot.skill)
 		end
 	end
 	local airborne = 0
@@ -109,7 +110,7 @@ local function settle(id: number, e, now: number, afterProjectiles: boolean?)
 	e.hpText.Text = DamageText.Format(math.ceil(hp)) .. "/" .. DamageText.Format(math.ceil(e.maxHp))
 	-- Over can include ability damage that isn't part of a flying shot.
 	-- Even when HP already reads zero, let the first hit land.
-	if e.dead and not e.deathUntil and (#flying == 0 or (landed and hp <= 0)) then
+	if e.dead and not e.left and not e.deathUntil and (#flying == 0 or (landed and hp <= 0)) then
 		if e.kind ~= "Boss" and os.clock() - e.createdAt < EXPAND_TIME then
 			-- A spawn and kill can share one packet. Retain only the visible rig,
 			-- with no health bar, statuses or further shots aimed at it.
@@ -444,9 +445,12 @@ local function landOthers(record, delay: number)
 	for i, id in record.Hi or {} do
 		local e, amount = enemies[id], record.Ha[i]
 		if e and delay > 0 then
-			table.insert(e.flying, { at = DiceWiring.FlightClock() + delay, amount = amount, hpDamage = amount })
+			table.insert(
+				e.flying,
+				{ at = DiceWiring.FlightClock() + delay, amount = amount, hpDamage = amount, skill = true }
+			)
 		elseif e then
-			DamageText.Add(id, e.part.Position, amount)
+			DamageText.Add(id, e.part.Position, amount, nil, true)
 		end
 	end
 end
@@ -557,10 +561,24 @@ local function onBatch(batch)
 				BossClipDirector.Hp(e) -- Phase2 / Phase3 clips
 			end
 			if record.Speed and record.SpawnAt then
-				if e.standsSince and e.variant == "StormSovereign" and record.Speed < 0 and e.speed >= 0 then
+				if e.standsSince and record.Speed < 0 and e.speed >= 0 then
 					Feedback.Play("ThrownBack", "sfxVolume")
 				end
 				e.speed, e.spawnAt = record.Speed, record.SpawnAt
+			end
+			if record.RideUntil then
+				RaidRide.Begin(record.RideUntil)
+			end
+			if record.Arena then -- a boss of the travelling raids: on another road, or up at the next stop, he leaps there
+				e.playerCount = record.Arena
+				local to = Layout.PositionAt(e.speed * (now - e.spawnAt), e.seat, e.playerCount) + RaidRide.Ahead()
+				local from = e.part.Position - Vector3.yAxis * e.lift
+				-- every hit he takes on the way brings the same record: one leap at a time, or he never lands
+				if e.leap == nil and (to - from).Magnitude > 4 and not SettingsLogic.get("reducedMotion") then
+					local far = (to - from).Magnitude
+					e.leap = { from = from, at = os.clock(), secs = 0.5 + far / 110, high = 5 + far / 9 }
+					Feedback.Play("BossLeap", "sfxVolume")
+				end
 			end
 			settle(record.Id, e, now)
 		end
@@ -608,6 +626,8 @@ local function onBatch(batch)
 				setScale(e, 1)
 			end
 			settle(record.Id, e, now)
+		elseif e and record.Why == "Left" then -- the raid's board rides on: he stays on his road and goes out of sight with it
+			e.dead, e.left, e.gui.Enabled = true, os.clock(), false
 		else
 			remove(record.Id)
 		end
@@ -642,6 +662,28 @@ local function onFrame(dt: number)
 		end
 		local dist = e.speed * ((e.diedAt or now) - e.spawnAt) -- a dying boss stands where it fell
 		local p = Layout.PositionAt(dist, e.seat, e.playerCount)
+		if e.left or e.diedAt then -- he belongs to the stop the board has left
+			if RaidRide.Riding() then
+				e.carried = true
+				p += RaidRide.Behind()
+			elseif e.carried or (e.left and os.clock() - e.left > 0.6) then
+				remove(id)
+				continue
+			end
+		elseif e.standsSince then
+			p += RaidRide.Ahead()
+			local leap = e.leap
+			if leap then
+				local t = (os.clock() - leap.at) / leap.secs
+				if t < 1 then
+					p = leap.from:Lerp(p, t) + Vector3.yAxis * leap.high * 4 * t * (1 - t)
+				else
+					e.leap = nil
+					RaidRide.Land(p)
+					Feedback.Play("BossLand", "sfxVolume")
+				end
+			end
+		end
 		if e.born then
 			local t = math.min(1, (os.clock() - e.born) / EXPAND_TIME)
 			setScale(e, 1 - (1 - MIN_SCALE) * (1 - t) ^ 2)
@@ -665,7 +707,7 @@ local function onFrame(dt: number)
 			end
 			local stands = e.standsSince ~= nil and e.speed < 0.01 -- a raid boss who walks turns to the lane
 			if e.standsSince and not e.diedAt then
-				RaidAudio.SovereignWalk(e, dist)
+				RaidAudio.Walk(e, dist)
 			end
 			local ahead = if stands
 				then ground + Vector3.zAxis

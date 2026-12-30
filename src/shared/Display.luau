@@ -12,6 +12,7 @@ Display.RarityColor = table.freeze({
 	Epic = Color3.fromRGB(170, 100, 240),
 	Legendary = Color3.fromRGB(249, 199, 53),
 	Mythic = Color3.fromRGB(247, 142, 236),
+	Exclusive = Color3.fromRGB(64, 224, 208), -- between Mythic and Secret: only from a season pass
 	Secret = Color3.fromRGB(255, 111, 111),
 })
 
@@ -36,6 +37,8 @@ Display.Dice = table.freeze({
 	C18 = table.freeze({ Name = "Mekki", Rarity = "Common", Color = Color3.fromHex("#8A9097"), World = 4 }),
 	C19 = table.freeze({ Name = "Shakko", Rarity = "Common", Color = Color3.fromHex("#6FD6A0"), World = 4 }),
 	C20 = table.freeze({ Name = "Nabaru", Rarity = "Common", Color = Color3.fromHex("#B8864A"), World = 4 }),
+	C21 = table.freeze({ Name = "Clay Scribe", Rarity = "Common", Color = Color3.fromHex("#C98B5E"), World = 1 }),
+	C22 = table.freeze({ Name = "Reed Boatman", Rarity = "Common", Color = Color3.fromHex("#8FA65A"), World = 1 }),
 	R01 = table.freeze({ Name = "Go Gunho", Rarity = "Rare", Color = Color3.fromHex("#FFD166"), World = 1 }),
 	R02 = table.freeze({ Name = "Yoo Janhu", Rarity = "Rare", Color = Color3.fromHex("#FFC94D"), World = 1 }),
 	R03 = table.freeze({ Name = "Mini Borru", Rarity = "Rare", Color = Color3.fromHex("#8C3A3A"), World = 1 }),
@@ -52,6 +55,8 @@ Display.Dice = table.freeze({
 	R14 = table.freeze({ Name = "Ijachy", Rarity = "Rare", Color = Color3.fromHex("#2A2347"), World = 4 }),
 	R15 = table.freeze({ Name = "Tadoh", Rarity = "Rare", Color = Color3.fromHex("#E0C14A"), World = 4 }),
 	R16 = table.freeze({ Name = "Mei Mou", Rarity = "Rare", Color = Color3.fromHex("#C9A24A"), World = 4 }),
+	R17 = table.freeze({ Name = "Temple Lion", Rarity = "Rare", Color = Color3.fromHex("#E0A33C"), World = 1 }),
+	R18 = table.freeze({ Name = "Scorpion Man", Rarity = "Rare", Color = Color3.fromHex("#A8542F"), World = 1 }),
 	E01 = table.freeze({ Name = "Balion", Rarity = "Epic", Color = Color3.fromHex("#2B1B4A"), World = 1 }),
 	E02 = table.freeze({ Name = "Arkitex", Rarity = "Epic", Color = Color3.fromHex("#8A8F98"), World = 1 }),
 	E03 = table.freeze({ Name = "Berukka", Rarity = "Epic", Color = Color3.fromHex("#9FE0FF"), World = 1 }),
@@ -64,6 +69,8 @@ Display.Dice = table.freeze({
 	E10 = table.freeze({ Name = "Magumo", Rarity = "Epic", Color = Color3.fromHex("#5B4BB0"), World = 4 }),
 	E11 = table.freeze({ Name = "Mohido", Rarity = "Epic", Color = Color3.fromHex("#6F8F6A"), World = 4 }),
 	E12 = table.freeze({ Name = "Itodory", Rarity = "Epic", Color = Color3.fromHex("#E62B3F"), World = 4 }),
+	E13 = table.freeze({ Name = "Cedar Cutter", Rarity = "Epic", Color = Color3.fromHex("#3F7A4A"), World = 1 }),
+	E14 = table.freeze({ Name = "Storm Bird", Rarity = "Epic", Color = Color3.fromHex("#5D7FB8"), World = 1 }),
 	L01 = table.freeze({ Name = "Borru", Rarity = "Legendary", Color = Color3.fromHex("#D6B45A"), World = 1 }),
 	L02 = table.freeze({ Name = "Kargolan", Rarity = "Legendary", Color = Color3.fromHex("#8A3B1C"), World = 1 }),
 	L03 = table.freeze({ Name = "Kakushido", Rarity = "Legendary", Color = Color3.fromHex("#C9B8FF"), World = 2 }),
@@ -77,6 +84,8 @@ Display.Dice = table.freeze({
 	L11 = table.freeze({ Name = "Neoyo", Rarity = "Legendary", Color = Color3.fromHex("#4FC3F7"), World = 4 }),
 	L12 = table.freeze({ Name = "Mechumaro", Rarity = "Legendary", Color = Color3.fromHex("#5FE3B0"), World = 4 }),
 	L13 = table.freeze({ Name = "Dogan", Rarity = "Legendary", Color = Color3.fromHex("#2BC4C4"), World = 4 }),
+	L14 = table.freeze({ Name = "Humbaba", Rarity = "Legendary", Color = Color3.fromHex("#4E8F3A"), World = 1 }),
+	L15 = table.freeze({ Name = "Lamassu", Rarity = "Legendary", Color = Color3.fromHex("#D9C49A"), World = 1 }),
 	M01 = table.freeze({ Name = "Komysh", Rarity = "Mythic", Color = Color3.fromHex("#F26B1D"), World = 1 }),
 	M02 = table.freeze({ Name = "Tenjiru", Rarity = "Mythic", Color = Color3.fromHex("#FFB300"), World = 2 }),
 	M03 = table.freeze({ Name = "Okoron", Rarity = "Mythic", Color = Color3.fromHex("#FF3B30"), World = 3 }),
@@ -92,6 +101,8 @@ Display.Dice = table.freeze({
 	M07 = table.freeze({ Name = "Tajii", Rarity = "Mythic", Color = Color3.fromHex("#2FBF8F"), World = 4 }),
 	M08 = table.freeze({ Name = "Gatoh", Rarity = "Mythic", Color = Color3.fromHex("#5A3FC0"), World = 4 }),
 	M09 = table.freeze({ Name = "Nonamin", Rarity = "Mythic", Color = Color3.fromHex("#F2C14E"), World = 4 }),
+	M10 = table.freeze({ Name = "Gugalanna", Rarity = "Mythic", Color = Color3.fromHex("#B5532A"), World = 1 }),
+	M11 = table.freeze({ Name = "Shamash", Rarity = "Mythic", Color = Color3.fromHex("#F2A02E"), World = 1 }),
 	S01 = table.freeze({ Name = "Sarpon", Rarity = "Secret", Color = Color3.fromHex("#7CFFB2"), World = 3 }),
 	S02 = table.freeze({ Name = "Sokuno", Rarity = "Secret", Color = Color3.fromHex("#B01E1E"), World = 4 }),
 	S03 = table.freeze({ Name = "Monarch Jino", Rarity = "Secret", Color = Color3.fromHex("#7A3FE4"), World = 1 }),
@@ -105,6 +116,11 @@ Display.Dice = table.freeze({
 		World = 4,
 		Sews = true, -- the board view lets it pair with any die of its pip
 	}),
+	S08 = table.freeze({ Name = "King Gilga", Rarity = "Secret", Color = Color3.fromHex("#D9252F"), World = 1 }),
+	S09 = table.freeze({ Name = "Ashtara", Rarity = "Secret", Color = Color3.fromHex("#F27C8D"), World = 1 }),
+	S10 = table.freeze({ Name = "Enkiru", Rarity = "Secret", Color = Color3.fromHex("#A9714B"), World = 1 }),
+	S11 = table.freeze({ Name = "Ereshka", Rarity = "Secret", Color = Color3.fromHex("#9FB3B8"), World = 1 }),
+	S12 = table.freeze({ Name = "Tiamat", Rarity = "Exclusive", Color = Color3.fromHex("#20CEB1"), World = 1 }),
 })
 
 -- Catalogue dice with no server config yet: shown as "Not available yet".
@@ -131,6 +147,19 @@ Display.Enemies = table.freeze({
 		Color = Bosses.Info.GrandMagistrate.Color,
 	}),
 	StormSovereign = table.freeze({ Name = Bosses.Info.StormSovereign.Name, Color = Bosses.Info.StormSovereign.Color }),
+	CedarKeeper = table.freeze({ Name = Bosses.Info.CedarKeeper.Name, Color = Bosses.Info.CedarKeeper.Color }),
+	ScorpionGuard = table.freeze({ Name = Bosses.Info.ScorpionGuard.Name, Color = Bosses.Info.ScorpionGuard.Color }),
+	HeavenBull = table.freeze({ Name = Bosses.Info.HeavenBull.Name, Color = Bosses.Info.HeavenBull.Color }),
+	BlackFerryman = table.freeze({ Name = Bosses.Info.BlackFerryman.Name, Color = Bosses.Info.BlackFerryman.Color }),
+	Ereshkigal = table.freeze({ Name = Bosses.Info.Ereshkigal.Name, Color = Bosses.Info.Ereshkigal.Color }),
+	Gilgamesh = table.freeze({ Name = Bosses.Info.Gilgamesh.Name, Color = Bosses.Info.Gilgamesh.Color }),
+	Ishtar = table.freeze({ Name = Bosses.Info.Ishtar.Name, Color = Bosses.Info.Ishtar.Color }),
+	Enkidu = table.freeze({ Name = Bosses.Info.Enkidu.Name, Color = Bosses.Info.Enkidu.Color }),
+	GilgameshDrowned = table.freeze({
+		Name = Bosses.Info.GilgameshDrowned.Name,
+		Color = Bosses.Info.GilgameshDrowned.Color,
+	}),
+	IshtarDrowned = table.freeze({ Name = Bosses.Info.IshtarDrowned.Name, Color = Bosses.Info.IshtarDrowned.Color }),
 	IceDragon = table.freeze({ Name = Bosses.Info.IceDragon.Name, Color = Bosses.Info.IceDragon.Color }),
 })
 

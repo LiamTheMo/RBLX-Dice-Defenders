@@ -64,7 +64,7 @@ test("lod: local always full, nearest 6 full, far hidden, low quality local only
 end)
 
 test("encode keeps only owned dice in slot order, capped; parse rejects garbage", function()
-	local owned = { C01 = {}, R02 = {}, E03 = {}, L01 = {} }
+	local owned = { Dice = { C01 = {}, R02 = {}, E03 = {}, L01 = {} }, Items = {} }
 	expectEq(Logic.encode({ "C01", "R02", "E03", "L01", "X99" }, owned, 3), "C01,R02,E03", "cap 3")
 	expectEq(Logic.encode({ "C01", "X99", "R02" }, owned, 3), "C01,R02", "unowned dropped")
 	expectEq(Logic.encode({ "C01", "R02", "E03", "L01" }, owned, 5), "C01,R02,E03,L01", "cap 5")
@@ -77,7 +77,7 @@ test("encode keeps only owned dice in slot order, capped; parse rejects garbage"
 end)
 
 test("traits travel with the ids and survive a full deck", function()
-	local owned = { C01 = { Trait = "Sharp3" }, R02 = {}, E03 = { Trait = "" } }
+	local owned = { Dice = { C01 = { Trait = "Sharp3" }, R02 = {}, E03 = { Trait = "" } }, Items = {} }
 	local value = Logic.encode({ "C01", "R02", "E03" }, owned, 5)
 	expectEq(value, "C01:Sharp3,R02,E03", "only a real trait is written")
 	local ids, traits = Logic.parse(value)
@@ -92,7 +92,11 @@ test("traits travel with the ids and survive a full deck", function()
 	for _, id in deck do
 		all[id] = { Trait = longest }
 	end
-	expectEq(#Logic.parse(Logic.encode(deck, all, 5)), 5, "five dice with the longest trait still fit")
+	expectEq(
+		#Logic.parse(Logic.encode(deck, { Dice = all, Items = {} }, 5)),
+		5,
+		"five dice with the longest trait still fit"
+	)
 end)
 
 test("entitlement: 3 dice, all 5 with the Display All pass", function()

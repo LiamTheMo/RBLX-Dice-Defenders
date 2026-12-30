@@ -1,5 +1,6 @@
 """Headless builder for the World 4 enemies; reuses the World 3 kit, pose solver and leg cycles.
   blender -b --factory-startup -P tools/enemies/w4/make.py -- <stem> view <folder>      front / side / back / three-quarter stills
+  ... <stem> head <folder>                                                                the portrait shot from six sides
   ... <stem> walk <folder>                                                                contact sheet of the walk
   ... <stem> clips <folder>                                                               contact sheet, one row per boss clip
   ... <stem> finish                                                                       bake, export, stills, .blend, walk data, clips
@@ -66,12 +67,15 @@ print("TOPO", NAME, topology(body), glow and topology(glow), [round(x, 2) for x 
 if mode == "view":
     out = os.path.join(rest[0], NAME)
     wide = 1000 if body.dimensions.x < 8.5 and body.dimensions.y < 8.5 else 1200
-    shoot(sc, out + "_t.png", (-8.5, -20.8, 6.5), (0, 0, 4.9), res=(900, 1000), lens=62 if wide == 1000 else 50, samples=8)
-    shoot(sc, out + "_u.png", (11, 19.5, 7), (0, 0, 4.9), res=(900, 1000), lens=62 if wide == 1000 else 50, samples=8)
+    tall = max(1.0, body.dimensions.z / 10.8)  # a figure with a tall crown still fits the picture
+    shoot(sc, out + "_t.png", (-8.5, -20.8, 6.5), (0, 0, 4.9 * tall), res=(900, 1000), lens=(62 if wide == 1000 else 50) / tall, samples=8)
+    shoot(sc, out + "_u.png", (11, 19.5, 7), (0, 0, 4.9 * tall), res=(900, 1000), lens=(62 if wide == 1000 else 50) / tall, samples=8)
     cam = sc.objects["Shot"].data
-    cam.type, cam.ortho_scale = "ORTHO", wide / 1000 * 11
+    cam.type, cam.ortho_scale = "ORTHO", wide / 1000 * 11 * tall
     for k, eye in (("f", (0, -30, 5)), ("s", (30, 0, 5)), ("r", (-30, 0, 5)), ("b", (0, 30, 5))):
-        shoot(sc, f"{out}_{k}.png", eye, (0, 0, 5), res=(wide, 1000), samples=8)
+        shoot(sc, f"{out}_{k}.png", (*eye[:2], 5 * tall), (0, 0, 5 * tall), res=(wide, 1000), samples=8)
+elif mode == "head":
+    sheet(around(PORTRAIT, (0, 0.6, 1.57, 2.5, 3.14, -0.9)), os.path.join(rest[0], NAME + "_head.png"), (620, 620), 3)
 elif mode in ("walk", "clips"):
     animate(rig)
     names = [NAME + "_Walk"] if mode == "walk" else sorted(a.name for a in bpy.data.actions if a.name != NAME + "_Walk")
@@ -91,8 +95,9 @@ elif mode == "finish":
     bake(sc, body, P + "_Color.png", ao=0.42, reach=1.3)
     animate(rig)
     boss = any(a.name not in (NAME + "_Walk",) for a in bpy.data.actions)
-    walk_luau(sc, rig, NAME + "_Walk", os.path.join(ROOT, "src", "client", "Controllers", "BossWalkData", NAME + ".luau"), WALK_FRAMES / 30, 3)
-    if boss:
+    if not globals().get("KIN"):  # KIN = the figure whose walk and clips this one plays
+        walk_luau(sc, rig, NAME + "_Walk", os.path.join(ROOT, "src", "client", "Controllers", "BossWalkData", NAME + ".luau"), WALK_FRAMES / 30, 3)
+    if boss and not globals().get("KIN"):
         g = os.path.join(ROOT, "tools", "enemies", "w1", "gen_clip_luau.py")
         sys.argv = ["x", "--", "--boss", NAME]
         exec(compile(open(g, encoding="utf8").read(), g, "exec"), {"__name__": "__main__", "__file__": g})

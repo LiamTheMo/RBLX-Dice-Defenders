@@ -15,6 +15,7 @@ DieMastery.Levels = table.freeze({
 	Epic = table.freeze({ lv(5, 0.02, 0), lv(12, 0.04, 0), lv(25, 0.06, 1), lv(50, 0.08, 1) }),
 	Legendary = table.freeze({ lv(3, 0.02, 0), lv(6, 0.04, 1), lv(12, 0.06, 1), lv(24, 0.08, 2) }),
 	Mythic = table.freeze({ lv(2, 0.02, 1), lv(4, 0.04, 1), lv(8, 0.06, 2), lv(16, 0.08, 2), lv(32, 0.10, 3) }),
+	Exclusive = table.freeze({ lv(1, 0.02, 1), lv(3, 0.04, 2), lv(6, 0.06, 2), lv(12, 0.08, 3), lv(24, 0.10, 4) }),
 	Secret = table.freeze({ lv(1, 0.02, 1), lv(2, 0.04, 2), lv(4, 0.06, 2), lv(8, 0.08, 3), lv(16, 0.10, 4) }),
 })
 

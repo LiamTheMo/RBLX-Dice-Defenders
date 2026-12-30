@@ -8,6 +8,9 @@
 -- for Raid Tokens (Config/Market). Ids key saved counts: never reuse.
 -- Every number is *tune*: Amounts is the whole cost table, Relic.Chance the whole grind.
 
+local Balance = require(script.Parent.Balance)
+local Display = require(game:GetService("ReplicatedStorage").Shared.Display)
+
 local EvoMats = {}
 
 local function mat(name: string, rarity: string, desc: string, look: string)
@@ -86,6 +89,35 @@ local RELICS = {
 		"a bone needle that is still tied to what it sewed last",
 		"bone white + slate cloth, magenta thread",
 	},
+	L14 = {
+		"Humbaba",
+		"Cedar Heart",
+		"the glowing heartwood of the oldest tree in the forest",
+		"deep green + amber sap",
+	},
+	L15 = {
+		"Lamassu",
+		"Gate Feather",
+		"a stone feather from the wing that shades the gate",
+		"pale limestone + turquoise",
+	},
+	M10 = { "Gugalanna", "Sky Horn", "a horn tip that still smells of thunder", "burnt copper + storm blue" },
+	M11 = { "Shamash", "Sun Disc", "a bronze disc that is warm even at midnight", "bronze + bright orange" },
+	S08 = {
+		"King Gilga",
+		"King's Cup",
+		"the golden cup that fell when he finally stood up",
+		"royal gold + deep crimson",
+	},
+	S09 = { "Ashtara", "Seventh Veil", "the last veil, woven from the light before sunrise", "dawn rose + turquoise" },
+	S10 = { "Enkiru", "Wild Clay", "a handful of clay with a heartbeat", "red clay + grass green" },
+	S11 = { "Ereshka", "Seventh Key", "the key to the gate nobody walks back through", "tarnished silver + ash" },
+	S12 = {
+		"Tiamat",
+		"First Tear",
+		"a drop of the sea that was there before the world",
+		"teal sea glass + violet, gold",
+	},
 }
 -- [die] = the raid that drops it. Its relic is only sold: in the Raid Shop (Config/Market) or a raid bundle (Config/Shop).
 EvoMats.RaidRelics = table.freeze({
@@ -130,6 +162,15 @@ EvoMats.RelicDice = table.freeze({
 	"S05",
 	"S06",
 	"S07",
+	"L14",
+	"L15",
+	"M10",
+	"M11",
+	"S08",
+	"S09",
+	"S10",
+	"S11",
+	"S12",
 })
 
 -- Essence stones: ONE shape (a jagged glowing crystal shard), so only the colour tells them apart.
@@ -140,6 +181,12 @@ local function stone(name: string, rarity: string, use: string, colour: string)
 		`A glowing {string.lower(name)} essence stone. Dropped by Challenges. {use}`,
 		colour
 	)
+end
+local EVENT = {} -- [die] = it comes with Legends of Uruk
+for _, list in Balance.EventDice do
+	for _, die in list do
+		EVENT[die] = true
+	end
 end
 local items = {
 	EssenceViolet = stone("Violet", "Epic", "Every evolution needs it.", "violet purple"),
@@ -171,16 +218,17 @@ for _, die in EvoMats.RelicDice do
 	local info = RELICS[die]
 	items["Relic" .. die] = mat(
 		info[2],
-		if string.sub(die, 1, 1) == "L" then "Legendary" elseif string.sub(die, 1, 1) == "M" then "Mythic" else "Secret",
+		Display.Dice[die].Rarity,
 		`{string.upper(string.sub(info[3], 1, 1))}{string.sub(info[3], 2)}. {if EvoMats.RaidRelics[die]
 			then "Sold in the Raid Shop for Raid Tokens"
+			elseif EVENT[die] then "Sold in the Odyssey Shop for Lapis"
 			else "Dropped by Ranger levels"}. Used to evolve {info[1]}.`,
 		info[4]
 	)
 end
 EvoMats.Items = table.freeze(items)
 
--- Which materials each evolvable die spends: Violet, its Legendary stones, and (Mythic / Secret) Prismatic. Ten pairs and ten triples exist, so at most two dice
+-- Which materials each evolvable die spends: Violet, its Legendary stones, and (Mythic / Secret) Prismatic. Ten pairs and ten triples exist, so at most three dice
 -- share a set; the relic is always the die's own.
 local function recipe(legendary, prismatic: boolean?)
 	return table.freeze({
@@ -220,6 +268,15 @@ EvoMats.Recipe = table.freeze({
 	S05 = recipe({ AM, PE, AZ }, true),
 	S06 = recipe({ AM, JA, CR }, true),
 	S07 = recipe({ PE, AZ, CR }, true),
+	L14 = recipe({ JA, CR }),
+	L15 = recipe({ PE, AM }),
+	M10 = recipe({ AM, CR, PE }, true),
+	M11 = recipe({ AM, PE, JA }, true),
+	S08 = recipe({ AZ, AM, JA }, true),
+	S09 = recipe({ PE, CR, AZ }, true),
+	S10 = recipe({ JA, AM, CR }, true),
+	S11 = recipe({ PE, AZ, JA }, true),
+	S12 = recipe({ CR, JA, AZ }, true),
 })
 
 -- Cost per rarity and stage: Epic = Violet, Legendary = of EACH of the die's Legendary stones, Mythic = Prismatic, Relic = its own relics,
@@ -230,6 +287,7 @@ end
 EvoMats.Amounts = table.freeze({
 	Legendary = table.freeze({ row(18, 5, nil, 3, 5) }),
 	Mythic = table.freeze({ row(28, 7, 1, 4, 10), row(44, 12, 3, 8, 15) }),
+	Exclusive = table.freeze({ row(34, 8, 2, 4, 12), row(56, 14, 4, 7, 20) }),
 	Secret = table.freeze({ row(40, 10, 3, 5, 15), row(68, 16, 6, 8, 25) }),
 })
 
@@ -238,7 +296,7 @@ EvoMats.Amounts = table.freeze({
 EvoMats.Raid = table.freeze({ S02 = table.freeze({ Stage = 2, Id = "RaidTokens", Amount = 120 }) })
 
 -- Where a die's relic drops: every Ranger level of the world the die is themed on, one independent roll per clear, with a slightly better
--- chance each level. A locked world's relics wait until FeatureLocks opens it. RaidRelics have no World: Ranger never drops them.
+-- chance each level. RaidRelics have no World: Ranger never drops them.
 local HOME = {
 	L03 = 2,
 	L04 = 2,
@@ -276,6 +334,7 @@ EvoMats.Relic = table.freeze(relics)
 EvoMats.Gold = table.freeze({
 	Legendary = table.freeze({ 15000 }),
 	Mythic = table.freeze({ 20000, 35000 }),
+	Exclusive = table.freeze({ 25000, 42000 }),
 	Secret = table.freeze({ 30000, 50000 }),
 })
 

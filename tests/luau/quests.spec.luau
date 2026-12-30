@@ -97,6 +97,11 @@ test("guide begins with a game, then merge, daily, roll and equip", function()
 		end
 	end
 	expect(ids[1] == "G3" and ids[2] == "G18" and ids[3] == "G2" and ids[4] == "S1" and ids[5] == "G11", "guide order")
+	expectEq(ids[6], "G19", "then the second stage with the new dice")
+	p.StagesCleared.W1S1 = true
+	expectEq(find(Quests.View(p, N), "G19").Progress, 0, "stage 1 is not enough")
+	p.StagesCleared.W1S2 = true
+	expectEq(find(Quests.View(p, N), "G19").Progress, 1, "stage 2 cleared")
 	expectEq(find(view, "G11").Progress, 0, "empty deck")
 	p.Deck = table.clone(require(Server.Config.Dice).Deck)
 	expectEq(find(Quests.View(p, N), "G11").Progress, 5, "five equipped dice")
@@ -117,7 +122,7 @@ test(
 			sections[q.Section] = (sections[q.Section] or 0) + 1
 			expect(q.Section ~= "Story", "no Story quests: " .. q.Id)
 		end
-		expectEq(sections.Guide, 16, "eight steps in each chapter")
+		expectEq(sections.Guide, 17, "nine steps in chapter I, eight in II")
 		expectEq(sections.GuideFinal, 2, "one completion row per chapter")
 		expectEq(sections.Daily, 7, "six dailies and the chest")
 		expectEq(sections.Weekly, 7, "six weeklies and the chest")
@@ -512,8 +517,8 @@ test("daily claim bonus: a low roll adds a random die, a mid roll a potion; the 
 	end
 	local p, bonus = claimWith(0)
 	expect(bonus and bonus.Die and p.Dice[bonus.Die] ~= nil, "random die")
-	local q, potion = claimWith(0.02, 0.9)
-	expect(potion and potion.Potion == "TabletPotion" and q.Items.PotionShard == 1, "a Shard Potion")
+	local q, potion = claimWith(0.02)
+	expect(potion and potion.Potion == "RollPotion" and q.Items.PotionRoll == 1, "a Roll Potion")
 	local _, none = claimWith(0.5)
 	expect(none == nil, "most claims have no bonus")
 end)
@@ -576,26 +581,6 @@ test("SettleRun pays deep runs past wave 1500 and refuses only above the anti-ab
 	local ok, code = Quests.SettleRun(p, 2, Balance.MaxRunWaves + 1, 10, N)
 	expect(not ok and code == "BadWaves", "above the cap refused")
 end)
-
-test(
-	"Shard Potion: every drop chance is x1.5 while it lasts (SettleRun checks TabletPotionUntil against now)",
-	function()
-		local Balance = require(game:GetService("ServerScriptService").Server.Config.Balance)
-		local old = Quests.Rng
-		-- a roll of 5 (percent): below Common's 4% + 0.2% * 0 only when boosted? 4% < 5 < 6% boosted
-		Quests.Rng = {
-			NextNumber = function()
-				return 0.05
-			end,
-		}
-		local plain = Quests.TabletDrops(1)
-		local boosted = Quests.TabletDrops(1, true)
-		expect(plain == nil, "5 is above Common's 4% at wave 1")
-		expect(boosted ~= nil and boosted.TabletCommon == 1, "5 is below the boosted 6%")
-		expectEq(Balance.TabletPotionMul, 1.5, "the multiplier")
-		Quests.Rng = old
-	end
-)
 
 test(
 	"SettleRun keeps the run's Gold, Gems, Xp and shards (not dice) for Double Rewards; an empty run keeps nothing",

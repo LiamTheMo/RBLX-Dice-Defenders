@@ -41,7 +41,7 @@ local STEP = NumberSequence.new({
 	NumberSequenceKeypoint.new(1, 1),
 })
 
-local function half(holder: Instance, right: boolean)
+local function half(holder: Instance, right: boolean, thick: number)
 	local clip = make("Frame", {
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
@@ -52,13 +52,24 @@ local function half(holder: Instance, right: boolean)
 	local circle = make("Frame", {
 		BackgroundTransparency = 1,
 		-- inset by the stroke, which is drawn outside the circle: at full size the clip left only its corners
-		Size = UDim2.new(2, -2 * THICK, 1, -2 * THICK),
-		Position = UDim2.new(if right then -1 else 0, THICK, 0, THICK),
+		Size = UDim2.new(2, -2 * thick, 1, -2 * thick),
+		Position = UDim2.new(if right then -1 else 0, thick, 0, thick),
 		ZIndex = 10, -- above the button (9) in guis with global ZIndex too
 	}, clip)
 	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, circle)
-	local stroke = make("UIStroke", { Thickness = THICK, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, circle)
+	local stroke = make("UIStroke", { Thickness = thick, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, circle)
 	return make("UIGradient", { Transparency = STEP }, stroke), stroke
+end
+
+-- A bare radial ring filling `holder`: the returned function draws `fill` (0..1) of it in `color`.
+function CastButton.Ring(holder: Instance, thick: number): (number, Color3) -> ()
+	local rightGrad, rightStroke = half(holder, true, thick)
+	local leftGrad, leftStroke = half(holder, false, thick)
+	return function(fill, color)
+		rightGrad.Rotation = math.clamp(fill * 360, 0, 180)
+		leftGrad.Rotation = math.clamp(fill * 360, 180, 360)
+		rightStroke.Color, leftStroke.Color = color, color
+	end
 end
 
 -- Creates the button inside `parent` (the caller positions `.Hit`); `onTap` runs on a tap while ready. Returns
@@ -116,8 +127,8 @@ function CastButton.Create(parent: Instance, onTap: () -> ())
 	make("UIStroke", { Color = Color3.fromRGB(14, 12, 20), Thickness = 2 }, seconds)
 	local ring =
 		make("Frame", { Name = "Ring", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 10 }, disc)
-	local rightGrad, rightStroke = half(ring, true)
-	local leftGrad, leftStroke = half(ring, false)
+	local rightGrad, rightStroke = half(ring, true, THICK)
+	local leftGrad, leftStroke = half(ring, false, THICK)
 	local connection = hit.Activated:Connect(function()
 		if hit:GetAttribute("CanTap") == true then
 			onTap()

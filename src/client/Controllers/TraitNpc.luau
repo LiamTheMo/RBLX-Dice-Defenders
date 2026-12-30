@@ -78,6 +78,24 @@ local SIGNS = {
 		Ring = Color3.fromRGB(255, 80, 60),
 		Colours = { Color3.fromRGB(255, 190, 120), Color3.fromRGB(255, 52, 44), Color3.fromRGB(96, 8, 16) },
 	},
+	{
+		Name = "UrukMarketNpc",
+		Line = "Spend your Lapis",
+		Title = "ODYSSEY SHOP",
+		Up = 10.5,
+		Boss = { Model = "Gilgamesh", Look = "RB10", Greet = "Gilgamesh_Phase2" },
+		Ring = Color3.fromRGB(255, 200, 80),
+		Colours = { Color3.fromRGB(255, 238, 170), Color3.fromRGB(255, 190, 64), Color3.fromRGB(18, 34, 96) }, -- gold on lapis: the island's living half
+	},
+	{
+		Name = "UrukRollNpc",
+		Line = "Roll the event dice",
+		Title = "LEGENDS OF URUK",
+		Up = 10.5,
+		Boss = { Model = "Ishtar", Look = "RB11", Greet = "Ishtar_Phase2" },
+		Ring = Color3.fromRGB(70, 226, 206),
+		Colours = { Color3.fromRGB(214, 255, 244), Color3.fromRGB(56, 214, 196), Color3.fromRGB(4, 48, 62) }, -- silver to teal on deep water: its drowned half
+	},
 }
 -- Studs. Wide enough for the longest line, so the row heights alone set the text sizes and every sign gets the same.
 local SIGN_W, LINE_H, TITLE_H = 30, 1.5, 2.4
@@ -200,6 +218,10 @@ function TraitNpc.Start()
 			Lobby.OpenMarket("GoldMarket")
 		elseif prompt.Name == "RaidMarketPrompt" then
 			Lobby.OpenMarket("RaidMarket")
+		elseif prompt.Name == "UrukMarketPrompt" then
+			Lobby.OpenEvent("UrukMarket")
+		elseif prompt.Name == "UrukRollPrompt" then
+			Lobby.OpenEvent("UrukRoll")
 		end
 	end)
 end

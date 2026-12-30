@@ -1,11 +1,11 @@
 """python tools/film/meshes.py [ids.txt]    ids.txt = lines "Name=mesh id" of an uploaded pack; rewrites src/.../Play/DropFilms/Meshes.luau
-from Assets/Models/Dice/_films/ids.json and the packs' json files (cut_street.py, oath_knight.py, tools/gen_dice_props.py -- JAG CTY OAT YOT)."""
+from Assets/Models/Dice/_films/ids.json and the packs' json files (cut_street.py, oath_knight.py, shades.py, tools/gen_dice_props.py -- JAG CTY OAT YOT URK GTE GIL S08 CLY KUR THR AST VLC VOW KNL)."""
 import json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FILMS, PROPS = os.path.join(ROOT, "Assets/Models/Dice/_films"), os.path.join(ROOT, "Assets/Models/Dice/_props")
 PACKS = [os.path.join(FILMS, "STREET.json"), os.path.join(PROPS, "JAG.json"), os.path.join(PROPS, "CTY.json"), os.path.join(PROPS, "OAT.json"), os.path.join(FILMS, "OATH.json"),
-         os.path.join(PROPS, "YOT.json"), os.path.join(PROPS, "MOH.json")]
+         os.path.join(PROPS, "YOT.json"), os.path.join(PROPS, "MOH.json"), os.path.join(PROPS, "URK.json"), os.path.join(PROPS, "GTE.json"), os.path.join(PROPS, "GIL.json"), os.path.join(PROPS, "S08.json"), os.path.join(PROPS, "CLY.json"), os.path.join(PROPS, "KUR.json"), os.path.join(PROPS, "THR.json"), os.path.join(PROPS, "AST.json"), os.path.join(PROPS, "VLC.json"), os.path.join(PROPS, "VOW.json"), os.path.join(PROPS, "KNL.json"), os.path.join(FILMS, "ShadeSpear.json"), os.path.join(FILMS, "ShadeGuard.json"), os.path.join(FILMS, "ShadeGiant.json")]
 # whole pieces of the raid street, uploaded with the map: mesh, image, lowest and highest corner in Blender
 MAP = {
     "StreetOffice": (92500174778292, 138306644787134, (-5.65, -4.65, 0), (5.65, 4.2, 14.82)),
@@ -16,6 +16,7 @@ MAP = {
     "StreetSignalGlow": (75315391507420, None, (5.39, -0.96, 5.43), (6.18, -0.84, 6.22)),
     "StreetRubble": (92784605908776, 89621804542866, (-5.89, -3.14, -1.22), (6.96, 3.05, 5.68)),
     "StreetRock": (133550606762917, 83601933489365, (-1.98, -1.93, 0), (2.5, 1.32, 1.8)),
+    "ClyArm": (124015510952418, 127544274356296, (-1.604, -1.724, -0.52), (1.394, 1.629, 5.278)),  # his own arm: tools/film/limb.py
     "StreetFacade": (100170164101172, 80942020580794, (-7.44, -2.47, -0.42), (6.91, 3.07, 8.49)),
 }
 # pieces of the arena of The Culling, uploaded with the map: mesh, image, size (the foot is under the middle)

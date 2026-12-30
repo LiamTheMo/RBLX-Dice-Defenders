@@ -11,7 +11,7 @@ Remotes.Kinds = table.freeze({
 	SetWorld = "Function", -- (seq, world 1-4): the Play menu's world pick for this player's next Solo / Co-op run
 	StartRaid = "Function", -- (seq, index): a Solo raid run (Rules/Raids, Config/Raids); modifier, stage and pay derive on the server; codes NotLoaded, BadArgs, StageLocked, BadDeck, WrongPhase, ServerBusy
 	SetChallenge = "Function", -- (seq, kind, index): the challenge, or the raid (kind "Raid"), this player's next Co-op run plays when both are Ready (the leader's pick counts; SetWorld clears it); same codes as StartChallenge, and CoopReady may then answer ChallengeOver (it reset) or PartnerLocked
-	StartChallenge = "Function", -- (seq, kind "Half"|"Daily"|"Weekly", index): a Solo wave-30 run of the window's random Story map (Rules/Challenges); the map, modifier, HP and drops are derived on the server; codes NotLoaded, BadArgs, StageLocked, AlreadyDone, WrongPhase, ServerBusy
+	StartChallenge = "Function", -- (seq, kind "Half"|"Daily"|"Weekly", index): a Solo run of the window's random Story map (Rules/Challenges); the map, modifier, HP and drops are derived on the server; codes NotLoaded, BadArgs, StageLocked, AlreadyDone, WrongPhase, ServerBusy
 	StartRanger = "Function", -- (seq, world, level)
 	ViewPlayer = "Function", -- (seq, userId): the public profile card of a player in THIS server (Rules/PublicProfile); replies (true, jsonSummary) with only public fields (name, level, title, rank, best wave, runs, deck dice), or (false, "NotFound")
 	Summon = "Function", -- (seq)
@@ -23,7 +23,6 @@ Remotes.Kinds = table.freeze({
 	RedeemCode = "Function", -- (seq, code)
 	ClaimBoardRewards = "Function", -- (seq): the Leaderboard NPC pays the closed season's Wave board placement, once
 	ClaimCommunity = "Function", -- (seq): the Rewards NPC's one-time group reward
-	ClaimChest = "Function", -- (seq): open the away chest (Shared/AwayRewards); codes NotLoaded, NotComplete, Overflow
 	Afk = "Function", -- (seq, on): the client was idle in the lobby (true: to the AFK chamber) or pressed BACK TO LOBBY (false) (Services/AwayService); code WrongPhase
 	SaveSettings = "Function", -- (seq, patch): {[settingId] = value}, cleaned against Shared/SettingsDefs
 	BagAction = "Function", -- (seq, action, id, qty): Sell/Use/Tablet/Equip/Unequip (Rules/Bag)
@@ -31,6 +30,7 @@ Remotes.Kinds = table.freeze({
 	LoadingDone = "Function", -- (seq): the client's loading screen is gone; the server spawns its character (Services/LoadingService)
 	Buy = "Function", -- (seq, offerId): a Gold or Gems Shop offer (Rules/Shop); price and grant stay on the server
 	BuyMarket = "Function", -- (seq, shop, offerId): one lobby market offer for Gold or Raid Tokens (Rules/Market); codes SoldOut, Insufficient, WrongPhase
+	TradeAction = "Function", -- (seq, action, arg): Ask / Accept / Decline (userId), Add / Take (card id), Ready (the Rev on screen), Wait / Cancel (false) (Rules/Trade, Services/TradeService); codes Locked, NotLoaded, TradeUnavailable, TradeLevel, TradePolicy, WrongPhase, NotInServer, TradeCooldown, TheirLevel, TheyCannot, TheyAreBusy, InvitesOff, InviteExpired, TradePending, TradeOver, TradeFull, NotOwned, TradeChanged, TradeEmpty
 	UpgradeDie = "Function", -- (seq, dieId): spend spare copies of that die for +1 level (Rules/Upgrade); the client never sends a level, copies or cost
 	TraitSwap = "Function", -- swap active and stored traits on an owned die
 	TraitReroll = "Function", -- (seq, dieId, expectedTrait, stops): spend Trait Crystals to reroll that die's trait (Rules/Traits.RerollMany); the reply is "Id,Id", every trait rolled
@@ -51,8 +51,11 @@ Remotes.Kinds = table.freeze({
 	SetSpeed = "Function", -- (seq, speed): vote for 1, 2 or 3 x speed in the live match and save it as the default vote; code Unavailable (3 without the 3x Speed pass)
 	Tap = "Function", -- (seq, kind "Boss" | "Object" | "Lock", id): a player tapped a boss or something he left behind (Match.Tap); Lock id = (seat - 1) * BoardCells + cell; codes NoLiveMatch, Cooldown, Gone
 	PickRule = "Function", -- (seq, slot 1-3): take a rule card in a raid with score rounds (Rules/RaidScore); codes NoLiveMatch, Gone
+	TurnBoard = "Function", -- (seq): swing the war wagon's board round by half a turn (Rules/RaidTravel.Turn); codes NoLiveMatch, Gone
+	SendWave = "Function", -- (seq): send the next wave while this one is on the road; in Co-op both players have to ask (Match.TrySend); codes NoLiveMatch, Gone
 	Surrender = "Function", -- (seq): give up the live Duel (Rules/Match.Surrender); codes WrongPhase, NotInDuel
 	LeaveDuel = "Function", -- (seq): leave a Duel server back to the public lobby; codes NotInDuel, WrongPhase, Unavailable
+	Trade = "Event", -- S -> C, that player only: { Kind = "Ask" | "Table" | "End", ... } (Services/TradeService)
 	CoopInvite = "Event", -- S -> C, that player only: {FromUserId, FromName, Seconds}; a friend invited you to a Co-op party (answer with PartyAction Accept / Decline)
 	State = "Event", -- S -> C snapshot
 	Enemies = "Event", -- S -> C, match participants: {S, H, R, F, A}

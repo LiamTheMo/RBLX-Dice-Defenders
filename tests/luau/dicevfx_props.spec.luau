@@ -28,7 +28,7 @@ test("PropMotion.hover: an orbit closes on itself", function()
 	expect(math.abs(math.sqrt(a.x ^ 2 + a.z ^ 2) - 3) < 1e-6, "on the circle")
 end)
 
-local COUNT = { C = 20, R = 16, E = 12, L = 13, M = 9, S = 7 }
+local COUNT = { C = 22, R = 18, E = 14, L = 15, M = 11, S = 12 }
 local usedMesh = {}
 for class, count in COUNT do
 	for n = 1, count do
@@ -114,7 +114,9 @@ for class, count in COUNT do
 			for move, steps in DiceMoves.MAP[id] do
 				expect(kinds[move] ~= nil, "DiceMoves names the unknown move " .. move)
 				for _, step in steps do
-					expect(profile.beats.ability[step.idx], move .. ": no ability beat " .. step.idx)
+					for _, idx in step.vary or { step.idx } do
+						expect(profile.beats.ability[idx], move .. ": no ability beat " .. idx)
+					end
 				end
 			end
 		end)
@@ -123,9 +125,12 @@ end
 
 test("every uploaded prop mesh is used by a die, a boss, a drop cutscene or a shared moment", function()
 	local bosses = ""
-	local shared = { "BurnFx", "DuoMergeFx", "BondFx", "BoardView" }
+	local shared = { "BurnFx", "DuoMergeFx", "BondFx", "BoardView", "RaidTaskFx" }
 	for path, source in __sources do
-		if path:find("/Effects/Boss/", 1, true) then
+		if
+			path:find("/Effects/Boss/", 1, true)
+			or (path:find("/DropFilms/", 1, true) and not path:find("Meshes", 1, true))
+		then
 			bosses ..= source
 		end
 		for _, name in shared do
@@ -136,6 +141,9 @@ test("every uploaded prop mesh is used by a die, a boss, a drop cutscene or a sh
 	end
 	for mesh in PropMeshes do
 		expect(usedMesh[mesh] or bosses:find(`"{mesh}"`, 1, true), mesh .. " is never shown")
+	end
+	for call, mesh in bosses:gmatch('s:(%a+)%("(%u%w+)"') do -- the other way round: a prop that is asked for has to exist
+		expect((call ~= "prop" and call ~= "orbit") or PropMeshes[mesh], mesh .. " is asked for but does not exist")
 	end
 end)
 

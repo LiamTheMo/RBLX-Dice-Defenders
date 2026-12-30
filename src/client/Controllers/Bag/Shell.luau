@@ -79,6 +79,10 @@ local MIN_SCALE, MAX_SCALE = 0.8, 1.5
 local Shell = {}
 Shell.__index = Shell
 
+local function titleCase(text: string): string -- "LEGENDS OF URUK" -> "Legends of Uruk"
+	return (string.gsub(string.gsub(string.lower(text), "%f[%a]%a", string.upper), " Of ", " of "))
+end
+
 function Shell.new(parent, deps)
 	local self = setmetatable({}, Shell)
 	local Z = deps.z or Z
@@ -237,7 +241,7 @@ function Shell.new(parent, deps)
 	self.Banner = banner
 	local titleText = Parts.text(banner, {
 		Name = "Text",
-		Text = string.gsub(string.lower((deps.banner and deps.banner.text) or "Bag"), "%f[%a]%a", string.upper), -- Title Case, as the reference
+		Text = titleCase((deps.banner and deps.banner.text) or "Bag"),
 		TextTruncate = Enum.TextTruncate.None,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -353,7 +357,7 @@ function Shell.new(parent, deps)
 		else
 			winW = 2 * side + gap + leftW + detailW
 		end
-		local contentTop = if self._hideTabs or deps.tight
+		local contentTop = if self._hideTabs
 			then t.hiddenTop
 			elseif free and #self._tabs == 0 then t.freeTop
 			else t.contentTop
@@ -667,7 +671,7 @@ function Shell:HideTabs()
 end
 
 function Shell:SetTitle(text: string)
-	self._titleText.Text = string.gsub(string.lower(text), "%f[%a]%a", string.upper)
+	self._titleText.Text = titleCase(text)
 	self:Fit()
 end
 

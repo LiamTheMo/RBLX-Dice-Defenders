@@ -40,11 +40,7 @@ end)
 
 test("Merge writes cleaned values for known keys and returns true", function()
 	local p = fresh()
-	expectEq(
-		Settings.Merge(p, { shadows = false, effectsQuality = "Low", showFps = true, uiScale = 85 }),
-		true,
-		"ok"
-	)
+	expectEq(Settings.Merge(p, { shadows = false, effectsQuality = "Low", showFps = true, uiScale = 85 }), true, "ok")
 	expectEq(
 		snap(p.Settings),
 		snap({ shadows = false, effectsQuality = "Low", showFps = true, uiScale = 85 }),

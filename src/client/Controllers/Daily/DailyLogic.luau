@@ -6,21 +6,35 @@ local QuestLogic = require(script.Parent.Parent.QuestLog.QuestLogic)
 
 local DailyLogic = {}
 
-DailyLogic.DAYS = 28
-DailyLogic.WEEK = 7 -- every 7th day is a milestone
+DailyLogic.DAYS = 7
 
--- Catalog reward Kind -> the view's reward kind (its icon). Unlisted kinds (Cosmetic) are not drawn.
-DailyLogic.KIND = {
-	Gold = "Coins",
-	Gems = "Gems",
-	TraitCrystals = "TraitCrystals",
-	Item = "Potion", -- shards, Gold Pouch
-	RollPotion = "RollPotion", -- Amount = seconds of potion time
-	TabletPotion = "TabletPotion",
-	Xp = "Potion",
-	Die = "Die",
-	RandomDie = "RandomDie", -- Id = the rarity of the die drawn at claim time
+-- Catalog reward line -> reward cell (Controllers/RewardCell). Unlisted kinds (Cosmetic) are not drawn.
+local CHIP = {
+	Gold = { Kind = "Coin" },
+	Gems = { Kind = "Gem" },
+	TraitCrystals = { Kind = "TraitCrystal" },
+	RaidTokens = { Kind = "RaidToken" },
+	Lapis = { Kind = "Lapis" },
+	Item = { Kind = "Item" },
+	RollPotion = { Kind = "Item", Id = "PotionRoll", Label = "Potion", Rarity = "Rare" }, -- Amount = seconds of potion time
+	Xp = { Kind = "Xp" },
+	Die = { Kind = "Die" },
+	ShinyDie = { Kind = "ShinyDie" }, -- the Shiny look of a die
+	RandomDie = { Kind = "RandomDie" }, -- Id = the rarity of the die drawn at claim time
 }
+
+function DailyLogic.chip(line: { Kind: string, Id: string?, Amount: number }): any
+	local look = CHIP[line.Kind]
+	return look
+		and {
+			Kind = look.Kind,
+			Id = look.Id or line.Id,
+			Label = look.Label,
+			Rarity = look.Rarity or (if string.match(line.Id or "", "^Potion") then "Rare" else nil),
+			Plain = true,
+			Text = DailyLogic.amountText(line),
+		}
+end
 
 local function clampStreak(streak: number): number
 	return math.clamp(math.floor(streak), 0, DailyLogic.DAYS)
@@ -37,21 +51,29 @@ function DailyLogic.cardState(day: number, login: { Streak: number, NextDay: num
 	return "Upcoming"
 end
 
--- The day the menu centres on: the open one, or the one claimed today.
+-- The day whose card shows CLAIM or the time left: the open one, else the next to open (DAYS + 1 once the week is claimed).
 function DailyLogic.focusDay(login: { Streak: number, NextDay: number? }?): number
-	return if login == nil then 1 else login.NextDay or math.max(1, clampStreak(login.Streak))
+	return if login == nil then 1 else login.NextDay or clampStreak(login.Streak) + 1
 end
 
--- The rarest random die of a day (its headline on the milestone row), or its first reward.
-local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Secret = 6 }
-function DailyLogic.headline(day: { Rewards: { any } }): any
-	local best = nil
+-- A day's best reward (the one its tile shows) and the others in their order: a die by its rarity, then a shard, a potion, Gems.
+local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Exclusive = 6, Secret = 7 }
+local WORTH = { RandomDie = 100, Die = 90, Item = 80, RollPotion = 70, Gems = 50 }
+function DailyLogic.headline(day: { Rewards: { any } }): (any, { any })
+	local best, score = day.Rewards[1], -1
 	for _, r in day.Rewards do
-		if r.Kind == "RandomDie" and (best == nil or (RANK[r.Id] or 0) > (RANK[best.Id] or 0)) then
-			best = r
+		local s = (WORTH[r.Kind] or 0) + (if r.Kind == "RandomDie" then RANK[r.Id] or 0 else 0)
+		if s > score then
+			best, score = r, s
 		end
 	end
-	return best or day.Rewards[1]
+	local rest = {}
+	for _, r in day.Rewards do
+		if r ~= best and CHIP[r.Kind] then
+			table.insert(rest, r)
+		end
+	end
+	return best, rest
 end
 
 -- The results window's line while the day after the open (or last claimed) one pays a Legendary die or better, else nil.
@@ -76,66 +98,34 @@ function DailyLogic.claimHere(catalog: any, meta: any): boolean
 	return day ~= nil and DailyLogic.headline(day).Kind ~= "RandomDie"
 end
 
--- "+1,000"; dice are counted with a multiplication sign: "×1".
+-- "1k"; dice and shards are counted with a multiplication sign: "×1".
 function DailyLogic.amountText(reward: { Kind: string, Amount: number }): string
-	if reward.Kind == "RollPotion" or reward.Kind == "TabletPotion" then
+	if reward.Kind == "RollPotion" then
 		return math.floor(reward.Amount / 60) .. " min"
 	end
-	if reward.Kind == "Die" or reward.Kind == "RandomDie" then
+	if reward.Kind == "Die" or reward.Kind == "RandomDie" or reward.Kind == "Item" then
 		return "\u{00D7}" .. QuestLogic.short(reward.Amount)
 	end
 	return QuestLogic.short(reward.Amount)
 end
 
--- Catalog days -> view days: {Day, Rewards = {{Kind (view), Id?, Amount}}}.
-function DailyLogic.days(days: { any }): { any }
-	local out = {}
-	for _, d in days do
-		local rewards = {}
-		for _, line in d.Rewards or {} do
-			local kind = DailyLogic.KIND[line.Kind]
-			if kind then
-				table.insert(rewards, { Kind = kind, Id = line.Id, Amount = line.Amount })
-			end
-		end
-		table.insert(out, { Day = d.Day, Rewards = rewards })
-	end
-	return out
-end
-
+-- A reward in words: "Legendary Die", "2 Mythic Dice", "5 Rare Shards", "30 min Roll Potion", "1.6k Gems".
 local NAME = {
-	Coins = "Gold",
-	Gems = "Gems",
 	TraitCrystals = "Trait Crystals",
 	RollPotion = "Roll Potion",
-	TabletPotion = "Shard Potion",
-	Potion = "Items",
-	Die = "Dice",
-	RandomDie = "Dice",
+	Xp = "XP",
 }
-
--- The line under the cards: "Day 3 of 28 claimed  |  Next: 1k Gold, 20 Gems" once today is claimed, "Day 4 of 28 today" while a day is
--- open, nil before Meta. Tomorrow wraps to Day 1 after the last day. Display only.
-function DailyLogic.noteText(days: { any }, login: { Streak: number, NextDay: number? }?): string?
-	if login == nil then
-		return nil
-	elseif login.NextDay ~= nil then
-		return `Day {login.NextDay} of {DailyLogic.DAYS} today`
+function DailyLogic.lineText(line: { Kind: string, Id: string?, Amount: number }): string
+	local many = line.Amount ~= 1
+	local count = if many then QuestLogic.short(line.Amount) .. " " else ""
+	if line.Kind == "RandomDie" then
+		return `{count}{line.Id} {if many then "Dice" else "Die"}`
 	end
-	local streak = clampStreak(login.Streak)
-	local nextDay = streak % DailyLogic.DAYS + 1
-	local parts = {}
-	for _, d in days do
-		if d.Day == nextDay then
-			for _, r in d.Rewards do
-				local amount = DailyLogic.amountText(r)
-				local shard = string.match(r.Id or "", "^Tablet(.+)")
-				table.insert(parts, `{amount} {if shard then shard .. " Shard" else NAME[r.Kind] or r.Kind}`)
-			end
-		end
+	local shard = line.Kind == "Item" and string.match(line.Id or "", "^Tablet(.+)")
+	if shard then
+		return `{count}{shard} {if many then "Shards" else "Shard"}`
 	end
-	local head = `Day {streak} of {DailyLogic.DAYS} claimed`
-	return if #parts > 0 then `{head}  |  Next: {table.concat(parts, ", ")}` else head
+	return `{DailyLogic.amountText(line)} {NAME[line.Kind] or line.Kind}`
 end
 
 -- "Soon" = no Meta yet (the loading card); "Ready" only while the server offers a day.
@@ -149,7 +139,8 @@ function DailyLogic.claimState(login: { NextDay: number? }?): string
 end
 
 -- Seconds until each unclaimed day opens (now = server time): the next day opens at NextClaimAt, each later one login.Every after
--- the claim before it (counted from now while a day is open). Days that are open now or already claimed are absent.
+-- the claim before it (counted from now while a day is open). Days that are open now or already claimed are absent; with the whole week
+-- claimed, DAYS + 1 is the next week's Day 1.
 function DailyLogic.times(
 	login: { Streak: number, NextDay: number?, NextClaimAt: number?, Every: number? }?,
 	now: number
@@ -161,7 +152,7 @@ function DailyLogic.times(
 	local first = clampStreak(login.Streak) + 1
 	local base = if login.NextDay ~= nil then now else login.NextClaimAt
 	local every = login.Every or 86400
-	for day = first, DailyLogic.DAYS do
+	for day = first, math.max(first, DailyLogic.DAYS) do
 		local left = base + (day - first) * every - now
 		if left > 0 then
 			out[day] = left

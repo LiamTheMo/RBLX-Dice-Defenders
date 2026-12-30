@@ -15,7 +15,7 @@ Every Story stage has three stars, each earned on its own and in any run:
 | Stage 1 | 15 summons at most | 10 summons at most | 5 merges at most | 10 summons at most |
 | Stage 2 | 10 merges at most | 10 merges at most | 15 summons at most | never hit a boss yourself |
 | Stage 3 | make a 5-pip die | no die above Epic | no die above Legendary | 10 merges at most |
-| Stage 4 | no die above Rare | make a 6-pip die | never hit a boss yourself | make a 6-pip die |
+| Stage 4 | no die above Rare | make a 5-pip die | never hit a boss yourself | make a 5-pip die |
 | Stage 5 | 15 merges at most | never hit a boss yourself | make a 6-pip die | no die above Legendary |
 | Stage 6 | 20 summons at most | 15 summons at most | 10 merges at most | 20 summons at most |
 
@@ -23,7 +23,7 @@ Every Story stage has three stars, each earned on its own and in any run:
 - In Co-op the hearts are shared; the challenge counts each player's own summons, merges, hits and deck.
 - Double Rewards does not double them. Raids, Ranger and Challenges give none.
 - A stage cleared before stars existed starts with star 1.
-- Bots (12 runs per stage, a deck one world ahead): every challenge star was won, 83% to 100% of the runs, the 6-pip ones 33% (W4S4), 41% (W2S4) and 83% (W3S5). A plain 30-wave clear takes 59 summons and 45 merges. The deck a player arrives with mostly fails the summon limits: they are a reason to come back.
+- Bots (2026-12-30, after the stages got shorter; 12 runs per stage, a deck one world ahead): every challenge is won in 91% to 100% of the runs, but the pips take some luck in 15 or 20 waves: 33% (W1S3), 58% (the 6-pip one, W3S5), 83% (W2S4), 100% (W4S4). W4S5 needs Legendaries near their top level. A plain 20-wave clear takes 41 summons and 32 merges, a 15-wave one 32 and 23. The deck a player arrives with mostly fails the summon limits: they are a reason to come back.
 
 Numbers: `Config/Stages.Stars` and `Stages.Goals`. Rules: `Rules/Stars`. Saved as a bit mask (1 clear + 2 hearts + 4 challenge) in `profile.StageStars["W1S1"]`. Shown on the stage buttons and the STARS card of the Play menu, under the wave track during a run (`HudLogic.starGoal`; not in a player's first stage, not once it is won), and on the results screen.
 
@@ -39,7 +39,7 @@ A lost Solo Story stage gets one piece of advice with its button, the first that
 | Enough Gems for a roll | ROLL DICE |
 | None of them | BRING A FRIEND |
 
-A won stage leads to the next one (NEXT STAGE), a world's last stage to the next world (NEXT WORLD) when it is open. A Daily that waits can be claimed right there (CLAIM DAILY), unless it draws a die, which needs the lobby for its cutscene.
+A won stage leads to the next one (NEXT STAGE, the big green button; LOBBY is the small grey one), a world's last stage to the next world (NEXT WORLD) when it is open. A Daily that waits can be claimed right there (CLAIM DAILY), unless it draws a die, which needs the lobby for its cutscene.
 
 ## In the lobby
 

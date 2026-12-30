@@ -19,4 +19,8 @@ return {
 	S07 = entry(
 		"Drag any die with the same pips onto it: it is sewn in, +1 pip, and True Mohido uses its abilities (last 2 dice)."
 	),
+	S08 = entry("Golden blades deal 100% damage."),
+	S09 = entry("Dawn shards deal 100% damage."),
+	S10 = entry("Clay fists deal 100% damage."),
+	S11 = entry("Ash feathers deal 100% damage."),
 }

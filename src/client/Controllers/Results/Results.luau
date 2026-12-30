@@ -11,6 +11,7 @@ local UiSounds = require(script.Parent.Parent.UiSounds)
 local DiceTab = require(script.Parent.Parent.Bag.Tabs.Dice)
 local ResultsLogic = require(script.Parent.ResultsLogic)
 local ResultsView = require(script.Parent.ResultsView)
+local RaidDropShow = require(script.Parent.Parent.Play.RaidDropShow)
 local ShopLogic = require(script.Parent.Parent.Shop.ShopLogic)
 
 local Results = {}
@@ -37,15 +38,15 @@ function Results.new(
 				self:_continue()
 			end
 		end,
-		onNext = function() -- NEXT STAGE: the same close and reward show as CONTINUE, then the run instead of the Guidebook
+		onNext = function() -- NEXT STAGE: straight into the run
 			self._next = self._v and self._v.Next
 			self._view:Hide()
 		end,
-		onFriend = function() -- BRING A FRIEND: the same close and reward show, then the Co-op page
+		onFriend = function() -- BRING A FRIEND: the same close, then the Co-op page
 			self._friend = true
 			self._view:Hide()
 		end,
-		onCoach = function() -- a lost stage's advice: the same close and reward show, then the coach's step
+		onCoach = function() -- a lost stage's advice: straight on to the coach's step
 			self._coach = self._v and self._v.Coach
 			self._view:Hide()
 		end,
@@ -72,10 +73,10 @@ function Results.new(
 	return self
 end
 
--- CONTINUE: each of the run's rewards gets the screen to itself, then they fly into the HUD (PurchaseFlow). A new player's
--- first win starts with the roll cutscene of the die it paid.
+-- The window closed: the rewards only fly into the HUD. It has just listed every one of them (a new player's free Epic too), so nothing is
+-- shown a second time; only a raid's Secret still has its cutscene (PurchaseFlow).
 function Results:_continue()
-	local groups, roll, drop = ResultsLogic.rewards(self._v and self._v.Tiles)
+	local groups, won, drop = ResultsLogic.rewards(self._v and self._v.Tiles)
 	local onDone, next = if self._friend then self._onFriend else self._onContinue, self._next
 	local coach = self._coach
 	self._next, self._friend, self._coach = nil, nil, nil
@@ -85,7 +86,6 @@ function Results:_continue()
 		end
 	end
 	if next and self._onNext then
-		local won = roll and roll.Results[1].Id -- a new player's free Epic
 		onDone = function()
 			self._onNext(next, won)
 		end
@@ -94,7 +94,7 @@ function Results:_continue()
 	self._pending = nil -- _pendingSig stays, so a re-read of the same snapshot cannot re-pop it
 	self:_hide()
 	if self._show and #groups > 0 then
-		self._show(groups, { roll = roll, drop = drop, onDone = onDone })
+		self._show(groups, { drop = drop, onDone = onDone })
 	elseif onDone then
 		onDone()
 	end
@@ -169,6 +169,10 @@ function Results:Render(snap)
 	local first = not self._open
 	local tilesAppeared = #v.Tiles > 0 and not self._hadTiles -- the reward cells can land after the first Ended snapshot: pop them in then
 	self._hadTiles = #v.Tiles > 0
+	if tilesAppeared then
+		local _, _, drop = ResultsLogic.rewards(v.Tiles)
+		RaidDropShow.Warm({ { Id = drop } })
+	end
 	self._view:Render(v, first or tilesAppeared)
 	if first then
 		self._open = true

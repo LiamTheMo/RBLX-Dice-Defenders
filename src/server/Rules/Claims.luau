@@ -5,17 +5,19 @@
 -- after Apply succeeded, so a rejection changes nothing.
 -- Id spaces (disjoint, see claims.spec): quest ids (Config/Quests, and "DQ_<die>_<slot>" Dice quests), "LOGIN",
 -- milestone ids (Config/Milestones), achievement ids (Config/Achievements) and
--- mastery "<dieId>:<level>" for a milestone level of Progression.Mastery, "LEVELUP" and "UNLOCKS" (Rules/Unlocks).
+-- mastery "<dieId>:<level>" for a milestone level of Progression.Mastery, "LEVELUP" (Rules/Unlocks), "PASS" (Rules/Pass).
 local Achievements = require(script.Parent.Parent.Config.Achievements)
 local Daily = require(script.Parent.Parent.Config.Daily)
 local Dice = require(script.Parent.Parent.Config.Dice)
-local AwayRewards = require(game:GetService("ReplicatedStorage").Shared.AwayRewards)
 local DiceQuestDefs = require(game:GetService("ReplicatedStorage").Shared.DiceQuestDefs)
+local FeatureLocks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
 local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local QuestConfig = require(script.Parent.Parent.Config.Quests)
+local Pass = require(script.Parent.Pass)
 local Quests = require(script.Parent.Quests)
+local Redeem = require(script.Parent.Redeem)
 local Rewards = require(script.Parent.Rewards)
 local Shop = require(script.Parent.Shop)
 local Unlocks = require(script.Parent.Unlocks)
@@ -71,7 +73,7 @@ local function masteryId(id: string): (string?, number?)
 	return die, level
 end
 
--- "Quest", "Login", "Unlock", "Milestone", "RankReward", "Achievement", "Mastery", or nil for an unknown id.
+-- "Quest", "Login", "Unlock", "Pass", "Milestone", "RankReward", "Achievement", "Mastery", or nil for an unknown id.
 function Claims.Kind(id: any): string?
 	if type(id) ~= "string" then
 		return nil
@@ -79,8 +81,10 @@ function Claims.Kind(id: any): string?
 		return "Quest"
 	elseif id == "LOGIN" then
 		return "Login"
-	elseif id == "LEVELUP" or id == "UNLOCKS" then
+	elseif id == "LEVELUP" then
 		return "Unlock"
+	elseif id == "PASS" then
+		return "Pass"
 	elseif Milestones.ById[id] then
 		return "Milestone"
 	elseif RankRewards.ById[id] then
@@ -148,19 +152,6 @@ local function claimLogin(profile, now: number): (boolean, string?, any?)
 	return true, nil, if day.Random then bundle else nil
 end
 
--- Opens the away chest: pays what it holds and starts it over. Codes: NotComplete (under ChestMin), or a Rewards.Apply code.
-function Claims.Chest(profile: any, now: number): (boolean, string?)
-	if now - profile.ChestAt < AwayRewards.ChestMin then
-		return false, "NotComplete"
-	end
-	local _, bundle = AwayRewards.Chest(profile.ChestAt, now)
-	local ok, code = Rewards.Apply(profile, bundle)
-	if ok then
-		profile.ChestAt = math.floor(now)
-	end
-	return ok, code
-end
-
 -- Routes one ClaimQuest id. Codes: BadTime, UnknownQuest, AlreadyClaimed,
 -- NotComplete, or a Rewards.Apply code (Overflow).
 -- A paid milestone also returns the bundle it paid (its random dice resolved) as a third value. An Unlock pays nothing: it is marked as seen.
@@ -174,7 +165,9 @@ function Claims.Claim(profile: any, id: any, now: any, isAdmin: boolean?): (bool
 	elseif kind == "Login" then
 		return claimLogin(profile, now)
 	elseif kind == "Unlock" then
-		return Unlocks.See(profile, id)
+		return Unlocks.See(profile)
+	elseif kind == "Pass" then
+		return Pass.Claim(profile, isAdmin)
 	elseif kind == "Milestone" or kind == "RankReward" then
 		-- rank rewards (Config/RankRewards, paid at a DR) share the play milestones' flags; the ids never clash
 		local m = Milestones.ById[id] or RankRewards.ById[id]
@@ -225,8 +218,10 @@ end
 --     the current cycle already claimed, NextDay the calendar day a claim now pays
 --   Milestones, RankRewards = {{Id, Claimed, Claimable}}, Achievements = {{Id, Progress, Claimed}}
 --   Mastery = {{Id, Level, Xp, XpGoal, Claimed = {levels}}} for owned dice, by Id
---   LevelSeen = the level last celebrated, Unlocks = {unlock ids due} (Rules/Unlocks): the client marks them as their shows start;
+--   LevelSeen = the level last celebrated (Rules/Unlocks): the client marks it as its show starts;
 --   Locked = { [unlock id] = true } of what progress has not opened yet
+--   Pass = the Odyssey Pass (Rules/Pass.View)
+--   Codes = the Codes menu's tickets (Rules/Redeem.View: public codes only)
 function Claims.View(profile: any, now: number)
 	local login = profile.Login
 	local opensAt = Claims.LoginOpensAt(login)
@@ -303,8 +298,9 @@ function Claims.View(profile: any, now: number)
 		Achievements = achievements,
 		Mastery = mastery,
 		LevelSeen = profile.LevelSeen,
-		Unlocks = Unlocks.Due(profile),
 		Locked = Unlocks.Locked(profile),
+		Codes = Redeem.View(profile, now),
+		Pass = Pass.View(profile),
 	}
 end
 

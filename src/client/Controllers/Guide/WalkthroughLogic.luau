@@ -50,20 +50,33 @@ local STEPS = {
 	G3 = PLAY("Press SOLO."), -- Start a Game
 	G18 = PLAY("Press SOLO, then drag matching dice together."), -- Merge Two Dice
 	G2 = { -- Daily Reward
-		{ Open = "Daily", Hud = "Daily", Text = "Press CLAIM.", Target = "Claim", None = "Already claimed. Come back when the timer ends." },
+		{
+			Open = "Daily",
+			Hud = "Daily",
+			Text = "Press CLAIM.",
+			Target = "Claim",
+			None = "Already claimed. Come back when the timer ends.",
+		},
 	},
 	S1 = { -- Roll for Dice (the Roll menu is a walk-up station, not a lobby button)
 		{
 			Open = "Roll",
 			Walk = "Roll",
 			OpenText = "Follow the red arrows to the Roll station.",
-			Text = "Press ROLL MAX.",
-			Target = "RollMax",
+			Text = "Press the big ROLL button.",
+			Target = "Roll10",
 			None = "Not enough Gems. Play a run to earn more.",
 		},
 	},
 	G11 = { -- Equip five dice
-		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select your best die first.", Target = "GuideEquipDie", None = "Roll for more dice first." },
+		{
+			Open = "Bag",
+			Hud = "Bag",
+			Label = "Dice",
+			Text = "Select your best die first.",
+			Target = "GuideEquipDie",
+			None = "Roll for more dice first.",
+		},
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press EQUIP.", Target = "Equip" },
 		{
 			Open = "Bag",
@@ -74,14 +87,36 @@ local STEPS = {
 			Pick = true,
 		},
 	},
+	G19 = PLAY("Press SOLO and clear Stage 2."), -- the Play menu picks the first uncleared stage by itself
 	G5 = { -- Use a Shard (the lobby's Items button opens the Bag on its Items tab)
-		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Select a shard.", Target = "GuideTablet", None = "No shards yet. Play runs to earn some." },
+		{
+			Open = "Bag",
+			Hud = "Roll",
+			Label = "Items",
+			Text = "Select a shard.",
+			Target = "GuideTablet",
+			None = "No shards yet. Play runs to earn some.",
+		},
 		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Press USE.", Target = "Use" },
 		-- the shard popup: the dice area is outlined, then (once a die is picked) CONFIRM (Walkthrough switches the target)
-		{ Open = "Bag", Hud = "Roll", Label = "Items", Text = "Pick a die to copy.", Target = "GuideTabletPick", Pick = true },
+		{
+			Open = "Bag",
+			Hud = "Roll",
+			Label = "Items",
+			Text = "Pick a die to copy.",
+			Target = "GuideTabletPick",
+			Pick = true,
+		},
 	},
 	G6 = { -- Upgrade a Die (the lobby's Dice button opens the Bag on its Dice tab)
-		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select a die to upgrade.", Target = "GuideDie", None = NO_UPGRADE },
+		{
+			Open = "Bag",
+			Hud = "Bag",
+			Label = "Dice",
+			Text = "Select a die to upgrade.",
+			Target = "GuideDie",
+			None = NO_UPGRADE,
+		},
 		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press UPGRADE.", Target = "Upgrade", None = NO_UPGRADE },
 	},
 	G8 = { -- Reroll a Trait
@@ -94,10 +129,21 @@ local STEPS = {
 			Target = "SelectDice",
 		},
 		{ Open = "Trait", Text = "Choose a die.", Target = "GuideTraitGrid", Gone = true }, -- moves on once the picker closes
-		{ Open = "Trait", Text = "Press REROLL.", Target = "Reroll", None = "Not enough Trait Crystals. Claim quests and Daily rewards." },
+		{
+			Open = "Trait",
+			Text = "Press REROLL.",
+			Target = "Reroll",
+			None = "Not enough Trait Crystals. Claim quests and Daily rewards.",
+		},
 	},
 	G9 = { -- Claim a Quest
-		{ Open = "Quests", Hud = "Quests", Text = "Select a finished quest.", Target = "GuideQuestDone", None = "No quest is finished yet. Play a run first." },
+		{
+			Open = "Quests",
+			Hud = "Quests",
+			Text = "Select a finished quest.",
+			Target = "GuideQuestDone",
+			None = "No quest is finished yet. Play a run first.",
+		},
 		{ Open = "Quests", Hud = "Quests", Text = "Press CLAIM.", Target = "GuideClaim" },
 	},
 	-- Guidebook II
@@ -106,8 +152,23 @@ local STEPS = {
 	G14 = PLAY("Press SOLO. Each merge adds a pip."),
 	G15 = PLAY("Press SOLO and clear the stage."), -- the Play menu picks the first uncleared stage by itself
 	G16 = { -- Level a die to 3
-		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Select a die to upgrade.", Target = "GuideDie", None = NO_UPGRADE },
-		{ Open = "Bag", Hud = "Bag", Label = "Dice", Text = "Press UPGRADE until level 3.", Target = "Upgrade", Stay = true, None = "Out of copies or gold. Roll and play runs for more." },
+		{
+			Open = "Bag",
+			Hud = "Bag",
+			Label = "Dice",
+			Text = "Select a die to upgrade.",
+			Target = "GuideDie",
+			None = NO_UPGRADE,
+		},
+		{
+			Open = "Bag",
+			Hud = "Bag",
+			Label = "Dice",
+			Text = "Press UPGRADE until level 3.",
+			Target = "Upgrade",
+			Stay = true,
+			None = "Out of copies or gold. Roll and play runs for more.",
+		},
 	},
 	G17 = { -- Claim a Dice quest
 		{ Open = "Quests", Hud = "Quests", Text = "Press the Dice tab.", Target = "Tab_Dice" },
@@ -136,15 +197,15 @@ function WalkthroughLogic.Steps(id: string)
 	return STEPS[id]
 end
 
--- Prefer the largest available roll without directing players to a disabled button.
-function WalkthroughLogic.RollTarget(maxEnabled: boolean, singleEnabled: boolean): (string?, string)
-	if maxEnabled then
-		return "RollMax", "Press ROLL MAX."
+-- Prefer the bigger roll without directing players to a disabled button.
+function WalkthroughLogic.RollTarget(bigEnabled: boolean, singleEnabled: boolean): (string?, string)
+	if bigEnabled then
+		return "Roll10", "Press the big ROLL button."
 	end
 	if singleEnabled then
 		return "Roll1", "Press ROLL 1."
 	end
-	return nil, "Press ROLL MAX." -- nothing can be rolled: the step's None text takes over
+	return nil, "Press the big ROLL button." -- nothing can be rolled: the step's None text takes over
 end
 
 function WalkthroughLogic.Ids()
@@ -175,7 +236,15 @@ function WalkthroughLogic.View(steps, idx: number, isOpen: (string) -> boolean)
 			Total = #steps,
 		}
 	end
-	return { Kind = "Step", Text = step.Text, Target = step.Target, None = step.None, Fill = step.Fill, Index = idx, Total = #steps }
+	return {
+		Kind = "Step",
+		Text = step.Text,
+		Target = step.Target,
+		None = step.None,
+		Fill = step.Fill,
+		Index = idx,
+		Total = #steps,
+	}
 end
 
 return WalkthroughLogic

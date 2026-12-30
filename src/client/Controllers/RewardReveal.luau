@@ -1,4 +1,4 @@
--- The reward show: every reward alone on the screen, one after another, for every claim (quests, daily, codes, runs, purchases).
+-- The reward show of a code or an admin gift: every reward alone on the screen, one after another (PurchaseFlow decides who gets it).
 --   RewardReveal.Show(cards, { reduced = bool, stop = () -> boolean, tag = string?, onDone = () -> () })   cards = RewardRevealLogic.Cards
 --   RewardReveal.IsActive() -> boolean
 -- A card SLAMS in: the icon drops, squashes and shakes the screen on impact (rings, streaks, stars), the words stamp in after it and the
@@ -24,7 +24,7 @@ local make = UiKit.make
 local ACTION = "RewardReveal"
 local CENTRE = Vector2.new(0.5, 0.5)
 local WHITE = Color3.fromRGB(250, 248, 245)
-local CHARGE = { Legendary = 0.35, Mythic = 0.45, Secret = 0.6 } -- seconds the light gathers before the slam
+local CHARGE = { Legendary = 0.35, Mythic = 0.45, Exclusive = 0.5, Secret = 0.6 } -- seconds the light gathers before the slam
 local DROP = 0.09 -- the icon falls this long; the impact is at its end
 local COUNT_UP = 0.32 -- seconds the number takes to climb, from the impact
 local STAMP = 0.24 -- a grand card's rarity lands this long after the impact

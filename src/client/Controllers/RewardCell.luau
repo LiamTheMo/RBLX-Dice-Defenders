@@ -1,6 +1,6 @@
 -- Reward cell: the one look every menu gives a reward (the Play menu's chips, the match Summary tiles): a rarity cell with its
 -- soft glow, the amount top left, the icon centred, the name bottom right. Chip = { Kind = "Coin" | "Gem" | "Xp" | "Die" | "Item" |
--- "RandomDie" | "TraitCrystal" | "RaidToken" | "Pass", Id?, Text = "250", Label? (overrides the name),
+-- "RandomDie" | "TraitCrystal" | "RaidToken" | "Lapis" | "Pass" | "PassXp" | "ShinyDie", Id?, Text = "250", Label? (overrides the name),
 -- Badge? = "80%" (its drop chance, top right) }.
 
 local UiKit = require(script.Parent.UiKit)
@@ -9,9 +9,12 @@ local Parts = require(script.Parent.Bag.Parts)
 local Chrome = require(script.Parent.Bag.Chrome)
 local RarityCell = require(script.Parent.RarityCell)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
+local TradeRules = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TradeRules"))
 local Draw = require(script.Parent.QuestLog.Draw)
 local Sprites = require(script.Parent.Sprites)
 local BagSprites = require(script.Parent.Bag.BagSprites)
+local ShinySprites = require(script.Parent.Dice.ShinySprites)
+local PassSprites = require(script.Parent.Pass.PassSprites)
 local QuestLogic = require(script.Parent.QuestLog.QuestLogic)
 local ShopSprites = require(script.Parent.Shop.ShopSprites)
 
@@ -29,11 +32,24 @@ local ENEMY_TONE = {
 
 local RewardCell = {}
 
+-- A trade card (an item, Shared/TradeRules) looks like the Shiny die it stands for; any other chip comes back as it is.
+local function held(chip)
+	local die = if chip.Kind == "Item" then TradeRules.Parse(chip.Id) else nil
+	if die == nil then
+		return chip
+	end
+	local out = table.clone(chip)
+	local known = Display.Dice[die]
+	out.Kind, out.Id, out.Label = "ShinyDie", die, chip.Label or `Shiny {known and known.Name or die} Card`
+	return out
+end
+
 -- Icon (and tint) of a reward chip: the HUD coin / gem, a die's art, a shard or item, a rarity-coloured die for a random one.
 function RewardCell.Art(chip)
+	chip = held(chip)
 	if chip.Kind == "Coin" then
 		return Sprites.Coin
-	elseif chip.Kind == "Die" then
+	elseif chip.Kind == "Die" or chip.Kind == "ShinyDie" then
 		return QuestLogic.dieArt(chip.Id or "")
 	elseif chip.Kind == "Item" then
 		return BagSprites["Mat" .. tostring(chip.Id)] or Sprites.Gem
@@ -45,6 +61,10 @@ function RewardCell.Art(chip)
 		return Sprites.TraitCrystal
 	elseif chip.Kind == "RaidToken" then
 		return Sprites.RaidToken
+	elseif chip.Kind == "Lapis" then
+		return Sprites.Lapis
+	elseif chip.Kind == "PassXp" then
+		return PassSprites.Ticket
 	elseif chip.Kind == "Pass" then -- a game pass (admin gifts): its shop badge
 		return ShopSprites[tostring(chip.Id)] or Sprites.Gem
 	elseif chip.Kind == "Enemy" then
@@ -58,6 +78,7 @@ end
 -- Reward cells (the Bag cell look, as the repeat-reward tiles): the amount top left, the icon centred, the name bottom right.
 -- Gold, Gems and XP have their own colours; dice, shards and random dice take their rarity's.
 function RewardCell.Look(chip)
+	chip = held(chip)
 	local C = Color3.fromRGB
 	if chip.Kind == "Coin" then
 		return "Gold", C(255, 150, 20), nil
@@ -84,12 +105,26 @@ function RewardCell.Look(chip)
 				Fill = { C(58, 8, 16), C(140, 22, 26) },
 				Rim = { C(150, 30, 34), C(255, 176, 80) },
 			}
+	elseif chip.Kind == "Lapis" then -- the stone's blue in its gold band
+		return "Lapis",
+			C(90, 150, 255),
+			{
+				Fill = { C(14, 28, 84), C(38, 78, 170) },
+				Rim = { C(150, 104, 34), C(255, 214, 110) },
+			}
+	elseif chip.Kind == "PassXp" then -- the ticket's red in its gold band
+		return "Pass XP",
+			C(255, 90, 70),
+			{
+				Fill = { C(74, 8, 22), C(150, 26, 40) },
+				Rim = { C(150, 104, 34), C(255, 214, 110) },
+			}
 	elseif chip.Kind == "Enemy" then -- cell colour = the enemy class: normal light yellow, fast orange, elite red, boss crimson
 		local d = Display.Enemies[chip.Id or ""]
 		return d and d.Name or "Enemy", ENEMY_TONE[chip.Tone or "Normal"] or ENEMY_TONE.Normal, nil
 	elseif chip.Kind == "Weapon" then -- the cell takes the weapon's rarity colour (chip.Rarity)
 		return chip.Label or "Weapon", Parts.RarityColor[chip.Rarity or "Common"] or Parts.RarityColor.Common, nil
-	elseif chip.Kind == "Die" then
+	elseif chip.Kind == "Die" or chip.Kind == "ShinyDie" then
 		local d = Display.Dice[chip.Id or ""]
 		return "Dice", Parts.RarityColor[d and d.Rarity or ""] or Parts.RarityColor.Common, nil
 	elseif chip.Kind == "RandomDie" then
@@ -117,6 +152,7 @@ function RewardCell.Build(
 	i: number?,
 	tile: boolean?
 )
+	chip = held(chip)
 	local ch = cw
 	local sc = math.clamp(cw / 120, 0.42, 1) -- text scales with the cell (the Bag's 24 px level on a 139 px cell)
 	local function px(v: number): number
@@ -181,6 +217,24 @@ function RewardCell.Build(
 		ZIndex = z + 3,
 	}, 2)
 	amt.TextSize = Parts.fitSize(amt.Text, cw * 0.7, px(24), 8)
+	if chip.Plain then -- no name, the amount large at the bottom: for small cells
+		amt.AnchorPoint, amt.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -px(3))
+		amt.Size, amt.TextXAlignment = UDim2.fromOffset(cw - 6, px(40)), Enum.TextXAlignment.Center
+		amt.TextSize = Parts.fitSize(amt.Text, cw - 8, px(38), 8)
+		img.Position = UDim2.fromScale(0.5, 0.42)
+		return cell, amt
+	end
+	if chip.Kind == "ShinyDie" then
+		local star = make("ImageLabel", {
+			Name = "ShinyStar",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -px(4), 0, px(6)),
+			Size = UDim2.fromOffset(px(44), px(44)),
+			ZIndex = z + 4,
+		}, cell)
+		Parts.image(star, ShinySprites.Star)
+	end
 	if chip.Kind == "Die" and chip.Trait then
 		local traitIcon =
 			TraitVisual.Create(cell, UDim2.fromOffset(px(4), px(31)), UDim2.fromOffset(px(42), px(42)), z + 4)

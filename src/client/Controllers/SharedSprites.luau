@@ -5,6 +5,8 @@
 -- Images must be owned by the experience's group (33284082). An empty id renders blank; never guess an id.
 
 return {
+	SoftSmoke = "rbxassetid://11204150798", -- the maps' own dust (RaidRide)
+	DrownedPalette = "rbxassetid://70515747768805", -- the props' colours in The Black Flood (Effects/Boss/DrownedLook)
 	-- Menu arrows (Assets/UI/icons/menus/ArrowRight.png, ArrowsOpposite.png, cropped to their ink): white fill, dark outline. Point right; rotate for other directions.
 	-- In-match top bar (Assets/UI/icons/menus/Game_*.png): white glyphs, tinted in code.
 	GameFlag = { Image = "rbxassetid://134564302942718", Size = Vector2.new(256, 256) },

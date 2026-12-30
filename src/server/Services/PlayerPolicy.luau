@@ -1,4 +1,4 @@
--- Paid random items policy per player (docs/GDD.md): PolicyService's ArePaidRandomItemsRestricted, fetched once
+-- Paid items policy per player (docs/GDD.md): PolicyService's ArePaidRandomItemsRestricted and IsPaidItemTradingAllowed, fetched once
 -- per join in its own thread (pcall, retried with backoff up to every 30 s until it answers) and cached. FAIL CLOSED: unknown
 -- (not answered yet) or failing = not allowed, except in Studio, where 3 failures count as allowed so the flow can be tested. Readers
 -- (the Roll handler) only read the cache and never yield. Changed(player) fires once the answer is cached.
@@ -16,6 +16,7 @@ PlayerPolicy.ATTEMPTS = 3
 PlayerPolicy.Changed = Signal.new()
 
 local allowed: { [Player]: boolean } = {} -- absent = unknown = not allowed
+local mayTrade: { [Player]: boolean } = {} -- same
 
 -- The engine calls Fetch makes; specs pass their own.
 local LIVE = {
@@ -47,12 +48,13 @@ function PlayerPolicy.Fetch(player: Player, io: typeof(LIVE)?)
 		end
 		if ok and type(info) == "table" and type(info.ArePaidRandomItemsRestricted) == "boolean" then
 			allowed[player] = not info.ArePaidRandomItemsRestricted
+			mayTrade[player] = info.IsPaidItemTradingAllowed == true
 			PlayerPolicy.Changed:Fire(player)
 			return
 		end
 		env.warn(("[PlayerPolicy] %s: policy lookup %d failed: %s"):format(tostring(player), attempt, tostring(info)))
 		if attempt >= PlayerPolicy.ATTEMPTS and env.isStudio() then
-			allowed[player] = true -- Studio cannot always fetch it; let the flow be tested
+			allowed[player], mayTrade[player] = true, true -- Studio cannot always fetch it; let the flow be tested
 			PlayerPolicy.Changed:Fire(player)
 			return
 		end
@@ -70,9 +72,14 @@ function PlayerPolicy.RollAllowed(player: Player): boolean
 	return allowed[player] == true
 end
 
+-- Trading (a card can come from something bought with Robux): Roblox forbids it in some countries.
+function PlayerPolicy.TradeAllowed(player: Player): boolean
+	return mayTrade[player] == true
+end
+
 -- Drops a leaving player's cached answer.
 function PlayerPolicy.Forget(player: Player)
-	allowed[player] = nil
+	allowed[player], mayTrade[player] = nil, nil
 end
 
 function PlayerPolicy.Start()

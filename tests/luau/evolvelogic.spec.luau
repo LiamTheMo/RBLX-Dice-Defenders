@@ -227,3 +227,20 @@ test("Evolver definition: name and prompt", function()
 	local Defs = require(game:GetService("ReplicatedStorage").Shared.EvolverDefs)
 	expect(Defs.Name == "EvolverNpc" and Defs.Prompt == "EvolvePrompt", "names the server and client agree on")
 end)
+
+test("source: every material of every recipe says where it comes from", function()
+	local descriptions = {}
+	for _, item in cat.Items do
+		descriptions[item.Id] = item.Description
+	end
+	for die, stages in cat.Evolution.Recipes do
+		for _, lines in stages do
+			for _, line in lines do
+				if line.Id ~= "Gold" and line.Id ~= "RaidTokens" then
+					expect(EvolveLogic.source(descriptions[line.Id]) ~= "", die .. " " .. line.Id)
+				end
+			end
+		end
+	end
+	expectEq(EvolveLogic.source(nil), "", "unknown item")
+end)

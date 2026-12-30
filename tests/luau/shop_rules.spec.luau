@@ -65,6 +65,13 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		DoubleRewards = { "Robux", 49 },
 		RollPot1 = { "Robux", 49 },
 		RollPot5 = { "Robux", 199 },
+		SuperPot1 = { "Robux", 99 },
+		Lapis200 = { "Robux", 99 },
+		Lapis500 = { "Robux", 199 },
+		Lapis1200 = { "Robux", 399 },
+		Lapis3000 = { "Robux", 799 },
+		PassPremium = { "Robux", 499 },
+		PassSkip10 = { "Robux", 499 },
 		Crystals10 = { "Robux", 599 },
 		Crystals50 = { "Robux", 1999 },
 		Crystals100 = { "Robux", 2999 },
@@ -101,8 +108,15 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		DoubleRewards = 3745363971,
 		RollPot1 = 3738129149,
 		RollPot5 = 3738129169,
+		SuperPot1 = 3756026105,
+		Lapis200 = 3756036438,
+		Lapis500 = 3756036484,
+		Lapis1200 = 3756036563,
+		Lapis3000 = 3756036613,
+		PassPremium = 3756384404,
+		PassSkip10 = 3756384429,
 	}
-	expectEq(#ShopConfig.Offers, 29, "offer count")
+	expectEq(#ShopConfig.Offers, 36, "offer count")
 	for _, o in ShopConfig.Offers do
 		expect(want[o.Id] and o.Currency == want[o.Id][1] and o.Price == want[o.Id][2], o.Id .. " currency and price")
 		expect(#o.Id >= 1 and #o.Id <= 16 and ShopConfig.ById[o.Id] == o, o.Id .. " id")
@@ -134,6 +148,11 @@ test("Config/Shop: the offers, each Robux offer's developer product", function()
 		expect(o.Grant.Items[EvoMats.RaidMats[EvoMats.RaidRelics[die]]] * 3 >= mat, id .. " raid material")
 	end
 	expect(ShopConfig.ById.RollPot5.RollPotion == 5 * ShopConfig.ById.RollPot1.RollPotion, "5 potions are 5x the time")
+	expect(
+		not table.find(ShopConfig.Listed, ShopConfig.ById.RollPot5)
+			and table.find(ShopConfig.Listed, ShopConfig.ById.SuperPot1),
+		"the 5-pack is retired, the Super Roll Potion sold"
+	)
 end)
 
 test("Shape: a string of 1..16 bytes", function()
@@ -210,15 +229,15 @@ end)
 test("potions are paid as Bag items, one per 30 minutes, and start nothing by themselves", function()
 	local p = profile(0, 0)
 	local io = newIo({ true })
-	for i, id in { "RollPot1", "RollPot5", "TabPot1", "TabPot5" } do
+	for i, id in { "RollPot1", "RollPot5", "TabPot1", "TabPot5", "SuperPot1" } do
 		Shop.Process(p, ShopConfig.ById[id], "l" .. i, io)
 	end
-	expectEq(p.Items.PotionRoll, 6, "1 + 5 Roll Potions")
-	expectEq(p.Items.PotionShard, 6, "1 + 5 Shard Potions")
-	expect(p.RollPotionUntil == 0 and p.TabletPotionUntil == 0, "no time runs before USE")
+	expectEq(p.Items.PotionRoll, 12, "1 + 5 Roll Potions, and as many for the retired Shard Potions")
+	expectEq(p.Items.PotionSuper, 1, "Super Roll Potion")
+	expect(p.RollPotionUntil == 0, "no time runs before USE")
 	local shards = ShopConfig.ById.Starter.Grant.Items.TabletLegendary
 	Shop.Process(p, ShopConfig.ById.Starter, "s", io)
-	expectEq(p.Items.PotionRoll, 7, "the Starter Pack's potion")
+	expectEq(p.Items.PotionRoll, 13, "the Starter Pack's potion")
 	expectEq(p.Items.TabletLegendary, shards, "beside its shards")
 	expectEq(ShopConfig.ById.Starter.Grant.Items.PotionRoll, nil, "the config is not written")
 end)

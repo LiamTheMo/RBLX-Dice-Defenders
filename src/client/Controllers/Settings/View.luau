@@ -437,4 +437,6 @@ function View:Destroy()
 	self._root:Destroy()
 end
 
+View.Card = drawCard -- (parent, def, x, y, w) -> handles, update(value): one card for another menu (Roll/RollSettings)
+
 return View

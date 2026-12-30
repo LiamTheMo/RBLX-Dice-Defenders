@@ -188,6 +188,11 @@ RAMPS = [
     ("sea", "#063447", "#15879A", "#6FE3DC"), ("coral", "#7E1C33", "#DE4C68", "#FF9AA2"), ("root", "#1E141B", "#4B3542", "#8F7080"), ("clay", "#453A72", "#8E7EBE", "#CFC2EC"), ("slate", "#262A48", "#5A6392", "#A3ACD4"),
     ("neon", "#1C8A34", "#58F25C", "#E6FFD2"),
     ("copper", "#4A2113", "#B8622F", "#F2B07C"),
+    # Legends of Uruk
+    ("terra", "#6B3A22", "#C98B5E", "#F3D2AC"), ("lapis", "#142A6E", "#2F56B0", "#93B8F5"), ("dawn", "#8E3A52", "#F27C8D", "#FFDDD2"), ("ash", "#3C4348", "#9FB3B8", "#EAF2F3"),
+    ("reed", "#4C5A22", "#8FA65A", "#DDE4A6"), ("cedar", "#1C3F26", "#3F7A4A", "#A8CF8E"), ("sand", "#8C6A3A", "#D9B97A", "#FBECC4"), ("tar", "#0A0F10", "#1B2A2C", "#4A6A6A"),
+    ("loam", "#451409", "#A8452B", "#F09A72"), ("meadow", "#1C4710", "#5DA524", "#CDF45E"),
+    ("gloom", "#141821", "#485163", "#A2ADC0"), ("pitch", "#090A10", "#1E212C", "#4C5364"),
 ]
 ROW = {r[0]: i for i, r in enumerate(RAMPS)}
 SUN = V((-0.45, -0.55, 0.75)).normalized()  # painted light: upper left, towards the viewer

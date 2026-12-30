@@ -36,8 +36,9 @@ test("stage rewards: first clear = 3x the repeat plus Trait Crystals; later stag
 		"the multiplier scales the counters"
 	)
 	expectEq(Stages.Reward(2, 1, true, 2).Gold, Stages.Reward(2, 1, true).Gold, "a first clear ignores the multiplier")
-	for world = 1, 4 do -- both stages are wave 30: no HP term, the pay follows the waves and the world's wave pay
-		local base, pay, own = Stages.Reward(1, 6, false), Balance.WorldPay[world], Stages.Reward(world, 6, false)
+	for world = 1, 4 do -- no HP term: the pay follows the waves and the world's wave pay
+		local base, pay = Stages.Reward(1, 6, false, nil, 15), Balance.WorldPay[world]
+		local own = Stages.Reward(world, 6, false, nil, 15)
 		expectEq(own.Gold, math.floor(base.Gold * pay.Gold / 15), "gold, world " .. world)
 		expectEq(own.Gems, math.floor(base.Gems * pay.Gems / 10), "gems, world " .. world)
 		expectEq(
@@ -51,15 +52,15 @@ end)
 test("a stage run clears at its wave; Infinite uses the last stage's HP multiplier", function()
 	local state = Match.New(1, Random.new(11), 0, Dice.Deck)
 	state.stage = 6
-	expectEq(Stages.ClearWave(1, state.stage), 30, "World 1 stage 6 ends at wave 30")
 	expectEq(Stages.ClearWave(1, 1), 10, "World 1 stage 1 ends at wave 10")
-	expectEq(Stages.ClearWave(1, 5), 30, "World 1 stage 5 ends at wave 30")
 	for stage = 1, Stages.Count do
-		expectEq(Stages.ClearWave(2, stage), 30, "every later world is wave 30 on stage " .. stage)
+		expect(stage == 1 or Stages.ClearWave(1, stage) == 15, "then 15 waves, stage " .. stage)
+		expectEq(Stages.ClearWave(2, stage), 20, "every later world is wave 20 on stage " .. stage)
 	end
-	expect(
-		Stages.ClearWave(1, 1) < Stages.ClearWave(1, 2) and Stages.ClearWave(1, 4) < Stages.ClearWave(1, 5),
-		"World 1 ramps up"
+	expectEq(
+		Stages.Reward(1, 6, true).Gems,
+		math.floor(Stages.Reward(1, 1, false, nil, 20).Gems * 3 * 1.5),
+		"a first clear still pays the 30 waves it had"
 	)
 	expectEq(Stages.InfiniteHpMul, Stages.HpMul[Stages.Count], "Infinite = stage 6 difficulty")
 end)
@@ -67,8 +68,10 @@ end)
 test("story HP: each world's stages carry the world's own difficulty, and a run's HP follows it", function()
 	expectEq(Stages.StoryHpMul(1, 6), 2.5, "World 1 is eased")
 	expectEq(Stages.StoryHpMul(2, 6), 10, "World 2, last stage")
-	expectEq(Stages.StoryHpMul(3, 6), 25, "World 3, last stage")
-	expectEq(Stages.StoryHpMul(4, 6), 60, "World 4, last stage")
+	expectEq(Stages.StoryHpMul(3, 6), 37.5, "World 3, last stage")
+	expectEq(Stages.StoryHpMul(4, 6), 135, "World 4, last stage")
+	expectEq(Stages.HardHpMul(1), 2.5, "Ranger and Challenges start at World 1's last stage")
+	expectEq(Stages.HardHpMul(4), 60, "and have their own ladder")
 	local step = math.huge
 	for world = 2, 4 do
 		local first, last = Stages.StoryHpMul(world, 1), Stages.StoryHpMul(world - 1, 6)

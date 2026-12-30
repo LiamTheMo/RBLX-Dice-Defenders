@@ -1,11 +1,9 @@
 -- What a player's progress has opened (Shared/UnlockDefs). Pure.
---   profile.Milestones[unlock id] = true once its show was seen; an unlock seen once stays open. profile.LevelSeen = the level last celebrated.
--- Both are marked through ClaimQuest (Rules/Claims, ids "LEVELUP" and "UNLOCKS") when the client can show the celebration, so leaving
--- mid-run loses nothing.
+--   profile.Milestones[unlock id] = true: open for good, whatever its condition says (Keep). profile.LevelSeen = the level last celebrated,
+--   marked through ClaimQuest (Rules/Claims, id "LEVELUP") when the client can show it, so leaving mid-run loses nothing.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Dice = require(script.Parent.Parent.Config.Dice)
-local FeatureLocks = require(ReplicatedStorage.Shared.FeatureLocks)
 local Progression = require(script.Parent.Parent.Config.Progression)
 local UnlockDefs = require(ReplicatedStorage.Shared.UnlockDefs)
 
@@ -56,45 +54,19 @@ function Unlocks.Locked(profile: any): { [string]: boolean }
 	return locked
 end
 
--- The ids this player has opened and not seen celebrated, in list order.
-function Unlocks.Due(profile: any): { string }
-	local due = {}
-	for _, u in UnlockDefs.List do
-		if
-			not u.Quiet
-			and profile.Milestones[u.Id] ~= true
-			and (u.Lock == nil or FeatureLocks.CanAccess(u.Lock, false))
-			and met(profile, u.When)
-		then
-			table.insert(due, u.Id)
-		end
+-- Marks the level as celebrated ("LEVELUP"). Code: AlreadyClaimed (nothing new).
+function Unlocks.See(profile: any): (boolean, string?)
+	local level = levelOf(profile)
+	if level <= profile.LevelSeen then
+		return false, "AlreadyClaimed"
 	end
-	return due
-end
-
--- Marks the level ("LEVELUP") or every unlock due ("UNLOCKS") as seen. Code: AlreadyClaimed (nothing new).
-function Unlocks.See(profile: any, what: string): (boolean, string?)
-	if what == "LEVELUP" then
-		local level = levelOf(profile)
-		if level <= profile.LevelSeen then
-			return false, "AlreadyClaimed"
-		end
-		profile.LevelSeen = level
-		return true
-	end
-	local due = Unlocks.Due(profile)
-	for _, id in due do
-		profile.Milestones[id] = true
-	end
-	return #due > 0, if #due > 0 then nil else "AlreadyClaimed"
+	profile.LevelSeen = level
+	return true
 end
 
 -- A save from before the locks (no LevelSeen): what it could already play stays open, and nothing old is celebrated.
 function Unlocks.Keep(profile: any)
 	profile.LevelSeen = levelOf(profile)
-	for _, id in Unlocks.Due(profile) do
-		profile.Milestones[id] = true
-	end
 	if profile.RunsPlayed > 0 then -- Traits had no condition
 		profile.Milestones.UTraits = true
 	end

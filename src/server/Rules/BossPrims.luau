@@ -48,6 +48,7 @@ local function laneNear(env, state, boss, radius: number, at: number, includeBos
 		if
 			e.hp > 0
 			and e.seat == boss.seat
+			and e.road == boss.road
 			and (includeBoss or e ~= boss)
 			and math.abs(env.distAt(e, at) - here) <= radius
 		then
@@ -199,6 +200,11 @@ function Ops.Slash(env, state, boss, p, ctx)
 	local cells = table.move(free, 1, math.min(room, #free), 1, {})
 	local secs = p.Seconds * secondsScale(state)
 	lockDice(state, board, cells, secs, p.Seal, ctx)
+	for _, cell in if p.Taint then line else {} do
+		if board[cell] then
+			board[cell].taint = true
+		end
+	end
 	return cells, { Cells = cells, Seconds = secs, Seat = boss.seat, Line = p.Line or "Row", Index = index }
 end
 
@@ -263,6 +269,7 @@ function Ops.Mark(env, state, boss, p, ctx)
 			seat = boss.seat,
 			at = at,
 			pips = p.Pips,
+			taint = p.Taint,
 			objId = ctx.objId,
 			ability = ctx.ability,
 		})
@@ -415,6 +422,13 @@ function Ops.Cleanse(env, state, boss, _p, ctx)
 		state.out.dirty = true
 	end
 	return nil, { Count = freed }
+end
+
+-- Bail: the barge the seat rides on (Rules/RaidTravel) loses Share of its height in water. Nothing in any other match.
+function Ops.Bail(env, state, boss, p, _ctx)
+	local seat = env.Seat(state, boss.seat)
+	seat.water = seat.water and math.max(0, seat.water - p.Share)
+	return nil, { Share = p.Share }
 end
 
 -- Runs one op of the non-legacy set; nil result for an op this module does not own (Match runs the legacy ones).
@@ -716,22 +730,23 @@ local function tickMarks(env, state, now: number)
 		elseif now >= m.at then
 			local board = env.Seat(state, m.seat).board
 			local cell = table.find(board, m.die)
-			local left = if cell then Prims.LowerPips(state, board, cell, m.pips) else nil
+			local taint = m.taint and not m.die.taint
+			local left = nil
+			if cell and taint then
+				m.die.taint = true
+			elseif cell then
+				left = Prims.LowerPips(state, board, cell, m.pips)
+			end
 			table.remove(state.marks, table.find(state.marks, m))
 			m.die.markAt = nil
 			state.out.dirty = true
-			emitState(
-				state,
-				m.boss.id,
-				m.ability,
-				{
-					Op = "strike",
-					Cells = if cell then { cell } else {},
-					Pips = m.pips,
-					Seat = m.seat,
-					Removed = left == 0,
-				}
-			)
+			emitState(state, m.boss.id, m.ability, {
+				Op = "strike",
+				Cells = if cell then { cell } else {},
+				Pips = if taint then 0 else m.pips,
+				Seat = m.seat,
+				Removed = left == 0,
+			})
 		end
 	end
 end
@@ -752,7 +767,7 @@ function Prims.Tick(env, state, now: number)
 		if dead and obj.keep and obj.deadDist == nil then -- where the boss fell (the first step that sees it dead)
 			obj.deadDist = math.min(env.distAt(boss, now), MAX_ROUTE_FRACTION * env.pathLength(state))
 		end
-		if not (if dead then obj.keep else bossAlive(state, boss)) then
+		if obj.left or not (if dead then obj.keep else bossAlive(state, boss)) then -- left: the raid rode on without it (RaidFight)
 			remove(state, obj)
 			local board = env.Seat(state, obj.seat).board
 			for cell = 1, Balance.BoardCells do

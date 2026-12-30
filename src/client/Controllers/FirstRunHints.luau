@@ -1,5 +1,5 @@
--- First-match onboarding (everything but the pointed-at button, arrow and card is darkened; the merge step darkens nothing, it lights the
--- two dice and drags a finger from one to the other): the ordered steps of OnboardingSteps (summon,
+-- First-match onboarding (only the first SUMMON darkens everything but its button; the merge step lights the two dice and drags a finger
+-- from one to the other; the later ones only point, with the fight in full view): the ordered steps of OnboardingSteps (summon,
 -- merge, hearts, speed, cast). Shown only while the profile's Onboarded flag is false; a skip X ends it, and finishing or skipping
 -- the first merge tells the server (FinishOnboarding) so it never shows again, in Solo, Co-op or Duel.
 local Players = game:GetService("Players")
@@ -168,13 +168,12 @@ function FirstRunHints.Start()
 			local geo = cGeo or target -- the drawn face, not the taller hit box
 			local p, s = geo.AbsolutePosition + off, geo.AbsoluteSize
 			local top = p.Y < gui.AbsoluteSize.Y * 0.35 -- a target at the top (the hearts): the arrow hangs below it, pointing up
-			dimGui.Enabled = step == nil or step.Id ~= "Cast" -- mid-fight: the cast star is only pointed at, nothing is dark or blocked
-			-- the short timed hearts hint only darkens; the others also swallow stray taps
+			dimGui.Enabled = step ~= nil and step.Id == "Summon" -- mid-fight the target is only pointed at: nothing is dark or blocked
 			sp:Show(geo, {
 				Arrow = if top then "up" else "down",
 				Gap = if top then 2 else 4,
 				Pad = 6,
-				Block = step == nil or step.Timed == nil,
+				Block = dimGui.Enabled, -- the first SUMMON also swallows stray taps
 			})
 			local cx = math.clamp(p.X + s.X / 2, cw / 2 + 8, math.max(cw / 2 + 8, gui.AbsoluteSize.X - cw / 2 - 8))
 			if top then -- the card goes under it, never over it
@@ -195,8 +194,9 @@ function FirstRunHints.Start()
 			sp:Hide()
 			dimGui.Enabled = false
 			card.AnchorPoint = Vector2.new(0.5, 1)
-			local bottom = gui.AbsoluteSize.Y * 0.78
-			-- right above the hotbar (dice slots / SUMMON, whichever sits higher)
+			local middle = gui.AbsoluteSize.X / 2
+			-- right above the hotbar (dice slots / SUMMON, whichever sits higher). On a phone those stand left and right: the card then
+			-- goes to the bottom edge between them, never over the board's top row and the very dice it talks about.
 			if now - hotAt >= 0.25 then -- the Hud scan is cached; only the cheap Y reads below run per frame
 				hotAt = now
 				table.clear(hotArt)
@@ -218,14 +218,12 @@ function FirstRunHints.Start()
 			end
 			local top = math.huge
 			for _, o in hotArt do
-				if o.Parent and onScreen(o) then
+				local x = o.AbsolutePosition.X + off.X
+				if o.Parent and onScreen(o) and x < middle + cw / 2 and x + o.AbsoluteSize.X > middle - cw / 2 then
 					top = math.min(top, o.AbsolutePosition.Y + off.Y)
 				end
 			end
-			if top < math.huge then
-				bottom = top - 6
-			end
-			card.Position = UDim2.fromOffset(gui.AbsoluteSize.X / 2, bottom)
+			card.Position = UDim2.fromOffset(middle, math.min(top, gui.AbsoluteSize.Y) - 6)
 			if step and step.Id == "Merge" then
 				drag(phone)
 			end

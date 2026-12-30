@@ -5,6 +5,7 @@
 local DiceConfig = require(script.Parent.Parent.Config.Dice)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
+local Pass = require(script.Parent.Pass)
 local Rating = require(script.Parent.Rating)
 local Rewards = require(script.Parent.Rewards)
 
@@ -60,6 +61,10 @@ local function pay(profile, offer, price: number?): (boolean, string?, any?)
 			bundle.Gems = offer.DoubleFallbackGems -- nothing left to double (a replay, a refused settle): the charge is compensated
 		end
 	end
+	if offer.Pass then
+		local owed = Pass.Owed(profile, offer.Pass)
+		bundle.Gems = if owed > 0 then owed else nil
+	end
 	if price then
 		bundle[offer.Currency] = -price
 	end
@@ -75,6 +80,9 @@ local function pay(profile, offer, price: number?): (boolean, string?, any?)
 		end
 	end
 	local ok, code = Rewards.Apply(profile, bundle)
+	if ok and offer.Pass then
+		Pass.Give(profile, offer.Pass)
+	end
 	if ok and offer.DrRestore then
 		Rating.Restore(profile.Rating) -- a no-op when the compensation above replaced it
 	end

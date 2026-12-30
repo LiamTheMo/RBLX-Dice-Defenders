@@ -31,4 +31,6 @@ return {
 		"Spark 80%. PvE merge grants a random teammate die +1 pip and their board +12% speed for 4s. Solo buffs you."
 	),
 	C20 = entry("Nail 100% to the front enemy."),
+	C21 = entry("Clay seals deal 100% damage."),
+	C22 = entry("Reed spears deal 100% damage."),
 }

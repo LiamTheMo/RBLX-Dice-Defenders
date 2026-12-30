@@ -25,15 +25,15 @@ test("buy: takes the price, gives the goods, stops at the daily limit and restoc
 	local p = ProfileSchema.Default()
 	p.Gold = 100000
 	for i = 1, 3 do
-		expect(Market.Buy(p, "Gold", "ShardPotion", NOW), "buy " .. i)
+		expect(Market.Buy(p, "Gold", "RollPotion", NOW), "buy " .. i)
 	end
-	expectEq(p.Gold, 85000, "paid")
-	expectEq(p.Items.PotionShard, 3, "got them")
-	local ok, code = Market.Buy(p, "Gold", "ShardPotion", NOW)
+	expectEq(p.Gold, 77500, "paid")
+	expectEq(p.Items.PotionRoll, 3, "got them")
+	local ok, code = Market.Buy(p, "Gold", "RollPotion", NOW)
 	expect(not ok and code == "SoldOut", "limit")
-	expectEq(p.Gold, 85000, "a refusal is free")
+	expectEq(p.Gold, 77500, "a refusal is free")
 	expectEq(Market.View(p, NOW).Gold[1].Left, 0, "shown as sold out")
-	expect(Market.Buy(p, "Gold", "ShardPotion", NOW + 86400), "next day")
+	expect(Market.Buy(p, "Gold", "RollPotion", NOW + 86400), "next day")
 	expectEq(Market.View(p, NOW + 86400).Gold[1].Left, 2, "restocked")
 end)
 
@@ -130,9 +130,36 @@ test("deal: one offer a day is cheaper, every offer gets its turn, and the shown
 	end
 end)
 
+test(
+	"odyssey shop: closed to players while the event is locked, sells the item of every event die that evolves",
+	function()
+		local Balance = require(Server.Config.Balance)
+		local EvoMats = require(Server.Config.EvoMats)
+		local FeatureLocks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)
+		local p = ProfileSchema.Default()
+		p.Lapis = 450
+		if FeatureLocks.IsLocked("EventUruk") then
+			local ok, code = Market.Buy(p, "Uruk", "RelicS08", NOW)
+			expect(not ok and code == "Locked" and p.Lapis == 450, "a player waits for the event")
+		end
+		local deal = Market.Deal("Uruk", NOW // 86400) == "RelicS08"
+		expect(Market.Buy(p, "Uruk", "RelicS08", NOW, true), "an admin buys")
+		expect(p.Items.RelicS08 == 1 and (deal or p.Lapis == 0), "for Lapis")
+		local sold = {}
+		for _, o in Config.Shops.Uruk.Offers do
+			sold[o.Id] = true
+		end
+		for _, list in Balance.EventDice do
+			for _, die in list do
+				expect(sold["Relic" .. die] or EvoMats.Recipe[die] == nil, die)
+			end
+		end
+	end
+)
+
 test("menu layout: a new line per section and after five tiles, nothing overlaps", function()
 	local Logic = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Market.MarketLogic)
-	for _, shop in { "Gold", "Raid" } do
+	for shop, sections in { Gold = 3, Raid = 3, Uruk = 2 } do
 		local rows = Market.View(ProfileSchema.Default(), NOW)[shop]
 		local heads, tiles, height = Logic.layout(rows)
 		local seen = {}
@@ -142,6 +169,6 @@ test("menu layout: a new line per section and after five tiles, nothing overlaps
 			seen[key] = true
 			expect(t.Y + Logic.LINE <= height and t.X <= 4 * (Logic.TILE + Logic.GAP), "inside " .. rows[i].Id)
 		end
-		expectEq(#heads, 3, shop .. " sections")
+		expectEq(#heads, sections, shop .. " sections")
 	end
 end)

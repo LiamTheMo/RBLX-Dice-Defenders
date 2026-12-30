@@ -114,8 +114,18 @@ local List = table.freeze({
 		Goal = 5,
 		Stat = "DiceEquipped",
 		Guide = true,
-		-- the next step uses a shard: day one had no sure source of one, and 59% of players stopped there *tune*
-		Reward = { Gold = 400, Gems = 100, Items = { TabletCommon = 3 } },
+		Reward = { Gold = 400, Gems = 100 },
+	}),
+	quest({
+		Id = "G19",
+		Name = "Clear Stage 2",
+		Desc = "Clear Rift Dungeon, Stage 2",
+		Goal = 1,
+		Stat = "SecondStage",
+		Guide = true,
+		-- fresh dice want a fight, not a menu: half the players left the guide where it asked for a shard here. The next step uses one,
+		-- and day one has no sure source of them *tune*
+		Reward = { Gold = 500, Gems = 150, Items = { TabletCommon = 3 } },
 	}),
 	quest({
 		Id = "G5",
@@ -148,7 +158,7 @@ local List = table.freeze({
 		Id = "GF",
 		Name = "Guidebook Complete",
 		Desc = "Claim every Guidebook step",
-		Goal = 8,
+		Goal = 9,
 		Stat = "GuideClaimed",
 		GuideFinal = true,
 		Reward = { Gold = 5000, Gems = 1000, TraitCrystals = 10, RandomDie = "Legendary" },
@@ -526,7 +536,7 @@ local List = table.freeze({
 })
 
 -- Claim-time surprise on top of the Reward: one roll per claim, never shown in the UI. DiePct / PotionPct are percents
--- (die checked first); DieRarity picks the random die, PotionSecs adds Roll or Shard Potion time. Guide and Dice quests have none.
+-- (die checked first); DieRarity picks the random die, PotionSecs adds Roll Potion time. Guide and Dice quests have none.
 local Bonus = table.freeze({
 	Daily = table.freeze({ DiePct = 0.3, DieRarity = "Rare", PotionPct = 4, PotionSecs = 1800 }),
 	Weekly = table.freeze({ DiePct = 1.5, DieRarity = "Epic", PotionPct = 12, PotionSecs = 3600 }),
@@ -589,7 +599,7 @@ for _, q in List do
 	local feature = FEATURE[q.Counter or ""]
 	if q.Early then
 		Early[q.Group] = q
-	elseif q.Counter and not (feature and FeatureLocks.Definitions[feature].Locked) then
+	elseif q.Counter and not (feature and FeatureLocks.IsLocked(feature)) then
 		if q.Period == "Endless" then
 			assert(EndlessOf[q.Counter] == nil, "Config/Quests: two endless quests spend " .. q.Counter)
 			EndlessOf[q.Counter] = q

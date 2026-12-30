@@ -1,5 +1,5 @@
 -- Redeem codes (docs/GDD.md). Server-only: lives under ServerScriptService and is
--- never replicated, so clients cannot read the list.
+-- never replicated. The Codes menu gets only the Public ones (Rules/Redeem.View); a secret code stays here until someone types it.
 --
 -- To add a code, append an entry:
 --   Id        stable key saved in profiles. NEW and unique; never rename or reuse one.
@@ -10,6 +10,8 @@
 --   TraitCrystals optional Trait Crystals (the Trait Master's reroll currency) in the same bundle.
 --   RaidTokens optional Raid Tokens (the Raid Shop's currency) in the same bundle.
 --   Items     optional { [itemId] = count } of Config/Inventory items (shards ...) in the same bundle.
+--   Public    true = a ticket in the Codes menu that anyone claims with one press. Leave it out for a secret code (typed only).
+--   Best      true = the big ticket on top of the menu (one code at a time).
 --   Community true = not typeable: paid only by RedeemService.ClaimCommunity (the Rewards NPC), for group members.
 --   StartsAt  optional os.time() seconds (UTC): before it the code reads as Invalid.
 --   ExpiresAt optional os.time() seconds (UTC): from then on it reads as Expired.
@@ -23,6 +25,7 @@ local List = table.freeze({
 	code({
 		Id = "beta",
 		Code = "BETA",
+		Public = true,
 		Gold = 1500,
 		Gems = 1000,
 		Items = table.freeze({ TabletCommon = 10, TabletRare = 5, TabletEpic = 2, TabletLegendary = 1 }),
@@ -30,6 +33,7 @@ local List = table.freeze({
 	code({
 		Id = "release",
 		Code = "RELEASE",
+		Public = true,
 		Gold = 2000,
 		Gems = 1500,
 		TraitCrystals = 5,
@@ -37,6 +41,7 @@ local List = table.freeze({
 	code({
 		Id = "leveling",
 		Code = "LEVELING",
+		Public = true,
 		Gold = 5000,
 		Gems = 3000,
 		TraitCrystals = 15,
@@ -45,6 +50,7 @@ local List = table.freeze({
 	code({
 		Id = "slayer",
 		Code = "SLAYER",
+		Public = true,
 		Gold = 5000,
 		Gems = 5000,
 		TraitCrystals = 25,
@@ -52,6 +58,7 @@ local List = table.freeze({
 	code({
 		Id = "10ccu",
 		Code = "10CCU",
+		Public = true,
 		Gold = 15000,
 		Gems = 7500,
 		TraitCrystals = 40,
@@ -60,6 +67,7 @@ local List = table.freeze({
 	code({
 		Id = "lobbyrevamp",
 		Code = "LOBBYREVAMP",
+		Public = true,
 		Gold = 2500,
 		Gems = 5000,
 		TraitCrystals = 10,
@@ -67,6 +75,7 @@ local List = table.freeze({
 	code({
 		Id = "spiral",
 		Code = "SPIRAL",
+		Public = true,
 		Gold = 5000,
 		Gems = 2500,
 		TraitCrystals = 30,
@@ -75,6 +84,7 @@ local List = table.freeze({
 	code({
 		Id = "raidlaunch",
 		Code = "RAIDS",
+		Public = true,
 		Gold = 5000,
 		Gems = 2500,
 		TraitCrystals = 10,
@@ -83,11 +93,13 @@ local List = table.freeze({
 	code({
 		Id = "christmas2026",
 		Code = "CHRISTMAS",
+		Public = true,
+		Best = true,
 		Gold = 25000,
 		Gems = 12500,
 		TraitCrystals = 60,
 		RaidTokens = 25,
-		Items = table.freeze({ TabletLegendary = 5, TabletMythic = 3, PotionRoll = 2, PotionShard = 2 }),
+		Items = table.freeze({ TabletLegendary = 5, TabletMythic = 3, PotionRoll = 4 }),
 	}), -- the holiday gift: the best code, more than 10CCU
 	code({
 		Id = "community",
@@ -95,8 +107,10 @@ local List = table.freeze({
 		Gold = 1500,
 		Gems = 1000,
 		TraitCrystals = 10,
+		RaidTokens = 25,
+		Items = table.freeze({ PotionRoll = 2, TabletEpic = 10 }),
 		Community = true,
-	}), -- the Rewards NPC: Join the group, Like the game
+	}), -- the Rewards NPC: join the group, favorite the game (CommunityLogic shows the same amounts)
 })
 
 local FIELDS = {
@@ -106,6 +120,8 @@ local FIELDS = {
 	Gems = "number",
 	TraitCrystals = "number",
 	RaidTokens = "number",
+	Public = "boolean",
+	Best = "boolean",
 	Community = "boolean",
 	Items = "table",
 	StartsAt = "number",

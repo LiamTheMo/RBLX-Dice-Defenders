@@ -33,6 +33,7 @@ local STEP_ICON = { -- Art: a menu button icon (Tint) or a ready-coloured item /
 	G11 = menu("Bag", Color3.fromRGB(255, 200, 60)),
 	G3 = menu("Play", Color3.fromRGB(255, 110, 110)),
 	G18 = { Art = Sprites.Quest.Merge },
+	G19 = menu("Play", Color3.fromRGB(255, 110, 110)),
 	G5 = { Art = BagSprites.MatTabletEpic },
 	G6 = menu("Bag", Color3.fromRGB(255, 200, 60)),
 	G8 = { Art = Sprites.TraitCrystal },
@@ -248,7 +249,9 @@ local function build(root, Z, onShow)
 		for c, b in tabBtn do
 			Parts.setButton(b, {
 				Style = if c == chapter then "Blue" else "Grey",
-				Label = if c == 2 and current < 2 then "CHAPTER II  LOCKED" else if c == 1 then "CHAPTER I" else "CHAPTER II",
+				Label = if c == 2 and current < 2
+					then "CHAPTER II  LOCKED"
+					else if c == 1 then "CHAPTER I" else "CHAPTER II",
 				Enabled = c <= current,
 			})
 		end
@@ -277,7 +280,9 @@ local function build(root, Z, onShow)
 		local stepReady = step ~= nil and QuestLogic.claimState(step) == "Claim" and not step.Locked
 		local bookReward = QuestLogic.guideFinal(meta and meta.Quests, chapter)
 		local bookReady = step == nil and bookReward ~= nil and QuestLogic.claimState(bookReward) == "Claim"
-		nextUp.BackgroundColor3 = if stepReady or bookReady then Color3.fromRGB(40, 28, 10) else Color3.fromRGB(14, 18, 30)
+		nextUp.BackgroundColor3 = if stepReady or bookReady
+			then Color3.fromRGB(40, 28, 10)
+			else Color3.fromRGB(14, 18, 30)
 		nextStroke.Color = if stepReady or bookReady then GOLD else BLUE
 		nextHead.TextColor3 = if stepReady or bookReady then GOLD else BLUE
 		setStepIcon(nextIcon, if step then step.Id else "Guide") -- the book itself once every step is done
@@ -590,7 +595,9 @@ local function build(root, Z, onShow)
 		progCount.Text = `{nDone} / {chapterTotal}`
 		fill.Size = UDim2.fromScale(pct, 1)
 		fill.Visible = nDone > 0
-		progNote.Text = if nDone >= chapterTotal then "Every step complete" else `{chapterTotal - nDone} more step{if chapterTotal - nDone == 1 then "" else "s"} to go`
+		progNote.Text = if nDone >= chapterTotal
+			then "Every step complete"
+			else `{chapterTotal - nDone} more step{if chapterTotal - nDone == 1 then "" else "s"} to go`
 		finalRow = QuestLogic.guideFinal(meta and meta.Quests, chapter) -- the reward for finishing the whole Guidebook
 		local chips = if finalRow then rewardsFor(finalRow) else {}
 		local csig = ""

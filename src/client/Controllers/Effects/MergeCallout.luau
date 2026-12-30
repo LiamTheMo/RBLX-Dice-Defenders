@@ -1,44 +1,100 @@
--- What a die just did, popping up over it: a MERGE shows its name and its result ("MANA BURST!" / "1.2M DAMAGE · 8 HIT"), an ultimate and a
--- proc only the result (smaller). DiceWiring asks AbilityText what to say. One short billboard each; nothing is held. Settings: Ability Texts.
+-- What a die just did, popping up over it: a MERGE shows its name over a dark plate with its result (icon + value, two at most), an ultimate
+-- and a proc only the plate (a proc's is smaller). DiceWiring asks AbilityText what to say. One short billboard each; nothing is held.
+-- Settings: Ability Texts.
 
 local TweenService = game:GetService("TweenService")
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 
-local RISE = 5 -- studs it climbs
-local NAME, LINE, PROC = 44, 25, 21 -- text heights (px)
+local RISE = 4 -- studs it climbs
+local NAME, PLATE, PROC = 28, 32, 25 -- heights (px)
+local DARK = Color3.fromRGB(16, 16, 30)
+local WHITE = Color3.new(1, 1, 1)
 local MergeCallout = {}
 
--- One line of text in the billboard: y and height in px.
-local function row(gui: Instance, text: string, color: Color3, y: number, height: number, thick: number)
+local function text(words: string, size: number, color: Color3, thick: number, parent: Instance): TextLabel
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.Position = UDim2.new(0.5, 0, 0, y + height / 2)
-	label.Size = UDim2.new(1, 0, 0, height)
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.Size = UDim2.fromOffset(0, size)
 	label.Font = Enum.Font.FredokaOne
-	label.TextScaled = true
-	label.Text = text
+	label.TextSize = size
+	label.Text = words
 	label.TextColor3 = color
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(14, 16, 30)
+	stroke.Color = DARK
 	stroke.Thickness = thick
 	stroke.Parent = label
-	label.Parent = gui
-	return label, stroke
+	label.Parent = parent
+	return label
 end
 
--- text = the ability's name (nil: only the result), cf = the die's frame, size = its size in studs, still = Reduced Motion (no climb, no pop),
--- line = what it did, proc = a small text without a sound.
+local function row(parent: Instance, gap: number)
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, gap)
+	layout.Parent = parent
+end
+
+-- The dark plate with the chips on it, `h` px high, `y` px from the top of the billboard.
+local function plate(gui: Instance, chips, rim: Color3, y: number, h: number)
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0)
+	frame.Position = UDim2.new(0.5, 0, 0, y)
+	frame.AutomaticSize = Enum.AutomaticSize.X
+	frame.Size = UDim2.fromOffset(0, h)
+	frame.BackgroundColor3 = DARK
+	frame.BackgroundTransparency = 0.12
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = frame
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = rim
+	stroke.Thickness = 2
+	stroke.Parent = frame
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, math.round(h * 0.3)), UDim.new(0, math.round(h * 0.38))
+	pad.Parent = frame
+	row(frame, math.round(h * 0.18))
+	for i, chip in chips do
+		local look = require(script.Parent.AbilityText).Look[chip.look]
+		if i > 1 then
+			local line = Instance.new("Frame")
+			line.Size = UDim2.new(0, 2, 0.55, 0)
+			line.BackgroundColor3, line.BackgroundTransparency, line.BorderSizePixel = rim, 0.35, 0
+			line.LayoutOrder = i * 3
+			line.Parent = frame
+		end
+		if look.Image then
+			local icon = Instance.new("ImageLabel")
+			icon.BackgroundTransparency = 1
+			icon.Size = UDim2.fromOffset(math.round(h * 0.86), math.round(h * 0.86))
+			icon.Image = look.Image
+			icon.ScaleType = Enum.ScaleType.Fit
+			icon.LayoutOrder = i * 3 + 1
+			icon.Parent = frame
+		end
+		-- a status colour may be dark (Bleed): a step towards white keeps the value bright on the plate
+		local label = text(chip.text, math.round(h * 0.78), Color3.fromHex(look.Color):Lerp(WHITE, 0.2), 1.5, frame)
+		label.LayoutOrder = i * 3 + 2
+	end
+	frame.Parent = gui
+end
+
+-- name = the merge's name (nil: only the result), color = the die's rarity, cf = the die's frame, size = its size in studs,
+-- still = Reduced Motion (no climb, no pop), chips = what it did (AbilityText), proc = a small plate without a sound.
 function MergeCallout.Show(
-	text: string?,
+	name: string?,
 	color: Color3,
 	cf: CFrame,
 	size: number,
 	still: boolean?,
-	line: string?,
+	chips: { { look: string, text: string } }?,
 	proc: boolean?
 )
-	if text and text ~= "Bond" then
+	if name and name ~= "Bond" then
 		require(script.Parent.GameFeedbackAudio).Play("MergeCall", "sfxVolume", 0.66)
 	end
 	if not SettingsLogic.get("abilityTexts") then
@@ -55,31 +111,36 @@ function MergeCallout.Show(
 	gui.LightInfluence = 0
 	local cam = workspace.CurrentCamera
 	local k = if cam and cam.ViewportSize.Y < 500 then 0.7 else 1 -- phones: smaller, as the tap counters
-	local top = if text then math.round(NAME * k) else 0
-	local under = if line and line ~= "" then math.round((if proc then PROC else LINE) * k) else 0
-	gui.Size = UDim2.fromOffset(math.round(480 * k), top + under)
+	local any = chips ~= nil and #chips > 0
+	local top = if name then math.round(NAME * k) else 0
+	local under = if any then math.round((if proc then PROC else PLATE) * k) else 0
+	gui.Size = UDim2.fromOffset(math.round(480 * k), top + under + 12) -- 12: room for the outlines
+	local root = Instance.new("Frame")
+	root.AnchorPoint, root.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	root.Size = UDim2.fromScale(1, 1)
+	root.BackgroundTransparency = 1
+	root.Parent = gui
+	if name then
+		local label = text(string.upper(name) .. (if string.match(name, "%p$") then "" else "!"), top, color, 2.5, root)
+		label.AnchorPoint, label.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 3)
+	end
+	if any then
+		plate(root, chips, color, top + 7, under)
+	end
 	gui.Parent = part
 	part.Parent = workspace
-	local life = if under == 0 then 1.2 elseif proc then 1.3 else 2 -- a result takes longer to read than a name
-	local pop = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	local fade = TweenInfo.new(0.3, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, life - 0.3)
-	local function add(words: string, tint: Color3, y: number, height: number, thick: number)
-		local label, stroke = row(gui, words, tint, y, height, thick)
-		if not still then
-			local full = label.Size
-			label.Size = UDim2.new(0.4, 0, 0, height * 0.4)
-			TweenService:Create(label, pop, { Size = full }):Play()
-		end
-		TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
-		TweenService:Create(stroke, fade, { Transparency = 1 }):Play()
-	end
-	if text then
-		add(string.upper(text) .. (if string.match(text, "%p$") then "" else "!"), color, 0, top, 3)
-	end
-	if under > 0 then
-		add(line :: string, if text then Color3.new(1, 1, 1) else color, top, under, 2.5)
-	end
+	local life = if proc then 1.1 elseif any then 1.6 else 1.2
 	if not still then
+		local scale = Instance.new("UIScale")
+		scale.Scale = 0.4
+		scale.Parent = root
+		TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+			:Play()
+		task.delay(life - 0.15, function() -- and shrinks away
+			TweenService
+				:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0 })
+				:Play()
+		end)
 		TweenService:Create(part, TweenInfo.new(life), { CFrame = part.CFrame + Vector3.yAxis * RISE }):Play()
 	end
 	task.delay(life, part.Destroy, part)

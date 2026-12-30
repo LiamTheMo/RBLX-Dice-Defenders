@@ -1,4 +1,4 @@
--- Rewards for time away (Shared/AwayRewards): the chest's claim, and the AFK chamber.
+-- Rewards for time away (Shared/AwayRewards): the AFK chamber.
 -- The chamber is a reserved server of this place holding one idle player (MatchService.tryAfkServer adopts them on arrival); their
 -- client covers the screen (Controllers/AfkChamber) while the player attribute Afk is true. The clock and the pay are the server's.
 -- A failed teleport, and Studio, run the chamber in place.
@@ -10,12 +10,10 @@ local RunService = game:GetService("RunService")
 
 local Analytics = require(script.Parent.Parent.Infrastructure.Analytics)
 local AwayRewards = require(ReplicatedStorage.Shared.AwayRewards)
-local Claims = require(script.Parent.Parent.Rules.Claims)
 local Net = require(script.Parent.Parent.Infrastructure.Net)
 local ProfileService = require(script.Parent.ProfileService)
 local QueueService = require(script.Parent.QueueService)
 local Rewards = require(script.Parent.Parent.Rules.Rewards)
-local ShopService = require(script.Parent.ShopService)
 local VipService = require(script.Parent.VipService)
 
 local AwayService = {}
@@ -97,21 +95,6 @@ local function handleAfk(player: Player, on: boolean): (boolean, string?)
 	return true, nil
 end
 
-local function handleClaimChest(player: Player): (boolean, string?)
-	local profile = ProfileService.Get(player)
-	if profile == nil then
-		return false, "NotLoaded"
-	end
-	local before, holdings = Analytics.Snap(profile), ShopService.Holdings(profile)
-	local ok, code = Claims.Chest(profile, os.time())
-	if ok then
-		Analytics.Settle(player, profile, before, Analytics.Reason.AwayChest)
-		ShopService.FireGain(player, profile, holdings)
-		ProfileService.MarkChanged(player)
-	end
-	return ok, code
-end
-
 local function pay(player: Player, a)
 	local profile = ProfileService.Get(player)
 	if profile == nil then
@@ -149,7 +132,6 @@ end
 
 function AwayService.Init()
 	Net.Handle("Afk", handleAfk)
-	Net.Handle("ClaimChest", handleClaimChest)
 end
 
 function AwayService.Start()

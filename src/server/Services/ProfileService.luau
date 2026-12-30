@@ -48,9 +48,10 @@ local loading = {} -- userId -> true while a load/release for that user is runni
 local pendingLoads = 0
 local saveSoon: { [Player]: { queued: boolean, last: number } } = setmetatable({}, { __mode = "k" }) :: any
 
-local function createStore()
+-- A gateway to the DataStore `name`, nil when a live server cannot open it.
+local function createStore(name: string)
 	local opened, dataStore = pcall(function()
-		return DataStoreService:GetDataStore(ProfileService.STORE_NAME)
+		return DataStoreService:GetDataStore(name)
 	end)
 	if opened and RunService:IsStudio() then
 		-- Studio without "Enable Studio Access to API Services" cannot reach DataStores.
@@ -228,9 +229,11 @@ local function removePlayer(player: Player)
 	end
 end
 
+ProfileService.OpenStore = createStore -- TradeService: the trade ledger
+
 function ProfileService.Init()
 	store = nil
-	local gateway = createStore()
+	local gateway = createStore(ProfileService.STORE_NAME)
 	activeGateway = gateway
 	if gateway then
 		local jobId = if game.JobId ~= "" then game.JobId else "studio-" .. HttpService:GenerateGUID(false)

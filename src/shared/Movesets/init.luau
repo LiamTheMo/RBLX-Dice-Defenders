@@ -92,7 +92,7 @@ function Movesets.TapPip(move, stage: number?): number
 	return math.max(1, move.pip - 2 * (stage or 0))
 end
 
-local PipRarities = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
+local PipRarities = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Exclusive", "Secret" }
 
 Movesets.Rarities = table.freeze(PipRarities)
 Movesets.MaxZones = 6 -- ground zones one seat may have at once (the oldest ends first)

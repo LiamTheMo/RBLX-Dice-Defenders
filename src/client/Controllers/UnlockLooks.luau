@@ -1,26 +1,25 @@
--- How each unlock (Shared/UnlockDefs) looks: the unlock show, the level-up show's next card and the cell at the end of the XP bar share it.
---   Banner = a Play menu picture (it fills the card) or Icon = art on the card's Colour. Go = { menu, tab } of Lobby's showPanel, nil = no GO.
+-- How each unlock (Shared/UnlockDefs) looks: the level-up show's next card and the cell at the end of the XP bar share it.
+--   Banner = a Play menu picture (it fills the card) or Icon = art on the card's Colour.
 local Parts = require(script.Parent.Bag.Parts)
+local ShinySprites = require(script.Parent.Dice.ShinySprites)
 local PlaySprites = require(script.Parent.Play.PlaySprites)
 local SharedSprites = require(script.Parent.SharedSprites)
 local Sprites = require(script.Parent.Sprites)
-local BagSprites = require(script.Parent.Bag.BagSprites)
 
 local C = Color3.fromRGB
 
 local UnlockLooks = {}
 
 UnlockLooks.List = {
-	UCoop = { Icon = SharedSprites.Moment.Duo, Colour = C(70, 150, 255), Go = { "Play", "Coop" } },
-	UTraits = { Icon = Sprites.TraitCrystal, Colour = C(255, 110, 90), Go = { "Trait" } },
-	UEvolve = { Icon = Sprites.Quest.Evolve, Colour = C(255, 170, 50), Go = { "Evolve" } },
-	URaids = { Banner = PlaySprites.BannerShibuya, Colour = C(255, 80, 70), Go = { "Play", "Raids" } },
-	UGuide2 = { Icon = Sprites.HudIcon.Guide, Colour = C(80, 200, 120), Go = { "Guide" } },
-	URanger = { Icon = Sprites.Quest.Ranger, Colour = C(255, 150, 60), Go = { "Play", "Ranger" } },
-	UChallenges = { Icon = Sprites.Quest.Challenge, Colour = C(90, 220, 110), Go = { "Play", "Challenges" } },
-	UInfinite = { Icon = Sprites.Quest.Infinite, Colour = C(170, 90, 255), Go = { "Play", "Story" } },
-	UMythic = { Icon = BagSprites.RandomDieMythic, Colour = C(255, 90, 210) },
-	USecret = { Icon = BagSprites.RandomDieSecret, Colour = C(255, 50, 60) },
+	UCoop = { Icon = SharedSprites.Moment.Duo, Colour = C(70, 150, 255) },
+	UTraits = { Icon = Sprites.TraitCrystal, Colour = C(255, 110, 90) },
+	UEvolve = { Icon = Sprites.Quest.Evolve, Colour = C(255, 170, 50) },
+	URaids = { Banner = PlaySprites.BannerShibuya, Colour = C(255, 80, 70) },
+	UGuide2 = { Icon = Sprites.HudIcon.Guide, Colour = C(80, 200, 120) },
+	URanger = { Icon = Sprites.Quest.Ranger, Colour = C(255, 150, 60) },
+	UChallenges = { Icon = Sprites.Quest.Challenge, Colour = C(90, 220, 110) },
+	UInfinite = { Icon = Sprites.Quest.Infinite, Colour = C(170, 90, 255) },
+	UTrading = { Icon = ShinySprites.Star, Colour = C(90, 190, 255) },
 }
 
 -- The middle of a banner in the shape `aspect` (width / height).

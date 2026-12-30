@@ -1,4 +1,4 @@
-"""Renders the sprites of the level-up and unlock shows (client LevelUpFx, UnlockFx) to Assets/UI/shows/*.png.
+"""Renders the sprites of the level-up show (client LevelUpFx) to Assets/UI/shows/*.png.
 
     "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b -P tools/ui/make_show_sprites.py
 

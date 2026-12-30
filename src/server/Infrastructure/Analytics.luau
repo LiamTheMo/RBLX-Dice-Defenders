@@ -22,6 +22,7 @@ Analytics.Currency = table.freeze({
 	Consumables = "Consumables", -- GoldPouch and any other non-shard item; CustomField01 = item id
 	DiceCopies = "DiceCopies", -- sum of (1 + Copies) over owned dice: rolls gain it, level-ups spend it
 	RaidTokens = "RaidTokens", -- Profile.RaidTokens: raid clears gain it, a raid evolution spends it
+	Lapis = "Lapis", -- Profile.Lapis: event mode clears gain it, the event banner spends it (the tenth and last currency Roblox allows)
 	TraitCrystals = "TraitCrystals", -- Profile.TraitCrystals: run drops and shop gain it, the Trait Reroll spends it
 })
 
@@ -40,7 +41,6 @@ local REASONS = {
 	DuelPayout = "Gameplay", -- DuelSettle.Run: DR delta, Gold, Xp, Gems
 	QuestClaim = "Gameplay", -- Claims: daily/weekly quest, achievement, mastery
 	MilestoneClaim = "Gameplay", -- Claims: play milestones
-	AwayChest = "TimedReward", -- Claims.Chest: the lobby chest that fills while away
 	AfkReward = "TimedReward", -- Services/AwayService: the AFK chamber's payments
 	LoginClaim = "TimedReward", -- Claims: daily login streak reward
 	CodeRedeem = "Gameplay", -- Rules/Redeem promo code
@@ -306,11 +306,12 @@ end
 -- The tracked balances of a profile, taken BEFORE a rule runs: { Gold, Gems, Xp, DR, DiceCopies, TraitCrystals, Items = {[id]=n} }.
 -- Cheap (one pass over Items and Dice); safe on a malformed profile (missing parts count as 0).
 function Analytics.Snap(profile: any)
-	local snap = { Gold = 0, Gems = 0, Xp = 0, DR = 0, DiceCopies = 0, TraitCrystals = 0, RaidTokens = 0, Items = {} }
+	local snap =
+		{ Gold = 0, Gems = 0, Xp = 0, DR = 0, DiceCopies = 0, TraitCrystals = 0, RaidTokens = 0, Lapis = 0, Items = {} }
 	if type(profile) ~= "table" then
 		return snap
 	end
-	for _, key in { "Gold", "Gems", "Xp", "TraitCrystals", "RaidTokens" } do
+	for _, key in { "Gold", "Gems", "Xp", "TraitCrystals", "RaidTokens", "Lapis" } do
 		if type(profile[key]) == "number" then
 			snap[key] = profile[key]
 		end
@@ -371,7 +372,7 @@ function Analytics.Settle(player: any, profile: any, before: any, reason: string
 	local base = opts or {}
 	local currencyOpts = table.clone(base) -- caller fields are CustomField01/02 only; 03 is the item id on item rows
 	currencyOpts.fields = if base.fields then { base.fields[1], base.fields[2] } else nil
-	for _, currency in { "Gold", "Gems", "Xp", "DR", "DiceCopies", "TraitCrystals", "RaidTokens" } do
+	for _, currency in { "Gold", "Gems", "Xp", "DR", "DiceCopies", "TraitCrystals", "RaidTokens", "Lapis" } do
 		flow(currency, now[currency] - before[currency], now[currency], currencyOpts)
 	end
 	local totals = { Tablets = 0, Consumables = 0 }
@@ -432,6 +433,11 @@ function Analytics.Custom(player: any, eventName: string, value: number?, fields
 	return send(player, "funnel", "LogCustomEvent", eventName, value or 1, fieldsOf(fields))
 end
 
+-- Which run of the player this was, for RunWaves' third field: where first runs end is the question it answers.
+function Analytics.RunBucket(runs: number): string
+	return if runs <= 1 then "Run 1" elseif runs == 2 then "Run 2" elseif runs <= 5 then "Run 3-5" else "Run 6+"
+end
+
 -- Funnels --------------------------------------------------------------------------------------------------------------
 
 -- The first-time-user funnel is the core loop only: the Guidebook funnels below already cover Daily, Roll and Equip
@@ -465,7 +471,7 @@ function Analytics.Onboarding(player: any, step: number): boolean
 end
 
 -- One funnel per Guidebook chapter. Step numbers are stable within one funnel name: a new order in a chapter needs a new name.
-local GUIDEBOOKS = { "GuidebookV4", "Guidebook2V1" }
+local GUIDEBOOKS = { "GuidebookV5", "Guidebook2V1" }
 function Analytics.GuidebookStep(quests, id: string): (string?, number?)
 	local steps = {} -- [chapter] = steps so far
 	for _, quest in quests do

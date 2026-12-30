@@ -284,15 +284,14 @@ test(
 	"legacy ids: the v21 roster is priced by its own rarities, and a die the live roster lacks counts only as legacy",
 	function()
 		local retired = { E13 = { Level = 1, Copies = 3 }, E14 = { Level = 1, Copies = 0 } }
-		local live = Refund.Compute(profileWith(retired), ON)
-		expectEq(live.Gems + live.Coins, 0, "E13 and E14 are not in the live roster")
+		local gone = { XE13 = { Level = 1, Copies = 3 }, C21 = { Level = 1, Copies = 3 } }
+		local live = Refund.Compute(profileWith({ XE13 = gone.XE13 }), ON)
+		expectEq(live.Gems + live.Coins, 0, "an id the live roster lacks pays nothing")
+		local new = Refund.Compute(profileWith({ C21 = gone.C21 }), ON, true)
+		expectEq(new.Gems + new.Coins, 0, "a die newer than v21 is not legacy")
 		local legacy = Refund.Compute(profileWith(retired), ON, true)
 		expectEq(legacy.Breakdown.Epic.Copies, 1 + 3 + 1, "Epic: unlock copies + spare")
-		expectEq(
-			legacy.Gems,
-			math.ceil(5 * Refund.ExpectedRolls(POOL, "Epic") * PRICE),
-			"gems"
-		)
+		expectEq(legacy.Gems, math.ceil(5 * Refund.ExpectedRolls(POOL, "Epic") * PRICE), "gems")
 	end
 )
 

@@ -201,4 +201,39 @@ return {
 			effects = { { fx = "Dmg", shape = "Front", count = 4, spread = true, mul = 7, perPip = "dmg" } },
 		},
 	},
+	E13 = {
+		hit = { txt = "Axe throws deal 100% damage." },
+		skill = {
+			id = "timber",
+			on = "Nth",
+			every = 5,
+			txt = "Every {every:ord} hit: a cedar falls on {fx1.count} enemies, {fx1.mul:pct}.",
+			effects = { { fx = "Dmg", shape = "Front", count = 4, spread = true, mul = 1.3 } },
+		},
+		merge = {
+			id = "clearing",
+			name = "The Clearing",
+			txt = "Cedars crush all enemies: {fx1.mul:pct} per pip, {fx2.secs:secs} stun.",
+			effects = {
+				{ fx = "Dmg", shape = "All", mul = 3, perPip = "dmg" },
+				{ fx = "Stun", secs = 1, to = "victims" },
+			},
+		},
+	},
+	E14 = {
+		hit = { txt = "Storm feathers deal 100% damage." },
+		skill = {
+			id = "squall",
+			on = "Nth",
+			every = 6,
+			txt = "Every {every:ord} hit: lightning strikes {fx1.count} random enemies, {fx1.mul:pct}.",
+			effects = { { fx = "Dmg", shape = "Rand", count = 4, mul = 1.1 } },
+		},
+		merge = {
+			id = "stolen",
+			name = "Stolen Storm",
+			txt = "{fx1.count} lightning strikes: {fx1.mul:pct} damage each per pip.",
+			effects = { { fx = "Dmg", shape = "Rand", count = 8, mul = 3, perPip = "dmg" } },
+		},
+	},
 }

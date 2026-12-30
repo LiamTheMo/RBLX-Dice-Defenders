@@ -20,6 +20,10 @@ return {
 	R12 = entry("Throw 100% to the front enemy and 55% to the next."),
 	R13 = entry("Beam pierces 3 enemies behind for 30%, all bleed 10%/s for 3s."),
 	R14 = entry("Curtain zone: 8 studs, 3s, 40%/s, slow 15%, every 3s."),
-	R15 = entry("Clap hits the target and the next enemy for 70%. Tap (45s cd): trade places with a random die, new neighbours +35% damage 6s."),
+	R15 = entry(
+		"Clap hits the target and the next enemy for 70%. Tap (45s cd): trade places with a random die, new neighbours +35% damage 6s."
+	),
 	R16 = entry("Heavy coin: 40% more damage, 20% slower."),
+	R17 = entry("Bronze claws deal 100% damage."),
+	R18 = entry("Bronze arrows deal 100% damage."),
 }

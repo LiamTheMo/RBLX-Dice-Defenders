@@ -86,8 +86,33 @@ return {
 		Size = Vector2.new(1942, 809),
 		Ink = Rect.new(0, 0, 1942, 809),
 	},
+	BannerUruk = {
+		Image = "rbxassetid://84085558824562", -- Assets/UI/icon thumbnails/uruk/log-uruk.png (the Odyssey's unlock show, and the Update Log like the next two)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
+	BannerSecrets = {
+		Image = "rbxassetid://85187439960459", -- log-secrets.png
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
+	BannerLapis = {
+		Image = "rbxassetid://121717825128373", -- log-currency.png
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
 	BannerCulling = {
 		Image = "rbxassetid://93949275911511", -- Assets/UI/icons/menus/raid_culling.png (the second raid)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
+	BannerWalls = {
+		Image = "rbxassetid://121117443064728", -- Assets/UI/icons/menus/raid_walls.png (Legends of Uruk)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
+	BannerFlood = {
+		Image = "rbxassetid://91357005980909", -- Assets/UI/icons/menus/raid_flood.png (Legends of Uruk)
 		Size = Vector2.new(1942, 809),
 		Ink = Rect.new(0, 0, 1942, 809),
 	},

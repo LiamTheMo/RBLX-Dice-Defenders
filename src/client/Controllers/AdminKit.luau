@@ -248,10 +248,11 @@ function Kit.cells(parent, order, height)
 	return fill, mark
 end
 
--- The cells of a catalog group: "Evolution" (essence and relics), "Items" (the rest), "Dice" or "Cosmetics". nil while the catalog loads.
+-- The cells of a catalog group: "Evolution" (essence and relics), "Items" (the rest), "Dice", "Shiny" (the look of a die) or "Cosmetics". nil while the catalog loads.
 -- Kind and Id are what AdminAction and AdminGift take.
 function Kit.catalog(group: string, search: string?)
-	local rows = NetClient.LastCatalog and NetClient.LastCatalog[if group == "Evolution" then "Items" else group]
+	local rows = NetClient.LastCatalog
+		and NetClient.LastCatalog[if group == "Evolution" then "Items" elseif group == "Shiny" then "Dice" else group]
 	if type(rows) ~= "table" then
 		return nil
 	end
@@ -269,7 +270,11 @@ function Kit.catalog(group: string, search: string?)
 				Id = r.Id,
 				Name = r.Name,
 				Rarity = r.Rarity,
-				Chip = { Kind = if group == "Dice" then "Die" else "Item", Id = r.Id, Rarity = r.Rarity },
+				Chip = {
+					Kind = if group == "Dice" then "Die" elseif group == "Shiny" then "ShinyDie" else "Item",
+					Id = r.Id,
+					Rarity = r.Rarity,
+				},
 			})
 		end
 	end
@@ -287,6 +292,7 @@ Kit.Currency = {
 		Chip = { Kind = "TraitCrystal" },
 	},
 	{ Key = "RaidTokens", Kind = "RaidTokens", Id = "", Name = "Raid Tokens", Chip = { Kind = "RaidToken" } },
+	{ Key = "Lapis", Kind = "Lapis", Id = "", Name = "Lapis", Chip = { Kind = "Lapis" } },
 	{ Key = "Xp", Kind = "Xp", Id = "", Name = "XP", Chip = { Kind = "Xp" } },
 }
 
@@ -300,6 +306,12 @@ for i, pass in ShopLogic.passes() do
 		Name = pass.Name,
 		Chip = { Kind = "Pass", Id = pass.Id, Rarity = "Legendary" },
 	}
+end
+for id, name in { Premium = "Odyssey Pass Premium", Skip = "Odyssey Pass +10 levels" } do -- Take = that player's pass starts over
+	table.insert(
+		Kit.Passes,
+		{ Key = "Odyssey" .. id, Kind = "OdysseyPass", Id = id, Name = name, Chip = { Kind = "PassXp" } }
+	)
 end
 
 -- An amount box with one-tap presets. Returns read(): a whole number from 1 to a billion, or nil.

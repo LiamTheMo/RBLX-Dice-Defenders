@@ -93,6 +93,18 @@ function BossClipLogic.Weight(t: number, duration: number, blendIn: number, blen
 	return w
 end
 
+-- The clip data of a boss that shares another one's skeleton: every clip of `data` under the name of `boss`, abilities renamed by `moves`.
+function BossClipLogic.Kin(data: any, boss: string, moves: { [string]: string }): any
+	local clips = {}
+	for name, clip in data.Clips do
+		local suffix = string.sub(name, #data.Boss + 2)
+		local own = table.clone(clip)
+		own.Name = `{boss}_{moves[suffix] or suffix}`
+		clips[own.Name] = own
+	end
+	return { Boss = boss, Clips = clips }
+end
+
 -- Float frame index for clip time `t` (a loop wraps, a one-shot clamps to the last frame).
 function BossClipLogic.Frame(clip: Clip, t: number): number
 	local keys = clip.KeyTimes
@@ -156,13 +168,25 @@ function BossClipLogic.EventTime(clip: Clip, eventName: string): number?
 end
 
 -- Boss phase 1..3 from health (the kit thresholds in Shared/BossKits: 0 / 0.34 / 0.67 of the health lost).
+-- Raid bosses whose fight (Config/Raids) turns at other shares of their health than the kits' 0.34 and 0.67.
+local TURNS = {
+	HighRoller = { 0.5 },
+	GrandMagistrate = { 0.5 },
+	CedarKeeper = { 0.5 },
+	ScorpionGuard = { 0.5 },
+	BlackFerryman = { 0.5 },
+}
+local KIT_TURNS = { 0.34, 0.67 }
+
 function BossClipLogic.PhaseOf(hp: number, maxHp: number, variant: string?): number
 	local lost = if maxHp > 0 then 1 - hp / maxHp else 0
-	-- The first two Culling champions have a single transition at half health.
-	if variant == "HighRoller" or variant == "GrandMagistrate" then
-		return if lost >= 0.5 then 2 else 1
+	local phase = 1
+	for _, from in variant and TURNS[variant] or KIT_TURNS do
+		if lost >= from - 1e-9 then
+			phase += 1
+		end
 	end
-	return if lost >= 0.67 - 1e-9 then 3 elseif lost >= 0.34 - 1e-9 then 2 else 1
+	return phase
 end
 
 -- Breakable object kind -> the hold clip suffix played while it stands and the seconds after which the hold gives up (the

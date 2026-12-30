@@ -20,7 +20,7 @@ Not instrumented (already on Roblox dashboards): joins, sessions, retention, Rob
 IAP economy event is kept because it says what was granted (sku, ending balance), which Monetization does not.
 Admin test grants (AdminService, MatchService.AdminMP/AdminReset) are NOT logged (not player economy). Exception: the admin
 GlobalGift (E11) is logged because it reaches every player's profile.
-AwayChest (the away chest claim) and AfkReward (each AFK chamber payment) are logged as TimedReward by `AwayService`.
+AfkReward (each AFK chamber payment) is logged as TimedReward by `AwayService`; AwayChest stopped with the away chest (2026-12-30).
 
 ## 1. Economy event inventory
 
@@ -69,7 +69,8 @@ step per player per server session via `firstTime`; Roblox ignores repeats acros
 
 Custom events (1 of 100 names): `Analytics.Event.RunWaves`, value = `match.wavesCompleted` at the end of a Coop/Solo run
 (`MatchService.luau:759`, once per player, even when the reward was refused), f1 `Solo`/`Coop`, f2 `match.result` (`Lost`, `Aborted`, `Error`,
-`Cleared`; `Duel` runs do not reach it).
+`Cleared`; `Duel` runs do not reach it), f3 which run of the player it was (`Run 1`, `Run 2`, `Run 3-5`, `Run 6+`): filter f3 = `Run 1` to see
+the wave where new players stop.
 
 ### 2b. Funnels as they exist now
 
@@ -110,10 +111,67 @@ So the first-merge drop was real and worst on touch screens. Changed for it on 2
 
 A step goes out only once every step before it is done, so nobody is counted as having merged because they pressed 2x. Hearts is not a step: it is a timed note with nothing to press. A new hint order needs a new funnel name.
 
-- **GuidebookV4** (Chapter I) and **Guidebook2V1** (Chapter II, added 2026-12-25) (`Analytics.GuidebookStep`, sent from `handleClaimQuest` in `MatchService.luau`): guide reward claims in `QuestConfig.List` order; the chapter reward (`GuideFinal`, name "Guidebook complete") is the last number, 9 in both. Steps pay strictly in order and CLAIM ALL leaves them out, so the numbers never skip. The funnels `Guidebook`, `GuidebookV2`, `GuidebookV2Traits`, `GuidebookV3Traits` and `GuidebookV4Traits` on the dashboard are old orders. Session id = user id; once per player and step per server session.
+- **GuidebookV5** (Chapter I; V4 until "Clear Stage 2" became its step 6 on 2026-12-28) and **Guidebook2V1** (Chapter II, added 2026-12-25) (`Analytics.GuidebookStep`, sent from `handleClaimQuest` in `MatchService.luau`): guide reward claims in `QuestConfig.List` order; the chapter reward (`GuideFinal`, name "Guidebook complete") is the last number, 10 in chapter I and 9 in chapter II. Steps pay strictly in order and CLAIM ALL leaves them out, so the numbers never skip. The funnels `Guidebook`, `GuidebookV4`, `GuidebookV2`, `GuidebookV2Traits`, `GuidebookV3Traits` and `GuidebookV4Traits` on the dashboard are old orders. Session id = user id; once per player and step per server session.
 
 **Guidebook I on the dashboard** (last 7 days, read 2026-12-25, 102 players): Start a Game 102, Merge 100, Daily 84, Roll 56, Equip 56, **Use a Shard 23**, Upgrade 20, Claim a Quest 20, complete 20. The shard step lost 59% because a new player has no sure source of a shard on day one (4% a wave, or the Daily of day 2). "Equip 5 Dice" now also pays 3 Common Shards. The second drop is Daily to Roll (33%).
+
+**Ads, pictures and Home** (read 2026-12-30; plays can lag 48 h):
+
+| Ad picture (test of 28 Dec, 3,264 impressions, 6.3% clicks, $0.145 a play) | Impressions | Clicks |
+|---|---|---|
+| Noob + row of growing fire dice | 383 | **7.8%** |
+| Noob fails / noob wins, cross and check mark | 334 | **7.5%** |
+| Noob between an ice and a fire die | 1,206 | **7.4%** |
+| Die + die = big die | 162 | 6.8% |
+| Red-haired boss + shrine die | 159 | 5.7% |
+| Shocked noob + sword die | 525 | 5.5% |
+| "150 DMG / 21,000 DMG" (old winner) | 86 | 3.5% |
+| Pictures without a face (board, small to huge, army, red boss) | 409 | 2.0 to 2.9% |
+
+- A noob with a big face, a comparison or a row of growth gets two to three times the clicks of a dark scene without a face. The set in `Assets/UI/icon thumbnails/ads_v3` (2026-12-30) builds on that: five with one to four words, five without.
+- Ad price: 10 Dec about $0.30 for 1,000 impressions, 2.6% clicks, $0.041 a play. Since 22 Dec about $3 to 5 for 1,000, 3 to 8% clicks, $0.13 to 0.16 a play; the "Roblox Kids and Select" goal $0.25 to 0.32. So each click is better, but it costs four times as much: small, narrow groups in the holiday weeks. The limit for players under 16 is gone since 29 Dec (all checks on Manage audience are green), so an "All plays" campaign started after that day is the fair test. Not proven yet.
+- Home, 23 to 30 Dec: 21,558 impressions, 150 qualified plays, 0.70%, 13.8 min a session. Play-through was 1.6 to 2.2% on 19 to 23 Dec and 0.4 to 0.7% since 26 Dec (comparable games 0.9 to 3.1%). Best picture: noob between two dice, 0.88% (5 plays, too few to be sure).
+- First play from Home: 14% leave in the first minute, 15.5% between minute 1 and 3; the middle of the comparable games.
+- Sessions 12.0 min (new 10.8, returning 18.1; comparable 14 to 26). D1 3.7% (comparable 10 to 16%), D7 0.3%. The long sessions are real, but they come from few players: the leak is the return on day 2, not the length.
+- Error report after the publish of 30 Dec 03:35: no script errors.
+
+**26 to 28 Dec 2026** (read 2026-12-28, 253 new players, all funnels after the 25 Dec publish):
+
+| Step | Players | Of joined |
+|---|---|---|
+| Joined | 253 | 100% |
+| Run Started | 232 | 92% |
+| First Merge | 224 | 89% |
+| Run Finished | 182 | 72% |
+| Stage 1 Cleared | 180 | 71% |
+| **Second Run Started** | **122** | **48%** (phones 48%, computers 60%; phones on 23 Dec: 14%, on 25 Dec: 34%) |
+
+First match: 23% press a cast star themselves. Guidebook I (158 players): Daily 144, Roll and Equip 115, **Use a Shard 54**, complete 39: giving shards did not close that gap, so it was the place of the step, not the shards. First session: 44% still play after 5 minutes, about 27% are gone by 1:40. D1 is 1.8 to 5.4% a day (28 days: 3.7%, comparable games 10 to 16%), D7 0.3%. New players from Home stay about 15 minutes, from ads about 7, and since 25 Dec most came from ads: split by source before judging a change.
+
+Playing the first run as a new phone player showed why the second run was lost: NEXT STAGE played about 30 s of reward, level-up and unlock shows, behind a "YOU ROLLED" popup that waited for a press, and CONTINUE stood beside it, equally large and greener. Changed on 2026-12-28 (published that evening: compare from 2026-12-29 on):
+
+- NEXT STAGE and TRY AGAIN are the one big green button; the other one is a small grey LOBBY. After NEXT STAGE only the free die's roll plays (6 s to the run); level-ups and unlocks wait for the lobby (`playNext` in `Lobby.luau`, `quick` in `PurchaseFlow.luau`).
+- PLAY before the first run starts World 1, Stage 1 at once (one press instead of three).
+- Guidebook I: "Clear Stage 2" (`G19`) after Equip 5 Dice; it pays the 3 Common Shards the next step needs.
+- First-match hints: only the first SUMMON darkens the screen, and on phones the text no longer covers the board.
 - Roblox analytics events are server-only and do not appear from Studio playtests; dashboard verification requires a published place.
+
+**29 Dec 2026** (one day after that publish, 87 new players; small numbers, and a new ad campaign started the same day):
+
+| Step | 26-28 Dec (253) | 29 Dec (87) |
+|---|---|---|
+| Run Started | 92% of joined | 86% |
+| First Merge | 97% of starters | **84%** |
+| Stage 1 Cleared, then Second Run | 68% | **81%** (NEXT STAGE fix) |
+| Second Run, of joined | 48% | 44% |
+
+- First match: 73 summoned twice, 67 had two dice that match (92%, was 99.6%), 63 merged, 28 cast. The loss between the second summon and a pair is unlikely to be chance (Fisher p = 0.001), but its cause is open: it is as large on computers, where the 28 Dec hint change moved little, so traffic from the new ads is as likely.
+- Player count: the average is about 0.7 to 1 player online (16.75 h of play on 28 Dec; 76 h on 23 Dec = 3.2). Spikes of 4 to 6 are 3 to 5 people who arrive together and leave within minutes. 82 daily players on 28 Dec, 72 of them new.
+- First session: 50% still play after 5 minutes, steepest loss from 2:30 to 3:45. D1 3.1% (7-day average, strategy games 8.6%), D7 0% (1.3%).
+- Home clicks per person shown: 1.5 to 2.2% on 19 to 24 Dec, 0 to 0.7% on 25 to 28 Dec, in every age group. Icon, name and thumbnails all changed on 24 and 25 Dec, and Home had already stopped showing the game on 24 Dec, so no single change can be blamed.
+- Changed after this reading (29 Dec, not published yet): until a player's first run is paid, their second die repeats their first (`firstPair` in `Rules/Match.luau`). Before, five different starter dice and MP for exactly four summons left about 1 in 5 new players without a pair. Read FirstMatchV1 step 3 after the publish.
+- Bots with the starter dice (World 1, 20 to 24 seeds): someone who presses every 2 s has nothing to press for 58% of Stage 1 (up to 14 s at a time) and 45% of Stage 2; someone who presses every 4 s never waits. Every Stage 1 run ends with all 3 hearts. Double MP from kills brings the waiting to 23% and 13% and changes neither the results nor the slow player's run; more enemy HP on top makes slow players lose Stage 1. Without the free Epic die Stage 2 is always lost; the game equips that die by itself.
+- The audience limit ended on 29 Dec (100 highly engaged players): Home can now show the game to under-16s. Do not compare Home numbers across that date.
 
 ## 3. Dedupe and ordering
 
@@ -145,7 +203,7 @@ types top 20 shown, excess dropped silently.
 | Currencies | 8 (Gold, Gems, Xp, DR, Tablets, Consumables, DiceCopies, TraitCrystals) | 10 | `Analytics.Currency`, spec asserts <= 10 |
 | Transaction types | 4 in use (IAP, TimedReward, Shop, Gameplay) | 20 | `Analytics.Tx` |
 | Economy itemSku | 14 reasons + ~20 offer ids | 100 | `REASONS`, Config/Shop ids; item ids go in a field |
-| Funnels | 1 onboarding + 3 named (`FirstMatchV1`, `GuidebookV4`, `Guidebook2V1`); the dashboard also keeps 12 old ones | 10 tabs in the docs, 14 seen | named in code, no registry; spec asserts `Analytics.Funnels == nil` |
+| Funnels | 1 onboarding + 3 named (`FirstMatchV1`, `GuidebookV5`, `Guidebook2V1`); the dashboard also keeps 12 old ones | 10 tabs in the docs, 14 seen | named in code, no registry; spec asserts `Analytics.Funnels == nil` |
 | Onboarding steps | 7 | 100 | `Analytics.Onboard` / `ONBOARD_NAMES` |
 | Custom event names | 1 (RunWaves) | 100 | name registry caps at 100 |
 | Custom fields per event | max 3 (strings, cut to 50 chars) | 3 | `fieldsOf` |

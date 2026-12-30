@@ -3,6 +3,8 @@
 -- The server sets Player attribute ATTRIBUTE from the already-validated profile.Deck (Services/LobbyDiceService); clients
 -- can neither write it for others nor show dice the player does not own. Drawn by Controllers/LobbyFollowers.
 
+local TradeRules = require(script.Parent.TradeRules)
+
 local LobbyFollowerLogic = {}
 
 LobbyFollowerLogic.ATTRIBUTE = "LobbyDice" -- "C01:Sharp3,R02,E03": die ids in deck slot order, each with its trait id if it has one
@@ -91,9 +93,9 @@ function LobbyFollowerLogic.lod(entries: { { dist: number, isLocal: boolean } },
 	return out
 end
 
--- Server: attribute string from a deck (slot order), keeping only dice the profile owns, at most cap.
-function LobbyFollowerLogic.encode(deck: any, owned: any, cap: number): string
-	local ids = {}
+-- Server: attribute string from a deck (slot order), keeping only dice the owner (a profile) has, at most cap.
+function LobbyFollowerLogic.encode(deck: any, owner: any, cap: number): string
+	local ids, owned = {}, owner.Dice
 	if type(deck) == "table" and type(owned) == "table" then
 		for i = 1, math.min(#deck, LobbyFollowerLogic.MAX_SLOTS) do
 			local id = deck[i]
@@ -102,21 +104,22 @@ function LobbyFollowerLogic.encode(deck: any, owned: any, cap: number): string
 			end
 			if type(id) == "string" and type(owned[id]) == "table" then
 				local trait = owned[id].Trait
-				table.insert(ids, if type(trait) == "string" and trait ~= "" then `{id}:{trait}` else id)
+				local mark = if TradeRules.Look(owner, id) then "*" else ""
+				table.insert(ids, mark .. (if type(trait) == "string" and trait ~= "" then `{id}:{trait}` else id))
 			end
 		end
 	end
 	return table.concat(ids, ",")
 end
 
--- Client: attribute value -> distinct id list (<= MAX_SLOTS) and { [die id] = trait id }; garbage gives {}.
-function LobbyFollowerLogic.parse(value: any): ({ string }, { [string]: string })
-	local out, traits, seen = {}, {}, {}
+-- Client: attribute value -> distinct id list (<= MAX_SLOTS), { [die id] = trait id } and { [die id] = true } for Shiny ones ("*C01"); garbage gives {}.
+function LobbyFollowerLogic.parse(value: any): ({ string }, { [string]: string }, { [string]: boolean })
+	local out, traits, shiny, seen = {}, {}, {}, {}
 	if type(value) ~= "string" or #value > 128 then
-		return out, traits
+		return out, traits, shiny
 	end
 	for entry in string.gmatch(value, "[^,]+") do
-		local id, trait = string.match(entry, "^([^:]+):?(.*)$")
+		local mark, id, trait = string.match(entry, "^(%*?)([^:]+):?(.*)$")
 		id = id or ""
 		if #out >= LobbyFollowerLogic.MAX_SLOTS then
 			break
@@ -127,9 +130,12 @@ function LobbyFollowerLogic.parse(value: any): ({ string }, { [string]: string }
 			if trait ~= "" then
 				traits[id] = trait
 			end
+			if mark == "*" then
+				shiny[id] = true
+			end
 		end
 	end
-	return out, traits
+	return out, traits, shiny
 end
 
 return LobbyFollowerLogic

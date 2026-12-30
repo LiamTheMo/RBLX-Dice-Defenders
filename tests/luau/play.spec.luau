@@ -388,7 +388,7 @@ test("ranger page: levels of the picked world, relic cells, notes for locked lev
 	expect(pay[2].Gem and pay[2].TraitCrystal, "a first clear also shows its Trait Crystals")
 	expectEq(
 		Ranger.Find(2, 1).HpMul,
-		4 * require(game:GetService("ServerScriptService").Server.Config.Stages).StoryHpMul(2, 6),
+		4 * require(game:GetService("ServerScriptService").Server.Config.Stages).HardHpMul(2),
 		"HP is on top of the map's Story stage 6"
 	)
 	expect(
@@ -430,7 +430,25 @@ test("raids page: a card per raid from Meta.Raids, co-op from the snapshot, lock
 	expectEq(PlayLogic.raid({ Raids = {} }, OPEN), nil, "a malformed payload")
 	local data = PlayLogic.raid(m, OPEN)
 	expectEq(data.State, "Ready", "ready")
-	expectEq(#data.List, #m.Raids / 3, "a card per raid")
+	expectEq(#data.List, 2, "a card per raid")
+	local event = PlayLogic.raid(m, OPEN, nil, "Odyssey")
+	expect(#event.List == 2 and event.Soon, "Odyssey has its own two, COMING SOON until the event opens")
+	local all = { FeatureAccess = table.clone(OPEN.FeatureAccess) }
+	all.FeatureAccess.EventUruk = true
+	event = PlayLogic.raid(m, all, nil, "Odyssey")
+	expect(not event.Soon and event.List[1].Index == 7, "then open")
+	expectEq(#PlayLogic.raid(m, all).List, 2, "and never on the raids page")
+	expect(event.Deck.Tag == "LENT TO YOU" and #event.Deck.Chips == 5 and data.Deck == nil, "it shows the lent deck")
+	local mine = PlayLogic.raid({
+		Raids = m.Raids,
+		Deck = { "C01", "S12", "M10", "C02", "C03" },
+		Dice = { { Id = "S12", Level = 5 }, { Id = "M10", Level = 1 } },
+	}, all, nil, "Odyssey")
+	expect(
+		mine.Deck.Chips[2].Text == "Lvl 5" and mine.Deck.Chips[3].Text == "Lvl 3",
+		"event dice at their level, 3 at least"
+	)
+	expect(mine.Deck.Tag == "2 OF YOURS" and mine.Key ~= event.Key, "and the page notices")
 	expectEq(#data.Levels, 3, "three stages")
 	expect(data.Level == 1 and data.Levels[2].Locked, "opens on the first stage")
 	profile.Challenges = { R_CrimsonSiege1 = true }
@@ -460,7 +478,7 @@ test("raids page: a card per raid from Meta.Raids, co-op from the snapshot, lock
 end)
 
 test(
-	"modes: four cards in groups, Soon from FeatureAccess, info lines from the snapshot, Key follows the content",
+	"modes: six cards in groups, Soon from FeatureAccess, info lines from the snapshot, Key follows the content",
 	function()
 		local Raids = require(game:GetService("ServerScriptService").Server.Rules.Raids)
 		local Challenges = require(game:GetService("ServerScriptService").Server.Rules.Challenges)
@@ -474,7 +492,10 @@ test(
 		for _, r in rows do
 			by[r.Id] = r
 		end
-		expectEq(#rows, 5, "five modes")
+		expectEq(#rows, 6, "six modes")
+		expectEq(by.Odyssey.Page, 6, "odyssey page")
+		expectEq(PlayLogic.modePage("Odyssey"), 6, "odyssey id")
+		expect(by.Odyssey.Group == "EVENT" and by.Odyssey.Soon, "Odyssey shows as COMING SOON until its event")
 		expectEq(by.Story.Page, 1, "story page")
 		expectEq(by.Duel.Page, 2, "1v1 page")
 		expectEq(by.Challenges.Page, 3, "challenges page")
@@ -516,7 +537,7 @@ test(
 			"a locked mode says why"
 		)
 		expectEq(#PlayLogic.modes(OPEN, nil, now, 1)[4].Lines, 2, "static lines only before the first Meta")
-		expect(PlayLogic.modes(OPEN, m, now, 1)[5].Key ~= rows[5].Key, "key follows the rating")
+		expect(PlayLogic.modes(OPEN, m, now, 1)[6].Key ~= rows[6].Key, "key follows the rating")
 		expectEq(
 			PlayLogic.modes(OPEN, m, now + 30, 1, { Rank = "Silver", Tier = 2, DR = 1234, Wins = 5, Losses = 3 })[3].Key,
 			rows[3].Key,

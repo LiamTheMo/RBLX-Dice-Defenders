@@ -18,6 +18,7 @@ local SewnBadge = require(script.Parent.Dice.SewnBadge)
 local EnemyRig = require(script.Parent.EnemyRig)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local PerformanceMode = require(script.Parent.PerformanceMode)
+local RaidRide = require(script.Parent.RaidRide)
 local PortalFx = require(script.Parent.Effects.PortalFx)
 local SchoolAudio = require(script.Parent.Effects.SchoolAudio)
 local BondFx = require(script.Parent.Effects.BondFx)
@@ -46,6 +47,7 @@ local LIFT = 0.8
 local MIN_DIE_SCALE = 0.001
 local SHRINK_TIME = 0.1
 local EXPAND_TIME = 0.25
+local SWING_TIME = 0.75 -- the war wagon's board turns round
 
 -- Portal palette is keyed by ROLE. Route start = spawn (enemies enter), route end = exit (R9). To swap which
 -- end gets which palette, swap these two constants.
@@ -70,6 +72,8 @@ local canMove = false -- the raid boss fight: a die may be dropped on an empty c
 local canSwap = false -- The Culling: dropped on a die it cannot merge with, the two change places (snapshot.CanSwap)
 local arriving: { [number]: string } = {} -- cell -> the die (type + pips) I just sent there, so it lands without a summon effect
 local danger: { [number]: boolean } = {} -- cells of my board under a red mark
+local swings: { [number]: { at: number, dice: any, pads: { { model: Model, home: CFrame } } } } = {} -- seat -> its board is turning
+local turns: { [number]: number } = {} -- seat -> how often its board has turned
 local guiding = false -- a merge hint is up (first match, danger, Duo Merge): its two dice are lit
 local guides = {} -- who wants it: { [name] = true }
 local diceFolder: Folder
@@ -115,9 +119,12 @@ local function buildWorld()
 			portal.destroy() -- return pooled meshes before the arena (and their parent) is destroyed
 		end
 		table.clear(portals)
+		table.clear(swings)
+		table.clear(turns)
 		LockFx.Clear()
 		BurnFx.Clear()
 		RaidFx.Clear()
+		RaidRide.Clear()
 		arena:Destroy()
 	end
 	root = world()
@@ -143,7 +150,15 @@ local function buildWorld()
 	end
 	PerformanceMode.Watch(map)
 	map.Parent = arena
-	if source and worldId <= 3 then
+	RaidRide.Bind(
+		map,
+		arena,
+		source and source.Parent and source.Parent:FindFirstChild(arenaKey .. "Stops"),
+		arenaKey,
+		seat,
+		worldId
+	)
+	if source and (worldId <= 3 or worldId >= 7) then
 		SchoolAudio.BindWorld(map, worldId)
 	elseif source and worldId == 4 then
 		SchoolAudio.Bind(map)
@@ -230,7 +245,7 @@ end
 
 local function positionDie(die)
 	local height = die.part.Size.Y / 2 + (if die.lifted then LIFT else 0)
-	die.model:PivotTo(die.pad * CFrame.new(0, height, 0))
+	die.model:PivotTo(die.pad * CFrame.new(0, height, 0) + (die.sway or Vector3.zero))
 end
 
 local function scaleDie(die, scale: number)
@@ -243,7 +258,7 @@ local function applyDie(die, entry)
 	die.part.Size = Vector3.one * DiceVisuals.Size(entry.T)
 	positionDie(die)
 	local style = Display.Dice[entry.T]
-	DiceVisuals.Apply(die.part, entry.T, entry.P, if style then style.Color else Color3.new(1, 1, 1))
+	DiceVisuals.Apply(die.part, entry.T, entry.P, if style then style.Color else Color3.new(1, 1, 1), entry.Sh == true)
 	SewnBadge.Set(die.part, entry.Sw)
 end
 
@@ -300,8 +315,71 @@ local function stepAnimations()
 	end
 end
 
-local function makeDie(cell: number, side: number)
+local function padOf(cell: number, side: number): CFrame
 	local c = Layout.CellPosition(cell, side, arenaKey)
+	return CFrame.new(c.X, Layout.PadTop, c.Z) * CFrame.Angles(0, Layout.DiceYaw(arenaKey, seat), 0)
+end
+
+-- The war wagon's board of `side` has turned by half (server RaidTravel.Turn): cell i holds what 16 - i held. The dice go with it, and
+-- `before`, the board as it was, is turned too, so no die counts as new. Chained dice, and those across from them, stayed.
+local function swing(side: number, before: { [number]: any }, collection: { [number]: any })
+	for a = 1, CELLS // 2 do
+		local b = CELLS + 1 - a
+		local x, y = before[a], before[b]
+		if not (x and x.L) and not (y and y.L) then
+			before[a], before[b] = y, x
+			collection[a], collection[b] = collection[b], collection[a]
+			for _, cell in { a, b } do
+				local die = collection[cell]
+				if die then
+					die.pad = padOf(cell, side)
+					if side == seat then
+						die.part:SetAttribute("Cell", cell)
+					end
+				end
+			end
+		end
+	end
+	if SettingsLogic.get("reducedMotion") then
+		for _, die in collection do
+			positionDie(die)
+		end
+		return
+	end
+	local list = {}
+	local folder = arena:FindFirstChild("Map") and arena.Map:FindFirstChild("Pads")
+	for i = 1, CELLS do
+		local model = folder and folder:FindFirstChild(string.format("Pad_%03d", i + (side - 1) * CELLS))
+		if model then
+			local old = swings[side]
+			table.insert(list, { model = model, home = if old then old.pads[#list + 1].home else model:GetPivot() })
+		end
+	end
+	swings[side] = { at = os.clock(), dice = collection, pads = list }
+end
+
+local function stepSwings()
+	for side, turn in swings do
+		local t = math.min(1, (os.clock() - turn.at) / SWING_TIME)
+		local left = math.pi * (1 - t) ^ 3
+		local middle = Layout.CellPosition(8, side, arenaKey)
+		local spin = CFrame.Angles(0, left, 0)
+		for _, pad in turn.pads do
+			local arm = pad.home.Position - Vector3.new(middle.X, pad.home.Y, middle.Z)
+			pad.model:PivotTo(pad.home + (spin * arm - arm))
+		end
+		for _, die in turn.dice do
+			local arm = die.pad.Position - Vector3.new(middle.X, die.pad.Y, middle.Z)
+			die.sway = if t < 1 then spin * arm - arm + Vector3.yAxis * 1.6 * math.sin(math.pi * t) else nil
+			positionDie(die)
+		end
+		if t == 1 then
+			swings[side] = nil
+		end
+	end
+end
+
+local function makeDie(cell: number, side: number)
 	local model = Instance.new("Model")
 	model.Name = "Die" .. cell
 	local body = makePart(model, "Body", Vector3.one, CFrame.identity, Color3.new(1, 1, 1))
@@ -320,11 +398,27 @@ local function makeDie(cell: number, side: number)
 	return {
 		model = model,
 		part = body,
-		pad = CFrame.new(c.X, Layout.PadTop, c.Z) * CFrame.Angles(0, Layout.DiceYaw(arenaKey, seat), 0),
+		pad = padOf(cell, side),
 		highlight = highlight,
 		lifted = false,
 		key = "",
 	}
+end
+
+-- A die the black water touched (server Rules/RaidPlay Flood) stands in a dark, wet skin until it is merged.
+local function setTaint(die, on: boolean?)
+	if on and not die.taint then
+		local skin = Instance.new("Highlight")
+		skin.Name, skin.Adornee = "Taint", die.model
+		skin.FillColor, skin.FillTransparency = Color3.fromRGB(6, 26, 24), 0.35
+		skin.OutlineColor, skin.OutlineTransparency = Color3.fromRGB(70, 214, 170), 0.1
+		skin.DepthMode = Enum.HighlightDepthMode.Occluded
+		skin.Parent = die.model
+		die.taint = skin
+	elseif not on and die.taint then
+		die.taint:Destroy()
+		die.taint = nil
+	end
 end
 
 local function canMerge(a: number, b: number): boolean
@@ -594,10 +688,21 @@ local function render(snapshot)
 		end
 	end
 	setLook(if playing then arena:FindFirstChild("Map") else nil)
+	local travel = playing and snapshot.Fight and snapshot.Fight.Travel
+	RaidRide.Sync(travel)
 	board = if playing then snapshot.Board or {} else {}
 	local still = SettingsLogic.get("reducedMotion")
 	local now = os.clock()
 	local parts, moved = {}, {}
+	if travel and (travel.Turns or 0) ~= (turns[seat] or 0) then
+		turns[seat] = travel.Turns
+		previous = table.clone(previous)
+		swing(seat, previous, dice)
+		for i = 1, CELLS do
+			moved[i] = true
+		end
+	end
+	local under = CELLS - math.floor((travel and travel.Water or 0) * Layout.ROWS + 1e-9) * Layout.COLS -- cells after this one are under water
 	canMove, canSwap = playing and snapshot.CanMove == true, playing and snapshot.CanSwap == true
 	table.clear(danger)
 	for _, cut in playing and snapshot.Fight and snapshot.Fight.Cuts or {} do
@@ -617,7 +722,7 @@ local function render(snapshot)
 			end
 			if die.key ~= parts[i] then
 				die.key = parts[i]
-				moved[i] = arriving[i] == parts[i]
+				moved[i] = moved[i] or arriving[i] == parts[i]
 				if moved[i] and worldId == 5 then
 					Feedback.Play("DieStep", "sfxVolume")
 				end
@@ -625,7 +730,13 @@ local function render(snapshot)
 				local change = not moved[i] and transformed(previous, board, i)
 				local grew = before and not moved[i] and entry.P > before.P
 				if change or grew then -- transform, or pips grew: a merge landed here
-					mergeCues(change or entry.T, Layout.CellPosition(i, seat, arenaKey), still, seat .. ":" .. i, entry.P)
+					mergeCues(
+						change or entry.T,
+						Layout.CellPosition(i, seat, arenaKey),
+						still,
+						seat .. ":" .. i,
+						entry.P
+					)
 				end
 				if not still and (change or grew) then
 					animateDie(die, now, true, entry)
@@ -638,6 +749,7 @@ local function render(snapshot)
 				end
 			end
 			die.model.Parent = diceFolder
+			setTaint(die, entry.Tn or i > under)
 		elseif die and (die.key ~= "" or not playing) then
 			die.key = ""
 			die.highlight.Enabled = false
@@ -654,7 +766,17 @@ local function render(snapshot)
 		selected, dragging = nil, nil -- the die in the hand changed; any other die may (Growth, a boss, a summon), the drop checks the new board
 	end
 	local ally = if playing then snapshot.PartnerBoard else nil
-	local allyBefore, allyNow = {}, {}
+	local allyBefore, allyNow, allyMoved = {}, {}, {}
+	if ally and travel and (travel.AllyTurns or 0) ~= (turns[3 - seat] or 0) then
+		turns[3 - seat] = travel.AllyTurns
+		local held = {}
+		for i = 1, CELLS do
+			held[i] = if ally[i] and ally[i].L then ally[i] else nil
+			allyMoved[i] = true
+		end
+		swing(3 - seat, held, allyDice)
+	end
+	local allyUnder = CELLS - math.floor((travel and travel.AllyWater or 0) * Layout.ROWS + 1e-9) * Layout.COLS
 	for i = 1, CELLS do
 		local die = allyDice[i]
 		allyBefore[i] = if die and die.mergeT then { T = die.mergeT, P = die.mergeP } else nil
@@ -685,6 +807,7 @@ local function render(snapshot)
 				applyDie(die, entry)
 			end
 			die.model.Parent = diceFolder
+			setTaint(die, entry.Tn or i > allyUnder)
 		elseif die then
 			die.model.Parent = nil
 			die.mergeT = nil
@@ -729,7 +852,7 @@ local function render(snapshot)
 		{ arena = arenaKey, wave = snapshot.Wave, own = true, moved = moved }
 	)
 	local allyFx = if fx and SettingsLogic.get("partnerEffects") then ally else nil
-	DiceWiring.Board(3 - seat, allyFx, { arena = arenaKey })
+	DiceWiring.Board(3 - seat, allyFx, { arena = arenaKey, moved = allyMoved })
 	for owner, side in { own = seat, ally = 3 - seat } do
 		BondFx.Sync(owner, if owner == "ally" then allyFx elseif fx then board else nil, function(cell)
 			return Layout.CellPosition(cell, side, arenaKey)
@@ -891,6 +1014,11 @@ function BoardView.Start()
 			local die = if side == seat then dice[cell] else allyDice[cell]
 			return if die and die.model.Parent then die.part else nil
 		end,
+		-- Where that body rests on its cell: it may be in the hand or on a turning board right now.
+		restAt = function(side: number, cell: number): CFrame
+			local die = if side == seat then dice[cell] else allyDice[cell]
+			return die.part.CFrame.Rotation + die.pad * Vector3.new(0, die.part.Size.Y / 2, 0)
+		end,
 	})
 	-- fetch every die model and top texture, so a die never pops in half-drawn: the owner's deck first, the rest a few
 	-- per frame (Visuals.Apply also warms on demand)
@@ -909,6 +1037,7 @@ function BoardView.Start()
 		end
 	end)
 	RunService.RenderStepped:Connect(stepAnimations)
+	RunService.RenderStepped:Connect(stepSwings)
 	UserInputService.InputBegan:Connect(onInput)
 	UserInputService.InputChanged:Connect(onInputChanged)
 	UserInputService.InputEnded:Connect(onInputEnded)

@@ -20,7 +20,10 @@ Vector3.zero = Vector3.new(0, 0, 0)
 local realTypeof = typeof
 typeof = function(x) -- the CLI has no Roblox datatypes: name the Vector3 stub
 	local mt = getmetatable(x)
-	return if mt == Vector3Meta then "Vector3" elseif type(mt) == "table" and mt.IsColor3 then "Color3" else realTypeof(x)
+	return if mt == Vector3Meta
+		then "Vector3"
+		elseif type(mt) == "table" and mt.IsColor3 then "Color3"
+		else realTypeof(x)
 end
 Vector2 = Vector2
 	or { -- plain {X, Y}: the E11 profile builds Vector2 spreads at load
@@ -28,6 +31,11 @@ Vector2 = Vector2
 			return { X = x or 0, Y = y or 0 }
 		end,
 	}
+Rect = Rect or { -- the sprite tables only store it
+	new = function(...)
+		return { ... }
+	end,
+}
 Vector3Meta.__add = function(a, b)
 	return Vector3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
 end

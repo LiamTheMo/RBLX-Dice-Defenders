@@ -9,29 +9,36 @@ local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Stages = {}
 
 Stages.Count = 6 -- the client mirrors this as PlayLogic.STAGE_COUNT
-Stages.ClearWaves = table.freeze({ 10, 15, 20, 25, 30, 30 }) -- World 1: the wave that clears each stage (*tune*)
-local FULL_WAVES = table.freeze({ 30, 30, 30, 30, 30, 30 }) -- every later world: all six stages clear at wave 30
+-- Bots (2026-12-30): at 20 to 30 waves nobody with World 1's own dice got past stage 3 or 4, and a run of World 2-4 took 6 to 7 minutes.
+Stages.ClearWaves = table.freeze({ 10, 15, 15, 15, 15, 15 }) -- World 1: the wave that clears each stage (*tune*)
+local FULL_WAVES = 20 -- every stage of Worlds 2-4 (*tune*)
+Stages.FightWaves = 20 -- a raid or Odyssey boss's whole health counts as this many waves of pay (Rules/RaidFight)
 
--- The wave that clears `stage` of `world` (World 1 ramps up; Worlds 2-4 are 30 throughout).
+-- The wave that clears `stage` of `world`.
 function Stages.ClearWave(world: number, stage: number): number
-	return (if world == 1 then Stages.ClearWaves else FULL_WAVES)[stage]
+	return if world == 1 then Stages.ClearWaves[stage] else FULL_WAVES
 end
 Stages.RepeatMul = 0.75 -- *tune*: a repeat clear pays this share of an Infinite run of the same length
-Stages.FirstMul = 3 -- *tune*: first-clear reward = this x the repeat reward
+Stages.FirstMul = 3 -- *tune*: first-clear reward = this x the repeat reward of FirstWaves waves
+Stages.FirstWaves = table.freeze({ 10, 15, 20, 25, 30, 30 }) -- the stages' lengths until 2026-12-30: a shorter stage must not pay a smaller first clear
 -- *tune*: starting enemy HP per stage (StoryHpMul adds the world's own difficulty). Bots (2026-12-25): a new player who merges, even slowly,
 -- clears stage 1 with enemies past half the road; one who never merges loses from stage 1-2 on.
 Stages.HpMul = table.freeze({ 1.15, 2.4, 3, 3.6, 4.2, 5 })
 Stages.InfiniteHpMul = Stages.HpMul[#Stages.HpMul] -- Infinite mode is as hard as the last stage
 
--- Every enemy's HP multiplier on a Story stage, world difficulty included (Balance.WorldHpMul): x0.5-2.5, x2-10, x5-25, x12-60. Challenge and
--- Ranger runs multiply their map's last stage by their own number (Config/Challenges, Config/Ranger).
+-- Every enemy's HP multiplier on a Story stage, world difficulty included (Balance.WorldHpMul): x0.6-2.5, x2.3-10, x8.6-37.5, x31-135.
 function Stages.StoryHpMul(world: number, stage: number): number
 	return (Stages.HpMul[stage] or 1) * Balance.WorldHpMul[world]
 end
 
--- Infinite in worlds 2-4, on top of InfiniteHpMul: the world's difficulty over World 1's, so Infinite is x5, x20, x50, x120.
+-- What Challenge and Ranger runs of a world multiply by their own number (Config/Challenges, Config/Ranger): x2.5, x10, x25, x60.
+function Stages.HardHpMul(world: number): number
+	return Stages.StoryHpMul(1, Stages.Count) * Balance.HardWorldMul[world]
+end
+
+-- Infinite in worlds 2-4, on top of InfiniteHpMul: Infinite is x5, x20, x50, x120.
 function Stages.InfiniteWorldMul(world: number): number
-	return Balance.WorldHpMul[world] / Balance.WorldHpMul[1]
+	return Balance.HardWorldMul[world]
 end
 
 -- A new player's first win: the first clear of World 1, Stage 1 also pays one random die of this rarity, once (*tune*).
@@ -58,7 +65,7 @@ Stages.Goals = table.freeze({
 		goal("Summons", 10),
 		goal("Merges", 10),
 		goal("Rarity", "Epic"),
-		goal("Pips", 6),
+		goal("Pips", 5),
 		goal("Taps", 0),
 		goal("Summons", 15),
 	}),
@@ -74,7 +81,7 @@ Stages.Goals = table.freeze({
 		goal("Summons", 10),
 		goal("Taps", 0),
 		goal("Merges", 10),
-		goal("Pips", 6),
+		goal("Pips", 5),
 		goal("Rarity", "Legendary"),
 		goal("Summons", 20),
 	}),
@@ -115,7 +122,9 @@ function Stages.Reward(world: number, stage: number, first: boolean, mul: number
 	local m = if first then 1 else (mul or 1)
 	local pay = Formulas.WorldMul(if first then 1 else world)
 	local clear = Stages.ClearWave(world, stage)
-	local waves = math.clamp(completedWaves or clear, 0, clear)
+	local waves = if first
+		then (if world == 1 then Stages.FirstWaves[stage] else 30)
+		else math.clamp(completedWaves or clear, 0, math.max(clear, Stages.FightWaves))
 	local k = Stages.RepeatMul * (if first then Stages.FirstMul else 1)
 	local gold, gems, xp = Formulas.RewardGold(waves) * k, Formulas.RewardGems(waves) * k, Formulas.RewardXp(waves) * k
 	return {

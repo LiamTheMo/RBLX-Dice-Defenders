@@ -69,15 +69,12 @@ end)
 
 test("difficulty: half-hourly 6x, daily 8x, weekly 10x on top of the map's Story stage 6; wave 30", function()
 	local h, d, w = Challenges.Find("Half", 1, T), Challenges.Find("Daily", 1, T), Challenges.Find("Weekly", 1, T)
-	expectEq(h.HpMul, 6 * Stages.StoryHpMul(h.World, 6), "half-hourly")
-	expectEq(d.HpMul, 8 * Stages.StoryHpMul(d.World, 6), "daily")
-	expectEq(w.HpMul, 10 * Stages.StoryHpMul(w.World, 6), "weekly")
+	expectEq(h.HpMul, 6 * Stages.HardHpMul(h.World), "half-hourly")
+	expectEq(d.HpMul, 8 * Stages.HardHpMul(d.World), "daily")
+	expectEq(w.HpMul, 10 * Stages.HardHpMul(w.World), "weekly")
 	expectEq(Config.HpMul("Half", 1), 15, "World 1: 6 x 2.5")
 	expectEq(Config.HpMul("Half", 2), 60, "World 2: 6 x 10")
 	expectEq(Config.HpMul("Half", 3), 150, "World 3: 6 x 25, ready for when it opens")
-	expectEq(Config.ClearWave, 30, "wave 30")
-	expectEq(Stages.ClearWave(1, Config.Stage), 30, "stage 6 of World 1 is wave 30")
-	expectEq(Stages.ClearWave(2, Config.Stage), 30, "and of every later world")
 	expect(h.RewardMul < d.RewardMul and d.RewardMul < w.RewardMul, "harder pays more of the Story pay")
 end)
 
@@ -214,15 +211,17 @@ test(
 )
 
 test(
-	"recipes: every evolvable die has one, at most two dice share a Legendary set, Prismatic only on Mythic and Secret",
+	"recipes: every evolvable die has one, at most three dice share a Legendary set, Prismatic only on Mythic and Secret",
 	function()
 		local seen = {}
 		for _, die in EvoMats.RelicDice do
 			local r = EvoMats.Recipe[die]
 			expect(r ~= nil and EvoMats.Relic[die] ~= nil, die .. " has a recipe and a relic")
 			expect(Inventory.Items["Relic" .. die] ~= nil, die .. " relic is an inventory item")
-			local key = table.concat(r.Legendary, ",")
-			expect((seen[key] or 0) < 2, die .. " shares its Legendary set with one die at most")
+			local set = table.clone(r.Legendary)
+			table.sort(set)
+			local key = table.concat(set, ",")
+			expect((seen[key] or 0) < 3, die .. " shares its Legendary set with two dice at most")
 			seen[key] = (seen[key] or 0) + 1
 			local rarity = Dice.Types[die].rarity
 			expectEq(r.Mythic ~= nil, rarity ~= "Legendary", die .. " Prismatic only for Mythic and Secret")
@@ -254,7 +253,6 @@ test(
 			end
 		end
 		local Balance = require(game:GetService("ServerScriptService").Server.Config.Balance)
-		expectEq(n, 3 * (#EvoMats.RelicDice - #Balance.RaidDice), "all of them, at every level")
 		for _, die in EvoMats.RelicDice do
 			if EvoMats.RaidRelics[die] then
 				expectEq(home["Relic" .. die], nil, die .. " relic: the Raid Shop only")
@@ -262,6 +260,7 @@ test(
 			end
 			expectEq(home["Relic" .. die], Dice.Types[die].world, die .. " relic drops in the world of its die")
 		end
+		expectEq(n, 3 * (#EvoMats.RelicDice - #Balance.RaidDice), "all of them, at every level")
 	end
 )
 

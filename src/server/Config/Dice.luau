@@ -200,6 +200,20 @@ Dice.Types = table.freeze({
 		base = 150,
 		rate = 1.00,
 	}),
+	C21 = frozen({
+		name = "Clay Scribe",
+		rarity = "Common",
+		world = 1,
+		base = 150,
+		rate = 1.00,
+	}),
+	C22 = frozen({
+		name = "Reed Boatman",
+		rarity = "Common",
+		world = 1,
+		base = 150,
+		rate = 1.00,
+	}),
 	R01 = frozen({
 		name = "Go Gunho",
 		rarity = "Rare",
@@ -327,6 +341,20 @@ Dice.Types = table.freeze({
 		base = 700,
 		rate = 0.80,
 	}),
+	R17 = frozen({
+		name = "Temple Lion",
+		rarity = "Rare",
+		world = 1,
+		base = 560,
+		rate = 1.00,
+	}),
+	R18 = frozen({
+		name = "Scorpion Man",
+		rarity = "Rare",
+		world = 1,
+		base = 580,
+		rate = 1.00,
+	}),
 	E01 = frozen({
 		name = "Balion",
 		rarity = "Epic",
@@ -420,6 +448,20 @@ Dice.Types = table.freeze({
 		rarity = "Epic",
 		world = 4,
 		base = 2000,
+		rate = 1.00,
+	}),
+	E13 = frozen({
+		name = "Cedar Cutter",
+		rarity = "Epic",
+		world = 1,
+		base = 3000,
+		rate = 1.00,
+	}),
+	E14 = frozen({
+		name = "Storm Bird",
+		rarity = "Epic",
+		world = 1,
+		base = 3100,
 		rate = 1.00,
 	}),
 	L01 = frozen({
@@ -525,6 +567,20 @@ Dice.Types = table.freeze({
 		base = 19000,
 		rate = 1.10,
 	}),
+	L14 = frozen({
+		name = "Humbaba",
+		rarity = "Legendary",
+		world = 1,
+		base = 18000,
+		rate = 1.00,
+	}),
+	L15 = frozen({
+		name = "Lamassu",
+		rarity = "Legendary",
+		world = 1,
+		base = 17000,
+		rate = 1.00,
+	}),
 	M01 = frozen({
 		name = "Komysh",
 		rarity = "Mythic",
@@ -591,6 +647,20 @@ Dice.Types = table.freeze({
 		base = 28000,
 		rate = 1.05,
 	}),
+	M10 = frozen({
+		name = "Gugalanna",
+		rarity = "Mythic",
+		world = 1,
+		base = 28000,
+		rate = 1.00,
+	}),
+	M11 = frozen({
+		name = "Shamash",
+		rarity = "Mythic",
+		world = 1,
+		base = 27000,
+		rate = 1.00,
+	}),
 	S01 = frozen({
 		name = "Sarpon",
 		rarity = "Secret",
@@ -640,6 +710,41 @@ Dice.Types = table.freeze({
 		base = 42000,
 		rate = 1.00,
 		sews = true, -- Rules/Board.Sew
+	}),
+	S08 = frozen({
+		name = "King Gilga",
+		rarity = "Secret",
+		world = 1,
+		base = 46000,
+		rate = 1.00,
+	}),
+	S09 = frozen({
+		name = "Ashtara",
+		rarity = "Secret",
+		world = 1,
+		base = 45000,
+		rate = 1.00,
+	}),
+	S10 = frozen({
+		name = "Enkiru",
+		rarity = "Secret",
+		world = 1,
+		base = 46000,
+		rate = 1.00,
+	}),
+	S11 = frozen({
+		name = "Ereshka",
+		rarity = "Secret",
+		world = 1,
+		base = 45000,
+		rate = 1.00,
+	}),
+	S12 = frozen({ -- Exclusive: only the last level of the Odyssey Pass gives it
+		name = "Tiamat",
+		rarity = "Exclusive",
+		world = 1,
+		base = 34000,
+		rate = 1.00,
 	}),
 })
 

@@ -76,7 +76,7 @@ local HEADLINE = { Aborted = "RUN ABORTED", Error = "RUN ENDED BY AN ERROR", Cle
 -- Where the run was, for the summary's second line.
 local function placeOf(snap: any): string
 	local parts = {
-		if type(snap.RunKind) == "string" then snap.RunKind else "",
+		Worlds.RunName(snap.Map) or (if type(snap.RunKind) == "string" then snap.RunKind else ""), -- "Odyssey" runs on the raid engine
 		Worlds.PlaceName(snap.Map or snap.World) or "",
 		if type(snap.Stage) == "number" and not snap.Fight then `Stage {snap.Stage}` else "",
 		if snap.Mode == "Coop" then "Co-op" else "Solo",
@@ -139,10 +139,10 @@ end
 
 local TILE_GROUP = { Coins = "Coin", Gems = "Gem", Xp = "Xp" }
 
--- View.Tiles -> the reward show's groups (RewardRevealLogic), the RollResult shape of a die drawn at the clear, and a raid's Secret
--- drop that has its own cutscene.
-function ResultsLogic.rewards(tiles: { any }?): ({ any }, any?, string?)
-	local groups, rolled, drop = {}, {}, nil
+-- View.Tiles -> the reward groups that fly into the HUD (RewardFx), the id of a die drawn at the clear (a new player's free Epic), and a
+-- raid's Secret drop that has its own cutscene.
+function ResultsLogic.rewards(tiles: { any }?): ({ any }, string?, string?)
+	local groups, won, drop = {}, nil, nil
 	for _, t in tiles or {} do
 		local kind = TILE_GROUP[t.Kind]
 			or (
@@ -150,7 +150,7 @@ function ResultsLogic.rewards(tiles: { any }?): ({ any }, any?, string?)
 					then "Die"
 					elseif t.Item then "Item"
 					elseif t.Cell == "TraitCrystal" then "Crystal"
-					elseif t.Cell == "RaidToken" or t.Cell == "Weapon" then t.Cell
+					elseif t.Cell == "RaidToken" or t.Cell == "Lapis" or t.Cell == "Weapon" then t.Cell
 					else nil
 			)
 		if kind and t.Count > 0 then
@@ -159,6 +159,7 @@ function ResultsLogic.rewards(tiles: { any }?): ({ any }, any?, string?)
 				Id = if t.Kind == "Drop"
 						and kind ~= "Crystal"
 						and kind ~= "RaidToken"
+						and kind ~= "Lapis"
 					then t.DieId or t.ArtKey
 					else nil,
 				Amount = t.Count,
@@ -166,13 +167,13 @@ function ResultsLogic.rewards(tiles: { any }?): ({ any }, any?, string?)
 				Rarity = t.Rarity,
 			})
 			if t.Roll and Display.Dice[t.DieId] then
-				table.insert(rolled, { Id = t.DieId, Rarity = Display.Dice[t.DieId].Rarity })
+				won = t.DieId
 			elseif FilmsReady[t.DieId] then
 				drop = t.DieId
 			end
 		end
 	end
-	return groups, if #rolled > 0 then { Results = rolled } else nil, drop
+	return groups, won, drop
 end
 
 -- The stage a won Solo Story stage leads to, or nil (Co-op starts through its READY buttons). A world's last stage leads to the next
@@ -239,8 +240,10 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?, leve
 		Headline = if d == nil
 				and snap.Fight
 				and HEADLINE[snap.Result] == nil
-			then "RAID FAILED"
-			elseif d == nil and snap.Fight and snap.Result == "Cleared" then "RAID CLEARED!"
+			then `{string.upper(Worlds.RunName(snap.Map) or "Raid")} FAILED`
+			elseif d == nil and snap.Fight and snap.Result == "Cleared" then `{string.upper(
+				Worlds.RunName(snap.Map) or "Raid"
+			)} CLEARED!`
 			elseif d == nil then HEADLINE[snap.Result] or (if snap.StageWaves then "STAGE FAILED" else "RUN OVER")
 			else nil,
 		Place = if d == nil then placeOf(snap) else nil,
@@ -275,15 +278,18 @@ function ResultsLogic.view(snap: any, meta: any?, own: any?, catalog: any?, leve
 			if type(drop) == "table" and (type(drop.Name) == "string" or type(drop.Id) == "string") then
 				local known = Display.Dice[drop.Id or ""]
 				local name = if type(drop.Name) == "string" then drop.Name elseif known then known.Name else drop.Id
+				if drop.Cell == "ShinyDie" then
+					name = "Shiny " .. name
+				end
 				table.insert(tiles, {
 					Kind = "Drop",
 					Text = name,
 					Name = name,
 					Rarity = if type(drop.Rarity) == "string" then drop.Rarity else nil,
 					Item = drop.Item == true or nil, -- a shard / item (not a die)
-					Cell = if type(drop.Cell) == "string" then drop.Cell else nil, -- "TraitCrystal" / "RaidToken" / "Weapon": its own RewardCell kind
+					Cell = if type(drop.Cell) == "string" then drop.Cell else nil, -- "TraitCrystal" / "RaidToken" / "Lapis" / "Weapon": its own RewardCell kind
 					Count = if type(drop.Count) == "number" then drop.Count else 1,
-					Roll = drop.Roll == true or nil, -- drawn at the clear: CONTINUE plays the roll cutscene for it
+					Roll = drop.Roll == true or nil, -- drawn at the clear
 					DieId = if type(drop.Id) == "string" and drop.Item ~= true and not drop.Cell then drop.Id else nil,
 					ArtKey = if type(drop.ArtKey) == "string"
 						then drop.ArtKey

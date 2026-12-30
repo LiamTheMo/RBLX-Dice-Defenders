@@ -22,6 +22,7 @@ return {
 	IconCrown = { Image = "rbxassetid://115530210137734", Size = Vector2.new(266, 205), Ink = Rect.new(6, 5, 260, 199) },
 	Lock = { Image = "rbxassetid://97572278907033", Size = Vector2.new(116, 136), Ink = Rect.new(4, 4, 111, 132) },
 	Coins = { Image = "rbxassetid://107094953753317", Size = Vector2.new(137, 115), Ink = Rect.new(5, 4, 133, 111) },
+	CardShine = { Image = "rbxassetid://139551504962093", Size = Vector2.new(512, 512) }, -- icons/status/CardShine.png (tools/ui/card_shine.py): light laid over a card
 	MenuGlow = { Image = "rbxassetid://105166806777588", Size = Vector2.new(144, 144) }, -- the soft red glow around a menu frame (Assets/UI/MenuGlow.png)
 	EquippedCheck = { Image = "rbxassetid://137855963021526", Size = Vector2.new(256, 223) }, -- the green tick on an equipped die cell (Assets/UI/new/bag menu/Bag_EquippedCheck.png)
 	Check = { Image = "rbxassetid://84308256154435", Size = Vector2.new(138, 115), Ink = Rect.new(5, 5, 132, 109) },
@@ -106,6 +107,11 @@ return {
 		Size = Vector2.new(512, 506),
 		Ink = Rect.new(144, 136, 366, 354),
 	},
+	GlowExclusive = {
+		Image = "rbxassetid://88735644294070",
+		Size = Vector2.new(512, 506),
+		Ink = Rect.new(144, 136, 366, 354),
+	},
 	GlowSecret = {
 		Image = "rbxassetid://117081717361680",
 		Size = Vector2.new(512, 506),
@@ -135,11 +141,11 @@ return {
 	RandomDieLegendary = { Image = "rbxassetid://125074135312831", Size = Vector2.new(512, 512) },
 	RandomDieMythic = { Image = "rbxassetid://93218086626840", Size = Vector2.new(512, 512) },
 	RandomDieSecret = { Image = "rbxassetid://118969155224377", Size = Vector2.new(512, 512) },
-	-- Roll / Shard Potion art: Assets/UI/new/real items/potion-icons
+	-- Roll Potion art: Assets/UI/new/real items/potion-icons
 	PotionRoll = { Image = "rbxassetid://102117192650059", Size = Vector2.new(512, 512) },
-	PotionTablet = { Image = "rbxassetid://88045151572940", Size = Vector2.new(512, 512) },
+	PotionSuper = { Image = "rbxassetid://120492744374051", Size = Vector2.new(512, 512) }, -- icons/potion/Potion_Super.png
 	MatPotionRoll = { Image = "rbxassetid://102117192650059", Size = Vector2.new(512, 512) }, -- the same two as Bag items ("Mat" .. id)
-	MatPotionShard = { Image = "rbxassetid://88045151572940", Size = Vector2.new(512, 512) },
+	MatPotionSuper = { Image = "rbxassetid://120492744374051", Size = Vector2.new(512, 512) },
 	MatTabletSecret = { Image = "rbxassetid://83637506258906", Size = Vector2.new(428, 467) }, -- icons/shards/export/Shard_Secret.png
 	ItemCoinTicket = { Image = "rbxassetid://93734368708841", Size = Vector2.new(291, 201) }, -- Bag_ItemCoinTicket.png
 	CosLeafyDie = { Image = "rbxassetid://126522423569084", Size = Vector2.new(346, 273) }, -- Bag_CosLeafyDie.png
@@ -184,6 +190,15 @@ return {
 	MatRelicS05 = { Image = "rbxassetid://73222828907979", Size = Vector2.new(512, 512) },
 	MatRelicS06 = { Image = "rbxassetid://116268291177695", Size = Vector2.new(512, 512) },
 	MatRelicS07 = { Image = "rbxassetid://114966306475756", Size = Vector2.new(512, 512) },
+	MatRelicL14 = { Image = "rbxassetid://117388190501877", Size = Vector2.new(512, 512) },
+	MatRelicL15 = { Image = "rbxassetid://77715508987820", Size = Vector2.new(512, 512) },
+	MatRelicM10 = { Image = "rbxassetid://118537484180320", Size = Vector2.new(512, 512) },
+	MatRelicM11 = { Image = "rbxassetid://92287550635684", Size = Vector2.new(512, 512) },
+	MatRelicS08 = { Image = "rbxassetid://82877071918214", Size = Vector2.new(512, 512) },
+	MatRelicS09 = { Image = "rbxassetid://93071189800200", Size = Vector2.new(512, 512) },
+	MatRelicS10 = { Image = "rbxassetid://108240513743201", Size = Vector2.new(512, 512) },
+	MatRelicS11 = { Image = "rbxassetid://136795104169036", Size = Vector2.new(512, 512) },
+	MatRelicS12 = { Image = "rbxassetid://126009126842463", Size = Vector2.new(512, 512) },
 	-- Weapon icons: Assets/UI/icons/weapons (ChatGPT, dice-icon style, magenta keyed out)
 	WeaponWoodenBat = { Image = "rbxassetid://100970471355548", Size = Vector2.new(512, 512) },
 	WeaponIcicle = { Image = "rbxassetid://97144883099394", Size = Vector2.new(512, 512) },

@@ -15,15 +15,17 @@
 --         "victims" only the damaged enemies from rec.Ids (same cap and spacing)
 --         "visual" only the status recipients explicitly listed in rec.VisualIds
 --         "cells" actual friendly cells from rec.Cl, or rec.Sw.A/B with cells = "Sw"
+--   along "centre" only: the frame's X runs along the row of enemies, to the viewer's right
 --   max   optional full-quality recipient cap (bounded by EACH_HARD_MAX)
 --         "lane"  the die toward the target, aimed down the lane (a die-frame cf looking at the target)
---         "centre" the lane centre on the ground
+--         "centre" the ground where most of the enemies stand
 --         "zone"   the server zone position on the lane, if supplied
 --         "finishes" server positions of executed enemies, including those already gone
 --         "origin" the recorded source enemy's lane position, including after it dies
 --   ms    delay after the marker (a 7a / 7b pair: the second beat starts when the first ends)
 --   loop  seconds a LOOP beat is held (cancelled with the die / enemy / Clear; DiceWiring replaces a running one)
 --   boss  alternative idx when the target is a Boss
+--   vary  { idx, ... }: the first enemy gets the first of these beats, the second the next one, and round again (same length each)
 --   glow  seconds the ornament is held lit (OrnamentPlayer.SetGlow)
 --   hit   the blow of the move lands with this step (default: DiceMoves.impact)
 --   feel  restrained camera accent of an ultimate (env.feel(name); Shake / HitStop only, gated off on Reduced Motion by Feel)
@@ -38,11 +40,13 @@ export type Step = {
 	ms: number?,
 	loop: number?,
 	boss: number?,
+	vary: { number }?,
 	glow: number?,
 	from: string?,
 	feel: string?,
 	hit: boolean?,
 	max: number?,
+	along: boolean?,
 	cells: string?,
 }
 
@@ -412,6 +416,93 @@ DiceMoves.MAP = {
 		wildbloom = { s(3, "die"), s(4, "each", { ms = 300 }) },
 		harvest = { s(5, "die"), s(6, "lane", { ms = 600, feel = "M06harvest" }), s(7, "centre", { ms = 1300 }) },
 	},
+	-- Legends of Uruk (docs/EVENT_URUK.md). Ability beats: 1 skill, 2 merge, then ult, evo 1, evo 2 (M11: 1 is its burning ray).
+	C21 = {
+		mark = { s(1, "tgt") },
+		bricks = { s(2, "centre", { along = true, hit = true }), s(3, "victims", { ms = 380 }) },
+	},
+	C22 = {
+		wake = { s(1, "centre", { along = true, hit = true }), s(3, "victims", { ms = 420 }) },
+		tide = { s(2, "centre", { along = true, hit = true }), s(3, "victims", { ms = 480 }) },
+	},
+	R17 = {
+		roar = { s(1, "centre", { along = true, hit = true }), s(3, "victims", { ms = 600 }) },
+		pride = { s(2, "centre", { along = true, hit = true }), s(3, "victims", { ms = 470 }) },
+	},
+	R18 = {
+		sting = { s(1, "tgt") },
+		sandstorm = { s(2, "centre", { hit = true }), s(3, "victims", { ms = 520 }) },
+	},
+	E13 = {
+		timber = { s(1, "centre", { along = true, hit = true }), s(3, "victims", { ms = 530 }) },
+		clearing = { s(2, "centre", { along = true, hit = true }), s(3, "victims", { ms = 520 }) },
+	},
+	E14 = {
+		squall = { s(1, "centre", { along = true, hit = true }), s(3, "victims", { ms = 240 }) },
+		stolen = { s(2, "centre", { hit = true }), s(3, "victims", { ms = 560 }) },
+	},
+	L14 = {
+		terror = { s(1, "centre", { along = true, hit = true }), s(5, "victims", { ms = 480 }) },
+		seven = { s(2, "centre", { hit = true }), s(5, "victims", { ms = 600 }) },
+		forest = { s(3, "centre", { feel = "L14forest" }) },
+		roots = { s(4, "victims") },
+	},
+	L15 = {
+		ward = { s(1, "die") },
+		wings = { s(2, "centre", { hit = true }), s(5, "victims", { ms = 620 }) },
+		guardian = { s(3, "centre", { feel = "L15guardian" }) },
+		fifthleg = { s(4, "centre", { hit = true }), s(5, "victims", { ms = 330 }) },
+	},
+	M10 = {
+		gore = { s(1, "centre", { along = true, hit = true }), s(6, "victims", { ms = 380 }) },
+		stampede = { s(2, "centre", { along = true, hit = true }), s(6, "victims", { ms = 500 }) },
+		chasm = { s(3, "centre", { along = true, feel = "M10chasm" }) },
+		drought = { s(4, "centre", { along = true, hit = true }) },
+		hoofbeat = { s(5, "centre", { hit = true }), s(6, "victims", { ms = 350 }) },
+	},
+	M11 = {
+		ray = { s(1, "tgt") },
+		verdict = { s(2, "victims") },
+		dawn = { s(3, "centre", { hit = true }), s(7, "victims", { ms = 760 }) },
+		noon = { s(4, "centre", { feel = "M11noon" }) },
+		scales = { s(5, "centre", { along = true, hit = true }), s(7, "victims", { ms = 330 }) },
+		zenith = { s(6, "die") },
+	},
+	S08 = {
+		chains = { s(1, "zone", { loop = 4 }) },
+		treasury = { s(2, "victims", { vary = { 2, 6, 7, 8 } }) },
+		redstorm = { s(3, "centre", { feel = "S08redstorm" }) },
+		armory = { s(9, "die"), s(4, "victims", { from = "die", ms = 180 }) },
+		crownfall = { s(5, "centre") },
+	},
+	S09 = {
+		veil = { s(1, "centre", { along = true, hit = true }), s(6, "victims", { ms = 200 }) },
+		veils = { s(2, "centre", { hit = true }), s(6, "victims", { ms = 330 }) },
+		starfall = { s(3, "centre", { feel = "S09starfall" }) },
+		daybreak = { s(4, "centre", { along = true, hit = true }), s(6, "victims", { ms = 300 }) },
+		eightpoint = { s(5, "centre", { hit = true }), s(6, "victims", { ms = 430 }) },
+	},
+	S10 = {
+		herd = { s(1, "centre", { along = true, hit = true }), s(6, "victims", { ms = 380 }) },
+		wildrun = { s(2, "centre", { along = true, hit = true }), s(6, "victims", { ms = 420 }) },
+		mountain = { s(3, "centre", { feel = "S10mountain" }) },
+		horns = { s(4, "centre", { hit = true }), s(6, "victims", { ms = 280 }) },
+		steppe = { s(5, "centre", { hit = true }), s(6, "victims", { ms = 420 }) },
+	},
+	S11 = {
+		lock = { s(1, "centre", { along = true, hit = true }), s(6, "victims", { ms = 640 }) },
+		toll = { s(2, "centre", { hit = true }), s(6, "victims", { ms = 440 }) },
+		sevenlocks = { s(3, "centre", { feel = "S11sevenlocks" }) },
+		owls = { s(4, "centre", { hit = true }), s(6, "victims", { ms = 380 }) },
+		dust = { s(5, "centre", { hit = true }), s(6, "victims", { ms = 600 }) },
+	},
+	S12 = {
+		tide = { s(1, "centre", { along = true, hit = true }), s(6, "victims", { ms = 420 }) },
+		brood = { s(7, "die"), s(2, "victims", { from = "die", ms = 260 }) },
+		deluge = { s(3, "centre", { feel = "S12deluge" }) },
+		serpents = { s(4, "victims") },
+		maelstrom = { s(5, "centre", { hit = true }), s(6, "victims", { ms = 420 }) },
+	},
 	-- Raid update (docs/DICE_ROSTER_V3.md): L09 L10 M07 S05 drop in the Culling raid, L12 L13 M09 S06 in Shibuya, L11 M08 come from rolls.
 	L09 = {
 		verdict = { s(1, "tgt") },
@@ -574,8 +665,11 @@ function DiceMoves.impact(profile: any, steps: { Step }): number
 	return at / 1000
 end
 
--- Beat index of a step for a target of `kind` (Boss variants).
-function DiceMoves.index(step: Step, kind: string?): number
+-- Beat index of a step for the `n`-th target, of `kind` (Boss variants).
+function DiceMoves.index(step: Step, kind: string?, n: number?): number
+	if step.vary then
+		return step.vary[((n or 1) - 1) % #step.vary + 1]
+	end
 	return if step.boss and kind == "Boss" then step.boss else step.idx
 end
 

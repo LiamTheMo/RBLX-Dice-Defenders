@@ -113,12 +113,12 @@ end
 local lastSlam = 0
 local materials = { Coin = true, Gem = true, Crystal = true, Xp = true, Die = true, Potion = true }
 local function materialOf(card)
-	if card.Kind == "RaidToken" then
+	if card.Kind == "RaidToken" or card.Kind == "Lapis" then
 		return "Token"
 	elseif materials[card.Kind] then
 		return card.Kind
 	elseif card.Kind == "Item" then
-		if card.Id == "PotionRoll" or card.Id == "PotionShard" then
+		if card.Id == "PotionRoll" or card.Id == "PotionSuper" then
 			return "Potion"
 		elseif card.Id == "GoldPouch" then
 			return "Coin"
@@ -134,6 +134,7 @@ function UiSounds.StopReveal(stage)
 end
 
 function UiSounds.Reveal(stage, beat: string, card, tickNumber: number?)
+	local rarity = if card.Rarity == "Exclusive" then "Mythic" else card.Rarity -- no sounds of its own
 	if beat == "Slam" then
 		Feedback.StopShow(stage) -- cuts the charge and air at the actual impact
 		lastSlam = if lastSlam == 0 then math.random(3) else (lastSlam - 1 + math.random(2)) % 3 + 1
@@ -142,11 +143,11 @@ function UiSounds.Reveal(stage, beat: string, card, tickNumber: number?)
 		if material then
 			Feedback.PlayShow(stage, "Reveal" .. material)
 		end
-		if card.Rarity == "Legendary" or card.Rarity == "Mythic" or card.Rarity == "Secret" then
-			Feedback.PlayShow(stage, "RevealSlam" .. card.Rarity)
+		if rarity == "Legendary" or rarity == "Mythic" or rarity == "Secret" then
+			Feedback.PlayShow(stage, "RevealSlam" .. rarity)
 		end
 	elseif beat == "Charge" then
-		Feedback.PlayShow(stage, "RevealCharge" .. card.Rarity)
+		Feedback.PlayShow(stage, "RevealCharge" .. rarity)
 	elseif beat == "Tick" then
 		Feedback.PlayShow(stage, "RevealTick", nil, 0.9 + (tickNumber or 1) * 0.06)
 	else
@@ -162,7 +163,7 @@ function UiSounds.RewardCue(cue: string, kind: string?)
 		Feedback.Play(if kind == "Item" or kind == "Die" then "RewardScatter" else "RewardBurst", "sfxVolume")
 	elseif cue == "Plop" then
 		Feedback.Play("RewardPlop", "sfxVolume", 1, 0.96 + math.random() * 0.08)
-	elseif cue == "Collect" and kind == "RaidToken" then
+	elseif cue == "Collect" and (kind == "RaidToken" or kind == "Lapis") then
 		tokenPitch = tokenPitch % 3 + 1
 		Feedback.Play("RewardCollectToken", "sfxVolume", 1, 0.88 + tokenPitch * 0.1)
 	elseif cue == "Collect" and kind and currencies[kind] then
@@ -173,28 +174,41 @@ function UiSounds.RewardCue(cue: string, kind: string?)
 	end
 end
 
--- The beats of the level-up show (LevelUpFx.Cue) and the unlock show (UnlockFx.Cue): { sound, stand-in until that sound has a region }.
+-- The chime by itself: a level-up that is only one line.
+function UiSounds.LevelUp()
+	Feedback.Play("LevelUp", "sfxVolume")
+end
+
+-- The Odyssey Pass: a new level, Premium bought. The second name stands in until the first has a region.
+function UiSounds.PassLevel()
+	Feedback.Play(if FeedbackAssets.PassLevelUp then "PassLevelUp" else "RewardPlop", "sfxVolume")
+end
+
+function UiSounds.PassPremium()
+	Feedback.Play(if FeedbackAssets.PassPremium then "PassPremium" else "RevealSlamLegendary", "sfxVolume")
+end
+
+-- The Shiny look of a die put on or off, and a roll that brings one.
+function UiSounds.Shiny(on: boolean)
+	local cue = if on then "ShinyOn" else "ShinyOff"
+	Feedback.Play(if FeedbackAssets[cue] then cue else "UiEquip", "sfxVolume")
+end
+
+-- The beats of the level-up show (LevelUpFx.Cue): { sound, stand-in until that sound has a region }.
 -- LevelUp is the owner's original chime: it always rings at the burst, LevelBurst only lies under it.
 local BEATS = {
 	Rise = { "LevelRise", "RevealChargeLegendary" },
 	Burst = { "LevelBurst" },
 	Cell = { "RewardPlop" },
-	Chain = { "UnlockChain", "RevealSlam2" },
-	Lock = { "UnlockLock", "RevealSlam1" },
-	Strain = { "UnlockStrain", "RevealStamp" },
-	Crack = { "UnlockCrack", "RevealSlam2" },
-	Break = { "UnlockBreak", "RevealSlamLegendary" },
 }
--- n: which of a beat's sounds (the lock strains three times, harder each time)
-function UiSounds.ShowBeat(beat: string, n: number?)
+function UiSounds.ShowBeat(beat: string)
 	local sounds = BEATS[beat]
-	local key = sounds[1] .. (n or "")
-	key = if FeedbackAssets[key] then key else sounds[2]
+	local key = if FeedbackAssets[sounds[1]] then sounds[1] else sounds[2]
 	if key then
 		Feedback.Play(key, "sfxVolume")
 	end
 	if beat == "Burst" then
-		Feedback.Play("LevelUp", "sfxVolume")
+		UiSounds.LevelUp()
 	end
 end
 

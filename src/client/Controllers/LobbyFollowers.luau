@@ -149,7 +149,7 @@ local function drop(player: Player)
 end
 
 local function build(player: Player, st: State, start: Vector3)
-	local ids, traits = Logic.parse(st.value)
+	local ids, traits, shiny = Logic.parse(st.value)
 	for i, id in ids do
 		local info = Display.Dice[id]
 		if info then -- unknown ids (stale attribute) are skipped
@@ -175,7 +175,7 @@ local function build(player: Player, st: State, start: Vector3)
 			nameGui.Parent = anchor
 			animateName(nameGui, id)
 			traitTag(anchor, traits[id])
-			DiceVisuals.Apply(anchor, id, 1, info.Color)
+			DiceVisuals.Apply(anchor, id, 1, info.Color, shiny[id] == true)
 			local fxBase = Instance.new("Part")
 			fxBase.Name = "IdleAnchor"
 			fxBase.Size = Vector3.one * 0.2

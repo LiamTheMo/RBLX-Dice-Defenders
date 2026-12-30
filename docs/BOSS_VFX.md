@@ -31,13 +31,26 @@ its module. A look can stand in for another variant per world, so go by the modu
 | Raid 2 | High Roller | HighRollerFx | ROL |
 | Raid 2 | Grand Magistrate | GrandMagistrateFx | JUD |
 | Raid 2 | Storm Sovereign | StormSovereignFx | STO |
+| Walls of Uruk | Cedar Keeper (Humbaba) | CedarKeeperFx | KEE |
+| Walls of Uruk | Scorpion Guard | ScorpionGuardFx | STG |
+| Walls of Uruk | Bull of Heaven | HeavenBullFx | TAU |
+| The Black Flood | Black Ferryman | BlackFerrymanFx | FER |
+| The Black Flood | Ereshka | EreshkigalFx | QOB, S11 (the die's own), wings from GAT |
+| Walls of Uruk | King Gilga | GilgameshFx | GIL, and S08 (the die's own) |
+| Walls of Uruk, The Black Flood | Ashtara | IshtarFx | MOR, and S09 (the die's own) |
+| Walls of Uruk | Enkiru | EnkiduFx | CLW, and S10 (the die's own) |
 
 - Each module says at the top of every section what the ability shows. Shared helpers: `BossFxKit.luau`.
-- Mockups: `Assets/Models/Enemies/_v2/_boss_vfx_mockups/`.
+- A boss with a second look (the drowned ones of The Black Flood) is the same module built twice: the scenes sit in `build(theme)`, and
+  `DrownedLook.luau` has the colours, the names and the palette texture (`texture`, made by `tools/dice_props/drowned.py`).
+- King Gilga: his armour carries a soft light of its own (`GilgameshFx`), else gold looks brown in the evening maps. His treasury (`GIL`) is
+  golden ripples that open in the air (two, four, seven by phase) and shoot gold weapons and chains, point first. No blue and no brick on him.
+- Mockups: `Assets/Models/Enemies/_v2/_boss_vfx_mockups/`; the bosses of Legends of Uruk: `Assets/Models/Dice/_overhaul_v3/uruk/RB5` to `RB15`.
 - Clips: [BOSS_CLIPS](BOSS_CLIPS.md). `BossClipDirector` plays the entrance, phase changes, stagger and defeat.
 - `BossObjectFx` is only a placeholder for an object no module claims.
 - Seen in Studio 2026-12-23: every ability, phase change and defeat of all 12, on the World 1 Solo map. Not played: Co-op, 1v1, phones.
 - Seen in Studio 2026-12-24: every ability, the entrances and the last phase of the three World 4 bosses and the raid boss Hex Emperor. Not seen: the defeats of Briar Sentinel and Seam Shifter, Co-op, 1v1, phones.
+- Seen in Studio 2026-12-28: both Odysseys in real matches, among them the boat ride, the price cards and every step of Ereshka's gates. Not seen: two real players in Co-op, phones.
 - The old effects and clips are in `Assets/Models/Enemies/_removed/BossOld_2026-12-23`. Nothing in the game uses them.
 
 ## 3. Texture keys (`src/client/Controllers/Effects/FxTextures.luau`)

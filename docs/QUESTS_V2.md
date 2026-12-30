@@ -123,7 +123,7 @@ Replaced: see "Current state" at the top.
 
 ### 4.3 Guide (Guidebook menu)
 
-Chapter I has eight steps (the trait reroll `G8` and the code `G10` moved to the end of Chapter II on 2026-12-23): `G18` (Merge Two Dice, Stats.Merges, 300 Au, 50 G) follows `G3`. `GF`'s Goal is 8 and counts only steps with `Chapter = 1` (missing Chapter = 1). Chapter II appends after GF, paid in order like Chapter I, with its own final `GF2` (row Section `GuideFinal`; the client already finds one final row, so it must now find one per chapter).
+Chapter I has nine steps (`G19`, Clear Stage 2, 500 Au, 150 G, 3 Common Shards, stands between Equip 5 Dice and Use a Shard since 2026-12-28; the trait reroll `G8` and the code `G10` moved to the end of Chapter II on 2026-12-23): `G18` (Merge Two Dice, Stats.Merges, 300 Au, 50 G) follows `G3`. `GF`'s Goal is 9 and counts only steps with `Chapter = 1` (missing Chapter = 1). Chapter II appends after GF, paid in order like Chapter I, with its own final `GF2` (row Section `GuideFinal`; the client already finds one final row, so it must now find one per chapter).
 
 | Id | Step | Counter | Goal | Reward |
 |---|---|---|---|---|
@@ -306,7 +306,7 @@ Add optional `Reward.Title = "<TitleDefs id>"` (string). `Quests.Claim`, after a
 
 ## 8. Economy impact
 
-Reference income (from the code): a run to wave 15 pays about 530 gems (240 base x `InfiniteMul.Gems` 2.2); the login calendar pays about 27,800 gems over 28 days (it was 5,000 per 7 days when this was written); a roll costs 100 gems; old nominal quest income was up to about 1,000 gems/day + 10,000 gems/week.
+Reference income (from the code): a run to wave 15 pays about 530 gems (240 base x `InfiniteMul.Gems` 2.2); the login week pays 10,500 gems every 7 days; a roll costs 100 gems; old nominal quest income was up to about 1,000 gems/day + 10,000 gems/week.
 
 | Source | New gems/day (max) | Notes |
 |---|---|---|

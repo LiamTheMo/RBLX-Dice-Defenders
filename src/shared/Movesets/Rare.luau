@@ -302,4 +302,42 @@ return {
 			effects = { { fx = "Emp", who = "All", add = 0.35, secs = 3, perPip = "dur" } },
 		},
 	},
+	R17 = {
+		hit = { txt = "Bronze claws deal 100% damage." },
+		skill = {
+			id = "roar",
+			on = "Cd",
+			every = 8,
+			txt = "Every {every:secs}: roar stuns {fx1.count} front enemies {fx2.secs:secs}, {fx1.mul:pct} damage.",
+			effects = {
+				{ fx = "Dmg", shape = "Front", count = 3, spread = true, mul = 1.2 },
+				{ fx = "Stun", secs = 1, to = "victims" },
+			},
+		},
+		merge = {
+			id = "pride",
+			name = "The Pride",
+			txt = "Lions maul {fx1.count} front enemies: {fx1.mul:pct} damage per pip.",
+			effects = { { fx = "Dmg", shape = "Front", count = 4, spread = true, mul = 5, perPip = "dmg" } },
+		},
+	},
+	R18 = {
+		hit = { txt = "Bronze arrows deal 100% damage." },
+		skill = {
+			id = "sting",
+			on = "Nth",
+			every = 4,
+			txt = "Every {every:ord} hit poisons: {fx1.dps:pct} damage/s for {fx1.secs:secs}.",
+			effects = { { fx = "Poison", dps = 0.4, secs = 4, stacks = 3 } },
+		},
+		merge = {
+			id = "sandstorm",
+			name = "Sandstorm",
+			txt = "Sand hits all enemies: {fx1.mul:pct} per pip, {fx2.secs:secs} poison.",
+			effects = {
+				{ fx = "Dmg", shape = "All", mul = 2.4, perPip = "dmg" },
+				{ fx = "Poison", dps = 0.4, secs = 4, stacks = 3, to = "all", perPip = "dmg" },
+			},
+		},
+	},
 }

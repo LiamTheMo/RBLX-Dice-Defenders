@@ -64,6 +64,8 @@ local PROFILES: { [string]: Profile } = {
 	C18 = loadProfile("C18", script.Profiles.C18),
 	C19 = loadProfile("C19", script.Profiles.C19),
 	C20 = loadProfile("C20", script.Profiles.C20),
+	C21 = loadProfile("C21", script.Profiles.C21),
+	C22 = loadProfile("C22", script.Profiles.C22),
 	R01 = loadProfile("R01", script.Profiles.R01),
 	R02 = loadProfile("R02", script.Profiles.R02),
 	R03 = loadProfile("R03", script.Profiles.R03),
@@ -80,6 +82,8 @@ local PROFILES: { [string]: Profile } = {
 	R14 = loadProfile("R14", script.Profiles.R14),
 	R15 = loadProfile("R15", script.Profiles.R15),
 	R16 = loadProfile("R16", script.Profiles.R16),
+	R17 = loadProfile("R17", script.Profiles.R17),
+	R18 = loadProfile("R18", script.Profiles.R18),
 	E01 = loadProfile("E01", script.Profiles.E01),
 	E02 = loadProfile("E02", script.Profiles.E02),
 	E03 = loadProfile("E03", script.Profiles.E03),
@@ -92,6 +96,8 @@ local PROFILES: { [string]: Profile } = {
 	E10 = loadProfile("E10", script.Profiles.E10),
 	E11 = loadProfile("E11", script.Profiles.E11),
 	E12 = loadProfile("E12", script.Profiles.E12),
+	E13 = loadProfile("E13", script.Profiles.E13),
+	E14 = loadProfile("E14", script.Profiles.E14),
 	L01 = loadProfile("L01", script.Profiles.L01),
 	L02 = loadProfile("L02", script.Profiles.L02),
 	L03 = loadProfile("L03", script.Profiles.L03),
@@ -105,6 +111,8 @@ local PROFILES: { [string]: Profile } = {
 	L11 = loadProfile("L11", script.Profiles.L11),
 	L12 = loadProfile("L12", script.Profiles.L12),
 	L13 = loadProfile("L13", script.Profiles.L13),
+	L14 = loadProfile("L14", script.Profiles.L14),
+	L15 = loadProfile("L15", script.Profiles.L15),
 	M01 = loadProfile("M01", script.Profiles.M01),
 	M02 = loadProfile("M02", script.Profiles.M02),
 	M03 = loadProfile("M03", script.Profiles.M03),
@@ -114,6 +122,8 @@ local PROFILES: { [string]: Profile } = {
 	M07 = loadProfile("M07", script.Profiles.M07),
 	M08 = loadProfile("M08", script.Profiles.M08),
 	M09 = loadProfile("M09", script.Profiles.M09),
+	M10 = loadProfile("M10", script.Profiles.M10),
+	M11 = loadProfile("M11", script.Profiles.M11),
 	S01 = loadProfile("S01", script.Profiles.S01),
 	S02 = loadProfile("S02", script.Profiles.S02),
 	S03 = loadProfile("S03", script.Profiles.S03),
@@ -121,6 +131,11 @@ local PROFILES: { [string]: Profile } = {
 	S05 = loadProfile("S05", script.Profiles.S05),
 	S06 = loadProfile("S06", script.Profiles.S06),
 	S07 = loadProfile("S07", script.Profiles.S07),
+	S08 = loadProfile("S08", script.Profiles.S08),
+	S09 = loadProfile("S09", script.Profiles.S09),
+	S10 = loadProfile("S10", script.Profiles.S10),
+	S11 = loadProfile("S11", script.Profiles.S11),
+	S12 = loadProfile("S12", script.Profiles.S12),
 }
 
 -- pre = before the shot (marker the caller cancels; hold layers persist until then), proc = boosted hit,
@@ -274,6 +289,10 @@ local function clipOf(key: string?): any?
 	return if mod then (require(mod :: ModuleScript) :: any)[key :: string] else nil
 end
 
+local function placeOf(at: any): Vector3
+	return if typeof(at) == "Instance" then at.Position else at
+end
+
 -- Clip-driven mesh layers of a beat through FxAnimPlayer (pooled MeshParts relative to one anchor). `flightS` (flight beat)
 -- retimes the clip so its `impact` event lands on the server hit time and follows the projectile from ctx.from to ctx.to.
 local function playClip(beat: DiceVfxLogic.Beat, q: Quality.Tier, reduced: boolean, ctx: any, flightS: number?): any?
@@ -287,6 +306,10 @@ local function playClip(beat: DiceVfxLogic.Beat, q: Quality.Tier, reduced: boole
 	local tracks = if clip then DiceVfxLogic.clipTracks(beat, q, reduced) else {}
 	if clip == nil or next(tracks) == nil then
 		return nil
+	end
+	if clip.Aim and not flightS and ctx.from and ctx.to then -- an ability beat that flies: from the die to an enemy, in its own time
+		ctx, flightS = table.clone(ctx), clip.Duration
+		ctx.from, ctx.to = placeOf(ctx.from), placeOf(ctx.to)
 	end
 	local specs, anchor = {}, "die"
 	local anchorFn: (string?) -> CFrame
@@ -430,6 +453,64 @@ local function startFlares(profile: any, beat: DiceVfxLogic.Beat, q: Quality.Tie
 		alive = false
 		task.cancel(thread)
 		finish()
+	end
+end
+
+-- The meshes of an idle, ahead of the hundreds that load in the background. Yields until they are there.
+local function loadIdle(beat)
+	local host = Layers.Host() :: any
+	if host.Ready then
+		local missing = DiceVfxLogic.missingMeshes(beat, host.Ready)
+		if host.Warm and #missing > 0 then
+			host.Warm(missing)
+		end
+		DiceVfxLogic.awaitMeshes(beat, host.Ready, os.clock, task.wait, 60)
+	end
+end
+
+-- For a die a menu is about to show: its props are loaded and drawn once out of sight, so they stand round it from the first moment.
+local warmedIdle: { [string]: boolean } = {}
+function Dice.WarmIdle(id: string)
+	local profile: any = PROFILES[id]
+	local beat = profile and profile.beats and profile.beats.idle
+	if beat and not warmedIdle[id] then
+		warmedIdle[id] = true
+		task.spawn(function()
+			loadIdle(beat)
+			for _, layer in beat.layers do
+				if layer.kind == "mesh" and Layers.Host().Ready(layer.mesh) then
+					Layers.Host().Prime(layer.mesh)
+				end
+			end
+		end)
+	end
+end
+
+-- Only the modelled props of a die's idle, for a ViewportFrame (which draws no particles): they turn round `follow()` inside `parent`, from the
+-- moment their meshes are loaded. Returns the cancel.
+function Dice.IdleProps(id: string, follow: () -> CFrame, parent: Instance, dieSize: number): () -> ()
+	local profile: any = PROFILES[id]
+	local beat = profile and profile.beats and profile.beats.idle
+	local handle: any, gone = nil, false
+	if beat then
+		task.spawn(function()
+			loadIdle(beat)
+			if not gone then
+				local _, reduced = Quality.current()
+				handle = playClip(
+					beat,
+					"Full",
+					reduced,
+					{ follow = follow, parent = parent, dieSize = dieSize, persist = true }
+				)
+			end
+		end)
+	end
+	return function()
+		gone = true
+		if handle then
+			handle.Stop()
+		end
 	end
 end
 

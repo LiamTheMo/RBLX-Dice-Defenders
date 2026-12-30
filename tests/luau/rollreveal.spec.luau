@@ -2,23 +2,28 @@
 
 local Logic = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Roll.RollRevealLogic)
 
-test("layout: always 8 columns, the cell comes from the width, extra rows scroll", function()
+test("layout: up to ten dice in rows of five that fit, more in rows of eight that scroll", function()
 	for _, size in { { 745, 248 }, { 578, 234 }, { 1000, 480 } } do
 		local gap = Logic.GapFor(size[2] + 130)
 		local one = Logic.Layout(1, size[1], size[2], gap)
+		local ten = Logic.Layout(10, size[1], size[2], gap)
 		local fifty = Logic.Layout(50, size[1], size[2], gap)
-		expect(one.Cols == 8 and fifty.Cols == 8, "8 columns")
-		expectEq(one.Cell, fifty.Cell, "one die is as big as one of 50")
+		expect(one.Cols == 5 and ten.Cols == 5 and fifty.Cols == 8, "columns")
+		expectEq(one.Cell, ten.Cell, "one die is as big as one of ten")
 		expect(one.GridW == one.Cell and fifty.GridW <= size[1], "one die is one cell wide; 50 fit the width")
 		expect(Logic.Layout(3, size[1], size[2], gap).GridW == 3 * one.Cell + 2 * gap, "3 dice: 3 cells across")
-		expect(Logic.Layout(8, size[1], size[2], gap).GridW == fifty.GridW, "8 or more: full width")
-		expect(one.Cell == math.floor(math.min((size[1] - 7 * gap) / 8, Logic.MAX_CELL)), "cell from width")
-		expect(one.Rows == 1 and not one.Scroll and one.GridH == one.Cell, "one die: one row")
+		expect(
+			ten.Rows == 2 and not ten.Scroll and ten.GridW <= size[1] and ten.GridH <= size[2],
+			"ten: two rows that fit"
+		)
+		expect(
+			fifty.Cell == math.floor(math.min((size[1] - 7 * gap) / 8, Logic.MAX_CELL)),
+			"a big roll's cell from the width"
+		)
 		expect(fifty.Rows == 7 and fifty.GridH <= size[2], "50 dice: 7 rows, window never taller than maxH")
 		expect(fifty.Scroll == (fifty.FullH > size[2]), "scrolls only when rows exceed the height")
-		expect(not Logic.Layout(10, size[1], 480, gap).Scroll, "10 dice fit a tall area")
 	end
-	expect(Logic.Layout(9, 745, 300, 8).Rows == 2 and Logic.Layout(16, 745, 300, 8).Rows == 2, "rows = ceil(n / 8)")
+	expect(Logic.Layout(11, 745, 300, 8).Rows == 2 and Logic.Layout(17, 745, 300, 8).Rows == 3, "rows = ceil(n / 8)")
 end)
 
 test("auto-scroll keeps the newest row visible; a drag is not a tap", function()

@@ -5,6 +5,7 @@ local Balance = require(script.Parent.Parent.Config.Balance)
 local Config = require(script.Parent.Parent.Config.Raids)
 local Stages = require(script.Parent.Parent.Config.Stages)
 local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
+local OdysseyDeck = require(game:GetService("ReplicatedStorage").Shared.OdysseyDeck)
 local UnlockDefs = require(game:GetService("ReplicatedStorage").Shared.UnlockDefs)
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Burn = require(script.Parent.Burn)
@@ -24,12 +25,13 @@ function Raids.Shape(index: any): boolean
 	return Validate.IsInt(index, 1, #Config.List)
 end
 
--- The Rewards bundle of a reward entry: { Items = { [id] = n }, TraitCrystals?, RaidTokens?, Gems? } (a fresh table: the caller may add to it).
+-- The Rewards bundle of a reward entry: { Items = { [id] = n }, TraitCrystals?, RaidTokens?, Lapis?, Gems? } (a fresh table: the caller may add to it).
 function Raids.Bundle(reward: any)
 	return {
 		Gems = reward.Gems,
 		TraitCrystals = reward.TraitCrystals,
 		RaidTokens = reward.RaidTokens,
+		Lapis = reward.Lapis,
 		Items = if reward.Items then table.clone(reward.Items) else nil,
 	}
 end
@@ -47,6 +49,8 @@ function Raids.Find(index: any)
 		Name = raid.Name,
 		Level = raid.Level,
 		Desc = raid.Desc,
+		Mode = raid.Mode,
+		Feature = raid.Feature,
 		World = raid.World,
 		Map = raid.Map,
 		Stage = raid.Stage,
@@ -65,11 +69,26 @@ function Raids.IsKey(key: string): boolean
 	return false
 end
 
--- Needs the raid unlocked (its Unlock, Shared/UnlockDefs) and the raid stage before it cleared.
+-- Who fights: the profile, or for an Odyssey run a stand-in with the lent deck (Shared/OdysseyDeck). Match setup reads levels, traits, evolutions,
+-- masteries and Shiny looks from .Dice, so a loaner brings none of them, even when the player owns that die.
+function Raids.Fighter(profile: any, entry: any?): any
+	if entry == nil or entry.Mode ~= "Odyssey" then
+		return profile
+	end
+	local deck, dice = {}, {}
+	for slot, die in OdysseyDeck.Fill(profile.Deck) do
+		local own = if die.Loan then { Level = 1, Copies = 0, ShinyOff = true } else table.clone(profile.Dice[die.Id])
+		own.Level = math.max(own.Level, OdysseyDeck.Level)
+		deck[slot], dice[die.Id] = die.Id, own
+	end
+	return { Deck = deck, Dice = dice, Items = profile.Items }
+end
+
+-- Needs the raid unlocked (its Unlock, Shared/UnlockDefs; the Odyssey is open to everyone) and the raid stage before it cleared.
 function Raids.Locked(profile: any, index: number): boolean
 	local raid = Config.List[index]
 	return raid == nil
-		or not Unlocks.Open(profile, raid.Unlock)
+		or (raid.Unlock ~= nil and not Unlocks.Open(profile, raid.Unlock))
 		or (raid.Level > 1 and (profile.Challenges or {})[keyOf(Config.List[index - 1])] ~= true)
 end
 
@@ -95,7 +114,8 @@ function Raids.Claim(profile: any, index: any, rng: any): (boolean, any)
 end
 
 -- Meta.Raids for the Play menu, one row per raid stage: { Locked, Need? (what unlocks it), Index, Group, Level, Of, Name, Desc, Boss, BossName, Portrait, Done, Rewards (Rewards.Lines of its pay),
--- Dice = { { Id, Chance } } (the raid dice a clear may drop) }.
+-- Dice = { { Id, Chance } } (the raid dice a clear may drop), Mode? ("Odyssey": the menu page that shows it, nil = Raids), Feature? (the
+-- Shared/FeatureLocks entry it needs, nil = Raids) }.
 -- Everything comes from the config and the profile.
 function Raids.View(profile: any)
 	local done = if type(profile.Challenges) == "table" then profile.Challenges else {}
@@ -108,7 +128,9 @@ function Raids.View(profile: any)
 		end
 		rows[index] = {
 			Locked = Raids.Locked(profile, index),
-			Need = if Unlocks.Open(profile, raid.Unlock) then nil else UnlockDefs.ById[raid.Unlock].Need,
+			Need = if raid.Unlock == nil or Unlocks.Open(profile, raid.Unlock)
+				then nil
+				else UnlockDefs.ById[raid.Unlock].Need,
 			Index = index,
 			Id = raid.Id,
 			Group = raid.Group,
@@ -122,6 +144,8 @@ function Raids.View(profile: any)
 			Done = done[keyOf(raid)] == true,
 			Rewards = Rewards.Lines(Raids.Bundle(raid.Pay)),
 			Dice = raid.Dice,
+			Mode = raid.Mode,
+			Feature = raid.Feature,
 		}
 	end
 	return rows
@@ -140,7 +164,10 @@ function Raids.ValidConfig(): boolean
 			and (m.Fight == nil or RaidFight.Valid(m.Fight))
 			and Rewards.Valid(Raids.Bundle(raid.Pay))
 		for _, d in raid.Dice do
-			ok = ok and table.find(Balance.RaidDice, d.Id) ~= nil and d.Chance > 0 and d.Chance <= 1
+			ok = ok
+				and (table.find(Balance.RaidDice, d.Id) or table.find(Balance.EventDice.Drops, d.Id)) ~= nil
+				and d.Chance > 0
+				and d.Chance <= 1
 		end
 		for _, field in { "HpMul", "BossHpMul" } do
 			ok = ok and (m[field] == nil or (type(m[field]) == "number" and m[field] >= 1 and m[field] <= 10))

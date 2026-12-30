@@ -104,7 +104,7 @@ local function relicId(cost): string?
 end
 
 -- The picker's chip for one die: what stops it (independent of the coming-soon switch, which the panel reports).
-local RARITY_RANK = { Secret = 3, Mythic = 2, Legendary = 1 }
+local RARITY_RANK = { Secret = 4, Exclusive = 3, Mythic = 2, Legendary = 1 }
 
 -- The Evolver's first screen: the owned dice that can evolve in the Trait Reroll picker's order, the rarest first,
 -- then by Id. entries = { { Id, Name?, Rarity, Level, Evo } }, common = { Items, Evolution, Soon }.
@@ -181,6 +181,12 @@ function EvolveLogic.requirements(state, names: { [string]: string }?)
 		}
 	end
 	return out
+end
+
+-- Where a material comes from, read from its own description ("Dropped by Challenges.", "Sold in the Raid Shop for ...").
+function EvolveLogic.source(description: string?): string
+	local text = description or ""
+	return string.match(text, "Dropped by (%a+)") or string.match(text, "Sold in the (%a+ Shop)") or ""
 end
 
 -- What stage `stage` of `id` adds, for the "What's New" chips: its stat bonus (PipTiers.Evo) and its EVO line. {} when the die has no such stage.

@@ -22,7 +22,12 @@ function SelfSection.Build(parent, order, ui)
 	local fill = ui.cells(box, 4)
 
 	local function send(action: string, kind: string, id: string, name: string)
-		local n = if kind == "Cosmetics" or kind == "Passes" then 1 else amount()
+		local n = if kind == "Cosmetics"
+				or kind == "Passes"
+				or kind == "OdysseyPass"
+				or kind == "Shiny"
+			then 1
+			else amount()
 		if not n then
 			ui.Say("Enter a whole amount from 1 to 1,000,000,000.", true)
 			return
@@ -52,6 +57,7 @@ function SelfSection.Build(parent, order, ui)
 		{ "Evolution", "Evolution" },
 		{ "Items", "Items" },
 		{ "Dice", "Dice" },
+		{ "Shiny", "Shiny dice" },
 		{ "Currency", "Currency" },
 		{ "Cosmetics", "Looks" },
 		{ "Passes", "Gamepasses" },

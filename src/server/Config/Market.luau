@@ -1,4 +1,5 @@
--- The lobby market's two shops. Gold = the Gold sink (the pink stall), Raid = the Raid Token shop (the Hex Emperor beside the raid portal).
+-- The lobby's three shops. Gold = the Gold sink (the pink stall), Raid = the Raid Token shop (the Hex Emperor beside the raid portal),
+-- Uruk = the event's Lapis shop (King Gilga on the Odyssey island; Lock = the feature lock Rules/Market checks).
 -- Offer = { Id, Bundle (Rules/Rewards; its cost is taken from Price), Price, Limit (buys per UTC day; nil = as many as you like), Section (its heading
 -- in the menu) }. A shop may have a Pool: Picks of its offers, others every day, stand on the shelf after the fixed ones.
 -- Each shop has one deal a day: DealOff off the price of one fixed offer (Rules/Market picks it).
@@ -31,23 +32,43 @@ for _, name in { "Shibuya", "The Culling" } do -- a line per raid: what all its 
 	end
 end
 table.insert(raid, offer("TraitCrystal", { TraitCrystals = 10 }, 30, 1, "Today's stock")) -- there every day
-local raidPool = { -- one token is worth about 1,000 Gold
-	offer("Gems", { Gems = 500 }, 10, 3, "Today's stock"),
-	offer("GemChest", { Gems = 2500 }, 45, 1, "Today's stock"),
-	offer("Gold", { Gold = 10000 }, 9, 3, "Today's stock"),
-	offer("GoldChest", { Gold = 50000 }, 40, 1, "Today's stock"),
-	offer("RollPotion", item("PotionRoll"), 7, 3, "Today's stock"),
-	offer("ShardPotion", item("PotionShard"), 5, 3, "Today's stock"),
-	offer("Violet", item("EssenceViolet", 3), 8, 3, "Today's stock"),
-	offer("Prismatic", item("EssencePrismatic"), 25, 2, "Today's stock"),
-	offer("RareShard", item("TabletRare", 10), 12, 2, "Today's stock"),
-	offer("EpicShard", item("TabletEpic", 3), 15, 2, "Today's stock"),
-	offer("LegendaryShard", item("TabletLegendary"), 40, 1, "Today's stock"),
-	offer("MythicShard", item("TabletMythic"), 150, 1, "Today's stock"),
-}
-for _, id in EvoMats.Pools.Legendary do
-	table.insert(raidPool, offer(id, item(id), 8, 3, "Today's stock"))
+-- What changes daily, the same in both token shops; mul = what one Raid Token (about 1,000 Gold) is worth in the shop's own money.
+local function dailyPool(mul: number)
+	local function daily(id: string, bundle: any, price: number, limit: number)
+		return offer(id, bundle, price * mul, limit, "Today's stock")
+	end
+	local pool = {
+		daily("Gems", { Gems = 500 }, 10, 3),
+		daily("GemChest", { Gems = 2500 }, 45, 1),
+		daily("Gold", { Gold = 10000 }, 9, 3),
+		daily("GoldChest", { Gold = 50000 }, 40, 1),
+		daily("RollPotion", item("PotionRoll"), 7, 3),
+		daily("Violet", item("EssenceViolet", 3), 8, 3),
+		daily("Prismatic", item("EssencePrismatic"), 25, 2),
+		daily("RareShard", item("TabletRare", 10), 12, 2),
+		daily("EpicShard", item("TabletEpic", 3), 15, 2),
+		daily("LegendaryShard", item("TabletLegendary"), 40, 1),
+		daily("MythicShard", item("TabletMythic"), 150, 1),
+	}
+	for _, id in EvoMats.Pools.Legendary do
+		table.insert(pool, daily(id, item(id), 8, 3))
+	end
+	return table.freeze(pool)
 end
+
+-- Lapis: a roll costs 20, a last stage pays 300 (Walls of Uruk) or 400 (The Black Flood).
+local URUK_PRICE = { Legendary = 120, Mythic = 220, Exclusive = 320, Secret = 450 }
+local uruk = {}
+for _, list in { Balance.EventDice.Banner, Balance.EventDice.Drops, Balance.EventDice.Pass } do
+	for _, id in list do
+		local price = URUK_PRICE[Display.Dice[id].Rarity]
+		if price then -- only Legendary and better evolve
+			table.insert(uruk, offer("Relic" .. id, item("Relic" .. id), price, nil, "Evolution items"))
+		end
+	end
+end
+table.insert(uruk, offer("HeroEssence", item("EssencePrismatic"), 200, 3, "Evolution items"))
+table.insert(uruk, offer("TraitCrystal", { TraitCrystals = 10 }, 300, 1, "Today's stock"))
 
 return table.freeze({
 	DealOff = 0.25,
@@ -55,7 +76,6 @@ return table.freeze({
 		Gold = table.freeze({
 			Currency = "Gold",
 			Offers = table.freeze({
-				offer("ShardPotion", item("PotionShard"), 5000, 3, "Boosts"),
 				offer("RollPotion", item("PotionRoll"), 7500, 3, "Boosts"),
 				offer("TraitCrystal", { TraitCrystals = 1 }, 5000, 5, "Boosts"),
 				offer("Gems", { Gems = 500 }, 10000, 3, "Boosts"),
@@ -70,8 +90,15 @@ return table.freeze({
 		Raid = table.freeze({
 			Currency = "RaidTokens",
 			Offers = table.freeze(raid),
-			Pool = table.freeze(raidPool),
+			Pool = dailyPool(1),
 			Picks = 9, -- with the Trait Crystals: two full lines
+		}),
+		Uruk = table.freeze({
+			Currency = "Lapis",
+			Lock = "EventUruk", -- Shared/FeatureLocks
+			Offers = table.freeze(uruk),
+			Pool = dailyPool(10),
+			Picks = 9,
 		}),
 	}),
 })

@@ -1,9 +1,8 @@
--- Admin panel "Watch an animation" card: plays the trait, raid drop, unlock, level-up and evolution shows locally. No remote, grants nothing.
+-- Admin panel "Watch an animation" card: plays the trait, raid drop, level-up and evolution shows locally. No remote, grants nothing.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Display = require(Shared:WaitForChild("Display"))
 local PipTiers = require(Shared:WaitForChild("PipTiers"))
 local TraitDefs = require(Shared:WaitForChild("TraitDefs"))
-local UnlockDefs = require(Shared:WaitForChild("UnlockDefs"))
 
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 
@@ -48,10 +47,11 @@ function ShowSection.Build(parent, order, ui)
 			end)
 		end)
 	end
-	ui.note(box, "Secret drops", 2)
-	local raids = ui.row(box, 40, 3)
-	for i, id in { "S04", "S05", "S06", "S07" } do
-		local b = ui.button(raids, string.upper(Display.Dice[id].Name), UDim2.new(1 / 4, -4, 1, 0), C.ACCENT)
+	ui.note(box, "Secret dice", 2)
+	local rows = { ui.row(box, 40, 3), ui.row(box, 40, 3), ui.row(box, 40, 3) }
+	for i, id in { "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11" } do
+		local b =
+			ui.button(rows[math.ceil(i / 4)], string.upper(Display.Dice[id].Name), UDim2.new(1 / 4, -4, 1, 0), C.ACCENT)
 		b.LayoutOrder = i
 		b.Activated:Connect(function()
 			play(function()
@@ -62,46 +62,43 @@ function ShowSection.Build(parent, order, ui)
 					)
 					task.wait(0.5)
 				end
-				return Show.Play(id)
+				return Show.Play(id, nil, true)
 			end)
 		end)
 	end
-	ui.note(box, "Unlocks and level-ups", 4)
-	local shows = {}
-	local function unlocks(text: string, ids: { string })
-		table.insert(shows, {
-			text,
-			function(opts)
-				require(script.Parent.Parent.UnlockFx).Show(ids, opts)
-			end,
-		})
+	ui.note(box, "Ashtara's roll (stand on the Odyssey island)", 4)
+	local lines = { ui.row(box, 40, 5), ui.row(box, 40, 5) }
+	for i, what in { "Common", "Rare", "Epic", "Legendary", "Mythic", "Secret", "10 Mythic", "10 Secret" } do
+		local b = ui.button(lines[math.ceil(i / 4)], string.upper(what), UDim2.new(1 / 4, -4, 1, 0), C.ACCENT)
+		b.LayoutOrder = i
+		b.Activated:Connect(function()
+			play(function()
+				local EventRoll = require(script.Parent.Parent.Roll.Cutscene.EventRoll)
+				EventRoll.Warm()
+				while not EventRoll.Available() do
+					ui.Say("Loading the island. This needs the first 45 s after joining.")
+					task.wait(0.5)
+				end
+				local over = false
+				EventRoll.Play(what:gsub("10 ", ""), what:find("10") ~= nil, function()
+					over = true
+				end)
+				repeat
+					task.wait(0.2)
+				until over
+				return true
+			end)
+		end)
 	end
-	for _, u in UnlockDefs.List do
-		if not u.Quiet then
-			unlocks(u.Name, { u.Id })
-		end
-	end
-	unlocks("CO-OP + TRAITS", { "UCoop", "UTraits" }) -- a first win pays Trait Crystals too
-	unlocks("RIFT DUNGEON", { "URanger", "UChallenges", "UInfinite" })
-	for _, level in { 2, 5, 10 } do
-		table.insert(shows, {
-			`LEVEL {level}`,
-			function(opts)
-				require(script.Parent.Parent.LevelUpFx).Show(level - 1, level, opts)
-			end,
-		})
-	end
-	local unlockRow
-	for i, s in shows do
-		if i % 4 == 1 then
-			unlockRow = ui.row(box, 40, 5 + i // 4)
-		end
-		local b = ui.button(unlockRow, s[1], UDim2.new(1 / 4, -4, 1, 0), C.ACCENT)
+	ui.note(box, "Level-ups", 6)
+	local levels = ui.row(box, 40, 7)
+	for i, level in { 2, 5, 10 } do
+		local b = ui.button(levels, `LEVEL {level}`, UDim2.new(1 / 3, -4, 1, 0), C.ACCENT)
 		b.LayoutOrder = i
 		b.Activated:Connect(function()
 			play(function()
 				local open = true
-				s[2]({
+				require(script.Parent.Parent.LevelUpFx).Show(level - 1, level, {
 					reduced = SettingsLogic.get("reducedMotion") == true,
 					stop = function()
 						return false
@@ -109,7 +106,6 @@ function ShowSection.Build(parent, order, ui)
 					onDone = function()
 						open = false
 					end,
-					onGo = function() end, -- the button is there, but leads nowhere from here
 				})
 				while open do
 					task.wait()

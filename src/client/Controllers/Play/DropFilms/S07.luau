@@ -62,6 +62,8 @@ Film.Light = {
 	light({ Ambient = rgb(74, 62, 98), Density = 0, Focus = 15, Sharp = 9, Blur = 0.4 }),
 }
 
+Film.Cast = { "W4B3" } -- the figures in it
+
 function Film.Keys(): { string }
 	local keys = {}
 	for key in require(script.Parent.Meshes) :: any do

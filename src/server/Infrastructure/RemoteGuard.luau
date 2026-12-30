@@ -21,6 +21,7 @@ local Deck = require(script.Parent.Parent.Rules.Deck)
 local Roll = require(script.Parent.Parent.Rules.Roll)
 local Shop = require(script.Parent.Parent.Rules.Shop)
 local Teams = require(script.Parent.Parent.Rules.Teams)
+local Trade = require(script.Parent.Parent.Rules.Trade)
 local Upgrade = require(script.Parent.Parent.Rules.Upgrade)
 local Evolution = require(script.Parent.Parent.Rules.Evolution)
 local Market = require(script.Parent.Parent.Rules.Market)
@@ -69,6 +70,8 @@ RemoteGuard.Specs = table.freeze({
 			return slot == 1 or slot == 2 or slot == 3
 		end,
 	}),
+	TurnBoard = table.freeze({ argc = 1 }),
+	SendWave = table.freeze({ argc = 1 }),
 	Surrender = table.freeze({ argc = 1 }),
 	LeaveDuel = table.freeze({ argc = 1 }),
 	LoadingDone = table.freeze({ argc = 1 }),
@@ -107,7 +110,6 @@ RemoteGuard.Specs = table.freeze({
 	}),
 	ClaimBoardRewards = table.freeze({ argc = 1 }),
 	ClaimCommunity = table.freeze({ argc = 1 }),
-	ClaimChest = table.freeze({ argc = 1 }),
 	Afk = table.freeze({
 		argc = 2,
 		check = function(on)
@@ -119,6 +121,7 @@ RemoteGuard.Specs = table.freeze({
 	Roll = table.freeze({ argc = 3, check = Roll.Shape }),
 	Buy = table.freeze({ argc = 2, check = Shop.Shape }),
 	BuyMarket = table.freeze({ argc = 3, check = Market.Shape }),
+	TradeAction = table.freeze({ argc = 3, check = Trade.Shape }), -- (action, arg)
 	UpgradeDie = table.freeze({ argc = 2, check = Upgrade.Shape }),
 	EvolveDie = table.freeze({ argc = 2, check = Evolution.Shape }),
 	RaiseMastery = table.freeze({ argc = 2, check = Mastery.Shape }),

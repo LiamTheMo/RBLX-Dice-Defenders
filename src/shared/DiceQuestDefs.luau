@@ -7,6 +7,8 @@
 -- A die's state s = { Kills, Boss, Pip } (stored) + { Level, Evo } (read from profile.Dice): Progress(id, slot, s).
 -- Names are original; the roster's anime links stay internal.
 
+local FeatureLocks = require(script.Parent.FeatureLocks)
+
 local GOLD_PER_GEM = 1.5 -- Balance.GoldPerGem: every quest pays 1.5 x its gems in gold
 
 -- Per rarity letter: Kind of slot 1, its Goal, the Pip goal, the slot-3 Level (nil = Evolve), then per slot Gems / Crystals / Copies.
@@ -58,8 +60,11 @@ local RARITY = {
 }
 RARITY.C.Rarity, RARITY.R.Rarity, RARITY.E.Rarity = "Common", "Rare", "Epic"
 RARITY.L.Rarity, RARITY.M.Rarity, RARITY.S.Rarity = "Legendary", "Mythic", "Secret"
+local EXCLUSIVE = table.clone(RARITY.S) -- the Exclusive dice keep the letter S: a Secret die's ladder under their own name
+EXCLUSIVE.Rarity = "Exclusive"
+local IS_EXCLUSIVE = { S12 = true }
 
--- { id, die name, quest names (3 or 4) }: the 77 dice in roster order.
+-- { id, die name, quest names (3 or 4) }: the 92 dice in roster order.
 local ROSTER = {
 	{ "C01", "Jouha", "Shard Spark", "Gem Glow", "Brimming Core" },
 	{ "C02", "E-Rank Jino", "Quick Hands", "Blur of Blades", "Razor Rush" },
@@ -81,6 +86,8 @@ local ROSTER = {
 	{ "C18", "Mekki", "Spear Point", "Reach Out", "Sharpened Edge" },
 	{ "C19", "Shakko", "First Mend", "Patch Work", "Whole Again" },
 	{ "C20", "Nabaru", "Pin Prick", "Doll Chorus", "Stitched Soul" },
+	{ "C21", "Clay Scribe", "First Mark", "Full Page", "Written in Clay" },
+	{ "C22", "Reed Boatman", "Cast Off", "Strong Current", "River Master" },
 	{ "R01", "Go Gunho", "Rank Check", "Final Grade", "Seal of Merit" },
 	{ "R02", "Yoo Janhu", "First Bounty", "Big Game", "Payday" },
 	{ "R03", "Mini Borru", "Hive Start", "Thick Swarm", "Queen's Call" },
@@ -97,6 +104,8 @@ local ROSTER = {
 	{ "R14", "Ijachy", "Evening Fall", "Dusk Curtain", "Night Shroud" },
 	{ "R15", "Tadoh", "First Clap", "Swap Meet", "Switcheroo" },
 	{ "R16", "Mei Mou", "Coin Toss", "Sworn Oath", "Heavy Purse" },
+	{ "R17", "Temple Lion", "First Roar", "Bronze Mane", "Pride Leader" },
+	{ "R18", "Scorpion Man", "First Sting", "Desert Watch", "Keeper of the Pass" },
 	{ "E01", "Balion", "Cast a Shadow", "Deep Umbra", "Shade Lord" },
 	{ "E02", "Arkitex", "Raise an Effigy", "Living Statue", "Idol Worship" },
 	{ "E03", "Berukka", "First Frost", "Rime Court", "Winter's Law" },
@@ -109,6 +118,8 @@ local ROSTER = {
 	{ "E10", "Magumo", "Pack Call", "Hunting Pack", "Alpha Shadow" },
 	{ "E11", "Mohido", "Soft Clay", "Shaped Spirit", "Soul Sculptor" },
 	{ "E12", "Itodory", "First Spark", "Flash Point", "Black Lightning" },
+	{ "E13", "Cedar Cutter", "First Notch", "Falling Giants", "Forest Road" },
+	{ "E14", "Storm Bird", "First Gust", "Thunder Wings", "Storm Thief" },
 	{ "L01", "Borru", "Hard Shell", "Tight Armor", "Moulting" },
 	{ "L02", "Kargolan", "Rally Cry", "War Song", "Banner Raised" },
 	{ "L03", "Kakushido", "Moonrise", "Silver Tide", "Lunar Crown" },
@@ -122,6 +133,8 @@ local ROSTER = {
 	{ "L11", "Neoyo", "Frame One", "Final Cut", "Second Take" },
 	{ "L12", "Mechumaro", "First Strings", "Full Charge", "Master of Puppets" },
 	{ "L13", "Dogan", "First Bite", "Feeding Time", "The Whole Sea" },
+	{ "L14", "Humbaba", "Rustling Leaves", "Seven Terrors", "Heart of Cedar" },
+	{ "L15", "Lamassu", "Open Gate", "Stone Wings", "Eternal Watch" },
 	{ "M01", "Komysh", "Wing Beat", "Dread Peak", "Dragon Descent", "Skyfall" },
 	{ "M02", "Tenjiru", "Dawn Strike", "Sun Peak", "Eclipse", "High Noon" },
 	{ "M03", "Okoron", "Hell Gate", "Rush Hour", "Inferno Form", "Hellbent" },
@@ -131,6 +144,8 @@ local ROSTER = {
 	{ "M07", "Tajii", "First Contract", "Lone Hunter", "Heaven Cut", "Unbound Blade" },
 	{ "M08", "Gatoh", "Spirit Catch", "Rising Spiral", "Eye of the Storm", "Endless Parade" },
 	{ "M09", "Nonamin", "On the Clock", "Seven to Three", "Exact Point", "Overtime Pay" },
+	{ "M10", "Gugalanna", "First Hoofbeat", "Red Horns", "Sky Breaker", "Drought's End" },
+	{ "M11", "Shamash", "First Light", "High Judge", "Open Scales", "Endless Noon" },
 	{ "S01", "Sarpon", "Tractor Beam", "Mothership Peak", "Abduction", "Total Takeover" },
 	{ "S02", "Sokuno", "Shrine Awakens", "Ruin Peak", "Desecration", "Shrine of Ruin" },
 	{ "S03", "Monarch Jino", "Shadow Roll", "Sovereign Peak", "Arise", "Monarch Reborn" },
@@ -138,6 +153,11 @@ local ROSTER = {
 	{ "S05", "Yotta", "The Ring", "Vow Peak", "Queen Unveiled", "Forever Bound" },
 	{ "S06", "Jagu", "First Smoke", "Vow of Ash", "Crater Opened", "The Sky Burns" },
 	{ "S07", "True Mohido", "First Stitch", "Whole Cloth", "Needle Crown", "The Masterpiece" },
+	{ "S08", "King Gilga", "First Blade", "Open Treasury", "King of Uruk", "All Is Mine" },
+	{ "S09", "Ashtara", "First Veil", "Seventh Gate", "Morning Star", "Queen of Heaven" },
+	{ "S10", "Enkiru", "First Breath", "Wild Run", "Equal of Kings", "Heart of Clay" },
+	{ "S11", "Ereshka", "First Lamp", "Seven Keys", "Queen Below", "No Way Back" },
+	{ "S12", "Tiamat", "First Swell", "Rising Sea", "The Mother Wakes", "Before All Things" },
 }
 
 -- Hand-written wording for the showcase dice: [id] = { [slot] = text }. Same conditions as the template.
@@ -196,7 +216,7 @@ local SHOWCASE = {
 
 local DiceQuestDefs = {}
 
-DiceQuestDefs.Ids = {} -- the 76 ids in roster order
+DiceQuestDefs.Ids = {} -- every id in roster order
 local BY_ID = {}
 for _, row in ROSTER do
 	local id = row[1]
@@ -210,15 +230,21 @@ function DiceQuestDefs.Has(id: any): boolean
 	return type(id) == "string" and BY_ID[id] ~= nil
 end
 
+-- The dice of the event Legends of Uruk (Config/Balance.EventDice): a player without them does not see them before it opens.
+local EVENT = "C21 C22 R17 R18 E13 E14 L14 L15 M10 M11 S08 S09 S10 S11 S12"
+function DiceQuestDefs.Unannounced(id: string): boolean
+	return FeatureLocks.IsLocked("EventUruk") and string.find(EVENT, id, 1, true) ~= nil
+end
+
 local function rarityOf(id: string)
-	return RARITY[string.sub(id, 1, 1)]
+	return if IS_EXCLUSIVE[id] then EXCLUSIVE else RARITY[string.sub(id, 1, 1)]
 end
 
 function DiceQuestDefs.Rarity(id: string): string
 	return rarityOf(id).Rarity
 end
 
--- 3 (Common to Legendary) or 4 (Mythic, Secret).
+-- 3 (Common to Legendary) or 4 (Mythic and better).
 function DiceQuestDefs.Count(id: string): number
 	return #rarityOf(id).Gems
 end

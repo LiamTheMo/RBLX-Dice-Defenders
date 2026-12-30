@@ -6,12 +6,15 @@
 --   Grant     Rules/Rewards bundle given on purchase
 --   RandomDie optional rarity: the buyer also gets one random die of it (picked on the server at grant time)
 --   FirstBonus  optional true: the first purchase of this offer grants its Gems twice (counted in Profile.Purchases)
---   TabletPotion optional seconds: paid as Shard Potion items, 1800 s each (Config/Inventory; Balance.TabletPotionMul drop boost)
 --   DrRestore optional true: gives back the DR lost in the last Duel loss (Profile.Rating.LostDR), once
 --   RestoreFallbackGems  required with DrRestore: Gems paid instead when no loss is left to restore at receipt time
 --   DoubleRun optional true: grants the last Solo/Co-op run's Gold, Gems, Xp, Crystals and shards a second time (Profile.DoubleRun), once
 --   DoubleFallbackGems   required with DoubleRun: Gems paid instead when no run is left to double at receipt time
 --   RollPotion      optional seconds: paid as Roll Potion items, 1800 s each (Config/Inventory; Config/Roll.LuckMul odds boost)
+--   SuperRollPotion optional seconds: paid as Super Roll Potion items, 1800 s each (Config/Roll.SuperLuckMul)
+--   Retired   optional true: no longer sold (not in Listed); a late receipt of its product still pays out
+--   Pass      optional "Premium" | "Skip": the Odyssey Pass (Rules/Pass), sold from its own menu (Tab "Pass")
+--   Lock      optional feature lock (Shared/FeatureLocks): the client lists the offer only for players who may enter that feature
 --   Limit     optional: purchases per account (Profile.Purchases)
 --   ProductId developer product id of a Robux offer (created via Open Cloud). An offer without one is not available
 --             (the client shows "Not available yet"). Never invent one.
@@ -22,7 +25,7 @@ local Validate = require(script.Parent.Parent.Rules.Validate)
 local Shop = {}
 
 Shop.MaxReceipts = 100 -- newest Marketplace PurchaseIds kept per profile (Profile.Receipts)
-Shop.Tabs = table.freeze({ "Featured", "Gems", "Gold", "Tablets", "Boosts", "Crystals", "Results" }) -- Results: sold from the match results, not listed in the Shop menu
+Shop.Tabs = table.freeze({ "Featured", "Gems", "Gold", "Tablets", "Boosts", "Crystals", "Lapis", "Pass", "Results" }) -- Results: sold from the match results, not listed in the Shop menu
 
 local function offer(fields)
 	table.freeze(fields.Grant)
@@ -220,7 +223,8 @@ local list = {
 		Currency = "Robux",
 		Price = 49, -- *tune*
 		ProductId = 3738134919, -- created via Open Cloud 2026-12-01
-		TabletPotion = 1800,
+		RollPotion = 1800, -- Shard Potions are gone (2026-12-30): a late receipt pays Roll Potions
+		Retired = true,
 		Grant = {},
 	}),
 	offer({
@@ -230,7 +234,8 @@ local list = {
 		Currency = "Robux",
 		Price = 199, -- *tune*
 		ProductId = 3738134937, -- created via Open Cloud 2026-12-01
-		TabletPotion = 9000,
+		RollPotion = 9000,
+		Retired = true,
 		Grant = {},
 	}),
 	offer({
@@ -318,6 +323,81 @@ local list = {
 		Price = 199, -- *tune*
 		ProductId = 3738129169, -- created via Open Cloud 2026-12-01
 		RollPotion = 9000,
+		Retired = true, -- 2026-12-30: the Super Roll Potion took its place
+		Grant = {},
+	}),
+	offer({
+		Id = "SuperPot1",
+		Tab = "Boosts",
+		Name = "Super Roll Potion",
+		Currency = "Robux",
+		Price = 99, -- *tune*: twice the luck gain of the 49 R$ one
+		ProductId = 3756026105, -- created via Open Cloud 2026-12-30
+		SuperRollPotion = 1800,
+		Grant = {},
+	}),
+	-- Lapis, the coin of Legends of Uruk (a roll on its banner costs 20): sold while the event is open. Prices *tune*
+	offer({
+		Id = "Lapis200",
+		Tab = "Lapis",
+		Name = "200 Lapis",
+		Currency = "Robux",
+		Price = 99,
+		Lock = "EventUruk",
+		ProductId = 3756036438, -- created via Open Cloud 2026-12-30
+		Grant = { Lapis = 200 },
+	}),
+	offer({
+		Id = "Lapis500",
+		Tab = "Lapis",
+		Name = "500 Lapis",
+		Currency = "Robux",
+		Price = 199,
+		Lock = "EventUruk",
+		ProductId = 3756036484, -- created via Open Cloud 2026-12-30
+		Grant = { Lapis = 500 },
+	}),
+	offer({
+		Id = "Lapis1200",
+		Tab = "Lapis",
+		Name = "1,200 Lapis",
+		Currency = "Robux",
+		Price = 399,
+		Lock = "EventUruk",
+		ProductId = 3756036563, -- created via Open Cloud 2026-12-30
+		Grant = { Lapis = 1200 },
+	}),
+	offer({
+		Id = "Lapis3000",
+		Tab = "Lapis",
+		Name = "3,000 Lapis",
+		Currency = "Robux",
+		Price = 799,
+		Lock = "EventUruk",
+		ProductId = 3756036613, -- created via Open Cloud 2026-12-30
+		Grant = { Lapis = 3000 },
+	}),
+	-- The Odyssey Pass (Config/Pass). Prices from the owner, 2026-12-29.
+	offer({
+		Id = "PassPremium",
+		Tab = "Pass",
+		Name = "Odyssey Pass Premium",
+		Currency = "Robux",
+		Price = 499,
+		Lock = "EventUruk",
+		ProductId = 3756384404, -- created via Open Cloud 2026-12-30
+		Pass = "Premium",
+		Grant = {},
+	}),
+	offer({
+		Id = "PassSkip10",
+		Tab = "Pass",
+		Name = "Skip 10 Pass Levels",
+		Currency = "Robux",
+		Price = 499,
+		Lock = "EventUruk",
+		ProductId = 3756384429, -- created via Open Cloud 2026-12-30
+		Pass = "Skip",
 		Grant = {},
 	}),
 }
@@ -335,7 +415,6 @@ for _, o in list do
 	assert(o.Limit == nil or Validate.IsInt(o.Limit, 1, Validate.MAX_INT), "Shop: bad Limit on " .. o.Id)
 	assert(Rewards.Valid(o.Grant), "Shop: bad Grant on " .. o.Id)
 	assert(o.Currency == "Robux" or o.ProductId == nil, "Shop: ProductId on a currency offer " .. o.Id)
-	assert(o.TabletPotion == nil or (Validate.IsInt(o.TabletPotion, 1, 86400 * 30) and o.TabletPotion % 1800 == 0), "Shop: bad TabletPotion on " .. o.Id)
 	assert(
 		o.FirstBonus == nil or (o.FirstBonus == true and o.Grant.Gems ~= nil),
 		"Shop: FirstBonus needs a Gems grant on " .. o.Id
@@ -352,7 +431,14 @@ for _, o in list do
 			and (o.DoubleFallbackGems == nil or Validate.IsInt(o.DoubleFallbackGems, 1, Validate.MAX_INT)),
 		"Shop: DoubleRun needs DoubleFallbackGems (and only it) on " .. o.Id
 	)
-	assert(o.RollPotion == nil or (Validate.IsInt(o.RollPotion, 1, 86400 * 30) and o.RollPotion % 1800 == 0), "Shop: bad RollPotion on " .. o.Id)
+	assert(
+		o.RollPotion == nil or (Validate.IsInt(o.RollPotion, 1, 86400 * 30) and o.RollPotion % 1800 == 0),
+		"Shop: bad RollPotion on " .. o.Id
+	)
+	assert(
+		o.SuperRollPotion == nil or (Validate.IsInt(o.SuperRollPotion, 1, 86400 * 30) and o.SuperRollPotion % 1800 == 0),
+		"Shop: bad SuperRollPotion on " .. o.Id
+	)
 	if o.RandomDie then
 		local any = false
 		for _, d in Dice.Types do
@@ -369,7 +455,15 @@ for _, o in list do
 	byId[o.Id] = o
 end
 
+local listed = {}
+for _, o in list do
+	if not o.Retired then
+		table.insert(listed, o)
+	end
+end
+
 Shop.Offers = table.freeze(list)
+Shop.Listed = table.freeze(listed) -- what the client is offered
 Shop.ById = table.freeze(byId)
 Shop.ByProduct = table.freeze(byProduct) -- {[productId] = offer}; empty while no ids are set
 

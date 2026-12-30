@@ -1,6 +1,6 @@
 -- Shared engine of the boss effect modules: emitters, pooled scenes on the match clock, modelled props, ground bursts, the life of
 -- breakable objects, and the hooks BossFxRegistry calls. A boss module only draws. Guide: docs/BOSS_VFX.md.
---   local K = require(script.Parent.BossFxKit)("HighwayHagFx", { pale, main, deep, rock })
+--   local K = require(script.Parent.BossFxKit)("HighwayHagFx", { pale, main, deep, rock })     texture = another palette for its modelled props
 --   return K.Module({ Windup = {...}, Cast = {...}, Looks = {...}, Shards = {...}, Aura = fn, ... })
 local Effects = script.Parent.Parent
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
@@ -189,6 +189,9 @@ return function(name, palette)
 		})
 		if part then
 			part.Size *= size
+			if palette.texture and Props[key] then
+				part.TextureID = palette.texture
+			end
 			table.insert(self.parts, part)
 		end
 		return part
@@ -198,7 +201,7 @@ return function(name, palette)
 	function Scene:sprite(texture, color)
 		local host, a, b, beam = strip(texture, color)
 		beam.FaceCamera, beam.Segments = false, 1
-		local along = CFrame.Angles(0, -math.pi / 2, 0)
+		local along = CFrame.Angles(0, -math.pi / 2, 0) * CFrame.Angles(math.pi / 2, 0, 0) -- a flat Beam is as wide as its attachments' Y axis
 		table.insert(self.hosts, host)
 		return function(cf, width, shown)
 			host.CFrame = cf
@@ -262,12 +265,13 @@ return function(name, palette)
 	end
 
 	-- A modelled prop (Dice/PropMeshes) at a PropMotion pose in the space of a CFrame: put(cf, pose, visibility). Its front is -Z and its
-	-- origin the modelling origin (a foot, a hinge, the middle).
-	function Scene:prop(key)
+	-- origin the modelling origin (a foot, a hinge, the middle). glow = it is made of light.
+	function Scene:prop(key, glow)
 		local info = Props[key]
-		local part = self:mesh(key, WHITE, 1, true)
+		local part = self:mesh(key, WHITE, 1, not glow)
 		local size, cx, cy, cz = info.Size, info.Centre[1], info.Centre[2], info.Centre[3]
 		return function(cf, p, shown)
+			part = part or self:mesh(key, WHITE, 1, not glow) -- a boss may stand there before his meshes are loaded
 			if not part then
 				return
 			end
@@ -330,6 +334,9 @@ return function(name, palette)
 
 	function Scene:release()
 		for _, part in self.parts do
+			if palette.texture and part.TextureID == palette.texture then
+				part.TextureID = Props.AcrRibbon.Texture -- the pool hands it to anybody next
+			end
 			Fx.Release(part)
 		end
 		for _, h in self.emitters do

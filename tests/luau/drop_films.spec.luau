@@ -59,6 +59,7 @@ CFrame = {
 		return place(Vector3.zero)
 	end,
 	lookAt = place,
+	lookAlong = place,
 }
 CFrame.identity = place(Vector3.zero)
 local function empty()
@@ -104,10 +105,17 @@ test("a path rests at its ends, passes through its keys and holds a value given 
 end)
 
 test("every film plays through", function()
-	for _, name in { "S04", "S05", "S06", "S07" } do
+	for _, name in { "S02", "S04", "S05", "S06", "S07", "S08", "S09", "S10", "S11" } do
 		local film = require(Films[name])
 		for _, key in film.Keys() do
 			expect(Meshes[key], `{name}: {key}`)
+		end
+		for path, source in __sources do
+			if path:sub(-#name - 10) == "DropFilms/" .. name then
+				for look in source:gmatch('kit%.actor%("(%w+)"') do
+					expect(table.find(film.Cast, look), `{name}: {look} is in its Cast`)
+				end
+			end
 		end
 		local build = Fx.Build
 		Fx.Build = function(_, rows)
@@ -201,6 +209,19 @@ test("every film plays through", function()
 					end
 				end,
 				skin = empty,
+				disc = handle,
+				ripple = handle,
+				stream = function()
+					return {
+						put = function(at, wide, alpha)
+							for _, u in { 0, 0.3, 1 } do
+								sound(at(u), `{name} ribbon at {shot}`)
+								expect(wide(u) > 0 and alpha(u) == alpha(u), `{name} ribbon at {shot}`)
+							end
+						end,
+						hide = function() end,
+					}
+				end,
 				sky = function(rows)
 					return function(light)
 						expect(

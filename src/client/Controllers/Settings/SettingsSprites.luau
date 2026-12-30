@@ -13,6 +13,7 @@ return {
 	-- GAMEPLAY
 	autoUltimate = "rbxassetid://131944416943844",
 	skipRollAnimation = "rbxassetid://84629297802202",
+	rollMax = "rbxassetid://113043428458460", -- the Roll menu's six dice
 	damageNumbers = "rbxassetid://88838188740398",
 	abilityTexts = "rbxassetid://88838188740398", -- stand-in: the damage numbers
 	healthBars = "rbxassetid://106383434811485",

@@ -31,6 +31,7 @@ NetClient.Notice = Signal.new() -- (text): a display-only server line (a claimed
 NetClient.Broadcast = Signal.new() -- (text): an admin announcement for every player (Remotes.Broadcast)
 NetClient.Gifted = Signal.new() -- (text): an admin or global gift just landed (Remotes.Gifted)
 NetClient.Invite = Signal.new() -- (payload { FromUserId, FromName, Seconds }): a friend invited this player to a Co-op party
+NetClient.Trade = Signal.new() -- (payload { Kind = "Ask" | "Table" | "End", ... }): trading (Remotes.Trade)
 NetClient.SecretRoll = Signal.new() -- (dieId, player name or nil): a Secret die was rolled somewhere (global chat line)
 NetClient.Teleporting = Signal.new() -- (): this player is about to change servers (Remotes.Teleporting)
 NetClient.Last = nil
@@ -49,7 +50,6 @@ local MIN_INTERVAL = {
 	ClaimQuests = 1.0, -- server bucket 1/s, burst 3
 	RedeemCode = 1.0,
 	ClaimCommunity = 1.0,
-	ClaimChest = 1.0,
 	Afk = 2.0, -- server bucket 0.2/s, burst 3
 	ClaimBoardRewards = 1.0,
 	SetWorld = 0.3,
@@ -64,6 +64,7 @@ local MIN_INTERVAL = {
 	Buy = 0.1,
 	UpgradeDie = 0.1,
 	BuyMarket = 0.3, -- server bucket 4/s, burst 6
+	TradeAction = 0.15, -- server bucket 8/s, burst 12
 	EvolveDie = 0.5, -- server bucket 2/s, burst 4
 	RaiseMastery = 0.3, -- server bucket 4/s, burst 6
 	EquipTitle = 0.3, -- server bucket 4/s, burst 6
@@ -83,6 +84,8 @@ local MIN_INTERVAL = {
 	SetSpeed = 1.0, -- server bucket 1/s, burst 3
 	Tap = 0.1, -- server bucket 12/s, burst 15 (the cooldown itself is in Match.Tap)
 	PickRule = 0.5,
+	TurnBoard = 0.5,
+	SendWave = 0.5,
 	Surrender = 1.0, -- server bucket 1/s, burst 2
 	LeaveDuel = 1.0, -- server bucket 1/s, burst 2
 }
@@ -149,7 +152,6 @@ function NetClient.Start()
 				"ClaimQuests",
 				"RedeemCode",
 				"ClaimCommunity",
-				"ClaimChest",
 				"Afk",
 				"ClaimBoardRewards",
 				"SetWorld",
@@ -165,6 +167,7 @@ function NetClient.Start()
 				"UpgradeDie",
 				"EvolveDie",
 				"BuyMarket",
+				"TradeAction",
 				"RaiseMastery",
 				"EquipTitle",
 				"ClaimRefund",
@@ -183,6 +186,8 @@ function NetClient.Start()
 				"SetSpeed",
 				"Tap",
 				"PickRule",
+				"TurnBoard",
+				"SendWave",
 				"Surrender",
 				"LeaveDuel",
 				"LoadingDone",
@@ -234,6 +239,11 @@ function NetClient.Start()
 		end
 		folder:WaitForChild("Teleporting").OnClientEvent:Connect(function()
 			NetClient.Teleporting:Fire()
+		end)
+		folder:WaitForChild("Trade").OnClientEvent:Connect(function(p)
+			if type(p) == "table" then
+				NetClient.Trade:Fire(p)
+			end
 		end)
 		folder:WaitForChild("CoopInvite").OnClientEvent:Connect(function(p)
 			if

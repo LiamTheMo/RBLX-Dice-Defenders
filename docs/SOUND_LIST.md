@@ -171,7 +171,7 @@ Every sound is layered and fits its own die, boss or map. Anything heard often g
 | SovereignStep | Storm Sovereign steps | redo |
 | ThrownBack | He throws you back | redo |
 
-## Rolls, evolution, traits (20)
+## Rolls, evolution, traits (37)
 
 | Sound | When and how | Today |
 |---|---|---|
@@ -195,15 +195,22 @@ Every sound is layered and fits its own die, boss or map. Anything heard often g
 | TraitRiser, TraitSweep, TraitScatter, TraitPop, TraitReveal, MythicSparkle | The single layers of the Mythic trait scene, if you keep it in layers | new |
 | TraitBlackout, SecretCrackle1 to 3 | The single layers of the Secret trait scene, if you keep it in layers | new |
 | ShrineTwinkle1 | Wish shrine in the lobby, 3 variations | redo |
+| EventRollHold, Throw, Step1 to 6, Land1 to 6, One, Ring, Kneel | Ashtara's roll on the Odyssey island, order `Assets/SFX/roll_event/ORDER.md` | new |
 
-## Secret drop scenes (4)
+## Secret drop scenes (10)
 
 | Sound | When and how | Today |
 |---|---|---|
 | FilmSceneS04 + FilmScoreS04 | Drop of the Secret die Agrys | new film, [DROP_CUTSCENES](DROP_CUTSCENES.md) |
 | FilmSceneS05 + FilmScoreS05 | Drop of the Secret die Yotta | new film, [DROP_CUTSCENES](DROP_CUTSCENES.md) |
-| FilmSceneS06 + FilmScoreS06 | Drop of the Secret die Jagu | new film, [DROP_CUTSCENES](DROP_CUTSCENES.md) |
+| FilmSceneS02 + FilmScoreS02 | The Secret die Sokuno, rolled or dropped | new film, [DROP_CUTSCENES](DROP_CUTSCENES.md) |
 | FilmSceneS07 + FilmScoreS07 | Drop of the Secret die True Mohido | new film, [DROP_CUTSCENES](DROP_CUTSCENES.md) |
+| FilmSceneS03 + FilmScoreS03 | The Secret die Monarch Jino, rolled | new film, [DROP_CUTSCENES](DROP_CUTSCENES.md) |
+| FilmSceneS06 + FilmScoreS06 | Drop of the Secret die Jagu | new film, [DROP_CUTSCENES](DROP_CUTSCENES.md) |
+| FilmSceneS08 + FilmScoreS08 | The Secret die King Gilga, rolled on the event banner | new film, [DROP_CUTSCENES](DROP_CUTSCENES.md) |
+| FilmSceneS09 + FilmScoreS09 | Drop of the Secret die Ashtara | new film, [DROP_CUTSCENES](DROP_CUTSCENES.md) |
+| FilmSceneS10 + FilmScoreS10 | Drop of the Secret die Enkiru | new film, [DROP_CUTSCENES](DROP_CUTSCENES.md) |
+| FilmSceneS11 + FilmScoreS11 | Drop of the Secret die Ereshka | new film, [DROP_CUTSCENES](DROP_CUTSCENES.md) |
 
 ## Ambience (8)
 

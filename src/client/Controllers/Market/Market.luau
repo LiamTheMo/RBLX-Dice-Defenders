@@ -1,6 +1,6 @@
--- One market shop (the lobby stalls), paid in Gold or Raid Tokens and restocked every day: a stall banner with today's deal, the offers in
+-- One market shop (the lobby stalls), paid in Gold, Raid Tokens or Lapis and restocked every day: a stall banner with today's deal, the offers in
 -- sections on the left (a price and a dot for every one in stock) and the picked offer on the right (what it does, how many you own, BUY).
--- Market.new(parent, { hud = LobbyHud, toast = (string) -> (), shop = "Gold" | "Raid" }) -> SimpleMenu.
+-- Market.new(parent, { hud = LobbyHud, toast = (string) -> (), shop = "Gold" | "Raid" | "Uruk" }) -> SimpleMenu.
 -- The client holds no rules: the rows are Meta.Market (Rules/Market), the server prices and grants (and its PurchaseFx plays the reward show).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -42,10 +42,19 @@ local LOOK = {
 		Banner = ShopSprites.RaidShopBanner.Image,
 		Accent = Color3.fromRGB(255, 72, 48),
 	},
+	Uruk = {
+		Title = "ODYSSEY SHOP",
+		Name = "UrukMarket",
+		Money = "Lapis",
+		Icon = Sprites.Lapis,
+		Banner = ShopSprites.OdysseyShopBanner.Image,
+		Accent = Color3.fromRGB(255, 190, 64),
+	},
 }
 local NAMES = { Gems = "Gems", Gold = "Gold", TraitCrystals = "Trait Crystals" } -- a currency has no item name
 local REPLY = {
 	SoldOut = "Sold out for today.",
+	Locked = "Opens with the event.",
 	Insufficient = "You need more to buy that.",
 	NotLoaded = "Still loading, try again in a moment.",
 	WrongPhase = "Finish your match first.",

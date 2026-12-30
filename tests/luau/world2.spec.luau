@@ -71,7 +71,7 @@ end
 test("World 2 routes: default 1, clamp, endpoints, constant Y, monotonic, World 1 untouched", function()
 	expect(Layout.World() == 1, "default")
 	local w1 = snapshotRoutes()
-	for _, bad in { 0, 7, -1, 1.5, 0 / 0 } do -- 5 is the raid street
+	for _, bad in { 0, 9, -1, 1.5, 0 / 0 } do -- 5 to 8 are the raid maps
 		Layout.SetWorld(bad)
 		expect(Layout.World() == 1, "clamp " .. tostring(bad))
 	end
@@ -159,11 +159,11 @@ test("World 2 shard drop chances are x2", function()
 		end,
 	} -- 4.95%: under World 2's 6%, over World 1's 4%
 	for _ = 1, 3 do
-		if Quests.WaveDrops(drop.From, false, 2) ~= nil then
+		if Quests.WaveDrops(drop.From, 2) ~= nil then
 			seen += 1
 		end
 	end
-	local base = Quests.WaveDrops(drop.From, false, 1)
+	local base = Quests.WaveDrops(drop.From, 1)
 	Quests.Rng = saved
 	expect(seen == 3 and (base == nil or base[drop.Item] == nil), "common shard rolls through only in World 2")
 end)

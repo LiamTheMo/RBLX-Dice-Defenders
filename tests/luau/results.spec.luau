@@ -324,7 +324,7 @@ test("rewards: tiles become the reward show's groups; a die drawn at the clear r
 			{ Id = "TraitCrystals", Count = 3, Cell = "TraitCrystal" },
 		},
 	})
-	local groups, roll = ResultsLogic.rewards(v.Tiles)
+	local groups, won = ResultsLogic.rewards(v.Tiles)
 	local by = {}
 	for _, g in groups do
 		by[g.Kind] = g
@@ -334,7 +334,7 @@ test("rewards: tiles become the reward show's groups; a die drawn at the clear r
 	expectEq(by.Item.Id .. by.Item.Amount, "TabletRare2", "shards")
 	expectEq(by.Crystal.Amount, 3, "crystals")
 	expectEq(by.Die.Id, "E01", "the die flies too")
-	expectEq(roll.Results[1].Rarity, "Epic", "roll cutscene")
+	expectEq(won, "E01", "the free die goes into the deck on NEXT STAGE")
 	expectEq(#ResultsLogic.rewards(nil), 0, "no tiles")
 	local raid = ResultsLogic.view({
 		Phase = "Ended",
@@ -342,9 +342,9 @@ test("rewards: tiles become the reward show's groups; a die drawn at the clear r
 		Result = "Cleared",
 		Drops = { { Id = "S06", Count = 1 }, { Id = "L12", Count = 1 } },
 	})
-	local cards, rolls, drop = ResultsLogic.rewards(raid.Tiles)
+	local cards, drawn, drop = ResultsLogic.rewards(raid.Tiles)
 	expectEq(#cards, 2, "a raid's dice are cards like every other reward")
-	expectEq(rolls, nil, "and are not rolled")
+	expectEq(drawn, nil, "and are not drawn at the clear")
 	expectEq(drop, "S06", "its Secret has its own cutscene")
 end)
 
@@ -380,6 +380,15 @@ test("summary: a stage names its outcome, waves, mode and map", function()
 	snap.Mode = "Coop"
 	expectEq(v.Wave, "12/30", "waves")
 	expectEq(v.Place, "Ranger  \u{2022}  Rift Dungeon  \u{2022}  Stage 3  \u{2022}  Co-op", "place")
+	local odyssey = ResultsLogic.view({
+		Phase = "Ended",
+		Mode = "Solo",
+		RunKind = "Raid",
+		Map = 8,
+		Fight = { Left = 1 },
+		Result = "Lost",
+	})
+	expectEq(odyssey.Place, "Odyssey  \u{2022}  The Black Flood  \u{2022}  Solo", "an Odyssey is never called a raid")
 	snap.Result = "Cleared"
 	expectEq(ResultsLogic.view(snap).Headline, "STAGE CLEARED!", "cleared")
 	expectEq(ResultsLogic.view({ Phase = "Ended", DuelResult = { Outcome = "Draw" } }).Title, "DRAW", "draw")

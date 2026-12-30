@@ -9,6 +9,7 @@
 local Dice = require(script.Parent.Dice)
 local Validate = require(script.Parent.Parent.Rules.Validate)
 local EvoMats = require(script.Parent.EvoMats)
+local TradeRules = require(game:GetService("ReplicatedStorage").Shared.TradeRules)
 
 local function entry(fields)
 	if fields.Use then
@@ -29,6 +30,7 @@ Inventory.TabletOf = table.freeze({
 	Epic = "TabletEpic",
 	Legendary = "TabletLegendary",
 	Mythic = "TabletMythic",
+	Exclusive = "TabletSecret", -- no shard of its own
 	Secret = "TabletSecret",
 })
 
@@ -36,32 +38,32 @@ Inventory.Items = table.freeze({
 	TabletCommon = entry({
 		Name = "Common Shard",
 		Rarity = "Common",
-		Description = "Select an owned Common die in the Dice tab to turn one shard into one spare copy.",
+		Description = "Turn one shard into one spare copy of a Common die you own.",
 	}),
 	TabletRare = entry({
 		Name = "Rare Shard",
 		Rarity = "Rare",
-		Description = "Select an owned Rare die in the Dice tab to turn one shard into one spare copy.",
+		Description = "Turn one shard into one spare copy of a Rare die you own.",
 	}),
 	TabletEpic = entry({
 		Name = "Epic Shard",
 		Rarity = "Epic",
-		Description = "Select an owned Epic die in the Dice tab to turn one shard into one spare copy.",
+		Description = "Turn one shard into one spare copy of an Epic die you own.",
 	}),
 	TabletLegendary = entry({
 		Name = "Legendary Shard",
 		Rarity = "Legendary",
-		Description = "Select an owned Legendary die in the Dice tab to turn one shard into one spare copy.",
+		Description = "Turn one shard into one spare copy of a Legendary die you own.",
 	}),
 	TabletMythic = entry({
 		Name = "Mythic Shard",
 		Rarity = "Mythic",
-		Description = "Select an owned Mythic die in the Dice tab to turn one shard into one spare copy.",
+		Description = "Turn one shard into one spare copy of a Mythic die you own.",
 	}),
 	TabletSecret = entry({
 		Name = "Secret Shard",
 		Rarity = "Secret",
-		Description = "Select an owned Secret die in the Dice tab to turn one shard into one spare copy.",
+		Description = "Turn one shard into one spare copy of a Secret or Exclusive die you own.",
 	}),
 	DkMat1 = entry({
 		Name = "Rift Shard",
@@ -195,18 +197,18 @@ Inventory.Items = table.freeze({
 		Name = "Roll Potion",
 		Rarity = "Rare",
 		Description = "x1.5 luck for Legendary and better dice while it lasts. Each one adds 30 minutes.",
-		Potion = { Until = "RollPotionUntil", Seconds = 1800 },
+		Potion = { Until = "RollPotionUntil", Seconds = 1800, After = "SuperRollUntil" },
 	}),
-	PotionShard = entry({
-		Name = "Shard Potion",
-		Rarity = "Rare",
-		Description = "x1.5 shard drops while it lasts. Each one adds 30 minutes.",
-		Potion = { Until = "TabletPotionUntil", Seconds = 1800 },
+	PotionSuper = entry({
+		Name = "Super Roll Potion",
+		Rarity = "Mythic",
+		Description = "x2 luck for Legendary and better dice while it lasts. Each one adds 30 minutes. A running Roll Potion waits for it.",
+		Potion = { Until = "SuperRollUntil", Seconds = 1800, Pauses = "RollPotionUntil" },
 	}),
 })
 
 -- The item each potion reward (Config/Shop, Daily and Quests, written in seconds) is paid as.
-Inventory.PotionOf = table.freeze({ RollPotion = "PotionRoll", TabletPotion = "PotionShard" })
+Inventory.PotionOf = table.freeze({ RollPotion = "PotionRoll", SuperRollPotion = "PotionSuper" })
 
 Inventory.Cosmetics = table.freeze({
 	ThornDice = entry({
@@ -232,10 +234,20 @@ Inventory.Cosmetics = table.freeze({
 	}),
 })
 
-do -- evolution materials (Config/EvoMats): essence stones and die relics join the Items map
+do -- evolution materials (Config/EvoMats) and trade cards join the Items map
 	local merged = table.clone(Inventory.Items)
 	for id, def in EvoMats.Items do
 		merged[id] = entry({ Name = def.Name, Rarity = def.Rarity, Kind = def.Kind, Description = def.Description })
+	end
+	for die, def in Dice.Types do -- the cards players trade (Shared/TradeRules)
+		local id = TradeRules.Card(die)
+		merged[id] = entry({
+			Name = `Shiny {def.name} Card`,
+			Rarity = def.rarity,
+			Kind = "Card",
+			Description = `Own at least 1 to switch the Shiny look of {def.name} on or off in the Dice menu.`
+				.. (if TradeRules.CanTrade(id) then " Trade it from the player list." else ""),
+		})
 	end
 	Inventory.Items = table.freeze(merged)
 end

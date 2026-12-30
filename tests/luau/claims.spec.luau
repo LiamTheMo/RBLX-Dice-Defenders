@@ -124,7 +124,7 @@ test("id spaces are disjoint, fit the ClaimQuest remote and route to their own k
 	for _ in Dice.Types do
 		dice += 1
 	end
-	expectEq(n, 1 + #QuestConfig.List + 247 + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
+	expectEq(n, 1 + #QuestConfig.List + 299 + 5 + dice * #Progression.Mastery.Milestones, "every id counted once")
 end)
 
 test("quest ids claim through the router: paid once, then AlreadyClaimed", function()
@@ -227,7 +227,7 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		check(bundle, "mastery Lv" .. level)
 	end
 	expectEq(levels, #Progression.Mastery.Milestones, "one reward per milestone level")
-	expectEq(#Daily.Days, 28, "every calendar day")
+	expectEq(#Daily.Days, 7, "every day of the week")
 	for i, day in Daily.Days do
 		expectEq(day.Day, i, "day order " .. i)
 		check(day.Reward, "day " .. i)
@@ -253,7 +253,7 @@ test("every config bundle is a non-empty valid Rewards bundle that only gives", 
 		seven.Gems == 3000 and Daily.Days[7].Random.Mythic == 1,
 		"day 7 bundle: 3,000 Gems and one random Mythic die"
 	)
-	expect(Daily.Days[7].Potions.RollPotion > 0 and Daily.Days[7].Potions.TabletPotion > 0, "day 7 potions")
+	expect(Daily.Days[7].Potions.RollPotion > 0, "day 7 potions")
 end)
 
 test("LOGIN: first claim pays Day 1, Day 2 opens 20 hours later; sooner is AlreadyClaimed", function()
@@ -290,31 +290,6 @@ test("LOGIN: the 20 hours survive a save; a save from before them opens at the m
 	expectEq(old.Login.Streak, 2, "goes on with day 2")
 end)
 
-test("Chest: fills for 24 hours and stops, pays what it holds, starts over; never opened = full", function()
-	local Away = require(game:GetService("ReplicatedStorage").Shared.AwayRewards)
-	local at = 1766700000
-	local p = fresh()
-	local gems = p.Gems
-	expect(Claims.Chest(p, at), "the first one is full")
-	expectEq(p.Gems - gems, 2500, "all Gems")
-	expectEq(p.TraitCrystals, 5, "all Trait Crystals")
-	expectEq(p.Gold, 5000, "all Gold")
-	expect(not Claims.Chest(ProfileSchema.Migrate(nil), os.time()), "a new player's chest starts empty")
-	expectEq(ProfileSchema.Migrate(p).ChestAt, at, "saved")
-	local ok, code = Claims.Chest(p, at + Away.ChestMin - 1)
-	expect(not ok and code == "NotComplete", "too soon")
-	expect(not Claims.Chest(p, at - 5000), "clock went back")
-	expect(Claims.Chest(p, at + Away.ChestSeconds / 2), "half full")
-	expectEq(p.Gems - gems, 3750, "half the Gems")
-	expectEq(p.TraitCrystals, 7, "whole crystals only")
-	expectEq(p.ChestAt, at + Away.ChestSeconds / 2, "started over")
-	expect(Claims.Chest(p, at + 40 * DAY), "long away")
-	expectEq(p.Gems - gems, 6250, "never more than full")
-	p.Gems = Economy.MAX
-	ok, code = Claims.Chest(p, at + 80 * DAY)
-	expect(not ok and code == "Overflow" and p.ChestAt == at + 40 * DAY, "a refused claim keeps the chest")
-end)
-
 test("AFK pay: VIP and Roblox Plus each add a little", function()
 	local Away = require(game:GetService("ReplicatedStorage").Shared.AwayRewards)
 	local function both(vip, plus)
@@ -327,15 +302,15 @@ test("AFK pay: VIP and Roblox Plus each add a little", function()
 	expectEq(both(true, true), "7/70", "both")
 end)
 
-test("LOGIN: a missed day only waits; after Day 28 comes Day 1", function()
+test("LOGIN: a missed day only waits; after Day 7 comes Day 1", function()
 	local p = fresh()
-	for i = 1, 28 do
+	for i = 1, 7 do
 		expect(Claims.Claim(p, "LOGIN", N + (i - 1) * DAY), "day " .. i)
 		expectEq(p.Login.Streak, i, "streak " .. i)
 	end
-	expect(Claims.Claim(p, "LOGIN", N + 28 * DAY), "the day after day 28")
-	expectEq(p.Login.Streak, 1, "back to day 1 after day 28")
-	expect(Claims.Claim(p, "LOGIN", N + 30 * DAY), "after a missed day")
+	expect(Claims.Claim(p, "LOGIN", N + 7 * DAY), "the day after day 7")
+	expectEq(p.Login.Streak, 1, "back to day 1 after day 7")
+	expect(Claims.Claim(p, "LOGIN", N + 9 * DAY), "after a missed day")
 	expectEq(p.Login.Streak, 2, "a missed day goes on")
 
 	local q = fresh()
@@ -363,7 +338,6 @@ test("LOGIN: Day 7 pays the whole chest bundle", function()
 	end
 	expectEq(mythics, 1, "one random Mythic die")
 	expectEq(p.Items.PotionRoll, Daily.Days[7].Potions.RollPotion / 1800, "Roll Potion")
-	expectEq(p.Items.PotionShard, Daily.Days[7].Potions.TabletPotion / 1800, "Shard Potion")
 end)
 
 test("LOGIN: a clock going backwards or a far-future LastDay never pays; bad time is BadTime", function()
@@ -404,9 +378,9 @@ test("View.Login: Streak, ClaimedToday, NextClaimAt and NextDay; View is pure", 
 	expect(v.Streak == 1 and v.ClaimedToday == false and v.NextDay == 2, "tomorrow pays day 2")
 	v = Claims.View(p, N + 2 * DAY).Login
 	expect(v.Streak == 1 and v.NextDay == 2, "a missed day still shows day 2")
-	p.Login = { Streak = 28, LastDay = D }
+	p.Login = { Streak = 7, LastDay = D }
 	v = Claims.View(p, N + DAY).Login
-	expect(v.Streak == 0 and v.NextDay == 1, "after day 28 shows day 1")
+	expect(v.Streak == 0 and v.NextDay == 1, "after day 7 shows day 1")
 	p.Login = { Streak = 2, LastDay = D + 50 }
 	v = Claims.View(p, N).Login
 	expect(v.ClaimedToday == true and v.NextDay == nil and v.NextClaimAt == (D + 51) * DAY, "far future: locked")

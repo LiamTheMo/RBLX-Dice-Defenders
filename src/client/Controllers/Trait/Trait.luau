@@ -1,4 +1,5 @@
--- Trait Reroll menu (the Trait NPC's prompt opens it): pick one of your dice, spend Trait Crystals, get a new trait.
+-- Trait Reroll menu (the Trait NPC's prompt opens it, mockup Assets/UI/trait menu/mockup.png): your die floats over the shrine's altar, its trait
+-- on a plate under it, every trait with its chance in the column. REROLL spends Trait Crystals, AUTO REROLL keeps going until a filtered trait.
 -- Trait.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open() :Close() :Toggle() :IsOpen() :Destroy()
 -- Reads NetClient.LastMeta (Dice[].Trait, TraitCrystals); the server rolls and pays (TraitReroll), the new trait comes back
 -- through Meta. The traits and their numbers are Shared/TraitDefs (display only).
@@ -8,18 +9,20 @@ local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local TextService = game:GetService("TextService")
 
+local DicePicker = require(script.Parent.Parent.Dice.DicePicker)
 local Display = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Display"))
 local TraitDefs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TraitDefs"))
 local UnlockDefs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UnlockDefs"))
 local NetClient = require(script.Parent.Parent.NetClient)
 local Shell = require(script.Parent.Parent.Bag.Shell)
 local Parts = require(script.Parent.Parent.Bag.Parts)
-local RewardCell = require(script.Parent.Parent.RewardCell)
+local Scene = require(script.Parent.Parent.Scene)
+local SceneSprites = require(script.Parent.Parent.SceneSprites)
+local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
+local Showcase = require(script.Parent.Parent.Dice.Showcase)
 local TraitVisual = require(script.Parent.Parent.TraitVisual)
-local RarityCell = require(script.Parent.Parent.RarityCell)
 local SharedSprites = require(script.Parent.Parent.SharedSprites)
 local Sprites = require(script.Parent.Parent.Sprites)
 local TraitCutscene = require(script.Parent.TraitCutscene)
@@ -29,9 +32,9 @@ local Feedback = require(script.Parent.Parent.Effects.GameFeedbackAudio)
 local make = UiKit.make
 local ACTION = "TraitClose"
 local Z = 22 -- the shell's Content slot
-local W, H = 800, 480 -- design px of the content box, fitted to the slot under one UIScale
-local CELL, GAP = 92, 14 -- the dice grid's square cells
-local COLS = 8
+local STAGE, COLUMN = Scene.STAGE, Scene.COLUMN
+local DIE = { X = STAGE.W / 2, Y = 180, Edge = 128 } -- where the die floats
+local PLATE_Y, PLATE_H = 378, 100 -- the trait plates between the die and the buttons
 local REPLY = {
 	NoCrystals = "Not enough Trait Crystals!",
 	NotOwned = "You don't own that die.",
@@ -41,10 +44,10 @@ local REPLY = {
 	TraitChanged = "The trait changed. Please review it before rerolling.",
 }
 
-local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Secret = 6 } -- the grid lists the rarest dice first
+local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Exclusive = 6, Secret = 7 } -- the grid lists the rarest dice first
 
 local C = Color3.fromRGB
--- Keep the shared description plain; color only positive bonuses in the index.
+-- Keep the shared description plain; colour only its positive bonuses.
 local function formatChance(chance)
 	local text = string.format("%.2f", chance)
 	text = text:gsub("0+$", ""):gsub("%.$", "")
@@ -57,7 +60,6 @@ local function highlightBenefits(description)
 	escaped = escaped:gsub("(x%d+%.?%d*)( Damage)", '<font color="#70FF38">%1</font>%2')
 	return escaped
 end
-local traitGradient = TraitVisual.Gradient
 local traitIcon = TraitVisual.Create
 -- Roll click: three variants in turn so auto-reroll does not repeat one sample.
 local clickAt = 0
@@ -91,16 +93,9 @@ function Trait.new(parent, deps)
 			ColorSequenceKeypoint.new(1, C(255, 206, 60)),
 		}),
 	})
-	local slot = shell.Slots.Content
-	local root = make("Frame", {
-		Name = "TraitRoot",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(W, H),
-		ZIndex = Z,
-	}, slot)
-	local scale = make("UIScale", {}, root)
+	local scene = setmetatable({}, Scene)
+	local root = scene:Build(shell.Slots.Content, "TraitRoot", SceneSprites.Trait.Image)
+	local world = scene:Viewport()
 	local conns = {}
 	local selected: string? = nil
 	local busy = false
@@ -113,135 +108,33 @@ function Trait.new(parent, deps)
 			and UnlockDefs.Need(NetClient.LastMeta, "UTraits") == nil
 	end
 
-	Parts.text(root, {
-		Name = "Hint",
-		Text = "Rerolling replaces your active die's trait",
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextSize = 26,
-		Position = UDim2.fromOffset(8, 4),
-		Size = UDim2.fromOffset(W - 16, 34),
-		ZIndex = Z + 2,
-	}, 3)
-
-	local left = make("Frame", {
-		Name = "CurrencyPanel",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(20, 55),
-		Size = UDim2.fromOffset(350, 330),
-		ZIndex = Z + 1,
-	}, root)
-	local right = make("Frame", {
-		Name = "DicePanel",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(430, 55),
-		Size = UDim2.fromOffset(350, 330),
-		ZIndex = Z + 1,
-	}, root)
-	-- The menu's arrow art, between the currency and the die.
-	-- It takes the Trait Crystal cell's pink-to-orange (the same animated stripes) and sways a few px left and right.
-	local arrow = make("ImageLabel", {
-		Name = "Arrow",
-		BackgroundTransparency = 1,
-		Image = SharedSprites.MenuArrowRight.Image,
-		ScaleType = Enum.ScaleType.Fit,
-		Position = UDim2.fromOffset(366, 171),
-		Size = UDim2.fromOffset(68, 58),
-		ZIndex = Z + 3,
-	}, root)
-	RarityCell.animateGradient(make("UIGradient", {}, arrow), C(255, 64, 160), C(255, 206, 60))
-	table.insert(
-		conns,
-		RunService.Heartbeat:Connect(function()
-			if shell:IsOpen() then
-				arrow.Position = UDim2.fromOffset(366 + math.sin(os.clock() * 4) * 5, 171)
-			end
-		end)
-	)
-	local _, cost = RewardCell.Build(
-		left,
-		{ Kind = "TraitCrystal", Text = "", Label = "Trait Crystals" },
-		100,
-		80,
-		150,
-		Z + 2,
-		1,
-		true
-	)
-	-- The stored slot sits behind the active card, with a dedicated swap control alongside.
-	local storedLabel = Parts.text(right, {
-		Name = "StoredLabel",
-		Text = "STORED: EMPTY",
-		TextSize = 16,
-		Position = UDim2.fromOffset(85, -48),
-		Size = UDim2.fromOffset(190, 22),
-		TextColor3 = C(190, 190, 200),
-		ZIndex = Z + 4,
-	}, 2)
-	local storedCard = Chrome.panel(right, {
-		Name = "StoredCard",
-		Position = UDim2.fromOffset(85, -24),
-		Size = UDim2.fromOffset(190, 44),
-		BackgroundColor3 = C(16, 16, 20),
-		ZIndex = Z + 3,
-		Radius = 10,
-		Rim = 2,
-	})
-	local storedIcon = traitIcon(storedCard, UDim2.fromOffset(7, 2), UDim2.fromOffset(28, 28), Z + 5)
-	local storedName = Parts.text(storedCard, {
-		Name = "StoredTrait",
+	-- The die over the altar: a glow behind it that takes the active trait's colour, a "+" while none is picked.
+	local glow = scene:Glow(root, DIE)
+	local hero = Showcase.new(world, Scene.Spot(DIE), DIE.Edge / 100, 0)
+	local dieName = scene:Text(root, "DieName", 32, DIE.X - 150, 304, 300, { Text = "" }, 3)
+	local rarityPill: GuiObject? = nil
+	local pickHit = make("TextButton", {
+		Name = "SelectDice",
 		Text = "",
-		TextSize = 17,
-		Position = UDim2.fromOffset(40, 1),
-		Size = UDim2.fromOffset(142, 30),
-		ZIndex = Z + 5,
-	}, 2)
-	local activeCard = Chrome.panel(right, {
-		Name = "ActiveCard",
-		Position = UDim2.fromOffset(85, 26),
-		Size = UDim2.fromOffset(190, 44),
-		BackgroundColor3 = C(12, 12, 16),
-		ZIndex = Z + 5,
-		Radius = 10,
-		Rim = 2,
-	})
-	local activeIcon = traitIcon(activeCard, UDim2.fromOffset(8, 6), UDim2.fromOffset(32, 32), Z + 7)
-	local activeLabel = Parts.text(activeCard, {
-		Name = "ActiveTrait",
-		Text = "PICK A DICE",
-		TextSize = 19,
-		Position = UDim2.fromOffset(42, 5),
-		Size = UDim2.fromOffset(140, 34),
-		ZIndex = Z + 7,
-	}, 2)
-	local swap = Parts.button(
-		right,
-		{ Name = "SwapTraits", Style = "Purple", Label = "", TextSize = 18, Size = UDim2.fromOffset(48, 48) }
-	)
-	swap.Position = UDim2.fromOffset(283, 24)
-	make("ImageLabel", { -- the menu's opposite-arrows art (centred, inside the button)
 		BackgroundTransparency = 1,
-		Image = SharedSprites.MenuArrowsOpposite.Image,
-		ScaleType = Enum.ScaleType.Fit,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(30, 30),
-		ImageColor3 = C(176, 100, 255), -- the button's own purple
-		ZIndex = swap.ZIndex + 3,
-	}, swap)
-	local pickBox = make("Frame", {
-		Name = "Pick",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(100, 80),
+		Position = UDim2.fromOffset(DIE.X, DIE.Y + 6),
+		Size = UDim2.fromOffset(220, 220),
+		ZIndex = Z + 10,
+	}, root)
+	local empty = Chrome.panel(root, {
+		Name = "Empty",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(DIE.X, DIE.Y),
 		Size = UDim2.fromOffset(150, 150),
-		ZIndex = Z + 2,
-	}, right)
-	local pickHit = make(
-		"TextButton",
-		{ Name = "SelectDice", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = Z + 10 },
-		pickBox
-	)
-	-- Crystal scatter: each roll bursts Trait Crystal icons out from behind the die (they sit under its card), spinning and fading fast.
-	-- Lives in `right`, not pickBox, so render() keeps it. A pool, so auto-reroll never allocates.
+		BackgroundColor3 = C(28, 12, 44),
+		ZIndex = Z + 5,
+	})
+	empty.BackgroundTransparency = 0.25
+	Parts.text(empty, { Text = "+", TextSize = 84, Size = UDim2.fromScale(1, 1), ZIndex = Z + 6 }, 3)
+	local change = scene:Corner("ChangeDie", 0, 156, "PICK A DIE")
+
+	-- Crystal scatter: each roll bursts Trait Crystal icons out from behind the die, spinning and fading fast. A pool, so auto-reroll never allocates.
 	local POOL, PER_BURST, SCATTER_TIME = 28, 8, 0.5
 	local rng = Random.new()
 	local crystalsFx, nextCrystal = {}, 0
@@ -252,33 +145,42 @@ function Trait.new(parent, deps)
 			Image = Sprites.TraitCrystal,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Visible = false,
-			ZIndex = Z + 2,
+			ZIndex = Z + 3,
 			Active = false,
-		}, right)
+		}, root)
 		crystalsFx[i] = { img = img, t0 = -1, angle = 0, dist = 0, size = 0, spin = 0 }
 	end
+	local turn, turnTo = 0, 0 -- each roll gives the die a quarter turn
 	local function playImbue()
 		local now = os.clock()
+		turnTo += 90
 		for k = 1, PER_BURST do
 			nextCrystal = nextCrystal % POOL + 1
 			local c = crystalsFx[nextCrystal]
 			c.t0, c.angle, c.dist =
-				now, (k / PER_BURST) * math.pi * 2 + rng:NextNumber(-0.35, 0.35), rng:NextNumber(85, 150)
-			c.size, c.spin = rng:NextNumber(24, 40), rng:NextNumber(-220, 220)
+				now, (k / PER_BURST) * math.pi * 2 + rng:NextNumber(-0.35, 0.35), rng:NextNumber(110, 190)
+			c.size, c.spin = rng:NextNumber(26, 44), rng:NextNumber(-220, 220)
 		end
 	end
 	table.insert(
 		conns,
-		RunService.Heartbeat:Connect(function()
+		RunService.Heartbeat:Connect(function(dt)
+			if not shell:IsOpen() then
+				return
+			end
 			local now = os.clock()
+			turn += (turnTo - turn) * (1 - math.exp(-dt * 12))
+			if SettingsLogic.get("reducedMotion") ~= true then
+				hero.pose(now, turn)
+			end
 			for _, c in crystalsFx do
 				local t = (now - c.t0) / SCATTER_TIME
 				c.img.Visible = t >= 0 and t < 1
 				if c.img.Visible then
 					local out = 1 - (1 - t) ^ 2 -- fast out, easing to a stop
 					c.img.Position = UDim2.fromOffset(
-						pickBox.Position.X.Offset + 75 + math.cos(c.angle) * c.dist * out,
-						pickBox.Position.Y.Offset + 75 + math.sin(c.angle) * c.dist * out
+						DIE.X + math.cos(c.angle) * c.dist * out,
+						DIE.Y + math.sin(c.angle) * c.dist * out
 					)
 					c.img.Size = UDim2.fromOffset(c.size * (0.5 + 0.5 * out), c.size * (0.5 + 0.5 * out))
 					c.img.Rotation = c.spin * t
@@ -287,143 +189,188 @@ function Trait.new(parent, deps)
 			end
 		end)
 	)
-	local pickHint = Parts.text(right, {
-		Text = "PRESS TO SELECT DICE",
-		TextSize = 21,
-		Position = UDim2.fromOffset(15, 235),
-		Size = UDim2.fromOffset(320, 30),
-		ZIndex = Z + 3,
+
+	-- The plates: the active trait with its effect, the swap button, the stored one.
+	local function plate(name: string, x: number, w: number)
+		local p = Chrome.panel(root, {
+			Name = name,
+			Position = UDim2.fromOffset(x, PLATE_Y),
+			Size = UDim2.fromOffset(w, PLATE_H),
+			BackgroundColor3 = C(20, 10, 34),
+			ZIndex = Z + 5,
+			Radius = 14,
+			Rim = 2,
+		})
+		p.BackgroundTransparency = 0.12
+		return p
+	end
+	local activeCard = plate("ActiveCard", 0, 424)
+	local activeIcon = traitIcon(activeCard, UDim2.fromOffset(12, 18), UDim2.fromOffset(64, 64), Z + 7)
+	local activeLabel = scene:Text(activeCard, "ActiveTrait", 27, 88, 22, 210, {
+		Text = "",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, 3)
+	local activePill: GuiObject? = nil
+	local activeText = Parts.text(activeCard, {
+		Name = "Effect",
+		Text = "",
+		RichText = true,
+		TextWrapped = true,
+		TextScaled = true,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Position = UDim2.fromOffset(88, 40),
+		Size = UDim2.fromOffset(326, 54),
+		ZIndex = Z + 7,
 	}, 2)
-	local button = Parts.button(
+	make("UITextSizeConstraint", { MaxTextSize = 18, MinTextSize = 11 }, activeText)
+	local swap = Parts.button(
 		root,
-		{ Name = "Reroll", Style = "Green", Label = "REROLL", TextSize = 34, Size = UDim2.fromOffset(270, 64) }
+		{ Name = "SwapTraits", Style = "Purple", Label = "", TextSize = 18, Size = UDim2.fromOffset(56, 56) }
 	)
-	button.Position = UDim2.fromOffset(265, 405)
-	button.ZIndex = Z + 2
-	local holdHint = Parts.text(root, {
-		Name = "HoldHint",
-		Text = "HOLD TO AUTO-REROLL",
-		TextSize = 17,
-		TextColor3 = C(175, 175, 185),
-		Position = UDim2.fromOffset(265, 381),
-		Size = UDim2.fromOffset(270, 22),
-		ZIndex = Z + 2,
-	}, 2)
-
-	-- Die selection is its own window: it replaces this one while open.
-	local picker = shell:Sub("TraitPicker", "Select Dice")
-	local pbox = picker.Slots.Content
-	Parts.text(pbox, {
-		Text = "Select the die whose trait you want to reroll",
-		TextSize = 22,
-		TextColor3 = C(175, 175, 185),
-		Size = UDim2.fromOffset(1068, 30),
-		ZIndex = Z + 1,
-	}, 2)
-	local gridW = CELL * COLS + GAP * (COLS - 1) + 30
-	local gridFrame = Chrome.panel(
-		pbox,
-		{ Name = "GridFrame", Position = UDim2.fromOffset(0, 36), Size = UDim2.fromOffset(1068, 546), ZIndex = Z + 14 }
-	)
-	local grid = make("ScrollingFrame", {
-		Name = "Dice",
+	swap.Position = UDim2.fromOffset(434, PLATE_Y + (PLATE_H - 56) / 2)
+	make("ImageLabel", { -- the menu's opposite-arrows art (centred, inside the button)
 		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset((1068 - gridW) / 2, 6),
-		Size = UDim2.fromOffset(gridW, 534),
-		CanvasSize = UDim2.fromOffset(0, 0),
-		ScrollBarThickness = 5,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ZIndex = Z + 14,
-	}, gridFrame)
-	Chrome.scrollBar(grid)
-	grid:SetAttribute("GuideTarget", "GuideTraitGrid") -- the Guidebook outlines the dice list
-	pickHit.Activated:Connect(function()
-		picker:Open()
-	end)
+		Image = SharedSprites.MenuArrowsOpposite.Image,
+		ScaleType = Enum.ScaleType.Fit,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(34, 34),
+		ZIndex = swap.ZIndex + 8,
+	}, swap)
+	local storedCard = plate("StoredCard", 500, 172)
+	scene:Text(storedCard, "StoredLabel", 18, 0, 20, 172, { Text = "Stored", TextColor3 = C(214, 204, 238) }, 2)
+	local storedIcon = traitIcon(storedCard, UDim2.fromOffset(10, 40), UDim2.fromOffset(44, 44), Z + 7)
+	local storedName = scene:Text(storedCard, "StoredTrait", 21, 58, 62, 108, { Text = "" }, 2.5)
 
-	-- Index cards group each trait's art, chance and complete effect together.
-	local index = shell:Sub("TraitIndex", "Trait Index")
-	local indexList = make("ScrollingFrame", {
+	local BIG = (STAGE.W - 10) / 2
+	local rollBtn = scene:Button({
+		Name = "Reroll",
+		At = { 0, BIG },
+		Look = Scene.LOOK.Green,
+		Art = Sprites.TraitCrystal,
+		ArtH = 74,
+	})
+	local autoBtn = scene:Button({ Name = "AutoReroll", At = { BIG + 10, BIG }, Look = Scene.LOOK.Purple })
+	local button = rollBtn.Button
+
+	-- The column: every trait with its chance and full effect, the rarest first; the die's own is lit.
+	local column = scene:Column("AllTraits")
+	scene:Text(column, "Title", 28, 18, 28, 220, { Text = "All traits", TextXAlignment = Enum.TextXAlignment.Left }, 3)
+	local traits = make("ScrollingFrame", {
 		Name = "List",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(1068, 582),
+		Position = UDim2.fromOffset(6, 56),
+		Size = UDim2.fromOffset(COLUMN.W - 12, Scene.H - Scene.TOP - 64),
 		CanvasSize = UDim2.fromOffset(0, 0),
 		ScrollBarThickness = 5,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ZIndex = Z + 22,
-	}, index.Slots.Content)
-	Chrome.scrollBar(indexList)
-	local indexTraits = table.clone(TraitDefs.List)
-	table.sort(indexTraits, function(a, b)
+		ZIndex = Z + 2,
+	}, column)
+	Chrome.scrollBar(traits)
+	local traitRows = {} -- trait id -> { frame, y }
+	local byChance = table.clone(TraitDefs.List)
+	table.sort(byChance, function(a, b)
 		local chanceA, chanceB = TraitDefs.Chance(a), TraitDefs.Chance(b)
 		if chanceA ~= chanceB then
 			return chanceA < chanceB
 		end
 		return a.Name < b.Name
 	end)
-	local y = 4
-	for _, t in indexTraits do
-		local description = table.concat(TraitDefs.DescribeLines(t), "\n")
-		local textHeight = TextService:GetTextSize(description, 19, Enum.Font.FredokaOne, Vector2.new(893, 10000)).Y
-		local cardH = math.max(100, 51 + textHeight + 12)
-		local card = Chrome.panel(indexList, {
+	local ROW_W, TEXT_W = COLUMN.W - 26, COLUMN.W - 26 - 66 - 8
+	local listY = 0
+	for i, t in byChance do
+		local text = TraitDefs.Describe(t)
+		local textH = math.ceil(TextService:GetTextSize(text, 16, Enum.Font.FredokaOne, Vector2.new(TEXT_W - 6, 1e4)).Y)
+		local rowH = 38 + textH + 10
+		local row = make("Frame", {
 			Name = "Trait_" .. t.Id,
-			Position = UDim2.fromOffset(10, y),
-			Size = UDim2.fromOffset(1040, cardH),
-			BackgroundColor3 = C(18, 18, 22),
-			ZIndex = Z + 23,
-			Rim = 2,
-		})
-		local stroke = card:FindFirstChildOfClass("UIStroke")
-		stroke.Color = Color3.new(1, 1, 1)
-		traitGradient(stroke, t.Rarity)
-		local icon = traitIcon(card, UDim2.fromOffset(14, 10), UDim2.fromOffset(64, 64), Z + 25)
-		setTraitIcon(icon, t)
-		Parts.text(card, {
-			Text = formatChance(TraitDefs.Chance(t)),
-			TextSize = 20,
-			Position = UDim2.fromOffset(4, 75),
-			Size = UDim2.fromOffset(84, 24),
-			ZIndex = Z + 25,
-		}, 2)
-		Parts.text(card, {
+			BackgroundColor3 = Parts.RarityColor[t.Rarity],
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(0, listY),
+			Size = UDim2.fromOffset(ROW_W, rowH),
+			ZIndex = Z + 2,
+		}, traits)
+		make("UICorner", { CornerRadius = UDim.new(0, 10) }, row)
+		if i > 1 then
+			scene:Line(row, 0)
+		end
+		setTraitIcon(traitIcon(row, UDim2.fromOffset(8, 10), UDim2.fromOffset(48, 48), Z + 4), t)
+		local name = scene:Text(row, "Name", 22, 66, 22, 200, {
 			Text = t.Name,
-			TextSize = 25,
-			TextColor3 = Parts.RarityColor[t.Rarity] or Parts.RarityColor.Common,
+			TextColor3 = Parts.RarityColor[t.Rarity],
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Position = UDim2.fromOffset(100, 8),
-			Size = UDim2.fromOffset(420, 32),
-			ZIndex = Z + 25,
-		}, 3)
-		local rarityTag =
-			Parts.Pill(card, t.Rarity, string.upper(t.Rarity), { Name = "Rarity", W = 125, H = 26, TextSize = 16 })
-		rarityTag.Position = UDim2.fromOffset(889, 10)
-		Parts.text(card, {
+		})
+		Parts.fit(name, 200, 22, 14)
+		scene:Text(row, "Chance", 20, ROW_W - 96, 22, 88, {
+			Text = formatChance(TraitDefs.Chance(t)),
+			TextXAlignment = Enum.TextXAlignment.Right,
+		})
+		Parts.text(row, {
 			Name = "Effect",
-			Text = highlightBenefits(description),
+			Text = highlightBenefits(text),
 			RichText = true,
-			TextSize = 19,
+			TextSize = 16,
 			TextWrapped = true,
 			TextTruncate = Enum.TextTruncate.None,
+			TextColor3 = C(222, 214, 240),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Top,
-			Position = UDim2.fromOffset(100, 46),
-			Size = UDim2.fromOffset(893, textHeight + 4),
-			ZIndex = Z + 25,
-		}, 2)
-		y += cardH + 10
+			Position = UDim2.fromOffset(66, 37),
+			Size = UDim2.fromOffset(TEXT_W, textH + 4),
+			ZIndex = Z + 4,
+		}, 1.5)
+		traitRows[t.Id] = { Frame = row, Y = listY }
+		listY += rowH
 	end
-	indexList.CanvasSize = UDim2.fromOffset(0, y + 4)
-	local indexBtn = Parts.button(
-		root,
-		{ Name = "IndexBtn", Style = "Blue", Label = "INDEX", TextSize = 24, Size = UDim2.fromOffset(120, 40) }
-	)
-	indexBtn.Position = UDim2.fromOffset(672, 418)
-	indexBtn.ZIndex = Z + 3
-	indexBtn.Activated:Connect(function()
-		index:Open()
+	traits.CanvasSize = UDim2.fromOffset(0, listY)
+	local litRow, shownRow = nil, nil
+	local function lightRow(id: string?, scroll: boolean?)
+		local row = traitRows[id or ""]
+		if litRow and litRow ~= row then
+			litRow.Frame.BackgroundTransparency = 1
+		end
+		if row then
+			row.Frame.BackgroundTransparency = 0.72
+			if scroll and row ~= shownRow then
+				shownRow = row
+				traits.CanvasPosition =
+					Vector2.new(0, math.max(0, row.Y - 90) * traits.AbsoluteSize.Y / traits.Size.Y.Offset)
+			end
+		end
+		litRow = row
+	end
+
+	-- Die selection is its own window: it replaces this one while open.
+	local render
+	local picker = DicePicker.new(shell, {
+		name = "TraitPicker",
+		picture = SceneSprites.Trait.Image,
+		empty = "Roll a die first",
+		guide = "GuideTraitGrid", -- the Guidebook outlines the dice list
+		filters = {
+			{
+				Text = "No Trait",
+				Color = C(255, 170, 60),
+				None = "All your dice have a trait",
+				Test = function(row)
+					return row.Trait == nil
+				end,
+			},
+		},
+		pick = function(id)
+			selected = id
+			render()
+		end,
+	})
+	pickHit.Activated:Connect(function()
+		picker:Open()
+	end)
+	change.Activated:Connect(function()
+		picker:Open()
 	end)
 
 	-- Selected traits ask before being replaced. Defaults last for this play session.
@@ -498,18 +445,14 @@ function Trait.new(parent, deps)
 		resetFilters()
 		updateFilters()
 	end)
-	local filterBtn = Parts.button(
-		root,
-		{ Name = "FilterBtn", Style = "Green", Label = "FILTERS", TextSize = 24, Size = UDim2.fromOffset(140, 40) }
-	)
-	filterBtn.Position = UDim2.fromOffset(8, 418)
+	local filterBtn = scene:Corner("FilterBtn", COLUMN.X + COLUMN.W - 122, 112, "FILTERS", Scene.TOP + 6)
 	filterBtn.Activated:Connect(function()
 		filters:Open()
 	end)
 
 	local confirm = Chrome.panel(root, {
 		Name = "ConfirmReroll",
-		Position = UDim2.fromOffset(160, 130),
+		Position = UDim2.fromOffset((Scene.W - 480) / 2, 150),
 		Size = UDim2.fromOffset(480, 220),
 		ZIndex = Z + 35,
 		Visible = false,
@@ -532,10 +475,10 @@ function Trait.new(parent, deps)
 		{ Name = "Confirm", Style = "Red", Label = "REROLL", TextSize = 22, Size = UDim2.fromOffset(185, 48) }
 	)
 	accept.Position = UDim2.fromOffset(260, 145)
-	local pendingId, pendingTrait = nil, nil
+	local pendingId, pendingTrait, pendingGo = nil, nil, nil
 	cancel.Activated:Connect(function()
 		confirm.Visible = false
-		pendingId, pendingTrait = nil, nil
+		pendingId, pendingTrait, pendingGo = nil, nil, nil
 	end)
 
 	local function dieList()
@@ -565,184 +508,112 @@ function Trait.new(parent, deps)
 		return nil
 	end
 
-	local render
-	local cells = {} -- die id -> { holder, cell, sig, stroke }
-	local buildThread: thread? = nil
-	local FIRST, BATCH = 24, 8 -- cells built at once, then cells per Heartbeat frame
-
-	local function cancelBuild()
-		if buildThread then
-			task.cancel(buildThread)
-			buildThread = nil
-		end
-	end
-
-	-- The Dice menu's selection: a thick white rounded box just outside the cell (Parts.Grid SelRim, same offsets and corner).
-	local function styleSelected(c, id)
-		local want = id == selected
-		if want and not c.stroke then
-			local sel = make("Frame", {
-				Name = "SelRim",
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(-9, -9),
-				Size = UDim2.fromOffset(CELL + 16, CELL + 16),
-				ZIndex = Z + 20, -- over the cell, under the Hit button
-			}, c.holder)
-			make("UICorner", { CornerRadius = UDim.new(0, 10) }, sel)
-			make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 5 }, sel)
-			c.stroke = sel
-		elseif not want and c.stroke then
-			c.stroke:Destroy()
-			c.stroke = nil
-		end
-	end
-
-	local function applySelection()
-		for id, c in cells do
-			styleSelected(c, id)
-		end
-	end
-
-	-- Builds the die's cell, or reuses it when Level/Trait are unchanged (only moves it if its slot changed).
-	local function placeCell(i, d)
-		local x = ((i - 1) % COLS) * (CELL + GAP) + 16
-		local y = math.floor((i - 1) / COLS) * (CELL + GAP) + 16
-		local sig = `{d.Level}|{d.Trait or ""}`
-		local c = cells[d.Id]
-		if c and c.sig ~= sig then
-			c.holder:Destroy()
-			c = nil
-		end
-		if not c then
-			local holder = make("Frame", {
-				Name = "Die_" .. d.Id,
-				BackgroundTransparency = 1,
-				Size = UDim2.fromOffset(CELL, CELL),
-				ZIndex = Z + 15,
-			}, grid)
-			local cell = RewardCell.Build(holder, {
-				Kind = "Die",
-				Id = d.Id,
-				Text = `Lv. {d.Level}`,
-				Label = Display.Dice[d.Id].Name, -- the die's name, not the generic "Dice"
-				Trait = d.Trait,
-			}, 0, 0, CELL, Z + 15, i)
-			local name = cell:FindFirstChild("RewardName")
-			if name then
-			end
-			local hit = make("TextButton", {
-				Name = "Hit",
-				BackgroundTransparency = 1,
-				Text = "",
-				Size = UDim2.fromScale(1, 1),
-				ZIndex = Z + 21,
-			}, holder)
-			local id = d.Id
-			hit.Activated:Connect(function()
-				picker:Close()
-				selected = id
-				applySelection()
-				render(true)
-			end)
-			c = { holder = holder, cell = cell, sig = sig }
-			cells[d.Id] = c
-		end
-		c.holder.Position = UDim2.fromOffset(x, y)
-		styleSelected(c, d.Id)
-	end
-
-	local function paintGrid(list)
-		cancelBuild()
-		local present = {}
+	-- The picker's cards: every die with the name of its trait.
+	local function pickerRows(list)
+		local rows, deck = {}, NetClient.LastMeta and NetClient.LastMeta.Deck or {}
 		for _, d in list do
-			present[d.Id] = true
+			local trait = TraitDefs.ById[d.Trait or ""]
+			table.insert(rows, {
+				Id = d.Id,
+				Level = d.Level,
+				Trait = trait and d.Trait,
+				Equipped = table.find(deck, d.Id) ~= nil,
+				Foot = if trait
+					then `<font color="#{Parts.RarityColor[trait.Rarity]:Lerp(Color3.new(1, 1, 1), 0.2):ToHex()}">{trait.Name}</font>`
+					else '<font color="#8E88A6">No trait</font>',
+			})
 		end
-		for id, c in cells do
-			if not present[id] then
-				c.holder:Destroy()
-				cells[id] = nil
-			end
-		end
-		grid.CanvasSize = UDim2.fromOffset(0, math.ceil(#list / COLS) * (CELL + GAP) + 32)
-		for i = 1, math.min(FIRST, #list) do
-			placeCell(i, list[i])
-		end
-		if #list > FIRST then
-			buildThread = task.spawn(function()
-				local i = FIRST + 1
-				while i <= #list do
-					RunService.Heartbeat:Wait()
-					for j = i, math.min(i + BATCH - 1, #list) do
-						placeCell(j, list[j])
-					end
-					i += BATCH
-				end
-				buildThread = nil
-			end)
-		end
+		return rows
 	end
 
-	local function showActive(active, empty)
+	local autoRun, autoCount = 0, 0 -- the running auto-reroll's number (0 = off), and how many were started
+	-- The plate under the die (also the auto-reroll's fast reel: one call a frame).
+	local function showActive(active)
 		local colour = active and Parts.RarityColor[active.Rarity]
-		activeLabel.Text = if active then active.Name else empty
-		activeLabel.TextColor3 = if active then colour or C(255, 255, 255) else C(190, 190, 200)
+		activeLabel.Text = if active then active.Name elseif selected then "No trait yet" else "Pick a die"
+		activeLabel.TextColor3 = colour or C(255, 255, 255)
+		local x = if active then 88 else 16 -- no icon: the text starts at the plate's edge
+		activeLabel.Position = UDim2.fromOffset(x, activeLabel.Position.Y.Offset)
+		activeText.Position = UDim2.fromOffset(x, activeText.Position.Y.Offset)
+		activeText.Text = if active
+			then highlightBenefits(TraitDefs.Describe(active))
+			elseif selected then "Press REROLL to get one"
+			else "Every die can carry one trait"
 		setTraitIcon(activeIcon, active)
 		activeCard:FindFirstChildOfClass("UIStroke").Color = colour or Chrome.PanelRim
+		if activePill and (not active or activePill:GetAttribute("Rarity") ~= active.Rarity) then
+			activePill:Destroy()
+			activePill = nil
+		end
+		if active then
+			local pill = activePill
+				or Parts.Pill(activeCard, active.Rarity, active.Rarity, { W = 96, H = 25, TextSize = 16 })
+			pill:SetAttribute("Rarity", active.Rarity)
+			pill.Position = UDim2.fromOffset(98 + Parts.measure(active.Name, 27), 10)
+			pill.ZIndex, pill.Label.ZIndex = Z + 7, Z + 8
+			activePill = pill
+			glow.ImageColor3 = colour
+		end
+		lightRow(active and active.Id, not busy and autoRun == 0)
 	end
 
-	-- detailOnly: skip the grid (a selection change only restyles cells and refreshes the detail pane)
-	render = function(detailOnly)
-		local list = dieList()
+	local function crystalsNow(): number
+		return if NetClient.LastMeta then NetClient.LastMeta.TraitCrystals or 0 else 0
+	end
+	local function paintButtons()
+		local open = canReroll()
+		local ready = open and entryOf(selected) ~= nil and crystalsNow() >= TraitDefs.Cost
+		local running = autoRun ~= 0
+		local on = ready and not busy and not running
+		button:SetAttribute("Enabled", on)
+		scene:Paint(
+			rollBtn,
+			on or (ready and running),
+			if open then "REROLL" elseif UnlockDefs.Need(NetClient.LastMeta, "UTraits") then "LOCKED" else "COMING SOON",
+			if open then tostring(TraitDefs.Cost) else UnlockDefs.Need(NetClient.LastMeta, "UTraits") or "",
+			if open then Sprites.TraitCrystal else nil
+		)
+		autoBtn.Button:SetAttribute("Enabled", running or on)
+		scene:Paint(autoBtn, running or ready, "AUTO REROLL", if running then "ON" else "OFF")
+	end
+
+	render = function()
+		local dice = dieList()
 		if selected ~= nil and entryOf(selected) == nil then
 			selected = nil
-			detailOnly = false
 		end
-		if not detailOnly then
-			paintGrid(list)
-		end
-		for _, child in pickBox:GetChildren() do
-			if child ~= pickHit then
-				child:Destroy()
-			end
-		end
+		picker:Show(pickerRows(dice), selected)
 		local d = entryOf(selected)
-		if d then
-			RewardCell.Build(
-				pickBox,
-				{ Kind = "Die", Id = d.Id, Text = `Lv. {d.Level}`, Label = Display.Dice[d.Id].Name, Trait = d.Trait },
-				0,
-				0,
-				150,
-				Z + 2,
-				1,
-				true
-			)
-		else
-			local empty = Chrome.panel(pickBox, { Name = "Empty", Size = UDim2.fromScale(1, 1), ZIndex = Z + 3 })
-			Parts.text(empty, { Text = "+", TextSize = 76, Size = UDim2.fromScale(1, 1), ZIndex = Z + 4 }, 3)
+		local info = d and Display.Dice[d.Id]
+		hero.set(d and d.Id)
+		empty.Visible = d == nil
+		dieName.Text = info and info.Name or ""
+		if rarityPill then
+			rarityPill:Destroy()
+			rarityPill = nil
 		end
-		pickHint.Text = if d then "PRESS TO CHANGE DICE" else "PRESS TO SELECT DICE"
+		if info then
+			local pill = Parts.Pill(root, info.Rarity, info.Rarity, { W = 124, H = 28, TextSize = 19 })
+			pill.Position = UDim2.fromOffset(DIE.X - 62, 326)
+			pill.ZIndex, pill.Label.ZIndex = Z + 7, Z + 8
+			rarityPill = pill
+			glow.ImageColor3 = Parts.RarityColor[info.Rarity]
+		end
+		glow.Visible = d ~= nil
+		change.Label.Text = if d then "CHANGE DIE" else "PICK A DIE"
 		local active = d and TraitDefs.ById[d.Trait or ""]
 		local stored = d and TraitDefs.ById[d.StoredTrait or ""]
-		showActive(active, if d then "NO TRAIT" else "PICK A DICE")
-		storedLabel.Text = if stored then "STORED" else "STORED: EMPTY"
-		storedName.Text = if stored then stored.Name else ""
-		storedName.TextColor3 = if stored
-			then Parts.RarityColor[stored.Rarity] or C(255, 255, 255)
-			else C(190, 190, 200)
+		showActive(active)
+		local storedColour = stored and Parts.RarityColor[stored.Rarity]
+		storedName.Text = if stored then stored.Name else "Empty"
+		storedName.TextColor3 = storedColour or C(170, 162, 190)
+		storedName.Position = UDim2.fromOffset(if stored then 58 else 0, storedName.Position.Y.Offset)
+		storedName.Size = UDim2.fromOffset(if stored then 108 else 172, storedName.Size.Y.Offset)
+		Parts.fit(storedName, 104, 21, 13)
 		setTraitIcon(storedIcon, stored)
-		storedCard:FindFirstChildOfClass("UIStroke").Color = if stored
-			then Parts.RarityColor[stored.Rarity] or Chrome.PanelRim
-			else Chrome.PanelRim
+		storedCard:FindFirstChildOfClass("UIStroke").Color = storedColour or Chrome.PanelRim
 		Parts.setButton(swap, { Enabled = d ~= nil and (active ~= nil or stored ~= nil) and not busy })
-		local crystals = if NetClient.LastMeta then NetClient.LastMeta.TraitCrystals or 0 else 0
-		cost.Text = `{crystals}/{TraitDefs.Cost}`
-		cost.TextColor3 = if crystals >= TraitDefs.Cost then Color3.new(1, 1, 1) else Color3.fromRGB(255, 99, 99)
-		Parts.setButton(button, {
-			Style = if canReroll() then "Green" else "Grey",
-			Label = if canReroll() then "REROLL" else UnlockDefs.Need(NetClient.LastMeta, "UTraits") or "COMING SOON",
-			Enabled = canReroll() and d ~= nil and crystals >= TraitDefs.Cost and not busy,
-		})
+		paintButtons()
 	end
 
 	swap.Activated:Connect(function()
@@ -752,7 +623,7 @@ function Trait.new(parent, deps)
 		end
 		local id, active, stored = d.Id, d.Trait or "", d.StoredTrait or ""
 		busy = true
-		render(true)
+		render()
 		task.spawn(function()
 			local ok, code = NetClient.Request("TraitSwap", id, active, stored)
 			busy = false
@@ -763,13 +634,9 @@ function Trait.new(parent, deps)
 		end)
 	end)
 
-	local heldInput = nil
-	local holdToken = 0
-	local suppressClick = false
 	local function stopAuto()
-		holdToken += 1
-		heldInput = nil
-		holdHint.Text = "HOLD TO AUTO-REROLL"
+		autoRun = 0
+		render()
 	end
 	-- `stops` "" is one roll; auto-reroll names the protected traits and the server rolls a few at once (Rules/Traits.RerollMany).
 	-- Returns ok, the trait now on the die, and the crystals that must be left.
@@ -783,7 +650,7 @@ function Trait.new(parent, deps)
 			render()
 			return false
 		end
-		local crystals = if NetClient.LastMeta then NetClient.LastMeta.TraitCrystals or 0 else 0
+		local crystals = crystalsNow()
 		if crystals < TraitDefs.Cost then
 			return false
 		end
@@ -801,7 +668,7 @@ function Trait.new(parent, deps)
 					Feedback.Play(sound, "interfaceVolume")
 				end
 				if stops ~= "" then
-					showActive(trait, "NO TRAIT") -- one frame each: a fast reel that ends on the real trait
+					showActive(trait) -- one frame each: a fast reel that ends on the real trait
 					task.wait()
 				end
 			end
@@ -818,127 +685,115 @@ function Trait.new(parent, deps)
 		render()
 		return ok, result, crystals
 	end
-	local function requestRoll()
-		if not canReroll() or busy or selected == nil or button:GetAttribute("Enabled") == false then
-			return
+	-- The next roll may go out once Meta shows the last one, including when the same trait rolled again.
+	local function synced(id, result, after): boolean
+		local deadline = os.clock() + 5
+		while os.clock() < deadline do
+			local latest = entryOf(id)
+			if latest and latest.Trait == result and crystalsNow() <= after then
+				return true
+			end
+			task.wait() -- every frame: the next roll goes out as soon as Meta confirms this one
 		end
+		return false
+	end
+	-- AUTO REROLL: rolls until a protected trait lands, the crystals run out, it is pressed again or another window opens.
+	local function runAuto()
+		autoCount += 1
+		local run, id = autoCount, selected
+		autoRun = run
+		paintButtons()
+		local stops = "," -- opening the filter window ends the run, so this cannot change under it
+		for traitId, on in protected do
+			if on then
+				stops ..= traitId .. ","
+			end
+		end
+		while autoRun == run and shell:IsOpen() and selected == id do
+			if picker:IsOpen() or filters:IsOpen() or confirm.Visible then
+				break
+			end
+			local d = entryOf(id)
+			if not d or crystalsNow() < TraitDefs.Cost then
+				break
+			end
+			local trait = d.Trait or ""
+			if protected[trait] then
+				toast("Auto-reroll stopped at a protected trait.")
+				break
+			end
+			local sentAt = os.clock()
+			local ok, result, after = roll(id, trait, stops)
+			if not ok or not synced(id, result, after) then
+				break
+			end
+			task.wait(0.12 - (os.clock() - sentAt)) -- just over NetClient's 0.1 s between requests, for a very low ping
+		end
+		if autoRun == run then
+			stopAuto()
+		end
+	end
+	-- A protected trait asks first, then `go` runs.
+	local function ask(go)
 		local d = entryOf(selected)
 		if not d then
 			return
 		end
 		local traitId = d.Trait or ""
 		if protected[traitId] then
-			pendingId, pendingTrait = selected, traitId
-			local trait = TraitDefs.ById[traitId]
-			confirmText.Text = `Reroll {trait.Name} on {Display.Dice[selected].Name}? This replaces the current trait.`
+			pendingId, pendingTrait, pendingGo = selected, traitId, go
+			confirmText.Text =
+				`Reroll {TraitDefs.ById[traitId].Name} on {Display.Dice[selected].Name}? This replaces the current trait.`
 			confirm.Visible = true
 		else
-			task.spawn(roll, selected, traitId, "")
+			task.spawn(go, selected, traitId)
 		end
+	end
+	local function hint() -- why a greyed button does nothing
+		toast(
+			if not canReroll()
+				then REPLY.Locked
+				elseif selected == nil then "Pick a die first"
+				elseif crystalsNow() < TraitDefs.Cost then REPLY.NoCrystals
+				else "Rerolling..."
+		)
 	end
 	button.Activated:Connect(function()
-		if suppressClick then
-			suppressClick = false
+		if button:GetAttribute("Enabled") ~= true then
+			hint()
 			return
 		end
-		requestRoll()
+		ask(function(id, trait)
+			roll(id, trait, "")
+		end)
 	end)
-	local function isHoldInput(input)
-		return input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
-			or input.KeyCode == Enum.KeyCode.ButtonA
-	end
-	button.InputBegan:Connect(function(input)
-		if
-			not isHoldInput(input)
-			or heldInput
-			or not canReroll()
-			or busy
-			or button:GetAttribute("Enabled") == false
-		then
-			return
-		end
-		heldInput = input
-		suppressClick = false
-		holdToken += 1
-		local token, id = holdToken, selected
-		task.delay(0.5, function()
-			if token ~= holdToken or heldInput ~= input or not shell:IsOpen() then
-				return
-			end
-			suppressClick = true
-			holdHint.Text = "AUTO-REROLLING..."
-			local stops = "," -- the filter window ends the hold, so this cannot change under it
-			for traitId, on in protected do
-				if on then
-					stops ..= traitId .. ","
-				end
-			end
-			while token == holdToken and heldInput == input and shell:IsOpen() and selected == id do
-				if picker:IsOpen() or filters:IsOpen() or index:IsOpen() or confirm.Visible then
-					break
-				end
-				local d = entryOf(id)
-				local crystals = if NetClient.LastMeta then NetClient.LastMeta.TraitCrystals or 0 else 0
-				if not d or crystals < TraitDefs.Cost then
-					break
-				end
-				local trait = d.Trait or ""
-				if protected[trait] then
-					toast("Auto-reroll stopped at a protected trait.")
-					break
-				end
-				local sentAt = os.clock()
-				local ok, result, after = roll(id, trait, stops)
-				if not ok then
-					break
-				end
-				-- Wait for the authoritative Meta update, including when the same trait rolls again.
-				local deadline = os.clock() + 5
-				local synced = false
-				while token == holdToken and os.clock() < deadline do
-					local latest = entryOf(id)
-					local balance = if NetClient.LastMeta then NetClient.LastMeta.TraitCrystals or 0 else 0
-					if latest and latest.Trait == result and balance <= after then
-						synced = true
-						break
+	autoBtn.Button.Activated:Connect(function()
+		if autoRun ~= 0 then
+			stopAuto()
+		elseif autoBtn.Button:GetAttribute("Enabled") ~= true then
+			hint()
+		else
+			ask(function(id, trait)
+				if protected[trait] then -- confirmed: this one roll replaces it, the run goes on from the next
+					local ok, result, after = roll(id, trait, "")
+					if not ok or not synced(id, result, after) then
+						return
 					end
-					task.wait() -- every frame: the next roll goes out as soon as Meta confirms this one
+					task.wait(0.12)
 				end
-				if not synced then
-					break
-				end
-				task.wait(0.12 - (os.clock() - sentAt)) -- just over NetClient's 0.1 s between requests, for a very low ping
-			end
-			if token == holdToken then
-				stopAuto()
-			end
-		end)
+				runAuto()
+			end)
+		end
 	end)
-	table.insert(
-		conns,
-		UserInputService.InputEnded:Connect(function(input)
-			if heldInput == input then
-				stopAuto()
-			end
-		end)
-	)
-	table.insert(conns, UserInputService.WindowFocusReleased:Connect(stopAuto))
 	accept.Activated:Connect(function()
-		local id, trait = pendingId, pendingTrait
+		local id, trait, go = pendingId, pendingTrait, pendingGo
 		confirm.Visible = false
-		pendingId, pendingTrait = nil, nil
-		if id and trait then
-			task.spawn(roll, id, trait, "")
+		pendingId, pendingTrait, pendingGo = nil, nil, nil
+		if id and trait and go then
+			task.spawn(go, id, trait)
 		end
 	end)
 
-	local function fit()
-		local s = slot.Size
-		scale.Scale = math.min(s.X.Offset / W, s.Y.Offset / H)
-	end
-	fit()
-	table.insert(conns, slot:GetPropertyChangedSignal("Size"):Connect(fit))
 	table.insert(
 		conns,
 		NetClient.Meta:Connect(function()
@@ -954,7 +809,7 @@ function Trait.new(parent, deps)
 				shell:Close() -- a match started
 			elseif shell:IsOpen() and canReroll() ~= lastRerollAccess then
 				lastRerollAccess = canReroll()
-				render(true) -- refreshed server-authoritative feature access
+				render() -- refreshed server-authoritative feature access
 			end
 		end)
 	)
@@ -965,22 +820,26 @@ function Trait.new(parent, deps)
 		end)
 	)
 	shell:OnClose(function()
-		cancelBuild()
-		stopAuto()
+		autoRun = 0
+		hero.props(false)
 		confirm.Visible = false
-		pendingId, pendingTrait = nil, nil
+		pendingId, pendingTrait, pendingGo = nil, nil, nil
 		ContextActionService:UnbindAction(ACTION)
 		hud:SetBagMode(false)
 	end)
 
-	self.Shell, self._conns, self._cancelBuild = shell, conns, cancelBuild
+	self.Shell, self._conns = shell, conns
 	self._open = function()
 		if shell:IsOpen() then
 			return
 		end
 		confirm.Visible = false
 		lastRerollAccess = canReroll()
+		if selected == nil and NetClient.LastMeta and NetClient.LastMeta.Deck then
+			selected = NetClient.LastMeta.Deck[1] -- never an empty altar: it opens on the first equipped die
+		end
 		render()
+		hero.props(true)
 		shell:Open()
 		hud:SetBagMode(true, "Trait")
 		ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)
@@ -1014,7 +873,6 @@ function Trait:IsOpen(): boolean
 end
 
 function Trait:Destroy()
-	self._cancelBuild()
 	for _, c in self._conns do
 		c:Disconnect()
 	end

@@ -1,5 +1,5 @@
 -- Another player's PUBLIC profile (server remote ViewPlayer, Rules/PublicProfile) on the shared menu window, laid out like the Profile menu.
--- PlayerCard.new(parent, { hud = LobbyHud, toast }) -> SimpleMenu plus :Load(player), which fetches and fills it ("Loading..." first).
+-- PlayerCard.new(parent, { hud = LobbyHud, toast, trade = (Player) -> () }) -> SimpleMenu plus :Load(player), which fetches and fills it ("Loading..." first).
 -- Lobby.OpenPlayerCard loads and opens it; a player who left closes it with a toast.
 
 local HttpService = game:GetService("HttpService")
@@ -55,7 +55,21 @@ function PlayerCard.new(parent, deps)
 			ZIndex = Z + 3,
 		}, box(0, 0, 140, 140))
 		make("UICorner", { CornerRadius = UDim.new(0, 10) }, fields.Avatar)
-		fields.Name = text(160, 2, W - 160, 58, 52, nil, 3)
+		fields.Name = text(160, 2, W - 360, 58, 52, nil, 3)
+		local trade = Parts.button(root, {
+			Name = "Trade",
+			Style = "Green",
+			Label = "TRADE",
+			TextSize = 30,
+			Size = UDim2.fromOffset(180, 60),
+		})
+		trade.Position, trade.ZIndex, trade.Label.ZIndex = UDim2.fromOffset(W - 180, 4), Z + 4, Z + 5
+		trade.Activated:Connect(function()
+			if fields.Player and fields.Player.Parent then
+				deps.trade(fields.Player)
+			end
+		end)
+		fields.Trade = trade
 		fields.Handle = text(160, 58, 500, 30, 24, { TextColor3 = DIM })
 		box(160, 98, 120, 40, true)
 		fields.Level = text(160, 98, 120, 40, 26, { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Center })
@@ -166,7 +180,9 @@ function PlayerCard.new(parent, deps)
 
 	function menu:Load(player: Player)
 		local userId = player.UserId
-		shownFor = userId
+		shownFor, fields.Player = userId, player
+		local access = NetClient.Last and NetClient.Last.FeatureAccess
+		fields.Trade.Visible = player ~= Players.LocalPlayer and access ~= nil and access.Trading == true
 		clear()
 		fields.Message.Text = "Loading..."
 		fields.Name.AutoLocalize, fields.Handle.AutoLocalize = false, false -- names are never translated

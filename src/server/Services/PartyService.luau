@@ -256,8 +256,8 @@ local function handleJoin(player: Player, rawCode: string): (boolean, string?)
 	return true, nil
 end
 
--- The target's Co-op Invites setting. Yields for "Friends"; a failed friend check refuses.
-local function takesInvites(target: Player, from: Player): boolean
+-- The target's Co-op Invites setting (trade requests follow it too). Yields for "Friends"; a failed friend check refuses.
+function PartyService.TakesInvites(target: Player, from: Player): boolean
 	local profile = ProfileService.Get(target)
 	local who = if profile then profile.Settings.coopInvites else nil
 	if who == "Friends" then
@@ -278,7 +278,7 @@ local function handleInvite(player: Player, targetId: number): (boolean, string?
 		return false, "Cooldown"
 	end
 	lastInvite[key] = now
-	if not takesInvites(target, player) then
+	if not PartyService.TakesInvites(target, player) then
 		return false, "InvitesOff"
 	end
 	if target.Parent == nil or player.Parent == nil then -- the friend check can take a moment

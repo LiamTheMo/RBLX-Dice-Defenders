@@ -87,12 +87,12 @@ test("raid dice only drop, their relics are only sold in the token shop", functi
 	local Ranger = require(Server.Rules.Ranger)
 	local Market = require(Server.Config.Market)
 	local sold = {}
-	for _, shop in Market.Shops do
+	for name, shop in Market.Shops do
 		for _, list in { shop.Offers, shop.Pool or {} } do
 			for _, o in list do
 				expect(o.Bundle.Dice == nil, o.Id .. " is no die")
 				for id in o.Bundle.Items or {} do
-					sold[id] = true
+					sold[id] = name ~= "Uruk" -- Ranger drops the event dice's items too, once the event has opened
 				end
 			end
 		end

@@ -959,7 +959,7 @@ end
 
 -- Event cues: board holds, link sets, record / marker routes ----------------------------------------------------------------
 -- world = accessors EnemyView / BoardView register (setWorld), so this file still holds no geometry and no Instances:
---   parent, reduced(), size(id), cols, enemy(id) -> { part, kind, maxHp }?, dieAt(side, cell) -> BasePart?,
+--   parent, reduced(), size(id), cols, enemy(id) -> { part, kind, maxHp }?, dieAt(side, cell) -> BasePart?, restAt(side, cell) -> CFrame,
 --   cellCf(side, cell, arena, up) (pad point `up` studs above the pad), atPart(part), ground(part), mid(a, b), lookAt(a, b),
 --   centroid(parts), lane(side, arena) -> { centre, length, segments(n) }?, victims(rec) -> parts.
 
@@ -2377,7 +2377,7 @@ local function sayWhatItDid(rec)
 	local side = sideOf(rec)
 	local at = dieCf(rec.Type, side, rec.Cell, arenaOf(rec))
 	local color = Display.RarityColor[Display.Dice[rec.Type].Rarity]
-	require(script.Parent.MergeCallout).Show(text.name, color, at, sizeOf(rec.Type), reducedNow(), text.line, proc)
+	require(script.Parent.MergeCallout).Show(text.name, color, at, sizeOf(rec.Type), reducedNow(), text.chips, proc)
 end
 
 function Wiring.Record(rec): boolean
@@ -2430,7 +2430,7 @@ local function ensureIdle(k: string, side: number, cell: number, arena, id: stri
 	idle.Create(k, sig, function()
 		local ctx = { dieKey = k, cf = frameCf(id, profile, side, cell, arena), dieSize = sizeOf(id) }
 		if anchor then
-			local rel = anchor.CFrame:ToObjectSpace(ctx.cf) -- the die frame in the Body's own frame
+			local rel = world.restAt(side, cell):ToObjectSpace(ctx.cf) -- the die frame in the Body's own frame
 			ctx.anchor = anchor
 			ctx.anchorLocal = function()
 				return rel

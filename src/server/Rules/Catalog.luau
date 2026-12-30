@@ -15,6 +15,7 @@
 --     Repeat = { PerWave = Rewards, BossWave = Rewards },  -- a boss wave pays BossWave gems instead of PerWave's
 --     Roll = { MaxCount, Pools = {{Id, Name, Prices = {{Count, Gems}}, Odds = {{Rarity, Bp}}, Dice = {{Id, Rarity}},
 --              Pity = {Rarity, Max}, Featured = { ids }}} },
+--     Pass = { EndsAt, XpPerLevel, SkipLevels, Levels = {{Free = Rewards, Paid = Rewards}} }: the Odyssey Pass,
 --     Shop = { Offers = {{Id, Tab = "Featured"|"Gems", Name, Currency = "Gold"|"Gems"|"Robux", Price, Rewards,
 --              Limit?, ProductId?, Available}} } }
 -- Damage is a die's base damage, Rate its attacks per second per pip, AttackSpeed its seconds per attack at 1
@@ -29,6 +30,7 @@ local EvoMats = require(script.Parent.Parent.Config.EvoMats)
 local DiceClasses = require(script.Parent.Parent.Config.DiceClasses)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
+local PassConfig = require(script.Parent.Parent.Config.Pass)
 local Stages = require(script.Parent.Parent.Config.Stages)
 local RankRewards = require(script.Parent.Parent.Config.RankRewards)
 local Progression = require(script.Parent.Parent.Config.Progression)
@@ -188,12 +190,18 @@ function Catalog.Build(now: number?)
 				for rarity, n in d.Random or {} do -- display only: which die is drawn at claim time
 					table.insert(lines, { Kind = "RandomDie", Id = rarity, Amount = n })
 				end
-				for _, kind in { "RollPotion", "TabletPotion" } do -- display: seconds of potion time
-					if d.Potions and d.Potions[kind] then
-						table.insert(lines, { Kind = kind, Amount = d.Potions[kind] })
-					end
+				if d.Potions then -- display: seconds of potion time
+					table.insert(lines, { Kind = "RollPotion", Amount = d.Potions.RollPotion })
 				end
 				return { Day = d.Day, Rewards = lines }
+			end),
+		},
+		Pass = {
+			EndsAt = PassConfig.EndsAt,
+			XpPerLevel = PassConfig.XpPerLevel,
+			SkipLevels = PassConfig.SkipLevels,
+			Levels = map(PassConfig.Levels, function(row)
+				return { Free = Rewards.Lines(row[1]), Paid = Rewards.Lines(row[2]) }
 			end),
 		},
 		Stages = (function() -- Stage mode display: the first-clear and repeat rewards of every stage, per world
@@ -326,21 +334,32 @@ function Catalog.Build(now: number?)
 		},
 		Roll = {
 			MaxCount = RollConfig.MaxCount, -- ROLL MAX buys at most this many
+			ShinyPct = RollConfig.ShinyBp / 100, -- the odds window names it
 			FeaturedPeriod = RollConfig.FeaturedPeriod, -- seconds between banner changes (the Roll menu's countdown)
+			Luck = {
+				Mul = RollConfig.LuckMul,
+				SuperMul = RollConfig.SuperLuckMul,
+				Rarities = table.clone(RollConfig.LuckRarities),
+			}, -- the two Roll Potions, for the odds shown while one lasts
 			Pools = map(RollConfig.Pools, function(pool)
+				local featured = if now then RollConfig.FeaturedAt(pool, now) else table.clone(pool.Featured)
+				local chances = RollConfig.Chances(pool, featured)
 				return {
 					Id = pool.Id,
 					Name = pool.Name,
+					Currency = pool.Currency,
 					Prices = map(pool.Prices, table.clone),
 					Odds = map(pool.Odds, table.clone),
-					Dice = map(pool.Dice, table.clone),
+					Dice = map(pool.Dice, function(d)
+						return { Id = d.Id, Rarity = d.Rarity, Pct = chances[d.Id] } -- Pct = the exact chance of this die in one roll
+					end),
 					Pity = table.clone(pool.Pity),
-					Featured = if now then RollConfig.FeaturedAt(pool, now) else table.clone(pool.Featured),
+					Featured = featured,
 				}
 			end),
 		},
 		Shop = {
-			Offers = map(ShopConfig.Offers, function(o)
+			Offers = map(ShopConfig.Listed, function(o)
 				return {
 					Id = o.Id,
 					Tab = o.Tab,
@@ -352,13 +371,15 @@ function Catalog.Build(now: number?)
 					RandomDie = o.RandomDie, -- rarity of the extra random die, shown as a bullet
 					RandomPool = if o.RandomDie then ShopRules.RandomPool(o.RandomDie) else nil, -- its possible dice, equal odds (odds disclosure)
 					RollPotion = o.RollPotion, -- seconds of Roll Potion time
-					TabletPotion = o.TabletPotion, -- seconds of Shard Potion time
+					SuperRollPotion = o.SuperRollPotion, -- seconds of Super Roll Potion time
+					Pass = o.Pass, -- "Premium" | "Skip": sold from the Odyssey Pass menu
+					Lock = o.Lock, -- the feature lock that hides it (ShopLogic.data)
 					FirstBonus = o.FirstBonus, -- the first purchase grants double Gems
 					DrRestore = o.DrRestore,
 					ProductId = o.ProductId,
-					-- Robux that buys Gems or a random die: blocked for players whose region restricts paid random items (Meta.GemBuyAllowed)
+					-- Robux that buys Gems, Lapis or a random die: blocked for players whose region restricts paid random items (Meta.GemBuyAllowed)
 					PaidRandom = o.Currency == "Robux"
-							and (o.Grant.Gems ~= nil or o.DoubleRun == true or o.RandomDie ~= nil)
+							and (o.Grant.Gems ~= nil or o.Grant.Lapis ~= nil or o.DoubleRun == true or o.RandomDie ~= nil or o.Pass ~= nil)
 						or nil,
 					Available = o.Currency ~= "Robux" or o.ProductId ~= nil, -- a Robux offer needs its developer product
 				}

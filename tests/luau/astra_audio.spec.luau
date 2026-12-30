@@ -45,10 +45,10 @@ test("Every timed move and warning has a separate normal-pitch region at both fa
 			end
 		end
 	end
-	expectEq(attacks, 77 * 8)
+	expectEq(attacks, 92 * 8)
 	expectEq(accents, 28 * 3)
-	expectEq(moves, 228)
-	expectEq(warnings, 69)
+	expectEq(moves, 284)
+	expectEq(warnings, 96)
 end)
 
 test("The dice are heard over the music: no cue goes back to the level the owner could not hear", function()
@@ -167,5 +167,5 @@ test("Every merge has distinct rotating takes and gets heavier with the new pip"
 			previous = r.gain
 		end
 	end
-	expectEq(count, 77)
+	expectEq(count, 92)
 end)

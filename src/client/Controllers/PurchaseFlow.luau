@@ -1,13 +1,15 @@
 -- What gaining something looks like, wherever it came from: a claim, a code, a purchase (the server's PurchaseFx event) or a
 -- finished run (Results). In order,
---   1. the roll cutscene, if a random die was drawn (all the way through to the "YOU ROLLED" popup), or the boss cutscene of a raid's Secret,
---   2. every other reward alone on the screen, one after another (RewardReveal),
+--   1. the roll cutscene, if a random die was drawn (all the way through to the "YOU ROLLED" popup; a Secret with a film shows it before that), or the boss cutscene of a raid's Secret,
+--   2. for a code or an admin gift only: every other reward alone on the screen, one after another (RewardReveal). Everything else was
+--      shown before the player took it (a run's results, a quest, the Daily, a shop card), so nothing is shown again,
 --   3. the reward icons flying into the HUD (coins / gems into their pills, dice and items into the Bag button).
 -- Shows queue, so two never overlap. In a match only the icons fly: nothing may cover the board.
 -- PurchaseFlow.start({ closeMenus = () -> (), hideUi = (hidden) -> (), target = (kind: "Coin"|"Gem"|"Crystal"|"Xp"|"Pass"|"Bag") -> GuiObject? })
 -- PurchaseFlow.Show(groups, { roll = { Results }?, drop = die id?, gift = string?, onDone = () -> ()? })   groups = RewardRevealLogic groups; onDone when the icons take off
 --   gift = the notice line of an admin gift: its show is headed ADMIN GIFT, in a match the line is a banner
---   play = (done) -> (): a show of the caller's own takes this turn of the queue (LevelUpFx, UnlockFx); it may yield
+--   cards = true: step 2 (a code); a gift always has it
+--   play = (done) -> (): a show of the caller's own takes this turn of the queue (LevelUpFx); it may yield
 -- PurchaseFlow.IsBusy() -> boolean
 
 local Players = game:GetService("Players")
@@ -46,7 +48,9 @@ end
 -- The PurchaseFx payload as reward groups.
 local function groupsOf(payload)
 	local groups = {}
-	for key, kind in { Gold = "Coin", Gems = "Gem", TraitCrystals = "Crystal", RaidTokens = "RaidToken", Xp = "Xp" } do
+	for key, kind in
+		{ Gold = "Coin", Gems = "Gem", TraitCrystals = "Crystal", RaidTokens = "RaidToken", Lapis = "Lapis", Xp = "Xp" }
+	do
 		if payload[key] then
 			table.insert(groups, { Kind = kind, Amount = payload[key] })
 		end
@@ -97,6 +101,7 @@ local function playRoll(result, done)
 			return
 		end
 		revealed = true
+		RaidDropShow.Rolled(result.Results, false, RollCutscene.Abort) -- yields
 		RollRevealView.Show(frame, result.Results, {
 			reduced = reduced,
 			onClose = function()
@@ -114,6 +119,7 @@ local function playRoll(result, done)
 			hideUi = deps.hideUi,
 			onDone = reveal, -- at the black point: the popup arrives under the black, then the director fades back in
 		})
+		RaidDropShow.Warm(result.Results)
 		local remaining = RollCutscene.Known(result)
 		task.delay(remaining + 4, reveal) -- watchdog: never strand the player in the cutscene
 	else
@@ -132,7 +138,7 @@ local function play(show, done)
 			rolled[r.Id] = true
 		end
 		local items = NetClient.LastCatalog and NetClient.LastCatalog.Items
-		local cards = RewardRevealLogic.Cards(show.groups, items, rolled)
+		local cards = if show.cards or show.gift then RewardRevealLogic.Cards(show.groups, items, rolled) else {}
 		if #cards == 0 or inMatch() then
 			if show.gift then
 				NetClient.Gifted:Fire(show.gift)
@@ -194,6 +200,7 @@ function PurchaseFlow.Show(groups: { any }, opts: any?)
 		drop = opts and opts.drop,
 		gift = opts and opts.gift,
 		play = opts and opts.play,
+		cards = opts and opts.cards,
 		onDone = opts and opts.onDone,
 	})
 	pump()
@@ -210,6 +217,7 @@ function PurchaseFlow.start(d)
 		PurchaseFlow.Show(groupsOf(payload), {
 			roll = if type(roll) == "table" and type(roll.Results) == "table" then roll else nil,
 			gift = if type(payload.Gift) == "string" then payload.Gift else nil,
+			cards = payload.Code == true,
 		})
 	end)
 end

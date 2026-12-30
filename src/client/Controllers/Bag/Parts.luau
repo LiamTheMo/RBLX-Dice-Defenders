@@ -15,6 +15,7 @@ local TraitVisual = require(script.Parent.Parent.TraitVisual)
 local Shared = require(script.Parent.Parent.SharedSprites)
 local LazyFill = require(script.Parent.Parent.LazyFill)
 local BagLogic = require(script.Parent.BagLogic)
+local ShinySprites = require(script.Parent.Parent.Dice.ShinySprites)
 
 local make = UiKit.make
 local FONT = Enum.Font.FredokaOne
@@ -52,6 +53,7 @@ local PILL = {
 	Epic = Color3.fromRGB(136, 62, 216),
 	Legendary = Color3.fromRGB(228, 142, 26),
 	Mythic = Color3.fromRGB(222, 62, 162),
+	Exclusive = Color3.fromRGB(14, 150, 142),
 	Secret = Color3.fromRGB(198, 37, 49),
 	Equipped = Color3.fromRGB(36, 168, 54),
 	Grey = Color3.fromRGB(104, 104, 118),
@@ -70,6 +72,7 @@ local GLOW = {
 	Epic = "GlowEpic",
 	Legendary = "GlowLegendary",
 	Mythic = "GlowMythic",
+	Exclusive = "GlowExclusive",
 	Secret = "GlowSecret",
 }
 
@@ -251,6 +254,7 @@ local PRESS_TINT = Color3.new(0.82, 0.82, 0.86)
 -- Code-drawn buttons (the new look): a vertical colour gradient pill with a lighter rim, instead of the pill sprites.
 local BTN_LOOK = {
 	Green = { Color3.fromRGB(122, 232, 80), Color3.fromRGB(52, 158, 40), Color3.fromRGB(196, 255, 160) },
+	Blue = { Color3.fromRGB(96, 170, 255), Color3.fromRGB(34, 92, 210), Color3.fromRGB(170, 212, 255) },
 	Red = { Color3.fromRGB(255, 96, 96), Color3.fromRGB(196, 28, 44), Color3.fromRGB(255, 170, 170) },
 	Purple = { Color3.fromRGB(176, 100, 255), Color3.fromRGB(108, 38, 198), Color3.fromRGB(214, 178, 255) },
 	Yellow = { Color3.fromRGB(255, 216, 74), Color3.fromRGB(240, 150, 20), Color3.fromRGB(255, 238, 160) },
@@ -376,6 +380,12 @@ end
 
 -- Code-drawn field body for any ImageLabel / ImageButton (plan D1; colours sampled from the mockups): fill, rim, round corners.
 local FIELD_FILL, FIELD_RIM = Color3.fromRGB(22, 22, 24), Color3.fromRGB(72, 70, 73)
+local SHINY_FACE = ColorSequence.new({ -- the rainbow of the Shiny frame, darker so the white word reads
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(196, 40, 130)),
+	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(206, 118, 30)),
+	ColorSequenceKeypoint.new(0.7, Color3.fromRGB(28, 150, 110)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(60, 90, 210)),
+})
 local function skinField(inst, radius: number?)
 	inst.Image = ""
 	inst.BackgroundTransparency = 0
@@ -651,6 +661,14 @@ function Parts.Toolbar(parent)
 				end)
 				pills[i] = pill
 			end
+			local size = 22 -- one label size for the whole row: the widest label sets it
+			for _, def in list or {} do
+				size = math.min(size, Parts.fitSize(def.Label, TAB_W - 16, 22, 15))
+			end
+			for i, pill in pills do
+				pill:SetAttribute("TextFixed", size)
+				Parts.setButton(pill, { Label = list[i].Label })
+			end
 		end
 		activeTab = activeId
 		layout()
@@ -849,6 +867,7 @@ function Parts.Grid(parent)
 			tostring(it.CornerBadge),
 			tostring(it.Level), -- the "Lvl N" tag
 			tostring(it.Trait), -- active trait may change without changing level
+			tostring(it.Shiny),
 		}, "\1")
 	end
 
@@ -935,6 +954,17 @@ function Parts.Grid(parent)
 				})
 			if lv then
 				lv.ZIndex = card.ZIndex + 3
+			elseif item.Footer then -- an item's count, where a die shows its level
+				local qty = Parts.text(card, {
+					Name = "Qty",
+					Text = item.Footer,
+					TextColor3 = Color3.fromRGB(255, 199, 46),
+					TextSize = px(tsize(28, 18)),
+					TextXAlignment = Enum.TextXAlignment.Left,
+					Position = UDim2.fromOffset(cellM / 2 + px(9), cellM / 2 + px(4) - 1),
+					Size = UDim2.fromOffset(math.floor(w * 0.7), px(30)),
+				}, 3)
+				qty.ZIndex = card.ZIndex + 3
 			end
 			if lv and item.Trait then
 				local traitIcon = TraitVisual.Create(
@@ -954,6 +984,16 @@ function Parts.Grid(parent)
 					ZIndex = card.ZIndex + 3,
 				})
 				Parts.image(ck, Sprites.EquippedCheck)
+			end
+			if item.Shiny then -- worn: the star under the tick
+				local star = img(card, {
+					Name = "ShinyStar",
+					AnchorPoint = Vector2.new(1, 0),
+					Position = UDim2.new(1, -(cellM / 2 + px(3)), 0, cellM / 2 + px(if kind == "Dice" then 38 else 4)),
+					Size = UDim2.fromOffset(px(38), px(38)),
+					ZIndex = card.ZIndex + 3,
+				})
+				Parts.image(star, ShinySprites.Star)
 			end
 		end
 		if item.TopTag and not diceCell then
@@ -1010,7 +1050,7 @@ function Parts.Grid(parent)
 			end
 		else
 			if cellLook(kind) then
-				isz = math.floor(w * GRIDS.Dice.icon)
+				isz = math.floor(w * (if kind == "Items" then 0.68 else GRIDS.Dice.icon))
 			else
 				isz = math.floor(math.min(w * 0.8, h * GRIDS[kind].icon))
 			end
@@ -1085,8 +1125,8 @@ function Parts.Grid(parent)
 					0.5
 				)
 			end
-			local countText = item.Count or (if kind ~= "Dice" then item.Footer else nil)
-			if countText then -- spare copies: the Items count style, over the icon's bottom-right corner
+			local countText = item.Count
+			if countText then -- spare copies, over the icon's bottom-right corner
 				local qty = Parts.text(card, { Name = "Qty", Text = countText, TextSize = px(tsize(20, 13)) })
 				qty.AnchorPoint = Vector2.new(1, 1)
 				local footY = if stack then stack.foot else math.floor(h * tsize(0.91, 0.82))
@@ -1148,6 +1188,30 @@ function Parts.Grid(parent)
 			table.insert(parts, itemKey(it))
 		end
 		return table.concat(parts, "\2")
+	end
+	local wells = {} -- Items: the empty slots after the last item, so a short list still looks like a bag
+	local function drawWells(n: number, m: number)
+		while #wells > n do
+			table.remove(wells):Destroy()
+		end
+		while #wells < n do
+			local slot = make(
+				"Frame",
+				{ Name = "Well", BackgroundTransparency = 1, LayoutOrder = 1e6, ZIndex = scroll.ZIndex },
+				scroll
+			)
+			local face = make("Frame", {
+				Name = "Face",
+				BackgroundColor3 = Color3.fromRGB(29, 29, 35),
+				ZIndex = slot.ZIndex,
+			}, slot)
+			make("UICorner", { CornerRadius = UDim.new(0, 14) }, face)
+			make("UIStroke", { Color = Color3.fromRGB(44, 44, 52), Thickness = 2 }, face)
+			table.insert(wells, slot)
+		end
+		for _, slot in wells do
+			slot.Face.Position, slot.Face.Size = UDim2.fromOffset(m / 2, m / 2), UDim2.new(1, -m, 1, -m)
+		end
 	end
 	local fill -- LazyFill handle while the cards of the current set are still being built
 	local builtLayout
@@ -1320,6 +1384,8 @@ function Parts.Grid(parent)
 		builtKey = key
 		empty.Text = emptyText
 		empty.Visible = #items == 0
+		local room = cols * math.max(math.floor((H - pt - BOT + gy) / pitch), math.ceil(#items / cols))
+		drawWells(if kind == "Items" and #items > 0 then room - #items else 0, m)
 		updateFade()
 	end
 	connect(conns, parent:GetAttributeChangedSignal("Compact"), rebuild)
@@ -1582,6 +1648,49 @@ function Parts.Detail(parent)
 		Size = UDim2.fromOffset(112, 112),
 		ZIndex = glow.ZIndex + 2,
 	})
+	-- The Shiny switch, right of the art: star + ON / OFF; dimmed while the look is not owned (a press then says how to get it).
+	local shiny = make("TextButton", {
+		Name = "ShinySwitch",
+		Text = "",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -2, 0.5, 8),
+		Size = UDim2.fromOffset(92, 42),
+		BackgroundColor3 = WHITE,
+		ZIndex = icon.ZIndex + 1,
+		Visible = false,
+	}, preview)
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, shiny)
+	local shinyRim = Chrome.stroke(shiny, WHITE, 2)
+	local shinyFace = make("UIGradient", {}, shiny)
+	local shinyStar = img(shiny, {
+		Name = "Star",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 3, 0.5, 0),
+		Size = UDim2.fromOffset(38, 38),
+	})
+	Parts.image(shinyStar, ShinySprites.Star)
+	local shinyText = Parts.text(shiny, {
+		Name = "State",
+		TextSize = 22,
+		Position = UDim2.fromOffset(40, 0),
+		Size = UDim2.new(1, -46, 1, 0),
+	}, 2)
+	Parts.interact(shiny)
+	shiny.Activated:Connect(function()
+		if onAction then
+			onAction("Shiny")
+		end
+	end)
+	local function renderShiny(state: string?)
+		shiny.Visible = state ~= nil
+		shinyText.Text = if state == "On" then "ON" else "OFF"
+		shinyText.Visible = state ~= "None"
+		shiny.Size = UDim2.fromOffset(if state == "None" then 44 else 92, 42)
+		shinyStar.ImageColor3 = if state == "None" then DISABLED_TINT else WHITE
+		shinyStar.ImageTransparency = if state == "None" then DISABLED_FADE else 0
+		shinyFace.Color = if state == "On" then SHINY_FACE else ColorSequence.new(FIELD_FILL)
+		shinyRim.Color = if state == "On" then GOLD else FIELD_RIM
+	end
 	local nameRibbon = img(
 		body,
 		{ Name = "NameRibbon", AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = body.ZIndex + 1 }
@@ -2363,6 +2472,7 @@ function Parts.Detail(parent)
 			ys = model.Ys,
 		}
 		renderTags(model, c)
+		renderShiny(model.Shiny)
 		Parts.skin(glow, GLOW[model.Rarity] or "GlowCommon")
 		local has = model.Icon ~= nil and model.Icon ~= ""
 		Parts.image(icon, if has then model.Icon else fallback)

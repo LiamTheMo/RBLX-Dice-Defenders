@@ -5,6 +5,7 @@
 -- client share this, so an enemy's position is a pure function of its path distance.
 -- Y is constant everywhere: the height a die centre and an enemy walk at above the map's pads and route.
 
+local RaidRoads = require(script.Parent.RaidRoads)
 local Worlds = require(script.Parent.Worlds)
 
 local Layout = {}
@@ -29,10 +30,12 @@ Layout.W2_MAP_X = table.freeze({ Solo = 9000, Duel = 9400, Coop = 9800 })
 Layout.W3_MAP_X = table.freeze({ Solo = 13000, Duel = 13400, Coop = 13800 })
 -- World 4 (Cursed School, ReplicatedStorage.Maps.World4.*)
 Layout.W4_MAP_X = table.freeze({ Solo = 17000, Duel = 17400, Coop = 17800 })
--- The raid maps (Worlds.RaidMaps, ReplicatedStorage.Maps.World5.* and World6.*): no Duel is played there
+-- The raid maps (Worlds.RaidMaps, ReplicatedStorage.Maps.World5.* to World8.*): no Duel is played there
 Layout.RAID_MAP_X = table.freeze({
 	[5] = table.freeze({ Solo = 21000, Coop = 21800 }),
 	[6] = table.freeze({ Solo = 25000, Coop = 25800 }),
+	[7] = table.freeze({ Solo = 29000, Coop = 29800 }),
+	[8] = table.freeze({ Solo = 33000, Coop = 33800 }),
 })
 
 -- Map model to clone for a run (world 1: Maps[arenaKey], unchanged) and the X shift that moves it to its arena origin.
@@ -64,9 +67,15 @@ local O = Layout.ORIGIN
 local CO = Layout.COOP_ORIGIN
 local DO = Layout.DUEL_ORIGIN
 
--- "Solo" | "Coop" | "Duel" for an arena key (1/2 legacy numbers, or the names; anything else is Solo).
+-- The roads of the travelling raids by RaidStops.Key ("Solo/Twin/1"), filled below: an enemy record names its road as its arena.
+local roads: { [any]: any } = {}
+
+-- "Solo" | "Coop" | "Duel" for an arena key (1/2 legacy numbers, the names, or a road; anything else is Solo).
 local function arenaOf(key: (number | string)?): string
-	if key == 2 or key == "Coop" then
+	local road = roads[key]
+	if road then
+		return road.mode
+	elseif key == 2 or key == "Coop" then
 		return "Coop"
 	elseif key == "Duel" then
 		return "Duel"
@@ -415,7 +424,18 @@ local worlds = {
 	},
 }
 worlds[4] = worlds[3] -- Cursed School's paths follow the same lines (its RoutePlan.png)
-worlds[5], worlds[6] = worlds[3], worlds[3] -- and so do the raid maps'
+for map in Layout.RAID_MAP_X do
+	worlds[map] = worlds[3] -- and so do the raid maps'
+end
+for shape, modes in RaidRoads do
+	for mode, list in modes do
+		for n, road in list do
+			local r = route({ line(O, road.Points) }) :: any
+			r.mode = mode
+			roads[`{mode}/{shape}/{n}`] = r
+		end
+	end
+end
 Layout.PathLength = VIRTUAL_LENGTH
 Layout.CoopJunction = worlds[1].Coop.walked[COOP_JUNCTION_INDEX] * worlds[1].Coop.scale -- server balance: World 1 values
 Layout.CoopPathLength = VIRTUAL_LENGTH
@@ -427,15 +447,32 @@ function Layout.World(): number
 	return activeWorld
 end
 
-function Layout.Path(seat: number?, arenaKey: (number | string)?, world: number?)
+-- Client: the raid stands at a stop with these roads (nil = no travelling raid); first and second = the roads that whatever only knows a seat
+-- uses (effects that draw along "the lane").
+local stop: { [number]: any }? = nil
+function Layout.SetStop(mode: string?, shape: string?, first: number?, second: number?)
+	stop = if mode and shape
+		then { roads[`{mode}/{shape}/{first or 1}`], roads[`{mode}/{shape}/{second or first or 1}`] }
+		else nil
+end
+
+local function routeOf(seat: number?, arenaKey: (number | string)?, world: number?): (any, any)
+	local road = roads[arenaKey] or (stop and world == nil and stop[if seat == 2 then 2 else 1])
+	if road then
+		return road, road.paths[1]
+	end
 	local r = worlds[world or activeWorld][arenaOf(arenaKey)]
-	return r.paths[if seat == 2 and r.paths[2] then 2 else 1]
+	return r, r.paths[if seat == 2 and r.paths[2] then 2 else 1]
+end
+
+function Layout.Path(seat: number?, arenaKey: (number | string)?, world: number?)
+	local _, points = routeOf(seat, arenaKey, world)
+	return points
 end
 
 -- World position at `dist` balance studs along the path, clamped to [0, PathLength].
 function Layout.PositionAt(dist: number, seat: number?, arenaKey: (number | string)?, world: number?): Vector3
-	local waypoints = Layout.Path(seat, arenaKey, world)
-	local r = worlds[world or activeWorld][arenaOf(arenaKey)]
+	local r, waypoints = routeOf(seat, arenaKey, world)
 	local walked, scale = r.walked, r.scale
 	if dist ~= dist or dist <= 0 then
 		return waypoints[1]
@@ -478,7 +515,10 @@ local W4_BOUNDS = table.freeze({
 	Coop = table.freeze({ MinX = -40, MaxX = 40, MinZ = -17, MaxZ = 16 }),
 	Duel = table.freeze({ MinX = -52, MaxX = 52, MinZ = -18.5, MaxZ = 16 }),
 })
-local BOUNDS = { Layout.WalkBounds, W2_BOUNDS, W3_BOUNDS, W4_BOUNDS, W4_BOUNDS, W4_BOUNDS } -- 5, 6 = the raid maps, the same yard
+local BOUNDS = { Layout.WalkBounds, W2_BOUNDS, W3_BOUNDS, W4_BOUNDS }
+for map in Layout.RAID_MAP_X do
+	BOUNDS[map] = W4_BOUNDS -- the same yard
+end
 function Layout.BoundsFor(arenaKey: (number | string)?, world: number?)
 	return (BOUNDS[world or activeWorld] or W2_BOUNDS)[arenaOf(arenaKey)]
 end
@@ -498,7 +538,12 @@ local views = {
 	table.freeze({ Solo = view(O, 45, 33, -5, 54), Coop = view(CO, 55, 40, -4, 54), Duel = view(DO, 66, 47, -4, 56) }),
 }
 views[4] = views[3]
-views[5], views[6] = views[3], views[3]
+for map in Layout.RAID_MAP_X do
+	views[map] = views[3]
+end
+-- The travelling boards: a boss can stand on the road behind the board, so the view is wider and higher (his head under the call-out ribbon).
+views[7] = table.freeze({ Solo = view(O, 45, 33, -8, 58), Coop = view(CO, 55, 40, -6, 56), Duel = views[3].Duel })
+views[8] = views[7]
 Layout.Camera = views[1].Solo
 
 function Layout.CameraFor(arenaKey: (number | string)?, _seat: number?, world: number?)
