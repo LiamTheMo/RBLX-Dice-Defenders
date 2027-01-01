@@ -680,6 +680,34 @@ test("firstPair: the second die repeats the first, on that seat only; the third 
 	expect(thirdDiffers > 30, "only the second die is fixed")
 end)
 
+test("HoldFirstWave: wave 1 waits for the first merge, then 30 seconds at most, and does not spawn a burst", function()
+	local function run(merge: boolean): number
+		local state = Match.New(1, Random.new(3), 0, Dice.Deck)
+		state.firstPair = true
+		Match.HoldFirstWave(state)
+		local at = 0
+		while state.wave == 0 and at < 60 do
+			at += 0.1
+			Match.Step(state, at)
+			if merge and at >= 12 and state.merges == nil then
+				expect(Match.TrySummon(state) and Match.TrySummon(state), "summons while waiting")
+				local cells = {}
+				for i = 1, Balance.BoardCells do
+					if state.board[i] then
+						table.insert(cells, i)
+					end
+				end
+				expect(Match.TryMerge(state, cells[1], cells[2]), "merge while waiting")
+			end
+		end
+		expect(#state.enemies <= 1, "no burst")
+		return at
+	end
+	local merged, idle = run(true), run(false)
+	expect(merged > 12 and merged < 14, "starts right after the merge: " .. merged)
+	expect(idle > 30 and idle < 32, "starts by itself: " .. idle)
+end)
+
 test("a Rare/Epic/Legendary deck summons, merges and deals damage", function()
 	local deck = { "R04", "E04", "XL02", "R06", "E07" }
 	local state = Match.New(1, Random.new(7), 0, deck)
@@ -890,4 +918,93 @@ test("send next wave: in Co-op both players ask, or the only one left", function
 	local alone = sent(true)
 	Match.TrySend(alone, 2, 1)
 	expectEq(alone.wave, 2, "the partner left")
+end)
+
+-- A new player's first game, as MatchService sets it up: the borrowed die, the cast lesson and the boss who waits for his own ability.
+local function firstGame(press: boolean)
+	local lent = Balance.LentDie
+	local deck = table.clone(Dice.Deck)
+	deck[5] = lent
+	local state = Match.New(7, Random.new(7), 0, deck)
+	state.stage, state.firstPair, state.lent, state.showBoss = 1, true, lent, true
+	local at, held, castsAtDeath, hpAtHold, hpAfter = 0, 0, {}, nil, nil
+	local bosses = {}
+	while state.phase == "Playing" and at < 600 do
+		at += 0.1
+		if state.castHold then
+			held += 1
+			for _, e in state.enemies do
+				hpAtHold = if e.kind == "Boss" then e.hp / e.maxHp else hpAtHold
+			end
+			expectEq(
+				select(2, Match.TryCast(state, "C01", 1)),
+				"NotReady",
+				"no other star while the match stands still"
+			)
+			if press and held == 20 then
+				expect(Match.TryCast(state, lent, 1), "the press")
+			end
+		elseif math.floor(at * 10 + 0.5) % 20 == 0 then
+			local seen, done = {}, false
+			for cell = 1, Balance.BoardCells do
+				local die = state.board[cell]
+				local key = if die then die.type .. die.pip else nil
+				if key and seen[key] and not done and die.pip < 7 then
+					done = Match.TryMerge(state, seen[key], cell)
+				elseif key then
+					seen[key] = cell
+				end
+			end
+			if not done then
+				Match.TrySummon(state)
+			end
+		end
+		if state.summons == 1 then
+			for _, die in state.board do
+				expect(not die or die.type == lent, "the borrowed die comes first")
+			end
+		end
+		local was = state.castHold
+		Match.Step(state, at)
+		for _, e in state.enemies do
+			if e.kind == "Boss" then
+				bosses[e.id] = e
+				hpAfter = if was and not state.castHold then e.hp / e.maxHp else hpAfter
+			end
+		end
+	end
+	for _, e in bosses do
+		table.insert(castsAtDeath, e.ability.casts)
+	end
+	return state, held, castsAtDeath, hpAtHold, hpAfter
+end
+
+test(
+	"a first game stands still on its first boss until the star is pressed; no boss falls before his first ability",
+	function()
+		for _, press in { true, false } do
+			local state, held, casts, before, after = firstGame(press)
+			expectEq(state.result, "Cleared", "won")
+			expect(if press then held == 20 else math.abs(held - 120) <= 1, "stood still until the press, 12 s at most")
+			expectEq(#casts, 2, "two bosses")
+			expect(casts[1] >= 1 and casts[2] >= 1, "both used an ability")
+			expect(
+				before >= Balance.CastLesson.BossAt and after <= 0.6,
+				`the star is what hurts him: {before} -> {after}`
+			)
+		end
+	end
+)
+
+test("standStill: a pressed star stops the match for its seconds, once, and nothing is lost", function()
+	local state = Match.New(1, Random.new(3), 0, Dice.Deck)
+	Match.Step(state, 0.1)
+	state.standStill = 1.2
+	Match.Step(state, 0.2)
+	local stood = state.lastNow
+	Match.Step(state, 1.3)
+	expectEq(state.lastNow, stood, "stands still")
+	Match.Step(state, 1.5)
+	expect(state.lastNow > stood and state.standStill == nil and state.pauseUntil == nil, "goes on")
+	expect(math.abs(state.paused - 1.2) < 1e-6, "the clients' clock is shifted by it")
 end)

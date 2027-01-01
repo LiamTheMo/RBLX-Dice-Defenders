@@ -16,6 +16,7 @@ return {
 	rollMax = "rbxassetid://113043428458460", -- the Roll menu's six dice
 	damageNumbers = "rbxassetid://88838188740398",
 	abilityTexts = "rbxassetid://88838188740398", -- stand-in: the damage numbers
+	bossIntro = "rbxassetid://116635587781673", -- the boss wave skull (Sprites.Wave.Boss)
 	healthBars = "rbxassetid://106383434811485",
 	lootPopups = "rbxassetid://91857786130719",
 	uiScale = "rbxassetid://111594884270702",

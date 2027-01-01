@@ -672,6 +672,15 @@ function RaidFight.Tick(env, state, cfg, now: number, clearWave: number, dt: num
 	end
 end
 
+-- Snapshot field Stops: the first two stops of a travelling raid, sent before its boss stands so the land is there first; nil for any other run.
+function RaidFight.FirstStops(state): any?
+	local cfg = state.modDef and state.modDef.Fight
+	if state.fight or cfg == nil or cfg.Travel == nil then
+		return nil
+	end
+	return { Kind = cfg.Travel.Kind, Stop = cfg.Bosses[1].Phases[1].Stop, Ahead = stopAfter(cfg, 1, 1) }
+end
+
 -- Snapshot field Fight: times on the client's match clock.
 function RaidFight.View(state, seat: number?): any?
 	local fight = state.fight

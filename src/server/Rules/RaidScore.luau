@@ -2,6 +2,7 @@
 -- reach Need points before the clock runs out and every player is offered three rule cards (Shared/RaidRules), then a dearer round starts;
 -- fall short and the team loses a life. Points come from kills, merges, broken boss objects, the bosses' tasks (Rules/RaidPlay) and their health.
 -- Draws from its own stream: the match rng never moves.
+local Balance = require(script.Parent.Parent.Config.Balance)
 local Board = require(script.Parent.Board)
 local Economy = require(script.Parent.Economy)
 local Rules = require(game:GetService("ReplicatedStorage").Shared.RaidRules)
@@ -152,6 +153,9 @@ function RaidScore.Offer(state, score, list, at: number)
 		close(state, score, index)
 		local pool, options, has = {}, {}, score.picked[index] or {}
 		for _, rule in list do
+			if rule.Tap and not Balance.Tap.On then
+				continue
+			end
 			if not (rule.Price or rule.Long) or not table.find(has, rule.Id) then
 				if (rule.Lives or 0) >= 0 or state.lives > state.playerCount then
 					table.insert(pool, rule.Id)

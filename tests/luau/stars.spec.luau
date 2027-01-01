@@ -2,6 +2,7 @@
 -- And the Daily set of a player whose modes are still locked (Rules/Quests setFor).
 
 local Server = game:GetService("ServerScriptService").Server
+local Balance = require(Server.Config.Balance)
 local Stars = require(Server.Rules.Stars)
 local Stages = require(Server.Config.Stages)
 local ProfileSchema = require(Server.Rules.ProfileSchema)
@@ -50,7 +51,6 @@ test("each kind of goal ends exactly at its number", function()
 	expect(not ok(1, 3, s) and Stars.Goal(1, 3, s).Have == 1, "nothing merged yet: 1-pip dice")
 	s.peak = { C01 = 4, C02 = 5 }
 	expect(ok(1, 3, s), "a 5-pip die")
-	expect(ok(2, 5, seat()) and not ok(2, 5, seat({ taps = 1 })), "boss hits")
 	s.deck = { "C01", "R01" }
 	expect(ok(1, 4, s), "Rare at most")
 	s.deck = { "C01", "E01" }
@@ -61,6 +61,7 @@ test("every stage has a goal the player can read", function()
 	for world = 1, 4 do
 		for stage = 1, Stages.Count do
 			local text = Stars.Text(Stages.Goals[world][stage])
+			expect(Balance.Tap.On or Stages.Goals[world][stage].Kind ~= "Taps", "nobody hits a boss any more")
 			expect(#text > 8 and #text <= 28, text)
 			expect(stage == 1 or text ~= Stars.Text(Stages.Goals[world][stage - 1]), "differs from the stage before")
 		end

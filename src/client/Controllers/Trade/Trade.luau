@@ -88,11 +88,12 @@ function Trade.new(parent, deps)
 		return s
 	end
 
-	-- One card at (x, y); press = what a click does (nil: only shown).
-	local function card(at, id: string, count: number, x: number, y: number, i: number, press: (() -> ())?)
+	-- One card (TradeRules.Split) at (x, y); press = what a click does (nil: only shown).
+	local function card(at, token: string, count: number, x: number, y: number, i: number, press: (() -> ())?)
+		local id, number = TradeRules.Split(token)
 		local cell = RewardCell.Build(
 			at,
-			{ Kind = "Item", Id = id, Text = if count > 1 then "x" .. count else "" },
+			{ Kind = "Item", Id = id, Text = if number then "#" .. number elseif count > 1 then "x" .. count else "" },
 			x,
 			y,
 			CELL,
@@ -326,20 +327,20 @@ function Trade.new(parent, deps)
 		local cards = TradeLogic.Cards(meta and meta.Items, if view.Closing then nil else view.Mine, function(die)
 			local d = Display.Dice[die]
 			return d and d.Rarity
-		end)
+		end, meta and meta.CardNo)
 		ui.None.Visible = #cards == 0 and #view.Mine == 0
 		local cols = 8
 		for i, c in cards do
 			card(
 				ui.Cards,
-				c.Id,
+				c.Card,
 				c.Left,
 				12 + (i - 1) % cols * (CELL + GAP),
 				10 + (i - 1) // cols * (CELL + GAP),
 				i,
 				function()
 					if view and not view.Closing then
-						send("Add", c.Id)
+						send("Add", c.Card)
 					end
 				end
 			)
@@ -410,8 +411,8 @@ function Trade.new(parent, deps)
 					local mine = view ~= nil or p.Code == "Done" -- a table this player closed says nothing more
 					view, due = nil, nil
 					local got = {}
-					for _, id in p.Got or {} do
-						table.insert(got, { Kind = "Item", Id = id, Amount = 1 })
+					for _, token in p.Got or {} do
+						table.insert(got, { Kind = "Item", Id = TradeRules.Split(token), Amount = 1 })
 					end
 					if mine then
 						menu:Close()

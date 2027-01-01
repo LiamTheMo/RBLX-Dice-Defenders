@@ -440,38 +440,8 @@ end
 
 -- Funnels --------------------------------------------------------------------------------------------------------------
 
--- The first-time-user funnel is the core loop only: the Guidebook funnels below already cover Daily, Roll and Equip
--- (starters are equipped on join). Step numbers changed again; read older dashboard history separately.
-Analytics.Onboard = table.freeze({
-	Joined = 1,
-	RunStarted = 2,
-	FirstSummon = 3,
-	FirstMerge = 4,
-	RunFinished = 5,
-	FirstStageCleared = 6,
-	SecondRunStarted = 7, -- came back for another run after the first one
-})
-local ONBOARD_NAMES = {
-	"Joined",
-	"Run Started",
-	"First Summon",
-	"First Merge",
-	"Run Finished",
-	"Stage 1 Cleared",
-	"Second Run Started",
-}
-
--- One onboarding step (Analytics.Onboard.X); only the first call per player and step goes out.
-function Analytics.Onboarding(player: any, step: number): boolean
-	local name = ONBOARD_NAMES[step]
-	if name == nil or not firstTime(player, "onboard" .. step) then
-		return false
-	end
-	return send(player, "funnel", "LogOnboardingFunnelStepEvent", step, name)
-end
-
 -- One funnel per Guidebook chapter. Step numbers are stable within one funnel name: a new order in a chapter needs a new name.
-local GUIDEBOOKS = { "GuidebookV5", "Guidebook2V1" }
+local GUIDEBOOKS = { "GuidebookV6", "Guidebook2V2" }
 function Analytics.GuidebookStep(quests, id: string): (string?, number?)
 	local steps = {} -- [chapter] = steps so far
 	for _, quest in quests do
@@ -486,7 +456,7 @@ function Analytics.GuidebookStep(quests, id: string): (string?, number?)
 	return nil, nil
 end
 
--- A step of a named funnel (at most 9 besides onboarding), once per player and step; the session id is the user id, so a
+-- A step of a named funnel (Roblox shows ten), once per player and step; the session id is the user id, so a
 -- player is one pass through it. Used for the Guidebook: step = the guide step's index, in claim order.
 function Analytics.Funnel(player: any, funnel: string, step: number, stepName: string): boolean
 	if type(funnel) ~= "string" or type(step) ~= "number" or not firstTime(player, funnel .. step) then
@@ -495,18 +465,131 @@ function Analytics.Funnel(player: any, funnel: string, step: number, stepName: s
 	return send(player, "funnel", "LogFunnelStepEvent", funnel, tostring(player.UserId), step, stepName)
 end
 
--- The first match, by what the player did for each hint (client OnboardingSteps). Hearts is not here: it is a timed note with nothing to
--- press. 2x Speed is last because it is optional, and Roblox counts every step before a sent one as done.
-Analytics.FirstMatchSteps =
-	table.freeze({ "Run Started", "Summoned Twice", "Dice Matched", "First Merge", "First Cast", "2x Speed" })
+-- The funnels of a NEW player, over any number of sessions: { name, done(profile, match, seat, player) } per step. Only profiles made after
+-- they existed are in them (profile.Funnels = { [funnel] = last step sent }; nil for older ones). A step goes out once every step before it
+-- is done, so the numbers never count something the player skipped. All started fresh on 2026-12-31 (owner): the older names on the
+-- dashboard are history. Add steps at the end only; another order needs a new funnel name and a new profile field.
+local function live(match): boolean
+	return match ~= nil and match.mode ~= "Duel"
+end
+local function wave(n: number)
+	return function(profile, match): boolean
+		return profile.StagesCleared.W1S1 == true or live(match) and match.wave >= n
+	end
+end
+local function cleared(flag: string)
+	return function(profile): boolean
+		return profile.StagesCleared[flag] == true
+	end
+end
+local function always(): boolean
+	return true
+end
+local function started(profile, match): boolean
+	return profile.RunsPlayed > 0 or live(match)
+end
+local function loaded(_, _, _, player): boolean
+	return player:GetAttribute("GameLoaded") == true -- the loading screen is gone (Services/LoadingService)
+end
+Analytics.Steps = table.freeze({
+	-- The path itself: the one to read first.
+	OnboardingV2 = {
+		{ "Joined", always },
+		{ "Game Loaded", loaded },
+		{ "First Run Started", started },
+		{
+			"First Summon",
+			function(profile, match, seat): boolean
+				return profile.Stats.Summons > 0 or live(match) and seat ~= nil and seat.summons > 0
+			end,
+		},
+		{
+			"First Merge",
+			function(profile, match, seat): boolean
+				return profile.Stats.Merges > 0 or live(match) and seat ~= nil and (seat.merges or 0) > 0
+			end,
+		},
+		{ "First Boss Reached", wave(5) },
+		{ "Second Boss Reached", wave(10) },
+		{ "Stage 1 Cleared", cleared("W1S1") },
+		{
+			"Second Run Started",
+			function(_, match): boolean
+				return live(match) and match.phase == "Playing"
+			end,
+		},
+		{ "Stage 2 Cleared", cleared("W1S2") },
+		{ "Stage 3 Cleared", cleared("W1S3") },
+		{ "World 1 Cleared", cleared("W1S6") },
+	},
+	-- The Roll menu that opens by itself: who rolls, and whether they still start a game.
+	FirstRollV1 = {
+		{ "Game Loaded", loaded },
+		{
+			"Rolled Before Playing",
+			function(profile, match): boolean
+				return profile.Stats.Rolls > 0 and not started(profile, match)
+			end,
+		},
+		{ "First Run Started", started },
+	},
+	-- The dark screen with the star at the first boss.
+	FirstBossV1 = {
+		{ "First Boss Reached", wave(5) },
+		{
+			"Star Pressed",
+			function(_, match, seat): boolean
+				return live(match) and seat ~= nil and seat.pressed == true
+			end,
+		},
+		{
+			"First Boss Beaten",
+			function(profile, match, seat): boolean
+				return profile.StagesCleared.W1S1 == true or live(match) and seat ~= nil and seat.bossKills > 0
+			end,
+		},
+	},
+	-- "Come back tomorrow and this die is yours": whether they do.
+	ComeBackV1 = {
+		{
+			"Die Borrowed",
+			function(profile): boolean
+				return profile.Lent ~= ""
+			end,
+		},
+		{
+			"Day 1 Claimed",
+			function(profile): boolean
+				return profile.Login.Streak >= 1
+			end,
+		},
+		{
+			"Day 2 Claimed",
+			function(profile): boolean
+				return profile.Login.Streak >= 2
+			end,
+		},
+	},
+})
 
--- `done` = one boolean per step; sends the steps from the first on until one is missing (each goes out once, see Funnel).
-function Analytics.FirstMatch(player: any, done: { boolean })
-	for step, name in Analytics.FirstMatchSteps do
-		if not done[step] then
-			return
+-- Sends every step this player has reached since the last call. Cheap: call it after anything a step asks about.
+function Analytics.Progress(player: any, profile: any, match: any?, seat: any?)
+	local sent = profile and profile.Funnels
+	if sent == nil then
+		return
+	end
+	for funnel, steps in Analytics.Steps do
+		while true do
+			local n = (sent[funnel] or 0) + 1
+			local step = steps[n]
+			if step == nil or not step[2](profile, match, seat, player) then
+				break
+			end
+			if not send(player, "funnel", "LogFunnelStepEvent", funnel, tostring(player.UserId), n, step[1]) then
+				return -- over the budget: the next call tries this step again
+			end
+			sent[funnel] = n
 		end
-		Analytics.Funnel(player, "FirstMatchV1", step, name)
 	end
 end
 

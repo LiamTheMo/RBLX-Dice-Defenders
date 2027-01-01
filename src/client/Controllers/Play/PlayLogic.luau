@@ -591,7 +591,8 @@ function PlayLogic.chips(lines: any)
 	local out = {}
 	for _, r in (if type(lines) == "table" then lines else {}) :: { any } do
 		if type(r) == "table" then
-			table.insert(out, { Kind = CHIP[r.Kind] or "Other", Id = r.Id, Text = PlayLogic.short(r.Amount) })
+			local text = if r.Min then PlayLogic.range(r.Min, r.Amount) else PlayLogic.short(r.Amount)
+			table.insert(out, { Kind = CHIP[r.Kind] or "Other", Id = r.Id, Text = text })
 		end
 	end
 	return out
@@ -654,6 +655,9 @@ function PlayLogic.raid(meta: any, snap: any?, index: number?, mode: string?)
 			Label = if die then die.Name else nil, -- which die, not just "Dice"
 		})
 	end
+	for _, d in (if type(r.Items) == "table" then r.Items else {}) :: { any } do
+		table.insert(chips, { Kind = "Item", Id = d.Id, Text = "1", Badge = PlayLogic.chance(d.Chance) })
+	end
 	table.move(PlayLogic.chips(r.Rewards), 1, #r.Rewards, #chips + 1, chips) -- then the sure pay, as on the Ranger page
 	local list, levels = {}, {}
 	for _, row in rows do
@@ -691,13 +695,12 @@ function PlayLogic.raid(meta: any, snap: any?, index: number?, mode: string?)
 		Portrait = r.Portrait,
 		BossName = tostring(r.BossName),
 		Chips = chips,
-		CanCoop = not locked and snap ~= nil and snap.CanParty ~= false, -- as CoopLogic.canOpen
 		Locked = locked,
 		Need = r.Need,
 		Soon = soon,
 		State = if locked then "Locked" else "Ready",
 	}
-	out.Key = `{r.Index}|{out.CanCoop}|{out.State}|{soon}|{r.Done == true}|{r.Boss}`
+	out.Key = `{r.Index}|{out.State}|{soon}|{r.Done == true}|{r.Boss}`
 	if mode == "Odyssey" then
 		out.Deck = odysseyDeck(meta)
 		for _, chip in out.Deck.Chips do
@@ -809,8 +812,7 @@ function PlayLogic.challenges(meta: any, now: number, snap: any?)
 	end
 	table.insert(out.Rows, row(c.Weekly))
 	out.Clocks = clocks
-	out.CanCoop = snap ~= nil and snap.CanParty ~= false -- as CoopLogic.canOpen
-	out.Key = `{table.concat(keys, ",")}|{out.Locked}|{soon}|{out.CanCoop}|{out.Need or ""}`
+	out.Key = `{table.concat(keys, ",")}|{out.Locked}|{soon}|{out.Need or ""}`
 	return out
 end
 
@@ -906,61 +908,67 @@ end
 -- heading; Tall = a full-height card, the others stack two to a column (in this order). Sub = the coloured subtitle line.
 -- Soon = the mode's server feature is off for this player (COMING SOON ribbon; the page still opens, its buttons stay off).
 -- Need = what still locks it (Shared/UnlockDefs Unlock): a padlock and those words on the card; its page opens as a preview.
-PlayLogic.MODES = table.freeze(({
-	table.freeze({
-		Id = "Story",
-		Page = 1,
-		Group = "PROGRESSION",
-		Name = "STORY",
-		Sub = "Progressive Gamemode",
-		Tall = true,
-	}),
-	table.freeze({
-		Id = "Ranger",
-		Page = 5,
-		Group = "PROGRESSION",
-		Name = "RANGER",
-		Sub = "Elite Gamemode",
-		Tall = true,
-		Feature = "Ranger",
-		Unlock = "URanger",
-	}),
-	table.freeze({
-		Id = "Raids",
-		Page = 4,
-		Group = "PROGRESSION",
-		Name = "RAIDS",
-		Sub = "Difficult Gamemode",
-		Feature = "Raids",
-		Unlock = "URaids",
-	}),
-	table.freeze({
-		Id = "Challenges",
-		Page = 3,
-		Group = "PROGRESSION",
-		Name = "CHALLENGES",
-		Sub = "Reward Gamemode",
-		Feature = "Challenges",
-		Unlock = "UChallenges",
-	}),
-	table.freeze({
-		Id = "Odyssey",
-		Page = 6,
-		Group = "EVENT",
-		Name = "ODYSSEY",
-		Sub = "Event Gamemode",
-		Tall = true,
-		Feature = "EventUruk",
-	}),
-	table.freeze({
-		Id = "Duel",
-		Page = 2,
-		Group = "COMPETITIVE",
-		Name = "1V1",
-		Sub = "Competitive Gamemode",
-		Tall = true,
-	}),
-}) :: { any })
+PlayLogic.MODES = table.freeze(
+	(
+			{
+				table.freeze({
+					Id = "Story",
+					Col = 1, -- its column on the first page
+					Page = 1,
+					Group = "PROGRESSION",
+					Name = "STORY",
+					Sub = "Progressive Gamemode",
+				}),
+				table.freeze({
+					Id = "Ranger",
+					Col = 2,
+					Page = 5,
+					Group = "PROGRESSION",
+					Name = "RANGER",
+					Sub = "Elite Gamemode",
+					Feature = "Ranger",
+					Unlock = "URanger",
+				}),
+				table.freeze({
+					Id = "Raids",
+					Col = 2,
+					Page = 4,
+					Group = "PROGRESSION",
+					Name = "RAIDS",
+					Sub = "Difficult Gamemode",
+					Feature = "Raids",
+					Unlock = "URaids",
+				}),
+				table.freeze({
+					Id = "Challenges",
+					Col = 2,
+					Page = 3,
+					Group = "PROGRESSION",
+					Name = "CHALLENGES",
+					Sub = "Reward Gamemode",
+					Feature = "Challenges",
+					Unlock = "UChallenges",
+				}),
+				table.freeze({
+					Id = "Odyssey",
+					Col = 3,
+					Page = 6,
+					Group = "EVENT",
+					Name = "ODYSSEY",
+					Sub = "Event Gamemode",
+					Feature = "EventUruk",
+				}),
+				table.freeze({
+					Id = "Duel",
+					Col = 3,
+					Page = 2,
+					Group = "COMPETITIVE",
+					Name = "1V1",
+					Sub = "Competitive Gamemode",
+				}),
+			}
+		) :: { any }
+)
 
 -- A MODES id or page number -> its page (nil for anything else: the select page). Lobby passes a menu's own tab argument to Toggle,
 -- which is not a mode: only a known id or a page 1-6 counts.
@@ -984,7 +992,7 @@ function PlayLogic.modes(snap: any, meta: any, now: number, myUserId: number, ra
 			Group = m.Group,
 			Name = m.Name,
 			Sub = m.Sub,
-			Tall = m.Tall == true,
+			Col = m.Col,
 			Lines = {},
 			Soon = false,
 		}

@@ -61,6 +61,7 @@ end
 function LoadingService.Init()
 	Players.CharacterAutoLoads = false
 	Net.Handle("LoadingDone", function(player: Player)
+		player:SetAttribute("GameLoaded", true) -- the new-player funnel (Analytics.Steps); markReady also runs on a timeout
 		spawn(player)
 		markReady(player)
 		return true

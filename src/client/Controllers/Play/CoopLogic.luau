@@ -3,21 +3,8 @@
 
 local CoopLogic = {}
 
-CoopLogic.CODE_LEN = 5 -- Rules/Party.CODE_LEN
+CoopLogic.MAX = 2 -- Rules/Party.MAX
 CoopLogic.INVITE_COOLDOWN = 3 -- seconds the INVITE button reads "Invited"
-
--- "AB2CD" -> "A B 2 C D"
-function CoopLogic.spaceCode(code: any): string
-	if type(code) ~= "string" then
-		return ""
-	end
-	return table.concat(string.split(code, ""), " ")
-end
-
--- What the code field keeps: letters and digits, upper case, at most CODE_LEN (the server cleans again).
-function CoopLogic.cleanInput(text: string): string
-	return string.sub(string.upper((string.gsub(text, "[^%w]", ""))), 1, CoopLogic.CODE_LEN)
-end
 
 -- Which popup page the snapshot calls for: "Menu" (no party), "Searching" (a lone leader waiting for a random partner), "Party".
 function CoopLogic.page(snap: any): "Menu" | "Searching" | "Party"
@@ -31,16 +18,8 @@ function CoopLogic.page(snap: any): "Menu" | "Searching" | "Party"
 	return "Party"
 end
 
--- RankSprites key of a member's DR emblem ("Bronze2"), or nil until the server sent a rank.
-function CoopLogic.rankKey(m: any): string?
-	if type(m.Rank) ~= "string" or type(m.Tier) ~= "number" then
-		return nil
-	end
-	return m.Rank .. m.Tier
-end
-
--- Members as rows: { UserId, Name, Leader, Ready }.
-function CoopLogic.members(snap: any): { { UserId: number, Name: string, Leader: boolean, Ready: boolean } }
+-- Members as rows: { UserId, Name, Leader }.
+function CoopLogic.members(snap: any): { { UserId: number, Name: string, Leader: boolean } }
 	local out = {}
 	local party = snap and snap.Party
 	for _, m in (if type(party) == "table" and type(party.Members) == "table" then party.Members else {}) :: { any } do
@@ -48,9 +27,6 @@ function CoopLogic.members(snap: any): { { UserId: number, Name: string, Leader:
 			UserId = m.UserId,
 			Name = tostring(m.Name),
 			Leader = m.UserId == party.Leader,
-			Ready = m.Ready == true,
-			Rank = m.Rank,
-			Tier = m.Tier,
 		})
 	end
 	return out
@@ -61,20 +37,49 @@ function CoopLogic.key(snap: any): string
 	if not snap then
 		return ""
 	end
-	local parts = { tostring(snap.CanParty), tostring(snap.CanCoop), tostring(snap.CoopReady) }
+	local parts = { tostring(snap.CanParty) }
 	local party = snap.Party
 	if type(party) == "table" then
 		table.insert(parts, `{party.Code}|{party.Leader}|{party.Searching == true}`)
 		for _, m in CoopLogic.members(snap) do
-			table.insert(parts, `{m.UserId}:{m.Ready}`)
+			table.insert(parts, tostring(m.UserId))
 		end
 	end
 	return table.concat(parts, ";")
 end
 
--- The CO-OP button opens the popup unless the server says no party is possible.
-function CoopLogic.canOpen(snap: any): boolean
-	return snap ~= nil and snap.CanParty ~= false
+-- What the Play menu shows of your team. On = parties work here; Need = what still locks Co-op (UnlockDefs.Need); Members = the party, or you
+-- alone; Hold = why this player's START is off (only the leader starts); Key = redraw when it changes.
+function CoopLogic.team(snap: any, myId: number, myName: string?, need: string?)
+	local members = CoopLogic.members(snap)
+	if #members == 0 then
+		members = { { UserId = myId, Name = myName or "", Leader = true } }
+	end
+	local party = snap and snap.Party
+	local hold, keys = nil, {}
+	for _, m in members do
+		if m.UserId == myId and not m.Leader then
+			hold = "WAITING FOR THE LEADER"
+		end
+		table.insert(keys, `{m.UserId}{m.Leader}`)
+	end
+	local out: any = {
+		On = snap ~= nil and snap.CanParty ~= false,
+		Need = need,
+		Members = members,
+		Size = #members,
+		Max = CoopLogic.MAX,
+		Searching = CoopLogic.page(snap) == "Searching" and party ~= nil,
+		Hold = hold,
+	}
+	out.Key = `{table.concat(keys, ",")}|{out.On}|{out.Searching}|{need or ""}`
+	return out
+end
+
+-- Seconds of a search as "0:07".
+function CoopLogic.clock(seconds: number): string
+	local t = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", t // 60, t % 60)
 end
 
 -- A party of two where nobody was two a moment ago: a random match just formed.
@@ -130,6 +135,12 @@ end
 function CoopLogic.inviteBlocked(snap: any): boolean
 	local phase = snap and snap.Phase
 	return phase ~= nil and phase ~= "Lobby" and phase ~= "Ended"
+end
+
+-- A full team can take no invite: the card would only cover the LEAVE TEAM button.
+function CoopLogic.teamFull(snap: any): boolean
+	local party = snap and snap.Party
+	return party ~= nil and party.Members ~= nil and #party.Members >= CoopLogic.MAX
 end
 
 -- Pending invites, shown one at a time. One entry per inviter (a newer one replaces the queued older one).

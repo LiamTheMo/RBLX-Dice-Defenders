@@ -26,8 +26,14 @@ Stages.FirstWaves = table.freeze({ 10, 15, 20, 25, 30, 30 }) -- the stages' leng
 Stages.HpMul = table.freeze({ 1.15, 2.4, 3, 3.6, 4.2, 5 })
 Stages.InfiniteHpMul = Stages.HpMul[#Stages.HpMul] -- Infinite mode is as hard as the last stage
 
+Stages.FirstHpMul = 0.33 -- *tune*: World 1, Stage 1 instead of HpMul[1] x the world (0.575 until 2026-12-31: five Commons at a press every
+-- 8-10 s of match time, which is 3-4 s at 2x-3x speed, lost more than half the runs; bots now clear 15-16 of 16)
+
 -- Every enemy's HP multiplier on a Story stage, world difficulty included (Balance.WorldHpMul): x0.6-2.5, x2.3-10, x8.6-37.5, x31-135.
 function Stages.StoryHpMul(world: number, stage: number): number
+	if world == 1 and stage == 1 then
+		return Stages.FirstHpMul
+	end
 	return (Stages.HpMul[stage] or 1) * Balance.WorldHpMul[world]
 end
 
@@ -66,20 +72,20 @@ Stages.Goals = table.freeze({
 		goal("Merges", 10),
 		goal("Rarity", "Epic"),
 		goal("Pips", 5),
-		goal("Taps", 0),
+		goal("Merges", 15),
 		goal("Summons", 15),
 	}),
 	table.freeze({
 		goal("Merges", 5),
 		goal("Summons", 15),
 		goal("Rarity", "Legendary"),
-		goal("Taps", 0),
+		goal("Summons", 20),
 		goal("Pips", 6),
 		goal("Merges", 10),
 	}),
 	table.freeze({
 		goal("Summons", 10),
-		goal("Taps", 0),
+		goal("Pips", 6),
 		goal("Merges", 10),
 		goal("Pips", 5),
 		goal("Rarity", "Legendary"),

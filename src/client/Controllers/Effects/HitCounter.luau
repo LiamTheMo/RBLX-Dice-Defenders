@@ -1,6 +1,7 @@
 -- Hit-number counters for things players break by tapping them (TapController): boss objects ("obj" .. id) and boss locks ("lock" .. seat:cell).
 -- Set(key, cf, hits, total) shows "Tap hits/total" (hits still needed) or updates one;
 -- hits nil or <= 0 removes it. Fixed on-screen pixel size, like the enemy HP bars (phones smaller).
+local TapConfig = require(game:GetService("ReplicatedStorage").Shared.TapConfig)
 local BossFxData = require(script.Parent.BossFxData)
 
 local HitCounter = {}
@@ -19,6 +20,9 @@ local function root(): Folder
 end
 
 function HitCounter.Set(key: string, cf: CFrame?, hits: number?, total: number?)
+	if not TapConfig.On then
+		return
+	end
 	local entry = live[key]
 	if cf == nil or hits == nil or hits <= 0 then
 		if entry then

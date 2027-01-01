@@ -185,7 +185,7 @@ return table.freeze({
 				Banner = "BannerLapis",
 				Desc = "The event currency. Every Odyssey clear pays it. Stage 3 of The Black Flood pays this each time:",
 				Items = {
-					{ Kind = "Lapis", Text = "x400" },
+					{ Kind = "Lapis", Text = "170-190" },
 					{ Kind = "Gem", Text = "x600" },
 				},
 			},
@@ -216,7 +216,7 @@ return table.freeze({
 				Kind = "Notes",
 				Title = "The Odyssey Pass",
 				Items = {
-					"50 levels of rewards. Every wave and every daily or weekly quest gives Pass XP, and Odyssey waves count double.",
+					"50 levels of rewards. Every wave and every daily or weekly quest gives Pass XP. Longer modes give more, Odyssey the most.",
 					"Premium adds a second reward to every level. Its last one is Tiamat's Shiny look.",
 					"The pass ends on January 27.",
 				},
@@ -242,10 +242,36 @@ return table.freeze({
 			},
 			{
 				Kind = "Notes",
+				Title = "New Play page",
+				Items = {
+					"Play fills the whole screen now. Your team stands on the left, the modes are on the right, and a mode opens its stages in a window.",
+					"Press the empty stand to invite a friend, then pick any stage: the game starts it for both of you.",
+					"There is one START button now. Alone you play Solo, as a team you play Co-op.",
+					"The leader starts the match. Your team stays together after a run.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Merge Streaks",
+				Items = {
+					"Merge five times quickly, each merge within 4 seconds of the last, and a giant die crashes down on every enemy.",
+					"Dots above your board count your streak. It works in every mode except 1v1.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Rare dice",
+				Items = {
+					"Exclusive Shards: every cleared Odyssey stage has a 5% chance to drop one. Use it for one more copy of an Exclusive die you own.",
+					"Every Mythic, Exclusive and Secret die and its Shiny card now has a number, such as #12. The number of a die is yours for good, the number of a card moves with it in a trade.",
+					"You can see how many of the event dice exist. The other dice follow on January 6.",
+				},
+			},
+			{
+				Kind = "Notes",
 				Title = "New menus",
 				Items = {
 					"Shop, Items, Roll, Index, Daily Rewards, Codes, Traits, Evolution and the match summary all have a new look.",
-					"The Play menu shows your Co-op team. Press + to invite a friend.",
 					"Select a player in the player list to open their profile, trade or invite them.",
 				},
 			},
@@ -270,6 +296,39 @@ return table.freeze({
 				Items = {
 					"Far less text pops up when dice use their abilities.",
 					"White numbers are hits, orange numbers are abilities, and gold numbers with a ! are crits.",
+				},
+			},
+			{
+				Kind = "Notes",
+				Title = "Changes and fixes",
+				Items = {
+					"1v1: you and your opponent meet in a public server now, so you can both stay and play on after the match.",
+					"New sounds for Ashtara's roll, the Secret cutscenes and the Merge Streak.",
+					"In your very first run, the first wave waits until you have merged once.",
+					"Quests are easier to read. Mastery and Achievements are gone.",
+					"New VIP title for everyone who owns the VIP pass.",
+					"Lapis from Odyssey is a random amount now, such as 40 to 60. The last stages pay less than before.",
+					"Pass XP depends on the mode now: short Story stages give little, raids and Odyssey give a lot. You keep every level you have.",
+					"In Odyssey the land appears before the boss does.",
+					"The player list sits above the buttons.",
+					"Clicking a player to see their profile works again after a match.",
+				},
+			},
+			{
+				Kind = "Codes",
+				Title = "Codes",
+				Items = {
+					{
+						Code = "ODYSSEY",
+						Rewards = {
+							{ Kind = "Coin", Text = "10000" },
+							{ Kind = "Gem", Text = "5000" },
+							{ Kind = "TraitCrystal", Text = "30" },
+							{ Kind = "Item", Id = "TabletLegendary", Text = "x3" },
+							{ Kind = "Item", Id = "TabletMythic", Text = "x1" },
+							{ Kind = "Item", Id = "PotionRoll", Text = "x2" },
+						},
+					},
 				},
 			},
 		},
@@ -800,40 +859,6 @@ return table.freeze({
 					"Effects on enemies no longer vanish after a target dies.",
 				},
 			},
-			{
-				Kind = "Codes",
-				Title = "Codes",
-				Items = {
-					{
-						Code = "10CCU",
-						Rewards = {
-							{ Kind = "Coin", Text = "15000" },
-							{ Kind = "Gem", Text = "7500" },
-							{ Kind = "TraitCrystal", Text = "40" },
-							{ Kind = "Item", Id = "TabletLegendary", Text = "x3" },
-							{ Kind = "Item", Id = "TabletMythic", Text = "x2" },
-						},
-					},
-					{
-						Code = "LOBBYREVAMP",
-						Rewards = {
-							{ Kind = "Coin", Text = "2500" },
-							{ Kind = "Gem", Text = "5000" },
-							{ Kind = "TraitCrystal", Text = "10" },
-						},
-					},
-					{
-						Code = "SPIRAL",
-						Rewards = {
-							{ Kind = "Coin", Text = "5000" },
-							{ Kind = "Gem", Text = "2500" },
-							{ Kind = "TraitCrystal", Text = "30" },
-							{ Kind = "Item", Id = "TabletLegendary", Text = "x2" },
-							{ Kind = "Item", Id = "TabletMythic", Text = "x1" },
-						},
-					},
-				},
-			},
 		},
 	},
 	{
@@ -848,20 +873,6 @@ return table.freeze({
 				Desc = "Enter World 2 and face a new roster of enemies and bosses.",
 			},
 			enemySection(Worlds.Info[2]),
-			{
-				Kind = "Codes",
-				Title = "Codes",
-				Items = {
-					{
-						Code = "SLAYER",
-						Rewards = {
-							{ Kind = "Coin", Text = "5000" },
-							{ Kind = "Gem", Text = "5000" },
-							{ Kind = "TraitCrystal", Text = "25" },
-						},
-					},
-				},
-			},
 		},
 	},
 	{
@@ -964,42 +975,6 @@ return table.freeze({
 				Kind = "Text",
 				Title = "2x Speed & Guidebook",
 				Desc = "Vote for 2x speed in a match. The Guidebook walks new players through the game with a reward for every step.",
-			},
-			{
-				Kind = "Codes",
-				Title = "Codes",
-				Items = {
-					{
-						Code = "BETA",
-						Rewards = {
-							{ Kind = "Coin", Text = "1500" },
-							{ Kind = "Gem", Text = "1000" },
-							{ Kind = "Item", Id = "TabletCommon", Text = "x10" },
-							{ Kind = "Item", Id = "TabletRare", Text = "x5" },
-							{ Kind = "Item", Id = "TabletEpic", Text = "x2" },
-							{ Kind = "Item", Id = "TabletLegendary", Text = "x1" },
-						},
-					},
-					{
-						Code = "RELEASE",
-						Rewards = {
-							{ Kind = "Coin", Text = "2000" },
-							{ Kind = "Gem", Text = "1500" },
-							{ Kind = "TraitCrystal", Text = "5" },
-						},
-					},
-					{
-						Code = "LEVELING",
-						Rewards = {
-							{ Kind = "Coin", Text = "5000" },
-							{ Kind = "Gem", Text = "3000" },
-							{ Kind = "TraitCrystal", Text = "15" },
-							{ Kind = "Item", Id = "TabletRare", Text = "x5" },
-							{ Kind = "Item", Id = "TabletEpic", Text = "x3" },
-							{ Kind = "Item", Id = "TabletLegendary", Text = "x1" },
-						},
-					},
-				},
 			},
 		},
 	},

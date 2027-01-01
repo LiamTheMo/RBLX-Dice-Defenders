@@ -15,13 +15,13 @@ local function id(step)
 	return if step then step.Id else nil
 end
 
-test("the table is ordered summon, match, merge, hearts, speed, cast; every step has a Text", function()
+test("the table is ordered summon, match, merge, again, hearts, speed, cast; every step has a Text", function()
 	local ids = {}
 	for _, step in OnboardingSteps.Steps do
 		table.insert(ids, step.Id)
 		expect(type(step.Text) == "string", step.Id .. " has text")
 	end
-	expectEq(table.concat(ids, ","), "Summon,Match,Merge,Hearts,Speed,Cast", "order")
+	expectEq(table.concat(ids, ","), "Summon,Match,Merge,Again,Hearts,Speed,Cast", "order")
 end)
 
 test("steps run in order as the match snapshot moves on", function()
@@ -42,11 +42,11 @@ test("steps run in order as the match snapshot moves on", function()
 	)
 	two[5] = { T = "C01", P = 1 }
 	expectEq(id(OnboardingSteps.Pick(snap({ Summons = 4, Board = two }), state, 0)), "Merge", "a pair: merge it")
-	expectEq(id(OnboardingSteps.Pick(snap({ Summons = 3, Merges = 1 }), state, 0)), nil, "hearts wait for wave 1")
+	expectEq(id(OnboardingSteps.Pick(snap({ Summons = 3, Merges = 1 }), state, 0)), nil, "the rest waits for wave 1")
 	expectEq(
 		id(OnboardingSteps.Pick(snap({ Summons = 3, Merges = 1, Wave = 1 }), state, 10)),
-		nil,
-		"hearts wait 4 s into the wave"
+		"Again",
+		"the first merge: do it again"
 	)
 	expectEq(
 		id(OnboardingSteps.Pick(snap({ Merges = 1, Wave = 1, Speed = { Mine = 1 } }), state, 14.5)),
@@ -63,7 +63,7 @@ test("steps run in order as the match snapshot moves on", function()
 end)
 
 test("cast shows when a die can cast, and finishes the sequence once it was cast", function()
-	local state = { done = { Summon = true, Match = true, Merge = true, Hearts = true, Speed = true } }
+	local state = { done = { Summon = true, Match = true, Merge = true, Again = true, Hearts = true, Speed = true } }
 	local ready = snap({ Moves = { { Tap = true, TapPip = 7, Pip = 7, CdLeft = 0 } } })
 	expectEq(id(OnboardingSteps.Pick(ready, state, 0)), "Cast", "ready star")
 	local cooling = snap({ Moves = { { Tap = true, TapPip = 7, Pip = 7, CdLeft = 5 } } })
@@ -74,7 +74,7 @@ test("cast shows when a die can cast, and finishes the sequence once it was cast
 		id(
 			OnboardingSteps.Pick(
 				notYet,
-				{ done = { Summon = true, Match = true, Merge = true, Hearts = true, Speed = true } },
+				{ done = { Summon = true, Match = true, Merge = true, Again = true, Hearts = true, Speed = true } },
 				0
 			)
 		),
@@ -148,10 +148,10 @@ test("an admin clears the flag: the steps start over on the next run, never insi
 	)
 end)
 
-test("nudge: a pair left lying for six seconds in the first runs, also after a skip, never for a regular", function()
+test("nudge: a pair left lying for six seconds in the first run, also after a skip, never for a regular", function()
 	local pair = { { T = "C01", P = 1 }, { T = "C01", P = 1 } }
 	local function run(extra)
-		extra.RunsPlayed = extra.RunsPlayed or 1
+		extra.RunsPlayed = extra.RunsPlayed or 0
 		extra.Onboarded = true
 		return snap(extra)
 	end
@@ -162,8 +162,48 @@ test("nudge: a pair left lying for six seconds in the first runs, also after a s
 	expect(not OnboardingSteps.Nudge(run({ Board = pair, Merges = 3 }), state, 17), "a merge starts the wait again")
 	expect(not OnboardingSteps.Nudge(run({ Board = {}, Merges = 3 }), state, 40), "no pair")
 	expect(not OnboardingSteps.Nudge(run({ Board = pair, Merges = 3 }), state, 41), "a new pair waits its own time")
-	for _, extra in { { RunsPlayed = 5 }, { Mode = "Duel" }, { Phase = "Ended" } } do
+	for _, extra in { { RunsPlayed = 1 }, { Mode = "Duel" }, { Phase = "Ended" } } do
 		extra.Board, extra.Merges = pair, 3
 		expect(not OnboardingSteps.Nudge(run(extra), { since = 0, merges = 3 }, 99), "not here")
 	end
+end)
+
+test("idle: a new player who merged once and stops is told to keep summoning, and only when they can", function()
+	local function run(extra)
+		local s = snap({ RunsPlayed = 0, Merges = 1, Summons = 3, MP = 20, SummonCost = 10 })
+		s.Board = { { T = "C01", P = 2 }, false }
+		for k, v in extra or {} do
+			s[k] = v
+		end
+		return s
+	end
+	local state = {}
+	expect(not OnboardingSteps.IsIdle(run(), state, 10), "just summoned")
+	expect(OnboardingSteps.IsIdle(run(), state, 15), "five seconds of nothing")
+	expect(not OnboardingSteps.IsIdle(run({ Summons = 4 }), state, 16), "a summon starts the wait again")
+	for name, extra in
+		{
+			broke = { MP = 5 },
+			full = { Board = { { T = "C01", P = 2 } } },
+			pair = { Board = { { T = "C01", P = 1 }, { T = "C01", P = 1 }, false } },
+			regular = { RunsPlayed = 1 },
+			unmerged = { Merges = 0 },
+			duel = { Mode = "Duel" },
+			ended = { Phase = "Ended" },
+		}
+	do
+		expect(not OnboardingSteps.IsIdle(run(extra), { since = 0, summons = 3 }, 99), name)
+	end
+end)
+
+test("first roll: only for a player who can pay, may roll here and never did", function()
+	local Coach = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Coach)
+	local function meta(gems, allowed, rolls)
+		return { Gems = gems, RollAllowed = allowed, Quests = { { Id = "S1", Progress = rolls, Goal = 1 } } }
+	end
+	expect(Coach.firstRoll(meta(500, true, 0)), "a new player")
+	expect(not Coach.firstRoll(meta(500, true, 1)), "rolled before")
+	expect(not Coach.firstRoll(meta(99, true, 0)), "no Gems")
+	expect(not Coach.firstRoll(meta(500, false, 0)), "paid random items are off in their region")
+	expect(not Coach.firstRoll({ Gems = 500, RollAllowed = true }), "the quests are not here yet")
 end)

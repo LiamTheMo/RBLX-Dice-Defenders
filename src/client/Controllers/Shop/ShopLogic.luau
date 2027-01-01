@@ -501,7 +501,7 @@ function ShopLogic.passItem(data: any, id: string): any
 		Currency = "Robux",
 		Art = id,
 		Desc = if id == ShopLogic.VIP_ID
-			then `{if offer then offer.Pct else 10}% off rolls\nGain +10% more gems`
+			then `{if offer then offer.Pct else 10}% off rolls\n+10% gems, VIP title`
 			elseif id == ShopLogic.AUTO_ID then "Rolls for you,\nhands-free"
 			elseif id == ShopLogic.SPEED_ID then "Play your matches\nat 3x speed"
 			else "Show all 5 equipped\ndice in the lobby",

@@ -74,4 +74,23 @@ function Deck.IsReady(profile): boolean
 	return Deck.Check(profile.Dice, profile.Deck) and #profile.Deck == Deck.SIZE
 end
 
+-- A stand-in profile for one match (like Rules/Raids.Fighter): the same deck with `id` borrowed at Level 1 in place of its last Common
+-- (or the last slot), so the dice a new player just rolled stay in.
+-- The profile itself when its deck already has that die.
+function Deck.Lend(profile: any, id: string): any
+	if table.find(profile.Deck, id) then
+		return profile
+	end
+	local deck, dice = table.clone(profile.Deck), table.clone(profile.Dice)
+	local out = #deck
+	for slot = #deck, 1, -1 do
+		if Dice.Types[deck[slot]].rarity == "Common" then
+			out = slot
+			break
+		end
+	end
+	deck[out], dice[id] = id, { Level = 1, Copies = 0, ShinyOff = true }
+	return { Deck = deck, Dice = dice, Items = profile.Items }
+end
+
 return Deck

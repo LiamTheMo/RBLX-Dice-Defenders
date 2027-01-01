@@ -6,6 +6,7 @@
 -- A stop's attributes are Lighting properties ("Brightness", "Atmosphere.Density"): they blend in on the way. The arena map must carry the
 -- same names, BoardView puts the lobby's values back from there. Parts of a stop with the attribute "Sink" (a gate in the board's way) go that
 -- many studs into the ground as the board leaves.
+local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -366,6 +367,25 @@ function RaidRide.Clear()
 	end
 	bound, ride, travel, here = nil, nil, nil, 1
 	Layout.SetStop(nil)
+end
+
+-- The land before the boss stands: view = snapshot.Stops { Kind, Stop, Ahead }. The meshes of the later stops load behind it.
+function RaidRide.Open(view: any)
+	if bound == nil or travel or pieces[1] then
+		return
+	end
+	local stops = bound.stops
+	task.spawn(function()
+		for _, list in { { stops:FindFirstChild(view.Stop) }, { stops:FindFirstChild(view.Ahead or "") }, { stops } } do
+			pcall(ContentProvider.PreloadAsync, ContentProvider, list)
+		end
+	end)
+	raise(1, view.Stop)
+	raise(2, view.Ahead)
+	blend(view.Stop, 0)
+	travel = view -- place() asks whether the road goes down
+	place()
+	travel = nil
 end
 
 -- A new snapshot: view = Fight.Travel.

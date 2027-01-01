@@ -125,7 +125,7 @@ end
 
 test("every uploaded prop mesh is used by a die, a boss, a drop cutscene or a shared moment", function()
 	local bosses = ""
-	local shared = { "BurnFx", "DuoMergeFx", "BondFx", "BoardView", "RaidTaskFx" }
+	local shared = { "BurnFx", "DuoMergeFx", "StreakFx", "BondFx", "BoardView", "RaidTaskFx" }
 	for path, source in __sources do
 		if
 			path:find("/Effects/Boss/", 1, true)

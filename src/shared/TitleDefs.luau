@@ -12,6 +12,7 @@ local EPIC = Color3.fromRGB(195, 120, 255)
 local LEGENDARY = Color3.fromRGB(255, 199, 46)
 local MYTHIC = Color3.fromRGB(247, 142, 236)
 local CRIMSON = Color3.fromRGB(255, 111, 111) -- the Secret rarity red (Bag Parts.RarityColor.Secret)
+local LIME = Color3.fromRGB(176, 255, 82)
 local BETA = Color3.fromRGB(90, 225, 215)
 
 local function def(id: string, text: string, color: Color3, stat: string, goal: number, hint: string)
@@ -20,6 +21,8 @@ end
 
 local List = table.freeze({
 	def("OWNER", "Owner", CRIMSON, "Owner", 1, "Reserved for the owner."),
+	def("VIP", "VIP", LEGENDARY, "Vip", 1, "Own the VIP gamepass."), -- granted by VipService
+	def("DEVPICK", "Dev's Pick", LIME, "DevPick", 1, "Only the developer gives this one."), -- admin panel only
 	def("BETA", "BETA", BETA, "Beta", 1, "Joined during the beta."), -- granted on join while BETA_OPEN (ProfileService)
 	def("T01", "Newcomer", COMMON, "Level", 1, "Everyone starts here."),
 	def("T02", "Apprentice", UNCOMMON, "Level", 5, "Reach level 5."),

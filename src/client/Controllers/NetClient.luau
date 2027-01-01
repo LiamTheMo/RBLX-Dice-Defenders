@@ -53,7 +53,6 @@ local MIN_INTERVAL = {
 	Afk = 2.0, -- server bucket 0.2/s, burst 3
 	ClaimBoardRewards = 1.0,
 	SetWorld = 0.3,
-	SetChallenge = 0.3,
 	StartChallenge = 1.0, -- server bucket 1/s, burst 3
 	StartRaid = 1.0, -- same bucket
 	StartRanger = 1.0, -- same bucket
@@ -78,7 +77,7 @@ local MIN_INTERVAL = {
 	AdminAnnounce = 1.0,
 	AdminRoll = 0.5,
 	AdminBoss = 0.5,
-	CoopReady = 0.1,
+	Spectate = 0.5,
 	PartyAction = 0.5,
 	QueueDuel = 1.0, -- server bucket 1/s, burst 3
 	SetSpeed = 1.0, -- server bucket 1/s, burst 3
@@ -97,12 +96,29 @@ local seq = 0
 local lastSent = {}
 local functions = {}
 
+-- What a player does inside a match: an admin who looks on at somebody else's (State.Watching) sends none of it.
+local PLAY = {
+	Summon = true,
+	Merge = true,
+	Cast = true,
+	Tap = true,
+	PickRule = true,
+	TurnBoard = true,
+	SendWave = true,
+	SetSpeed = true,
+	Surrender = true,
+	FinishOnboarding = true,
+}
+
 local function reject(name: string, code: string)
 	NetClient.Rejected:Fire(name, code)
 	return false, code
 end
 
 function NetClient.Request(name: string, ...): (boolean, string?)
+	if PLAY[name] and NetClient.Last and NetClient.Last.Watching then
+		return false, "Watching"
+	end
 	local remote = functions[name]
 	if remote == nil then
 		return reject(name, "Network")
@@ -155,7 +171,6 @@ function NetClient.Start()
 				"Afk",
 				"ClaimBoardRewards",
 				"SetWorld",
-				"SetChallenge",
 				"StartChallenge",
 				"StartRaid",
 				"StartRanger",
@@ -180,7 +195,7 @@ function NetClient.Start()
 				"AdminAnnounce",
 				"AdminRoll",
 				"AdminBoss",
-				"CoopReady",
+				"Spectate",
 				"PartyAction",
 				"QueueDuel",
 				"SetSpeed",

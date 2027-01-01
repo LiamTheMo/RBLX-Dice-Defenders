@@ -21,10 +21,13 @@ local function code(fields)
 	return table.freeze(fields)
 end
 
+local RETIRED = 1798675200 -- 2026-12-31 UTC (owner): every code before the raids is over
+
 local List = table.freeze({
 	code({
 		Id = "beta",
 		Code = "BETA",
+		ExpiresAt = RETIRED,
 		Public = true,
 		Gold = 1500,
 		Gems = 1000,
@@ -33,14 +36,16 @@ local List = table.freeze({
 	code({
 		Id = "release",
 		Code = "RELEASE",
+		ExpiresAt = RETIRED,
 		Public = true,
 		Gold = 2000,
 		Gems = 1500,
 		TraitCrystals = 5,
-	}), -- the Guidebook's last step
+	}),
 	code({
 		Id = "leveling",
 		Code = "LEVELING",
+		ExpiresAt = RETIRED,
 		Public = true,
 		Gold = 5000,
 		Gems = 3000,
@@ -50,6 +55,7 @@ local List = table.freeze({
 	code({
 		Id = "slayer",
 		Code = "SLAYER",
+		ExpiresAt = RETIRED,
 		Public = true,
 		Gold = 5000,
 		Gems = 5000,
@@ -58,6 +64,7 @@ local List = table.freeze({
 	code({
 		Id = "10ccu",
 		Code = "10CCU",
+		ExpiresAt = RETIRED,
 		Public = true,
 		Gold = 15000,
 		Gems = 7500,
@@ -67,6 +74,7 @@ local List = table.freeze({
 	code({
 		Id = "lobbyrevamp",
 		Code = "LOBBYREVAMP",
+		ExpiresAt = RETIRED,
 		Public = true,
 		Gold = 2500,
 		Gems = 5000,
@@ -75,6 +83,7 @@ local List = table.freeze({
 	code({
 		Id = "spiral",
 		Code = "SPIRAL",
+		ExpiresAt = RETIRED,
 		Public = true,
 		Gold = 5000,
 		Gems = 2500,
@@ -101,6 +110,15 @@ local List = table.freeze({
 		RaidTokens = 25,
 		Items = table.freeze({ TabletLegendary = 5, TabletMythic = 3, PotionRoll = 4 }),
 	}), -- the holiday gift: the best code, more than 10CCU
+	code({
+		Id = "odyssey2026",
+		Code = "ODYSSEY",
+		Public = true,
+		Gold = 10000,
+		Gems = 5000,
+		TraitCrystals = 30,
+		Items = table.freeze({ TabletLegendary = 3, TabletMythic = 1, PotionRoll = 2 }),
+	}), -- Legends of Uruk, and the Guidebook's last step: under half of CHRISTMAS
 	code({
 		Id = "community",
 		Code = "COMMUNITY_REWARD",

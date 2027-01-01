@@ -740,6 +740,7 @@ local function build()
 		BackgroundColor3 = Color3.fromRGB(66, 48, 10),
 		Position = UDim2.fromOffset(116, 79),
 		Size = UDim2.fromOffset(562, 9),
+		Visible = require(game:GetService("ReplicatedStorage").Shared.TapConfig).On,
 		ZIndex = 2,
 	})
 	Chrome.stroke(breakTrack, INK, 2)
@@ -1148,6 +1149,45 @@ local function build()
 		end)
 		return b
 	end
+	-- SPECTATING <name>, in the same place: an admin looks on at somebody's match (snapshot.Watching).
+	ui.Watch = Chrome.panel(ui.Top, {
+		Name = "Watch",
+		LayoutOrder = 6,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, SEND_H),
+		Active = true,
+		Visible = false,
+		Radius = 16,
+	})
+	ui.WatchScale = make("UIScale", {}, ui.Watch)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 7) }, ui.Watch)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 10),
+	}, ui.Watch)
+	ui.WatchText = Parts.text(ui.Watch, {
+		Name = "Who",
+		LayoutOrder = 1,
+		TextSize = 24,
+		TextTruncate = Enum.TextTruncate.None,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, SEND_BTN_H),
+		AutoLocalize = false, -- a player's name is in it
+	})
+	Parts.button(ui.Watch, {
+		Name = "Stop",
+		Style = "Red",
+		Label = "STOP",
+		TextSize = 22,
+		Size = UDim2.fromOffset(SEND_BTN_W + 16, SEND_BTN_H),
+		Order = 2,
+	}).Activated
+		:Connect(function()
+			task.spawn(NetClient.Request, "Spectate", 0)
+		end)
+
 	ui.SendNo = answer("No", "Red", 5, function() end)
 	ui.SendYes = answer("Yes", "Green", 4, function()
 		request("SendWave")
@@ -1204,7 +1244,7 @@ local function rescale()
 	ui.GemBonus.Hit.Position = UDim2.new(0, if phone then 24 + (SLOT_W + SLOT_GAP) * GROUP_K else 12, 1, -12)
 	ui.GemBonus.Tip.Position = UDim2.new(0, 12, 1, if phone then -(slotsH * GROUP_K + 24) else -82)
 	sendK = if phone then SEND_PHONE else 1
-	ui.SendScale.Scale = sendK
+	ui.SendScale.Scale, ui.WatchScale.Scale = sendK, sendK
 	ui.Raid:Place(phone)
 	local inset = GuiService.TopbarInset.Height -- the bar copies Roblox's own top bar: buttons 44 px tall, 12 px in from the edge
 	local k = (if inset > 0 then inset else 58) / 58
@@ -1568,7 +1608,11 @@ local function render(snap)
 	ui.Gear.Hit.Visible = canSurrender
 	ui.WaitBox.Visible = snap.DuelWaiting == true -- 1v1 server, before the match: the opponent is still travelling or loading
 	local speed = snap.Speed
-	local showSpeed = vis.Bar and snap.Phase == "Playing" and type(speed) == "table"
+	ui.Watch.Visible = vis.Bar and snap.Watching ~= nil
+	if snap.Watching then
+		ui.WatchText.Text = "SPECTATING " .. snap.Watching
+	end
+	local showSpeed = vis.Bar and not snap.Watching and snap.Phase == "Playing" and type(speed) == "table"
 	ui.Speed.Pill.Visible = showSpeed
 	if showSpeed then
 		for rate, cell in ui.Speed.Cells do
@@ -1608,7 +1652,7 @@ local function render(snap)
 		ui.OppRank.Image = RankSprites[name .. tier].Image
 	end
 
-	ui.SummonButton.Visible = vis.Summon
+	ui.SummonButton.Visible = vis.Summon and not snap.Watching
 	ui.Summon.State = HudLogic.summonState(snap.SummonCost, snap.MP)
 	setText(ui.Summon.Cost, HudLogic.summonCostText(snap.SummonCost))
 	paintSummon()

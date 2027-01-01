@@ -84,6 +84,7 @@ local ART = { -- product art per ShopLogic ART key
 	TabletLegendary = BagSprites.MatTabletLegendary,
 	TabletMythic = BagSprites.MatTabletMythic,
 	TabletSecret = BagSprites.MatTabletSecret,
+	TabletExclusive = BagSprites.MatTabletExclusive,
 	RandomDieCommon = BagSprites.RandomDieCommon,
 	RandomDieRare = BagSprites.RandomDieRare,
 	RandomDieEpic = BagSprites.RandomDieEpic,

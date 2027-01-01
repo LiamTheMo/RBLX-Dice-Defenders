@@ -123,7 +123,7 @@ local Derived = {
 		return profile.Login.Streak
 	end,
 	ReleaseRedeemed = function(profile)
-		return if profile.Redeemed.release then 1 else 0
+		return if profile.Redeemed.odyssey2026 or profile.Redeemed.release then 1 else 0 -- RELEASE was this step's code until 2026-12-31
 	end,
 	GuideClaimed = function(profile, isAdmin) -- Chapter I steps claimed (the completion reward waits for all of them)
 		return guideClaimed(profile, 1, isAdmin)
@@ -583,7 +583,7 @@ end
 
 -- Whether a settled run feeds the quests: the seat's own Active rule (docs/QUESTS_V2.md 6.3) and the per-day run cap.
 -- `runStats` = { Summons, Merges, BossKills, Pip5, Pip7, Peak = {[die] = pip}, KillsBy = {[die] = n}, BossBy = {[die] = n}, Coop, Ranger, Flawless }
--- (Cleared, Odyssey, Admin: for the Odyssey Pass; Ranger = a cleared Ranger level, Flawless = a Story stage cleared with every heart).
+-- (Mode, Seconds, Cleared, Admin: for the Odyssey Pass; Ranger = a cleared Ranger level, Flawless = a Story stage cleared with every heart).
 function Quests.RunCounts(profile: any, waves: number, runStats: any): boolean
 	local gate = Config.Gate
 	return type(runStats) == "table"
@@ -721,8 +721,8 @@ function Quests.DoubleRun(runId: number, bundle: any): { RunId: number, Bundle: 
 end
 
 -- Pays the run reward once per run id as one Rewards bundle {Gold?, Xp?, Items?}
--- (zero parts left out), then updates the stats, adds the run's kills to today's and
--- this week's totals and gives each owned die of the match `deck` Mastery Xp = waves.
+-- (zero parts left out), then updates the stats and adds the run's kills to today's and
+-- this week's totals.
 -- Returns (true, bundle, pass XP) or (false, code); codes: BadKills, BadTime, BadRun,
 -- BadWaves, BadResult, AlreadyGranted (a replay: no kills), or a Rewards.Apply code
 -- (Overflow): on any refusal nothing changes, LastRewardRunId included.
@@ -797,22 +797,11 @@ function Quests.SettleRun(
 	rollPeriods(profile, now)
 	local passXp = 0
 	if Quests.RunCounts(profile, waves, runStats) then
-		passXp = Pass.Run(profile, waves, runStats.Cleared == true, runStats.Odyssey == true, now, runStats.Admin)
+		passXp = Pass.Run(profile, waves, world, runStats, now)
 		countRun(profile, waves, kills, deck, runStats, stage)
 	end
 	profile.Stats.Kills = math.min(Economy.MAX, profile.Stats.Kills + kills)
 	profile.Stats.Wins = math.min(Economy.MAX, profile.Stats.Wins + (if won then 1 else 0))
-	if waves > 0 and type(deck) == "table" then
-		local seen = {}
-		for _, id in deck do
-			if type(id) == "string" and Dice.Types[id] ~= nil and profile.Dice[id] ~= nil and not seen[id] then
-				seen[id] = true
-				local mastery = profile.Mastery[id] or { Xp = 0, Claimed = {} }
-				mastery.Xp = math.min(Economy.MAX, mastery.Xp + waves)
-				profile.Mastery[id] = mastery
-			end
-		end
-	end
 	return true, resultBundle, passXp
 end
 

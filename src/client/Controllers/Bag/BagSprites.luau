@@ -147,6 +147,7 @@ return {
 	MatPotionRoll = { Image = "rbxassetid://102117192650059", Size = Vector2.new(512, 512) }, -- the same two as Bag items ("Mat" .. id)
 	MatPotionSuper = { Image = "rbxassetid://120492744374051", Size = Vector2.new(512, 512) },
 	MatTabletSecret = { Image = "rbxassetid://83637506258906", Size = Vector2.new(428, 467) }, -- icons/shards/export/Shard_Secret.png
+	MatTabletExclusive = { Image = "rbxassetid://111076735937715", Size = Vector2.new(873, 955) }, -- icons/shards/export/Shard_Exclusive.png
 	ItemCoinTicket = { Image = "rbxassetid://93734368708841", Size = Vector2.new(291, 201) }, -- Bag_ItemCoinTicket.png
 	CosLeafyDie = { Image = "rbxassetid://126522423569084", Size = Vector2.new(346, 273) }, -- Bag_CosLeafyDie.png
 	CosCrown = { Image = "rbxassetid://135319981707362", Size = Vector2.new(294, 229) }, -- Bag_CosCrown.png

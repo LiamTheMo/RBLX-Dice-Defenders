@@ -303,7 +303,7 @@ function Bag.new(parent, deps)
 	local function ownedDice(rarity: string)
 		local list = {}
 		for _, d in Dice.GetItems(meta, catalog) do
-			if d.Rarity == rarity or (rarity == "Secret" and d.Rarity == "Exclusive") then -- Config/Inventory TabletOf
+			if d.Rarity == rarity then
 				table.insert(list, {
 					Id = d.Id,
 					Name = d.Name,

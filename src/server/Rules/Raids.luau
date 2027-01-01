@@ -3,6 +3,7 @@
 -- "R_<raid id>" = this raid stage was cleared (kept for good; it opens the next one).
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Config = require(script.Parent.Parent.Config.Raids)
+local Inventory = require(script.Parent.Parent.Config.Inventory)
 local Stages = require(script.Parent.Parent.Config.Stages)
 local Bosses = require(game:GetService("ReplicatedStorage").Shared.Bosses)
 local OdysseyDeck = require(game:GetService("ReplicatedStorage").Shared.OdysseyDeck)
@@ -26,12 +27,17 @@ function Raids.Shape(index: any): boolean
 end
 
 -- The Rewards bundle of a reward entry: { Items = { [id] = n }, TraitCrystals?, RaidTokens?, Lapis?, Gems? } (a fresh table: the caller may add to it).
-function Raids.Bundle(reward: any)
+-- Lapis = { min, max } is rolled with `rng`; without one it stays at the most a clear can pay.
+function Raids.Bundle(reward: any, rng: any?)
+	local lapis = reward.Lapis
+	if type(lapis) == "table" then
+		lapis = if rng then rng:NextInteger(lapis[1], lapis[2]) else lapis[2]
+	end
 	return {
 		Gems = reward.Gems,
 		TraitCrystals = reward.TraitCrystals,
 		RaidTokens = reward.RaidTokens,
-		Lapis = reward.Lapis,
+		Lapis = lapis,
 		Items = if reward.Items then table.clone(reward.Items) else nil,
 	}
 end
@@ -92,17 +98,23 @@ function Raids.Locked(profile: any, index: number): boolean
 		or (raid.Level > 1 and (profile.Challenges or {})[keyOf(Config.List[index - 1])] ~= true)
 end
 
--- Pays one clear of the raid, the same every time, and rolls each raid die once with `rng`. Returns (true, bundle paid) or (false, code); codes BadKey or a Rewards.Apply code. A refusal changes nothing.
+-- Pays one clear of the raid, the same every time, and rolls each raid die and each of its Items once with `rng`. Returns (true, bundle paid) or (false, code); codes BadKey or a Rewards.Apply code. A refusal changes nothing.
 function Raids.Claim(profile: any, index: any, rng: any): (boolean, any)
 	local raid = if Raids.Shape(index) then Config.List[index] else nil
 	if raid == nil or type(profile.Challenges) ~= "table" then
 		return false, "BadKey"
 	end
-	local bundle: any = Raids.Bundle(raid.Pay)
+	local bundle: any = Raids.Bundle(raid.Pay, rng)
 	for _, d in raid.Dice do
 		if rng:NextNumber() < d.Chance then
 			bundle.Dice = bundle.Dice or {}
 			bundle.Dice[d.Id] = 1
+		end
+	end
+	for _, d in raid.Items or {} do
+		if rng:NextNumber() < d.Chance then
+			bundle.Items = bundle.Items or {}
+			bundle.Items[d.Id] = (bundle.Items[d.Id] or 0) + 1
 		end
 	end
 	local ok, code = Rewards.Apply(profile, bundle)
@@ -113,8 +125,8 @@ function Raids.Claim(profile: any, index: any, rng: any): (boolean, any)
 	return true, bundle
 end
 
--- Meta.Raids for the Play menu, one row per raid stage: { Locked, Need? (what unlocks it), Index, Group, Level, Of, Name, Desc, Boss, BossName, Portrait, Done, Rewards (Rewards.Lines of its pay),
--- Dice = { { Id, Chance } } (the raid dice a clear may drop), Mode? ("Odyssey": the menu page that shows it, nil = Raids), Feature? (the
+-- Meta.Raids for the Play menu, one row per raid stage: { Locked, Need? (what unlocks it), Index, Group, Level, Of, Name, Desc, Boss, BossName, Portrait, Done, Rewards (Rewards.Lines of its pay; Min = the least of a random amount),
+-- Dice, Items? = { { Id, Chance } } (the raid dice and items a clear may drop), Mode? ("Odyssey": the menu page that shows it, nil = Raids), Feature? (the
 -- Shared/FeatureLocks entry it needs, nil = Raids) }.
 -- Everything comes from the config and the profile.
 function Raids.View(profile: any)
@@ -125,6 +137,11 @@ function Raids.View(profile: any)
 		local names = {}
 		for _, part in raid.Modifier.Fight.Bosses or { { Variant = boss } } do
 			table.insert(names, Bosses.Info[part.Variant].Name)
+		end
+		local pay = Rewards.Lines(Raids.Bundle(raid.Pay))
+		for _, line in pay do
+			local range = raid.Pay[line.Kind]
+			line.Min = if type(range) == "table" then range[1] else nil
 		end
 		rows[index] = {
 			Locked = Raids.Locked(profile, index),
@@ -142,8 +159,9 @@ function Raids.View(profile: any)
 			BossName = table.concat(names, ", "),
 			Portrait = Bosses.Info[boss].Portrait, -- the client's BossPortraitSprites key
 			Done = done[keyOf(raid)] == true,
-			Rewards = Rewards.Lines(Raids.Bundle(raid.Pay)),
+			Rewards = pay,
 			Dice = raid.Dice,
+			Items = raid.Items,
 			Mode = raid.Mode,
 			Feature = raid.Feature,
 		}
@@ -163,11 +181,15 @@ function Raids.ValidConfig(): boolean
 			and (m.Burn == nil or Burn.Valid(m.Burn))
 			and (m.Fight == nil or RaidFight.Valid(m.Fight))
 			and Rewards.Valid(Raids.Bundle(raid.Pay))
+			and (type(raid.Pay.Lapis) ~= "table" or raid.Pay.Lapis[1] <= raid.Pay.Lapis[2])
 		for _, d in raid.Dice do
 			ok = ok
 				and (table.find(Balance.RaidDice, d.Id) or table.find(Balance.EventDice.Drops, d.Id)) ~= nil
 				and d.Chance > 0
 				and d.Chance <= 1
+		end
+		for _, d in raid.Items or {} do
+			ok = ok and Inventory.Items[d.Id] ~= nil and d.Chance > 0 and d.Chance <= 1
 		end
 		for _, field in { "HpMul", "BossHpMul" } do
 			ok = ok and (m[field] == nil or (type(m[field]) == "number" and m[field] >= 1 and m[field] <= 10))

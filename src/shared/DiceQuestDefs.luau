@@ -232,8 +232,12 @@ end
 
 -- The dice of the event Legends of Uruk (Config/Balance.EventDice): a player without them does not see them before it opens.
 local EVENT = "C21 C22 R17 R18 E13 E14 L14 L15 M10 M11 S08 S09 S10 S11 S12"
+function DiceQuestDefs.IsEvent(id: string): boolean
+	return string.find(EVENT, id, 1, true) ~= nil
+end
+
 function DiceQuestDefs.Unannounced(id: string): boolean
-	return FeatureLocks.IsLocked("EventUruk") and string.find(EVENT, id, 1, true) ~= nil
+	return FeatureLocks.IsLocked("EventUruk") and DiceQuestDefs.IsEvent(id)
 end
 
 local function rarityOf(id: string)

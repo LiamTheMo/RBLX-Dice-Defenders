@@ -38,6 +38,18 @@ TitleFxLogic.Looks = table.freeze({
 		bits("Ember", "rise", 12, 1.27, 1.5, rgb(255, 210, 90, 255, 120, 40, 255, 70, 50)),
 		Color3.fromRGB(255, 60, 30)
 	),
+	VIP = look(
+		rgb(255, 214, 70, 255, 250, 215, 255, 150, 40, 255, 96, 72),
+		0.4,
+		bits("StarBurst", "twinkle", 6, 1.4, 1.6),
+		Color3.fromRGB(255, 150, 30)
+	),
+	DEVPICK = look(
+		rgb(176, 255, 70, 250, 255, 205, 40, 230, 130, 90, 255, 220),
+		0.45,
+		bits("Chip", "orbit", 9, 0.7, 4, rgb(190, 255, 90, 90, 255, 200)),
+		Color3.fromRGB(110, 255, 60)
+	),
 	BETA = look(
 		rgb(70, 235, 225, 215, 255, 245, 60, 170, 255, 120, 255, 190),
 		0.3,

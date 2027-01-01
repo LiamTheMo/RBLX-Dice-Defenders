@@ -3,6 +3,7 @@
 -- drift from the rules. Pure: DiceWiring shows it (MergeCallout) and EnemyView lands the damage.
 
 local Shared = game:GetService("ReplicatedStorage").Shared
+local Display = require(Shared.Display)
 local Movesets = require(Shared.Movesets)
 local StatusIcons = require(Shared.StatusIcons)
 local Sprites = require(script.Parent.Parent.Sprites)
@@ -25,7 +26,6 @@ AbilityText.Look = {
 	mp = { Image = Sprites.Hud.MpCrystal, Color = "#7FD8FF" },
 	good = { Color = GOOD },
 	name = { Color = "#FFE14D" },
-	none = { Color = "#C9CEDC" },
 }
 for id, icon in StatusIcons do
 	AbilityText.Look[id] = icon
@@ -98,8 +98,8 @@ local function did(e, rec, pip: number, touched: boolean, bossOnly: boolean): (s
 	return nil
 end
 
--- A merge or an ultimate that found nobody on the road, or no die to raise.
-local function missed(move): boolean
+-- A move that needs an enemy on the road, or a die to raise.
+local function aims(move): boolean
 	for _, e in move.effects do
 		if e.fx == "Dmg" or e.fx == "PctCur" or e.fx == "Exec" or e.fx == "PipUp" then
 			return true
@@ -111,9 +111,9 @@ end
 export type Chip = { look: string, text: string }
 
 -- rec = an F record, kindOf(id) = "Boss" | "Grunt" ... of an enemy on screen (nil when gone).
--- Returns what to show, or nil: { kind = "merge" | "ult" | "proc", key = the throttle key, name = the merge's name?, chips, line = the chips
--- as words (to tell two texts apart) }. A merge and an ultimate say two things at most, a proc one (its damage is already on the enemies).
-function AbilityText.of(rec, kindOf: ((number) -> string?)?)
+-- Returns what to show, or nil: { kind = "merge" | "ult" | "proc", key = the throttle key, name = the merge's name or, for an ultimate, the die's, chips, line = the chips
+-- as words (to tell two texts apart) }. nil, true = a merge ability that found nobody: nothing of it is shown, or it looks like a bug. A merge and an ultimate say two things at most, a proc one (its damage is already on the enemies).
+function AbilityText.of(rec, kindOf: ((number) -> string?)?): (any?, boolean?)
 	local id, moveId = parse(rec.Mv)
 	local chips: { Chip }, kind, name = {}, "proc", nil
 	local function chip(look: string, text: string)
@@ -128,7 +128,7 @@ function AbilityText.of(rec, kindOf: ((number) -> string?)?)
 		if move.on == "Merged" then
 			kind, name = "merge", move.name
 		elseif move.on == "Tap" then
-			kind = "ult"
+			kind, name = "ult", Display.Dice[id].Name
 		elseif not (PROC[move.on] or move.chance or NAMED[rec.Mv]) then
 			return nil -- it happens on every hit: not news
 		end
@@ -156,8 +156,8 @@ function AbilityText.of(rec, kindOf: ((number) -> string?)?)
 		if #chips == 0 then
 			if kind == "proc" then
 				return nil -- its target was already gone
-			elseif missed(move) then
-				chip("none", "NO TARGET")
+			elseif kind == "merge" and #ids == 0 and aims(move) then
+				return nil, true
 			end
 		end
 	elseif rec.Did or rec.Chunk then

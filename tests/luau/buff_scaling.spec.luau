@@ -509,7 +509,7 @@ test(
 				s.stage, s.world = stage, 1
 			end)
 			for i, e in q do
-				expectEq(e.hp, rounded(plain[i].hp, Stages.HpMul[stage] * 0.5), ("stage %d slot %d"):format(stage, i))
+				expectEq(e.hp, rounded(plain[i].hp, Stages.StoryHpMul(1, stage)), ("stage %d slot %d"):format(stage, i))
 			end
 		end
 		local inf = waveQueue(3, function(s)

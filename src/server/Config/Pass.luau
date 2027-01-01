@@ -10,11 +10,21 @@ Pass.Season = "Uruk" -- a save of another season starts again at level 1 (Rules/
 Pass.Lock = "EventUruk" -- Shared/FeatureLocks
 Pass.EndsAt = 1801090800 -- 28 days after the event opens: Wed 2027-01-27 17:00 UTC-6. XP stops here, claims do not
 Pass.XpPerLevel = 1000
--- About 25 minutes of play a day finish it in the 28 days.
-Pass.WaveXp = 15 -- each cleared wave of a counted run (Rules/Quests.RunCounts), any mode
-Pass.OdysseyMul = 2 -- ... and in an Odyssey
-Pass.WinXp = 150 -- a run that ends in a clear
-Pass.QuestXp = { Daily = 200, Weekly = 1000 } -- a claimed quest of that period
+-- { least, most }: a random amount each time (owner, 2026-12-30: about half of what it was; the level price stays, so nobody loses a level).
+-- Each cleared wave of a counted run (Rules/Quests.RunCounts), by mode (State.RunKind, plus Odyssey) and for Story by world; one roll for the
+-- whole run. Owner, 2026-12-31: the longer a mode takes, the more it gives; a Story stage a strong deck clears in seconds gives next to nothing.
+-- A raid or Odyssey boss counts as Stages.FightWaves waves. Every number is mine and *tune*.
+Pass.WaveXp = {
+	Story = { { 1, 2 }, { 2, 3 }, { 2, 4 }, { 3, 5 } },
+	Ranger = { 3, 5 },
+	Challenge = { 4, 6 },
+	Infinite = { 5, 8 },
+	Raid = { 10, 16 },
+	Odyssey = { 14, 22 },
+}
+Pass.WinWaves = 5 -- a clear counts as that many waves more
+Pass.MaxPerMinute = 60 -- of real play: no run gives more, however fast it was beaten
+Pass.QuestXp = { Daily = { 80, 120 }, Weekly = { 400, 600 } } -- a claimed quest of that period
 Pass.SkipLevels = 10 -- what one "Skip 10 levels" adds
 -- The charge is made good when there is nothing left to give (two prompts, a second device).
 Pass.OwnedGems = 20000 -- Premium bought twice

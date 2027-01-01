@@ -144,3 +144,13 @@ test("EquipStartersIfNew equips the five starters only for a never-played empty 
 	expect(not Deck.EquipStartersIfNew(noDice), "unowned starters not equipped")
 	expectEq(#noDice.Deck, 0, "no change when refused")
 end)
+
+test("Lend: the borrowed die takes the last Common's place, and the profile itself stays as it is", function()
+	local Lent = { Deck = { "C01", "C02", "C03", "E01", "R01" }, Dice = {}, Items = {} }
+	expectEq(table.concat(Deck.Lend(Lent, "L08").Deck, " "), "C01 C02 L08 E01 R01", "a rolled die stays in")
+	expectEq(Lent.Deck[3], "C03", "a copy")
+	Lent.Deck = { "E01", "R01" }
+	expectEq(table.concat(Deck.Lend(Lent, "L08").Deck, " "), "E01 L08", "no Common: the last slot")
+	Lent.Deck = { "L08" }
+	expectEq(Deck.Lend(Lent, "L08"), Lent, "already theirs")
+end)

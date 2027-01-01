@@ -29,8 +29,10 @@ test("a merge says its name and its result", function()
 	expectEq(say(rec("C10.heartstring", { Pp = 3 })).line, "power +25%")
 	expectEq(say(rec("C14.jackpot")).line, "good FREE SUMMON")
 	expectEq(say(rec("C19.stitch", { Cl = { 4 } })).line, "good +1 PIP")
-	expectEq(say(rec("C19.stitch", { Cl = {} })).line, "none NO TARGET")
-	expectEq(say(rec("C03.quake", { Hn = 0, Hd = 0, Hk = 0 })).line, "none NO TARGET", "merged on an empty road")
+	for _, r in { rec("C19.stitch", { Cl = {} }), rec("C03.quake", { Hn = 0, Hd = 0, Hk = 0 }) } do
+		local text, missed = say(r)
+		expect(text == nil and missed, "nobody there: nothing is shown")
+	end
 end)
 
 test("a stun is not claimed when only a boss was hit", function()

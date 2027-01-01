@@ -298,7 +298,7 @@ local function run(job)
 				act(s, seat, job.skill)
 			end
 		end
-		if t - tapped >= TAP and s.fight then
+		if Balance.Tap.On and t - tapped >= TAP and s.fight then
 			tapped = t
 			Match.Tap(s, 1, "Boss", s.fight.boss.id)
 		end

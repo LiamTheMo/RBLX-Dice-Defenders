@@ -2357,8 +2357,8 @@ end
 -- Projectiles.Marker flight / vortex then must not run).
 -- The text over a die that merged, cast or procced (AbilityText). Procs only over your own dice, and never a flood of them.
 local procAt = {}
-local function sayWhatItDid(rec)
-	local text = AbilityText.of(rec, function(id)
+local function sayWhatItDid(rec): boolean? -- true: it found nobody, draw nothing
+	local text, missed = AbilityText.of(rec, function(id)
 		local e = world.enemy(id)
 		return if e then e.kind else nil
 	end)
@@ -2372,20 +2372,30 @@ local function sayWhatItDid(rec)
 			and not (world.own and world.own(rec.Seat) and AbilityText.due(procAt, text.key, os.clock(), text.line))
 		)
 	then
-		return
+		return missed
 	end
 	local side = sideOf(rec)
 	local at = dieCf(rec.Type, side, rec.Cell, arenaOf(rec))
 	local color = Display.RarityColor[Display.Dice[rec.Type].Rarity]
-	require(script.Parent.MergeCallout).Show(text.name, color, at, sizeOf(rec.Type), reducedNow(), text.chips, proc)
+	require(script.Parent.MergeCallout).Show(
+		text.name,
+		color,
+		at,
+		sizeOf(rec.Type),
+		reducedNow(),
+		text.chips,
+		proc,
+		text.kind == "ult"
+	)
+	return nil
 end
 
 function Wiring.Record(rec): boolean
 	if not Wiring.Ready() or rec.Type == nil then
 		return false
 	end
-	if rec.Mv or rec.Did or rec.Chunk then
-		sayWhatItDid(rec)
+	if (rec.Mv or rec.Did or rec.Chunk) and sayWhatItDid(rec) then
+		return true
 	end
 	if rec.Id == 0 then
 		return marker(rec)

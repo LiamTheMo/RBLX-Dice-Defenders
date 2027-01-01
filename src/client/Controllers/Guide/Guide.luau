@@ -193,7 +193,6 @@ local function build(root, Z, onShow)
 		Size = UDim2.new(1, -28, 0, 20),
 	})
 	local rewHolder = panel(right, 14, 308, rw - 28, 124, Z + 2, Color3.fromRGB(16, 16, 19))
-	rewHolder:SetAttribute("GuideTarget", "GuideRewards")
 	label(rewHolder, {
 		Text = "Rewards",
 		TextSize = 18,
@@ -380,7 +379,7 @@ local function build(root, Z, onShow)
 					ZIndex = Z + 3,
 				}, row)
 				if now then
-					show:SetAttribute("GuideTarget", "GuideNow") -- the Tour's last stop: the current step's card
+					show:SetAttribute("GuideTarget", "GuideNow") -- the current step's card
 				end
 				show.Activated:Connect(function()
 					onShow(q.Id)
@@ -558,7 +557,7 @@ local function build(root, Z, onShow)
 			end)
 			hit.Visible = true
 			hit.Active = claimable
-			if now and claimable then -- the current step is already done (Daily claimed before the Tour): the Tour ends on its CLAIM!
+			if now and claimable then -- the current step is done: the walkthrough points at its CLAIM!
 				hit:SetAttribute("GuideTarget", "GuideNow")
 				hit:SetAttribute("GuideNowClaim", true)
 			end

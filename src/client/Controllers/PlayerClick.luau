@@ -22,7 +22,7 @@ local highlight: Highlight? = nil
 
 local function lobbyBusy(): boolean
 	local phase = NetClient.Last and NetClient.Last.Phase
-	if phase ~= "Lobby" then
+	if phase ~= "Lobby" and phase ~= "Ended" then -- after a match the phase stays "Ended" in the lobby
 		return true
 	end
 	local ok, lobby = pcall(require, script.Parent.Lobby)

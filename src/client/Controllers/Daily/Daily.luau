@@ -37,8 +37,8 @@ function Daily.new(parent, deps)
 	end
 	local function render()
 		local catalog, meta = NetClient.LastCatalog, NetClient.LastMeta
-		local days = catalog and catalog.Daily and catalog.Daily.Days
 		local login = meta and meta.Login
+		local days = DailyLogic.days(catalog, login)
 		local ready = type(days) == "table" and type(login) == "table"
 		view:Render(if ready then { Days = days, Login = login, Times = times() } else nil)
 	end

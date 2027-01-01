@@ -322,15 +322,6 @@ test(
 			PlayLogic.challenges({ Challenges = view }, now, { CanSolo = false, FeatureAccess = OPEN.FeatureAccess }).Locked,
 			"no Solo run here: locked"
 		)
-		expect(data.CanCoop, "CO-OP is on")
-		expect(
-			not PlayLogic.challenges(
-				{ Challenges = view },
-				now,
-				{ CanParty = false, FeatureAccess = OPEN.FeatureAccess }
-			).CanCoop,
-			"no party here: CO-OP is off"
-		)
 		local fresh = PlayLogic.challenges({ Challenges = Challenges.View(ProfileSchema.Default(), now) }, now, OPEN)
 		expect(
 			fresh.Rows[1].State == "Locked" and fresh.Rows[1].Note == `CLEAR {fresh.Rows[1].Map} STORY`,
@@ -503,10 +494,11 @@ test(
 		expectEq(by.Ranger.Page, 5, "ranger page")
 		expectEq(PlayLogic.modePage("Ranger"), 5, "ranger id")
 		expect(
-			by.Story.Tall and by.Duel.Tall and by.Ranger.Tall and not by.Raids.Tall and not by.Challenges.Tall,
-			"story, ranger and 1v1 are full-height cards"
+			by.Story.Col == 1 and by.Ranger.Col == 2 and by.Raids.Col == 2 and by.Challenges.Col == 2,
+			"story has a column of its own"
 		)
 		expectEq(by.Story.Sub, "Progressive Gamemode", "story subtitle")
+		expect(by.Odyssey.Col == 3 and by.Duel.Col == 3, "event over 1v1")
 		expectEq(by.Duel.Group, "COMPETITIVE", "1v1 group")
 		expectEq(by.Story.Group, "PROGRESSION", "story group")
 		expectEq(by.Challenges.Group, "PROGRESSION", "challenges group")

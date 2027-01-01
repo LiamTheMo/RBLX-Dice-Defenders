@@ -3,6 +3,7 @@
 local SoundService = game:GetService("SoundService")
 local Settings = require(script.Parent.Parent.Settings.SettingsLogic)
 local Assets = require(script.Parent.GameFeedbackAudioAssets)
+local settle = require(script.Parent.AudioSettle)
 
 local GameFeedbackAudio = {}
 local LIMITS = { 4, 6, 8 }
@@ -90,13 +91,18 @@ local function poolFor(id, warm)
 	return pool
 end
 
-function GameFeedbackAudio.Preload()
+-- File after file. short: only the shared banks of buttons, rewards and waves, without the cutscene tracks.
+function GameFeedbackAudio.Preload(short: boolean?)
 	if not refreshOutput() then
 		return
 	end
 	for _, asset in Assets do
-		poolFor(asset.id, asset.warm or (if asset.start then 4 else 1))
-		if asset.fallback then
+		if short and whole[asset.id] then
+			continue
+		end
+		local pool = poolFor(asset.id, asset.warm or (if asset.start then 4 else 1))
+		settle(pool[1])
+		if asset.fallback and not (pool[1] and pool[1].IsReady) then
 			poolFor(asset.fallback, 1)
 		end
 	end

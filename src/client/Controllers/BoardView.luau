@@ -689,6 +689,9 @@ local function render(snapshot)
 	end
 	setLook(if playing then arena:FindFirstChild("Map") else nil)
 	local travel = playing and snapshot.Fight and snapshot.Fight.Travel
+	if playing and snapshot.Stops then
+		RaidRide.Open(snapshot.Stops)
+	end
 	RaidRide.Sync(travel)
 	board = if playing then snapshot.Board or {} else {}
 	local still = SettingsLogic.get("reducedMotion")
@@ -919,7 +922,7 @@ local function endDrag(position: Vector3?)
 end
 
 local function onInput(input: InputObject, processed: boolean)
-	if processed or not playing then
+	if processed or not playing or NetClient.Last.Watching then
 		return
 	end
 	local kind = input.UserInputType
@@ -980,6 +983,11 @@ function BoardView.GuidePair(): (Vector3?, Vector3?)
 	end
 	local up = Vector3.yAxis * 2
 	return Layout.CellPosition(a, seat, arenaKey) + up, Layout.CellPosition(b, seat, arenaKey) + up
+end
+
+-- One of your pads in the world.
+function BoardView.Spot(cell: number): Vector3
+	return Layout.CellPosition(cell, seat, arenaKey)
 end
 
 -- The pads of the two dice of a Duo Merge: `cells` = { seat 1's cell, seat 2's cell }.

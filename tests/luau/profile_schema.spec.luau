@@ -652,6 +652,7 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 				or key == "Lapis"
 				or key == "LevelSeen"
 				or key == "NotifyId"
+				or key == "Funnels"
 				or key == "Teams"
 				or key == "RollPity"
 				or key == "RollSecretPity"
@@ -674,12 +675,14 @@ test("v5 -> v8 keeps every v5 value and drops a stray Settings; frozen input unt
 				or key == "BoardClaims"
 				or key == "Refund"
 				or key == "Onboarded"
+				or key == "Lent" -- added without a version bump, defaulted by the cleaner
 				or key == "Titles" -- later field, defaulted by the cleaner
 				or key == "DiceQuests" -- v23 field, defaulted by the cleaner
 				or key == "Challenges" -- added without a version bump, defaulted by the cleaner
 				or key == "Endless" -- added without a version bump, defaulted by the cleaner
 				or key == "Market" -- added without a version bump, defaulted by the cleaner
 				or key == "Pass" -- added without a version bump, defaulted by the cleaner
+				or key == "CardNo" -- added without a version bump, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v5 sample covers " .. key
 		)
@@ -805,6 +808,7 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 				or key == "Lapis"
 				or key == "LevelSeen"
 				or key == "NotifyId"
+				or key == "Funnels"
 				or key == "RollPity"
 				or key == "RollSecretPity"
 				or key == "Purchases"
@@ -826,12 +830,14 @@ test("v6 -> v8 keeps every v6 value and drops stray Equipped; frozen input untou
 				or key == "BoardClaims"
 				or key == "Refund"
 				or key == "Onboarded"
+				or key == "Lent" -- added without a version bump, defaulted by the cleaner
 				or key == "Titles" -- later field, defaulted by the cleaner
 				or key == "DiceQuests" -- v23 field, defaulted by the cleaner
 				or key == "Challenges" -- added without a version bump, defaulted by the cleaner
 				or key == "Endless" -- added without a version bump, defaulted by the cleaner
 				or key == "Market" -- added without a version bump, defaulted by the cleaner
 				or key == "Pass" -- added without a version bump, defaulted by the cleaner
+				or key == "CardNo" -- added without a version bump, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v6 sample covers " .. key
 		)
@@ -939,6 +945,7 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				or key == "Lapis"
 				or key == "LevelSeen"
 				or key == "NotifyId"
+				or key == "Funnels"
 				or key == "RollSecretPity"
 				or key == "Purchases"
 				or key == "Receipts"
@@ -959,12 +966,14 @@ test("v7 -> v8 keeps every v7 value, starts RollPity and Stats.Rolls empty; froz
 				or key == "BoardClaims"
 				or key == "Refund"
 				or key == "Onboarded"
+				or key == "Lent" -- added without a version bump, defaulted by the cleaner
 				or key == "Titles" -- later field, defaulted by the cleaner
 				or key == "DiceQuests" -- v23 field, defaulted by the cleaner
 				or key == "Challenges" -- added without a version bump, defaulted by the cleaner
 				or key == "Endless" -- added without a version bump, defaulted by the cleaner
 				or key == "Market" -- added without a version bump, defaulted by the cleaner
 				or key == "Pass" -- added without a version bump, defaulted by the cleaner
+				or key == "CardNo" -- added without a version bump, defaulted by the cleaner
 				or fields[key] ~= nil,
 			"the v7 sample covers " .. key
 		)
@@ -1434,6 +1443,17 @@ test("v21 -> v22: a corrupt deck or ids unknown to the old roster are not turned
 	expectEq(table.concat(p.Deck, ","), "C01,C02,C03,C04,C05", "reset to the starter deck")
 	expectEq(p.Dice.ZZZ, nil, "unknown die dropped")
 	expect(p.Refund == nil, "and not refunded")
+end)
+
+test("Funnels: a new profile is in the new-player funnels, an older save never is", function()
+	local fresh = ProfileSchema.Default()
+	expectEq(next(fresh.Funnels), nil, "new")
+	expect((ProfileSchema.Migrate(nil)).Funnels, "a first join")
+	fresh.Funnels = { OnboardingV2 = 6, Bad = "x" }
+	local kept = (ProfileSchema.Migrate(fresh)).Funnels
+	expect(kept.OnboardingV2 == 6 and kept.Bad == nil, "kept over a rejoin")
+	fresh.Funnels = nil
+	expectEq((ProfileSchema.Migrate(fresh)).Funnels, nil, "a save from before the funnels")
 end)
 
 test("Shard Potions of an old save become Roll Potions, the ones still running too", function()

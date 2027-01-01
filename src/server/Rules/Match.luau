@@ -169,6 +169,7 @@ function Match.New(
 		startedAt = now, -- read-only: the Ended snapshot reports lastNow - startedAt as the run time
 		rewardGranted = false,
 		out = newOut(),
+		sent = {}, -- [enemy id] = its spawn record, for somebody who looks on later (Match.Roster)
 	}
 	for key, value in newSeat(deck, critBonus, levels, traits) do
 		state[key] = value
@@ -270,6 +271,12 @@ end
 
 function Match.TakeOut(state)
 	local out = state.out
+	for _, record in out.S do
+		state.sent[record.Id] = record
+	end
+	for _, record in out.R do
+		state.sent[record.Id] = nil
+	end
 	local batch = { S = out.S, H = out.H, R = out.R, F = out.F, A = out.A }
 	local dirty = out.dirty
 	state.out = newOut()
@@ -301,6 +308,11 @@ local function mirrored(state, index: number?, board, cell: number, source: numb
 	end
 end
 
+-- A Solo run of someone who never merged: wave 1 waits for the first merge, at most Balance.FirstMergeWait seconds.
+function Match.HoldFirstWave(state)
+	state.holdUntil, state.nextWaveAt = state.lastNow + Balance.FirstMergeWait, math.huge
+end
+
 -- Codes: WrongPhase, NoMP, BoardFull.
 function Match.TrySummon(state, index: number?): (boolean, string?)
 	if state.phase ~= "Playing" then
@@ -321,6 +333,9 @@ function Match.TrySummon(state, index: number?): (boolean, string?)
 	end
 	local cell = empty[state.rng:NextInteger(1, #empty)]
 	local typeId = seat.deck[state.rng:NextInteger(1, #seat.deck)]
+	if seat.lent and seat.summons == 0 then -- the borrowed die comes first, so the first merge is a pair of it
+		typeId = seat.lent
+	end
 	if seat.firstPair and seat.summons == 1 then -- a first run: the second die repeats the first, so there is a merge to make at once
 		for i = 1, Balance.BoardCells do
 			typeId = if seat.board[i] then seat.board[i].type else typeId
@@ -345,6 +360,13 @@ end
 
 -- Tap-to-cast of one die type's ultimate (deck-slot button, Rules/Moveset). Codes: WrongPhase, NotCastable, Cooldown, NotReady, NoTarget, BadPick (`pick` = { enemy | cell, cell2 | row } of a tap + pick move).
 function Match.TryCast(state, typeId: any, index: number?, pick: any?): (boolean, string?)
+	if state.castHold then -- the cast lesson: the clock stands still; the next Step starts it again and casts
+		if typeId ~= state.lent then
+			return false, "NotReady"
+		end
+		state.castHold = "Pressed"
+		return true, nil
+	end
 	return Moveset.Cast(moveEnv, state, index or 1, typeId, state.lastNow, pick)
 end
 
@@ -411,7 +433,11 @@ end
 
 -- Deck-slot rows for the State snapshot (Moveset.View): tap buttons, pip tier rows, evolution stage and meters.
 function Match.MovesView(state, index: number?): { any }
-	return Moveset.View(state, index or 1, state.lastNow)
+	local rows = Moveset.View(state, index or 1, state.lastNow)
+	for _, row in rows do
+		row.ReadyAt = if row.ReadyAt then row.ReadyAt + state.paused else nil -- the clients' clock ran on through every pause
+	end
+	return rows
 end
 
 -- State snapshot rows {Id, Trait?} in deck order (one per distinct deck die): the bottom bar's die tiles; Trait is the seat's trait id on that die.
@@ -491,6 +517,51 @@ local function mergePool(deck: { string }, typeId: string): { string }
 	return if #pool > 0 then pool else deck
 end
 
+-- Every living enemy loses the share of its full health that `cfg` gives its kind.
+local function blast(state, index: number, cell: number, typeId: string, cfg)
+	for _, enemy in state.enemies do
+		if enemy.hp > 0 then
+			local before = enemy.hp
+			local share = if enemy.standing then cfg.RaidBoss else cfg[enemy.kind] or cfg.Mob
+			moveEnv.damage(state, enemy, math.ceil(enemy.maxHp * share))
+			moveEnv.impactOnly(state, index, cell, typeId, nil, enemy, before)
+		end
+	end
+end
+
+-- Quick merges in a row fill the streak; the last one sets off the blast (Balance.MergeStreak).
+local function mergeStreak(state, index: number, cell: number, typeId: string)
+	if state.mode == "Duel" then
+		return
+	end
+	local cfg, now, seat = Balance.MergeStreak, state.lastNow, Match.Seat(state, index)
+	local s = seat.streak or { n = 0, at = -math.huge, blasts = 0, ready = -math.huge }
+	seat.streak = s
+	s.n = if now - s.at <= cfg.Window then math.min(s.n + 1, cfg.Goal) else 1
+	s.at, s.cell = now, cell
+	if s.n >= cfg.Goal and now >= s.ready then
+		s.n, s.blasts, s.ready = 0, s.blasts + 1, now + cfg.Cooldown
+		blast(state, index, cell, typeId, cfg)
+	end
+end
+
+-- The snapshot's Streak: N merges of Goal so far, Left = seconds until it is lost, Blasts so far and the Cell of the last merge.
+function Match.StreakView(state, index: number)
+	local s, cfg = Match.Seat(state, index).streak, Balance.MergeStreak
+	if s == nil then
+		return nil
+	end
+	local left = s.at + cfg.Window - state.lastNow
+	return {
+		N = if left > 0 then s.n else 0,
+		Goal = cfg.Goal,
+		Left = math.max(left, 0),
+		Window = cfg.Window,
+		Blasts = s.blasts,
+		Cell = s.cell,
+	}
+end
+
 -- Co-op: a merge soon after the partner's sets off the Duo Merge (Balance.DuoMerge).
 local function duoMerge(state, index: number, cell: number, typeId: string)
 	if state.mode ~= "Coop" then
@@ -505,14 +576,7 @@ local function duoMerge(state, index: number, cell: number, typeId: string)
 	seat.duoAt, mate.duoAt = nil, nil
 	state.duoReady, state.duos = now + cfg.Cooldown, (state.duos or 0) + 1
 	state.duoCells = if index == 1 then { cell, mate.duoCell } else { mate.duoCell, cell }
-	for _, enemy in state.enemies do
-		if enemy.hp > 0 then
-			local before = enemy.hp
-			local share = if enemy.standing then cfg.RaidBoss else cfg[enemy.kind] or cfg.Mob
-			moveEnv.damage(state, enemy, math.ceil(enemy.maxHp * share))
-			moveEnv.impactOnly(state, index, cell, typeId, nil, enemy, before)
-		end
-	end
+	blast(state, index, cell, typeId, cfg)
 end
 
 -- The snapshot's Duo: N = Duo Merges so far, Cells = the last one's merged cells { seat 1, seat 2 }, Mate = the partner merged and is waiting for this seat's merge.
@@ -548,6 +612,7 @@ local function sew(state, seat, index: number, from: number, to: number): (boole
 	seat.merges = (seat.merges or 0) + 1
 	Moveset.Fire(moveEnv, state, "MergeA", index, { cell = to })
 	duoMerge(state, index, to, id)
+	mergeStreak(state, index, to, id)
 	state.out.dirty = true
 	return true, nil
 end
@@ -651,6 +716,7 @@ function Match.TryMerge(state, from: any, to: any, index: number?): (boolean, st
 	end
 	Moveset.FireMerged(moveEnv, state, index or 1, snaps, to)
 	duoMerge(state, index or 1, to, mergedType)
+	mergeStreak(state, index or 1, to, mergedType)
 	Moveset.Fire(moveEnv, state, "MergeA", index or 1, { cell = to })
 	state.out.dirty = true
 	return true, nil
@@ -822,6 +888,12 @@ local function duelSpeedMul(wave: number): number
 	return 1 + Balance.Duel.DeathSpeedPerWave * math.max(0, wave - Balance.Duel.DeathWave + 1)
 end
 
+-- The clients announce this boss (BossIntro.luau) when N goes up.
+local function introduce(state, variant: string)
+	state.intro = { N = if state.intro then state.intro.N + 1 else 1, Boss = variant }
+	state.out.dirty = true
+end
+
 -- Duel boss (Random Dice PvP): once a wave's mobs have spawned and the round timer has run out, or both lanes are clear, each
 -- lane's remaining mobs are absorbed into one boss: HP = BossPerRound x wave + AbsorbShare x their HP.
 local function spawnDuelBosses(state, now: number)
@@ -842,6 +914,7 @@ local function spawnDuelBosses(state, now: number)
 	end
 	state.enemies = keep
 	local variant = takeBossVariant(state) -- both lanes face the same boss
+	introduce(state, variant)
 	local look = takeLook(state, "Boss", variant)
 	for index = 1, 2 do
 		local hp = math.max(
@@ -923,6 +996,13 @@ local function spawn(state, now: number)
 			return
 		end
 		local entry = state.queue[state.qi]
+		if entry.kind == "Boss" and state.bossIntro and state.introWave ~= state.wave then
+			introduce(state, state.nextBossVariant)
+			state.introWave = state.wave
+			state.standStill = state.bossIntro -- alone: everything waits for the banner; a pair only waits for the boss
+			state.nextSpawnAt = if state.mode == "Solo" then now else now + state.bossIntro
+			return
+		end
 		local hp = entry.hp
 		if state.pass > 0 then -- a Duel repeat pass: the ramp keeps climbing (a Runner's HP is half)
 			hp = math.max(
@@ -947,6 +1027,11 @@ local function spawn(state, now: number)
 				wave = entry.wave,
 				ability = if variant
 					then BossAbilities.New(variant, state.nextSpawnAt, abilitySeed(state), state.world)
+					else nil,
+				floor = if variant and state.showBoss
+					then math.ceil(
+						hp * (if state.lent and not state.lesson then Balance.CastLesson.BossAt else Balance.ShowBossAt)
+					)
 					else nil,
 			}
 			state.nextEnemyId += 1
@@ -1190,7 +1275,7 @@ local function damage(state, enemy, amount: number)
 			})
 		end
 	end
-	enemy.hp = math.max(enemy.hp - amount, enemy.floor or -math.huge) -- floor: his next phase waits at the next stop (RaidFight)
+	enemy.hp = math.max(enemy.hp - amount, enemy.floor or -math.huge) -- floor: his next phase waits at the next stop (RaidFight), or his first ability (state.showBoss)
 	updateEnemy(state, enemy)
 end
 
@@ -1201,6 +1286,26 @@ local function setSpeed(state, enemy, speed, now)
 	enemy.speed = speed
 	enemy.spawnAt = now - enemy.dist / speed
 	updateEnemy(state, enemy)
+end
+
+-- An Enemies batch of everybody on the road right now, where they are and with what they have left (an admin starts to look on).
+function Match.Roster(state)
+	local live = state.out
+	state.out = newOut()
+	local batch = state.out
+	for _, enemy in state.enemies do
+		local record = state.sent[enemy.id]
+		if record then
+			updateEnemy(state, enemy, state.pauseUntil ~= nil)
+			local now = batch.H[#batch.H]
+			record = table.clone(record)
+			record.SpawnAt, record.Speed, record.Hp = now.SpawnAt, now.Speed, now.Hp
+			record.Arena = now.Arena or record.Arena
+			table.insert(batch.S, record)
+		end
+	end
+	state.out = live
+	return { S = batch.S, H = batch.H, R = {}, F = {}, A = {} }
 end
 
 -- Solo boss-die drop cutscene: freezes the whole simulation for `seconds` of clock (Step does nothing until then, then
@@ -1695,6 +1800,9 @@ local function bossEvent(state, boss, event)
 		end
 	elseif phase == "resume" then
 		boss.held = nil
+		if state.showBoss then
+			boss.floor = nil -- his first ability was seen: he can fall now
+		end
 		refreshSpeed(state, boss, event.At)
 	elseif phase == "cast" then
 		local spec = ability.Object
@@ -2227,6 +2335,7 @@ local function standBoss(state, cfg, now: number, variant: string, hp: number)
 		ability = BossAbilities.New(variant, now, abilitySeed(state), state.world),
 	}
 	state.nextEnemyId += 1
+	introduce(state, variant)
 	table.insert(state.enemies, boss)
 	table.insert(state.out.S, {
 		Id = boss.id,
@@ -2282,6 +2391,22 @@ local function startFight(state, cfg, now: number)
 	RaidFight.Start(state, cfg, boss, now)
 end
 
+-- The cast lesson of a first game (Balance.CastLesson): true once, when the first boss stands on the road and the borrowed die on the board.
+local function lessonDue(state): boolean
+	if state.lent == nil or state.lesson then
+		return false
+	end
+	local boss, die = false, false
+	for _, enemy in state.enemies do
+		boss = boss
+			or (enemy.kind == "Boss" and enemy.hp > 0 and state.lastNow >= enemy.bornAt + Balance.CastLesson.After)
+	end
+	for cell = 1, Balance.BoardCells do
+		die = die or (state.board[cell] and state.board[cell].type == state.lent)
+	end
+	return boss and die
+end
+
 -- Advances the match to `now`. Order: wave advance, spawn, move + breach, dice
 -- attacks, deaths + kill MP, wave clear.
 function Match.Step(state, now: number)
@@ -2289,6 +2414,9 @@ function Match.Step(state, now: number)
 		return
 	end
 	if state.pauseUntil then
+		if state.castHold == "Pressed" then
+			state.pauseUntil = math.min(state.pauseUntil, now)
+		end
 		if now < state.pauseUntil then
 			return
 		end
@@ -2297,6 +2425,23 @@ function Match.Step(state, now: number)
 		for _, enemy in state.enemies do
 			updateEnemy(state, enemy) -- moving again, in the shifted clients' time
 		end
+		if state.castHold then
+			state.castHold = nil
+			for _, enemy in state.enemies do
+				enemy.floor = if enemy.floor then math.ceil(enemy.maxHp * Balance.ShowBossAt) else nil
+			end
+			Moveset.Cast(moveEnv, state, 1, state.lent, state.lastNow) -- a player who never pressed sees it too
+			state.out.dirty = true
+		end
+	elseif state.standStill then
+		Match.Pause(state, now, state.standStill)
+		state.standStill = nil
+		return
+	elseif lessonDue(state) then
+		state.lesson, state.castHold = true, "Wait"
+		Match.Pause(state, now, Balance.CastLesson.Wait)
+		state.out.dirty = true
+		return
 	end
 	now -= state.paused
 	local dt = math.clamp(now - state.lastNow, 0, Balance.MaxStep)
@@ -2304,6 +2449,10 @@ function Match.Step(state, now: number)
 	state.lastNow = now
 
 	local run = modifierOf(state)
+	if state.holdUntil and (now >= state.holdUntil or (state.merges or 0) > 0) then
+		state.holdUntil, state.nextWaveAt = nil, now + 1
+		state.out.dirty = true
+	end
 	if state.waveState == "Prep" and now >= state.nextWaveAt then
 		if run and run.Fight then
 			startFight(state, run.Fight, now)

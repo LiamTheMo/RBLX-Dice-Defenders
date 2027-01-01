@@ -52,7 +52,7 @@ def disc(m, r, depth, row, n=14, y=0.0, rz=None, u=0.4):
     m.plate([(x, z * (rz or r) / r) for x, z in CIRC(r, n, 180 / n)], depth, row, 0.06, y=y, u=u)
 
 
-def die(m, side, face, edge="gold", pip="sun", s=3.0):
+def die(m, side, face, edge="gold", pip="sun", s=3.0, r=0.085):
     """Chunky die: thick metal edges, coloured faces, round pips (front 3, top 5, sides 2 and 4)."""
     m.box((0, 0, 0), (s, s, s), edge, 0.5, chamfer=0.12)
     q, h = s * 0.4, s / 2 + 0.04
@@ -62,7 +62,7 @@ def die(m, side, face, edge="gold", pip="sun", s=3.0):
         m.at(b @ rot)
         m.plate([(-q, -q), (q, -q), (q, q), (-q, q)], 0.12, face, 0.06, y=-h, u=side)
         for x, z in spots[n]:
-            m.plate([(x * q * 0.55 + a, z * q * 0.55 + c) for a, c in CIRC(s * 0.085, 6)], 0.1, pip, 0.2, y=-h - 0.08, u=0.6)
+            m.plate([(x * q * 0.55 + a, z * q * 0.55 + c) for a, c in CIRC(s * r, 6 if r < 0.1 else 8)], 0.1, pip, 0.2, y=-h - 0.08, u=0.6)
     m.at(b)
 
 

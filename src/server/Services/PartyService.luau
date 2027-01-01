@@ -221,7 +221,9 @@ local function joinParty(player: Player, party: Party.Info): (boolean, string?)
 end
 
 local function handleCreate(player: Player): (boolean, string?)
-	if registry:Of(player.UserId) then
+	local mine = registry:Of(player.UserId)
+	if mine then
+		publish(mine) -- the window shows its code again: findable for another CODE_TTL
 		return true, nil
 	end
 	newParty(player.UserId)

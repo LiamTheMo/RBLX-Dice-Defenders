@@ -1,19 +1,15 @@
 -- The ClaimQuest router (docs/GDD.md) and the small claim domains: the
--- LOGIN calendar, play milestones, achievements and die mastery. Pure: callers pass
+-- LOGIN calendar and play milestones. Pure: callers pass
 -- `now` (os.time() seconds). Each claim validates fully, then pays one Rewards.Apply
 -- bundle and writes its own once-only flag, with no yield between and the flag only
 -- after Apply succeeded, so a rejection changes nothing.
 -- Id spaces (disjoint, see claims.spec): quest ids (Config/Quests, and "DQ_<die>_<slot>" Dice quests), "LOGIN",
--- milestone ids (Config/Milestones), achievement ids (Config/Achievements) and
--- mastery "<dieId>:<level>" for a milestone level of Progression.Mastery, "LEVELUP" (Rules/Unlocks), "PASS" (Rules/Pass).
-local Achievements = require(script.Parent.Parent.Config.Achievements)
+-- milestone ids (Config/Milestones), "LEVELUP" (Rules/Unlocks), "PASS" (Rules/Pass).
 local Daily = require(script.Parent.Parent.Config.Daily)
 local Dice = require(script.Parent.Parent.Config.Dice)
 local DiceQuestDefs = require(game:GetService("ReplicatedStorage").Shared.DiceQuestDefs)
-local FeatureLocks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)
 local Milestones = require(script.Parent.Parent.Config.Milestones)
 local RankRewards = require(script.Parent.Parent.Config.RankRewards)
-local Progression = require(script.Parent.Parent.Config.Progression)
 local QuestConfig = require(script.Parent.Parent.Config.Quests)
 local Pass = require(script.Parent.Pass)
 local Quests = require(script.Parent.Quests)
@@ -25,55 +21,12 @@ local Unlocks = require(script.Parent.Unlocks)
 local Claims = {}
 
 local DAY = 86400
-local MASTERY = Progression.Mastery
-
--- Derived achievement progress, by Config/Achievements Stat.
-local STAT = {
-	RunsPlayed = function(p)
-		return p.RunsPlayed
-	end,
-	TrialCleared = function(p)
-		return if p.TrialCleared then 1 else 0
-	end,
-	Kills = function(p)
-		return p.Stats.Kills
-	end,
-	Level = function(p)
-		return (Progression.Level(p.Xp, Progression.Account))
-	end,
-	DiceOwned = function(p)
-		local owned = 0
-		for id in Dice.Types do
-			if p.Dice[id] ~= nil then
-				owned += 1
-			end
-		end
-		return owned
-	end,
-}
-for _, a in Achievements.List do
-	assert(STAT[a.Stat], "Claims: no progress for achievement " .. a.Id)
-end
 
 local function validNow(now: any): boolean
 	return type(now) == "number" and now == now and now ~= math.huge and now >= 0
 end
 
--- (dieId, level) for "<dieId>:<level>" with a known die and a milestone level; the
--- level must be written plainly ("C01:05" is not an id).
-local function masteryId(id: string): (string?, number?)
-	local die, digits = string.match(id, "^(%w+):(%d+)$")
-	if die == nil or Dice.Types[die] == nil then
-		return nil, nil
-	end
-	local level = tonumber(digits)
-	if tostring(level) ~= digits or MASTERY.Rewards[level] == nil then
-		return nil, nil
-	end
-	return die, level
-end
-
--- "Quest", "Login", "Unlock", "Pass", "Milestone", "RankReward", "Achievement", "Mastery", or nil for an unknown id.
+-- "Quest", "Login", "Unlock", "Pass", "Milestone", "RankReward", or nil for an unknown id.
 function Claims.Kind(id: any): string?
 	if type(id) ~= "string" then
 		return nil
@@ -89,10 +42,6 @@ function Claims.Kind(id: any): string?
 		return "Milestone"
 	elseif RankRewards.ById[id] then
 		return "RankReward"
-	elseif Achievements.ById[id] then
-		return "Achievement"
-	elseif masteryId(id) then
-		return "Mastery"
 	end
 	return nil
 end
@@ -107,20 +56,18 @@ local function pay(profile, bundle, flags, key: string): (boolean, string?)
 	return true, nil
 end
 
-local function achievementProgress(profile, a): number
-	return math.min(a.Goal, STAT[a.Stat](profile))
-end
-
-local function masteryEntry(profile, die: string)
-	return if profile.Dice[die] ~= nil then profile.Mastery[die] else nil -- owned dice only
-end
-
 -- When the next calendar day opens: Daily.Every after the last claim. A save from before LastAt opens at the UTC midnight it was promised.
 function Claims.LoginOpensAt(login: any): number
 	if (login.LastAt or 0) > 0 then
 		return login.LastAt + Daily.Every
 	end
 	return if login.LastDay > 0 then (login.LastDay + 1) * DAY else 0
+end
+
+-- The die borrowed in the first game (Balance.LentDie), when this calendar day draws one of its rarity: then it is that one.
+local function lentOn(profile, day): string?
+	local die = Dice.Types[profile.Lent or ""]
+	return if die and day.Random and day.Random[die.rarity] then profile.Lent else nil
 end
 
 -- Each claim pays the calendar's next day (Day 1 again after the last). A missed day never sends a player back.
@@ -135,11 +82,12 @@ local function claimLogin(profile, now: number): (boolean, string?, any?)
 	for kind, seconds in day.Potions or {} do
 		Rewards.AddPotion(bundle, kind, seconds)
 	end
+	local lent = lentOn(profile, day)
 	if day.Random then -- the dice are drawn now, so the same bundle is what the client animates
 		bundle.Dice = table.clone(bundle.Dice or {})
 		for rarity, n in day.Random do
-			for _ = 1, n do
-				local die = Shop.RandomDie(rarity)
+			for i = 1, n do
+				local die = if lent and i == 1 then lent else Shop.RandomDie(rarity)
 				bundle.Dice[die] = (bundle.Dice[die] or 0) + 1
 			end
 		end
@@ -147,6 +95,9 @@ local function claimLogin(profile, now: number): (boolean, string?, any?)
 	local ok, code = Rewards.Apply(profile, bundle)
 	if not ok then
 		return false, code
+	end
+	if lent then
+		profile.Lent = ""
 	end
 	login.Streak, login.LastDay, login.LastAt = streak, Quests.Day(now), math.floor(now) -- LastDay: servers of an older version still read it
 	return true, nil, if day.Random then bundle else nil
@@ -192,23 +143,6 @@ function Claims.Claim(profile: any, id: any, now: any, isAdmin: boolean?): (bool
 		end
 		local ok, code = pay(profile, bundle, profile.Milestones, id)
 		return ok, code, if ok then bundle else nil
-	elseif kind == "Achievement" then
-		local a = Achievements.ById[id]
-		if profile.Achievements[id] then
-			return false, "AlreadyClaimed"
-		elseif achievementProgress(profile, a) < a.Goal then
-			return false, "NotComplete"
-		end
-		return pay(profile, a.Reward, profile.Achievements, id)
-	elseif kind == "Mastery" then
-		local die, level = masteryId(id)
-		local key, entry = tostring(level), masteryEntry(profile, die)
-		if entry ~= nil and entry.Claimed[key] then
-			return false, "AlreadyClaimed"
-		elseif entry == nil or Progression.Level(entry.Xp, MASTERY) < level then
-			return false, "NotComplete"
-		end
-		return pay(profile, MASTERY.Rewards[level], entry.Claimed, key)
 	end
 	return false, "UnknownQuest"
 end
@@ -216,8 +150,7 @@ end
 -- Lobby display for the Meta push. Arrays only, read-only:
 --   Login = {Streak, ClaimedToday, NextClaimAt, Every, NextDay?}: Streak counts the days of
 --     the current cycle already claimed, NextDay the calendar day a claim now pays
---   Milestones, RankRewards = {{Id, Claimed, Claimable}}, Achievements = {{Id, Progress, Claimed}}
---   Mastery = {{Id, Level, Xp, XpGoal, Claimed = {levels}}} for owned dice, by Id
+--   Milestones, RankRewards = {{Id, Claimed, Claimable}}
 --   LevelSeen = the level last celebrated (Rules/Unlocks): the client marks it as its show starts;
 --   Locked = { [unlock id] = true } of what progress has not opened yet
 --   Pass = the Odyssey Pass (Rules/Pass.View)
@@ -257,33 +190,6 @@ function Claims.View(profile: any, now: number)
 		)
 	end
 
-	local achievements = {}
-	for _, a in Achievements.List do
-		table.insert(achievements, {
-			Id = a.Id,
-			Progress = achievementProgress(profile, a),
-			Claimed = profile.Achievements[a.Id] == true,
-		})
-	end
-
-	local mastery = {}
-	for id in Dice.Types do
-		if profile.Dice[id] ~= nil then
-			local entry = profile.Mastery[id]
-			local level, into, need = Progression.Level(if entry then entry.Xp else 0, MASTERY)
-			local claimed = {}
-			for _, lv in MASTERY.Milestones do
-				if entry and entry.Claimed[tostring(lv)] then
-					table.insert(claimed, lv)
-				end
-			end
-			table.insert(mastery, { Id = id, Level = level, Xp = into, XpGoal = need, Claimed = claimed })
-		end
-	end
-	table.sort(mastery, function(a, b)
-		return a.Id < b.Id
-	end)
-
 	return {
 		Login = {
 			Streak = streak,
@@ -291,12 +197,11 @@ function Claims.View(profile: any, now: number)
 			NextClaimAt = opensAt,
 			Every = Daily.Every, -- each later day opens this long after the claim before it
 			NextDay = if open then streak + 1 else nil,
+			Lent = if (profile.Lent or "") ~= "" then profile.Lent else nil, -- the next die of its rarity is this one
 		},
 		Milestones = milestones,
 		MilestonesFrost = frostMilestones,
 		RankRewards = rankRewards,
-		Achievements = achievements,
-		Mastery = mastery,
 		LevelSeen = profile.LevelSeen,
 		Locked = Unlocks.Locked(profile),
 		Codes = Redeem.View(profile, now),

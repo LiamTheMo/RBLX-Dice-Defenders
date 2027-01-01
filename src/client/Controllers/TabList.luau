@@ -1,6 +1,6 @@
 -- The player list: a panel at the right edge (Tab, or the player button of the top bar), one row per player: picture, level, name, title (in a
 -- match: the map), rank, then gems (lobby) or damage and wave (match). In the lobby a press on a row puts a small menu out to
--- the left of it: PROFILE, TRADE (who may trade) and INVITE to Co-op. The server sets the attributes Rank, Gems, InMatch, MatchWorld, MatchWaves, MatchWave and MatchDamage.
+-- the left of it: PROFILE, TRADE (who may trade), INVITE to Co-op and, for admins, SPECTATE. The server sets the attributes Rank, Gems, InMatch, MatchWorld, MatchDuel, MatchWaves, MatchWave and MatchDamage.
 -- TabList.Start() .Toggle() .Destroy()
 
 local Players = game:GetService("Players")
@@ -23,7 +23,9 @@ local Worlds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Wo
 
 local make = UiKit.make
 local DESIGN = Vector2.new(1672, 941)
-local W, TOP, MARGIN = 400, 92, 14 -- design px: the panel
+local W, MARGIN = 400, 14 -- design px: the panel
+local TOP = 64 -- real px: right under the top bar's buttons, which keep their size on every screen
+local ABOVE, UNDER = 8, 4 -- display order: over the lobby's and the match's buttons (6, 7), but under every open menu (5 = the Play picture)
 local HEAD_H, MAX_LIST, PAD = 50, 430, 10
 local ROW_H, GAP = 66, 7
 local MENU_W, MENU_BTN, MENU_PAD = 160, 46, 8 -- the menu beside a pressed row
@@ -31,6 +33,7 @@ local ROW_W = W - 2 * PAD
 local SLIDE = 0.28
 local GOLD, SOFT = Color3.fromRGB(255, 205, 70), Color3.fromRGB(178, 184, 208)
 local BLUE, GREEN = Color3.fromRGB(95, 165, 255), Color3.fromRGB(105, 220, 110)
+local RED = Color3.fromRGB(255, 110, 110)
 local GEMS, DAMAGE = Color3.fromRGB(222, 180, 255), Color3.fromRGB(255, 190, 90)
 local WHITE = Color3.new(1, 1, 1)
 local GREY, GREY_CLEAR = Color3.fromRGB(36, 37, 41), 0.2 -- the list and its menu: dark grey, 80% opaque
@@ -180,6 +183,9 @@ local function buildMenu(player: Player, row)
 			table.insert(list, { "TRADE", GOLD, Lobby.AskTrade })
 		end
 		table.insert(list, { "INVITE", GREEN, Lobby.InviteCoop })
+		if Players.LocalPlayer:GetAttribute("AdminPanelAllowed") == true then
+			table.insert(list, { "SPECTATE", RED, Lobby.Spectate, InMatch = true })
+		end
 	end
 	local x = -MARGIN - W - 10
 	local y = panel.Position.Y.Offset + (row.Frame.AbsolutePosition.Y - panel.AbsolutePosition.Y) / scale.Scale
@@ -194,7 +200,7 @@ local function buildMenu(player: Player, row)
 	Chrome.restroke(frame, scale.Scale)
 	local away = player:GetAttribute("InMatch") == true -- they can answer nothing now
 	for k, a in list do
-		local on = k == 1 or not away
+		local on = k == 1 or away == (a.InMatch == true)
 		local b = tile(frame, {
 			Name = a[1],
 			Text = "",
@@ -238,7 +244,7 @@ local function paintRow(player: Player, row, order: number)
 	row.Level.Text = "Lv " .. (player:GetAttribute(NameTagLogic.LEVEL_ATTRIBUTE) or 1)
 	local title = NameTagLogic.titleText(player:GetAttribute(NameTagLogic.TITLE_ATTRIBUTE))
 	local world = player:GetAttribute("MatchWorld")
-	local map = inMatch and Worlds.PlaceName(world or 1)
+	local map = inMatch and (if player:GetAttribute("MatchDuel") then "1v1" else Worlds.PlaceName(world or 1)) -- a 1v1 is on a random world
 	TitleFx.apply(row.Line, if map then "" else player:GetAttribute(NameTagLogic.TITLE_ATTRIBUTE), true)
 	row.Line.Text = map or (if title ~= "" then title else "Lobby")
 	if map or title == "" then
@@ -320,7 +326,7 @@ local function watch(player: Player)
 end
 
 local function place(on: boolean): UDim2
-	local y = math.max(TOP, math.ceil(62 / scale.Scale)) -- the top bar's buttons keep their real size (58 px)
+	local y = math.ceil(TOP / scale.Scale)
 	local goal = UDim2.new(1, if on then -MARGIN else W + 20, 0, y)
 	panel.Position = goal
 	return goal
@@ -355,6 +361,13 @@ local function setOpen(on: boolean)
 	paint()
 	if on then
 		panel.Visible = true
+		task.spawn(function()
+			local covered = require(script.Parent.Lobby).MenuOpen
+			while panel.Visible and gui.Parent do -- also while it slides away
+				gui.DisplayOrder = if covered() then UNDER else ABOVE
+				task.wait()
+			end
+		end)
 	end
 	local from = panel.Position
 	local goal = place(on)
@@ -397,7 +410,7 @@ function TabList.Start()
 	gui = make("ScreenGui", {
 		Name = "TabList",
 		ResetOnSpawn = false,
-		DisplayOrder = 5, -- under the Lobby (6) and the match HUD (7): every menu covers the list, never the reverse
+		DisplayOrder = ABOVE,
 		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		IgnoreGuiInset = true,

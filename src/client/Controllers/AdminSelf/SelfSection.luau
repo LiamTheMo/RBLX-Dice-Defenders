@@ -1,4 +1,6 @@
 -- Admin panel GIVE tab: pick a group, tap a cell and that many go to (or come from) the target picked at the top of the panel.
+local TitleDefs = require(game:GetService("ReplicatedStorage").Shared.TitleDefs)
+
 local SelfSection = {}
 
 -- ui = AdminKit + the panel's Send(action, kind, id, quantity, what) and Say(text, bad).
@@ -20,12 +22,24 @@ function SelfSection.Build(parent, order, ui)
 	mode.LayoutOrder, find.LayoutOrder, all.LayoutOrder = 1, 2, 3
 	all.TextSize = 15
 	local fill = ui.cells(box, 4)
+	local titles = ui.make("Frame", box, { -- a title has no picture: its name in its own colour
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 5,
+		BackgroundTransparency = 1,
+	})
+	ui.make("UIGridLayout", titles, {
+		CellSize = UDim2.new(1 / 3, -5, 0, 38),
+		CellPadding = UDim2.fromOffset(6, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	})
 
 	local function send(action: string, kind: string, id: string, name: string)
 		local n = if kind == "Cosmetics"
 				or kind == "Passes"
 				or kind == "OdysseyPass"
 				or kind == "Shiny"
+				or kind == "Titles"
 			then 1
 			else amount()
 		if not n then
@@ -35,6 +49,24 @@ function SelfSection.Build(parent, order, ui)
 		ui.Send(action, kind, id, n, `{if action == "Take" then "took" else "gave"} {n} {name}`)
 	end
 	local function draw()
+		for _, c in titles:GetChildren() do
+			if c:IsA("GuiButton") then
+				c:Destroy()
+			end
+		end
+		if group == "Titles" then
+			fill({}, function() end)
+			for i, def in TitleDefs.List do
+				if def.id ~= "OWNER" and string.find(string.lower(def.text), string.lower(search), 1, true) then
+					local b = ui.button(titles, def.text, UDim2.new())
+					b.Name, b.LayoutOrder, b.TextColor3 = def.id, i, def.color
+					b.Activated:Connect(function()
+						send(if take then "Take" else "Give", "Titles", def.id, `title {def.text}`)
+					end)
+				end
+			end
+			return
+		end
 		local list = if group == "Currency"
 			then table.clone(ui.Currency)
 			elseif group == "Passes" then ui.Passes
@@ -61,6 +93,7 @@ function SelfSection.Build(parent, order, ui)
 		{ "Currency", "Currency" },
 		{ "Cosmetics", "Looks" },
 		{ "Passes", "Gamepasses" },
+		{ "Titles", "Titles" },
 	}, function(key)
 		group = key
 		draw()

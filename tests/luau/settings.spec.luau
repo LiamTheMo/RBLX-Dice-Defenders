@@ -12,7 +12,7 @@ test("registry", function()
 		expectEq(SettingsLogic.clean(def, def.default), def.default, "default valid " .. def.id)
 		expectEq(SettingsLogic.byId[def.id], def, "byId " .. def.id)
 	end
-	for tab, n in { AUDIO = 6, GAMEPLAY = 9, GRAPHICS = 9, SOCIAL = 6, HIDDEN = 7 } do
+	for tab, n in { AUDIO = 6, GAMEPLAY = 10, GRAPHICS = 9, SOCIAL = 6, HIDDEN = 7 } do
 		expectEq(perTab[tab], n, tab)
 	end
 	expectEq(table.concat(SettingsLogic.TABS, ","), "AUDIO,GAMEPLAY,GRAPHICS,SOCIAL", "tab order")

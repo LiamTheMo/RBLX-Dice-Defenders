@@ -221,7 +221,7 @@ for _, die in EvoMats.RelicDice do
 		Display.Dice[die].Rarity,
 		`{string.upper(string.sub(info[3], 1, 1))}{string.sub(info[3], 2)}. {if EvoMats.RaidRelics[die]
 			then "Sold in the Raid Shop for Raid Tokens"
-			elseif EVENT[die] then "Sold in the Odyssey Shop for Lapis"
+			elseif EVENT[die] then "Sold in the Odyssey Shop for Lapis and dropped by Ranger levels"
 			else "Dropped by Ranger levels"}. Used to evolve {info[1]}.`,
 		info[4]
 	)

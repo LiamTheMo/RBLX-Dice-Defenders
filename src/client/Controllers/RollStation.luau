@@ -89,7 +89,7 @@ local function run(station: Model, centre: Vector3, scale: number, onRemoved)
 			local muted = (station:GetAttribute("Rolling") or 0) ~= 0
 				or RollCutscene.IsActive()
 				or RollCutsceneSounds.HasScore()
-				or (phase ~= nil and phase ~= "Lobby")
+				or (phase ~= nil and phase ~= "Lobby" and phase ~= "Ended") -- "Ended" = back in the lobby after a match
 			audio.step(camera, muted)
 		end
 		if camera == nil or (camera.CFrame.Position - centre).Magnitude > RANGE then

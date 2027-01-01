@@ -30,7 +30,7 @@ Inventory.TabletOf = table.freeze({
 	Epic = "TabletEpic",
 	Legendary = "TabletLegendary",
 	Mythic = "TabletMythic",
-	Exclusive = "TabletSecret", -- no shard of its own
+	Exclusive = "TabletExclusive",
 	Secret = "TabletSecret",
 })
 
@@ -63,7 +63,12 @@ Inventory.Items = table.freeze({
 	TabletSecret = entry({
 		Name = "Secret Shard",
 		Rarity = "Secret",
-		Description = "Turn one shard into one spare copy of a Secret or Exclusive die you own.",
+		Description = "Turn one shard into one spare copy of a Secret die you own.",
+	}),
+	TabletExclusive = entry({
+		Name = "Exclusive Shard",
+		Rarity = "Exclusive",
+		Description = "Turn one shard into one spare copy of an Exclusive die you own. Drops in event modes like Odyssey.",
 	}),
 	DkMat1 = entry({
 		Name = "Rift Shard",

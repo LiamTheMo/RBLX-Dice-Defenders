@@ -71,7 +71,10 @@ test("stages: three per raid, each opens the next, harder and richer to the raid
 		if raid.Level > 1 then
 			expect(raid.Group == last.Group and raid.Modifier.Fight.Hp > last.Modifier.Fight.Hp, "harder")
 			for kind, n in raid.Pay do
-				expect(n >= last.Pay[kind], `{raid.Id} pays at least as much {kind}`)
+				local least = function(v)
+					return if type(v) == "table" then v[1] else v
+				end
+				expect(least(n) >= least(last.Pay[kind]), `{raid.Id} pays at least as much {kind}`)
 			end
 			for _, d in last.Dice do
 				for _, e in raid.Dice do

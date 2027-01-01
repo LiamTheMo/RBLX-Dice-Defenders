@@ -3,6 +3,7 @@
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local NumberFormat = require(Shared:WaitForChild("NumberFormat"))
+local TapConfig = require(Shared:WaitForChild("TapConfig"))
 local RaidStops = require(Shared:WaitForChild("RaidStops"))
 local Rules = require(Shared:WaitForChild("RaidRules"))
 
@@ -159,7 +160,7 @@ function HudLogic.fight(fight: any, now: number, mult: number): { Clock: string,
 	elseif fight.OpenUntil and fight.OpenUntil > now then
 		return { Clock = clock, Kind = "Open", Text = `STUNNED! x{fight.OpenMul} DAMAGE  {left(fight.OpenUntil)}s` }
 	elseif fight.Near and fight.Near > 0.6 then
-		return { Clock = clock, Kind = "Dodge", Text = "THE BOSS IS AT YOUR BASE! TAP TO PUSH BACK" }
+		return { Clock = clock, Kind = "Dodge", Text = "THE BOSS IS AT YOUR BASE!" }
 	elseif travel and travel.Next then
 		return { Clock = clock, Kind = "Dodge", Text = `THE BOSS CHANGES ROADS!  {left(travel.Next.At)}s` }
 	elseif travel and (travel.Leak or travel.Plug) then
@@ -167,8 +168,8 @@ function HudLogic.fight(fight: any, now: number, mult: number): { Clock: string,
 			Clock = clock,
 			Kind = "Dodge",
 			Text = if travel.Plug
-				then "MERGES BAIL NOTHING! BREAK THE PALE STAR"
-				else "THE GATE LETS THE WATER IN! BREAK IT",
+				then "THE PALE STAR SHINES! MERGES BAIL NOTHING"
+				else "THE GATE LETS THE WATER IN! KEEP MERGING",
 		}
 	elseif fight.Cuts then
 		return { Clock = clock, Kind = "Dodge", Text = "MOVE YOUR DICE OUT OF THE RED!" }
@@ -183,7 +184,9 @@ function HudLogic.fight(fight: any, now: number, mult: number): { Clock: string,
 				else "EVERY MERGE BAILS WATER OUT",
 		}
 	end
-	return { Clock = clock, Kind = "Tap", Text = "TAP THE BOSS! FILL THE YELLOW BAR" }
+	return if TapConfig.On
+		then { Clock = clock, Kind = "Tap", Text = "TAP THE BOSS! FILL THE YELLOW BAR" }
+		else { Clock = clock }
 end
 
 -- The HUD draws the MP crystal beside both numbers.

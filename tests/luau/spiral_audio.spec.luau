@@ -139,7 +139,21 @@ Instance = {
 	end,
 }
 local audio = require(effects.CombatAudio)
+audio.Preload({ "C01" })
+local deckOnly = {}
+for _, voice in voices do
+	deckOnly[tostring(voice.AudioContent)] = true
+end
 audio.Preload()
+
+test("the deck's dice load first: the core and their own files, not the bosses' or other dice's", function()
+	local function has(key)
+		return deckOnly["rbxassetid://" .. assets[key].id] == true
+	end
+	expect(has("Strike") and has("Mix/C01.fire") and has("Mix/C01.merge"), "core and C01")
+	expect(not has("BossSpawnVoidSeer") and not has("Mix/M08.absorb"), "nothing else yet")
+	expect(#voices > 100, "the full pass loads the rest")
+end)
 
 test("Dice bursts use distinct warm voices and gate repeated kills and victims", function()
 	audio.Clear()

@@ -298,7 +298,7 @@ test("GAMEPASSES: the VIP card shows its Robux price, then Owned; no offer and n
 	local card = sale.Items[1]
 	expect(sale.Kind == "Cards" and card.Id == ShopLogic.VIP_ID and card.Name == "VIP", "a VIP card")
 	expect(card.Price == 299 and card.Currency == "Robux" and card.Enabled and card.Label == nil, "299 Robux, buyable")
-	expectEq(card.Desc, "10% off rolls\nGain +10% more gems", "perk text")
+	expectEq(card.Desc, "10% off rolls\n+10% gems, VIP title", "perk text")
 	expectEq(d.Vip.Offer.PassId, 7, "the press reads the pass id")
 	local owned = gamepasses({ Gems = 0, Purchases = {}, RollDiscountPct = 10 })
 	local o = owned.Items[1]

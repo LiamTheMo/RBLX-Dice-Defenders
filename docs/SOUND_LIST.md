@@ -41,7 +41,7 @@ Every sound is layered and fits its own die, boss or map. Anything heard often g
 | PopupClose | The card closes. 130 ms | new |
 | CoopSearch | Co-op menu: looking for a partner. A soft loop that breathes with the picture, 4 s, seamless, never annoying | new |
 | CoopFound | A partner is found: the second card fills in. 900 ms, happy | new |
-| CoopReady | A player presses READY. A solid click with a rising tone; the second one completes the chord. 400 ms, 2 variations | new |
+| MergeStreak | MERGE STREAK! Five quick merges: a giant die falls, shatters into dice shards and a ring rolls out. A short whistle down, a heavy glassy crash, small pieces settling. 1900 ms, order `Assets/SFX/streak/ORDER.md` | done 2026-12-31 |
 | StatusFreeze | An enemy freezes. 160 ms, very quiet | new |
 | StatusStun | Stunned: small stars. 160 ms | new |
 | StatusRoot | Roots hold it. 180 ms | new |
@@ -195,7 +195,7 @@ Every sound is layered and fits its own die, boss or map. Anything heard often g
 | TraitRiser, TraitSweep, TraitScatter, TraitPop, TraitReveal, MythicSparkle | The single layers of the Mythic trait scene, if you keep it in layers | new |
 | TraitBlackout, SecretCrackle1 to 3 | The single layers of the Secret trait scene, if you keep it in layers | new |
 | ShrineTwinkle1 | Wish shrine in the lobby, 3 variations | redo |
-| EventRollHold, Throw, Step1 to 6, Land1 to 6, One, Ring, Kneel | Ashtara's roll on the Odyssey island, order `Assets/SFX/roll_event/ORDER.md` | new |
+| EventRollScoreCommon to EventRollScoreSecret | Ashtara's roll on the Odyssey island: one continuous track per rarity from the first to the last frame, order `Assets/SFX/roll_event/v2/ORDER.md` | done 2026-12-31 |
 
 ## Secret drop scenes (10)
 

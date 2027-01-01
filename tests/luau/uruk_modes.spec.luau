@@ -419,8 +419,35 @@ test("Odyssey: COMING SOON and refused while the event is closed, their dice onl
 		NextNumber = function()
 			return 0
 		end,
+		NextInteger = function(_, low, high)
+			expect(low == 170 and high == 190, "a random amount of Lapis")
+			return low
+		end,
 	})
-	expect(ok and paid.Lapis == 400 and p.Dice.S11 ~= nil and p.Dice.S09 ~= nil, "Lapis and both Secrets")
+	expect(ok and paid.Lapis == 170 and p.Dice.S11 ~= nil and p.Dice.S09 ~= nil, "Lapis and both Secrets")
+	expectEq(p.Items.TabletExclusive, 1, "an Exclusive Shard")
+	for index, raid in Raids.View(p) do
+		local item = raid.Items and raid.Items[1]
+		expectEq(item and item.Chance, if raid.Mode == "Odyssey" then 0.05 else nil, raid.Id .. index)
+	end
+	local ranges = {}
+	for index = 7, 12 do
+		for _, chip in PlayLogic.chips(Raids.View(p)[index].Rewards) do
+			if chip.Kind == "Lapis" then
+				table.insert(ranges, chip.Text)
+			end
+		end
+	end
+	expectEq(table.concat(ranges, " "), "40-60 90-110 140-160 70-90 120-140 170-190", "the menu shows the range")
+	local ok2, none = Raids.Claim(p, 7, {
+		NextNumber = function()
+			return 0.05
+		end,
+		NextInteger = function(_, low)
+			return low
+		end,
+	})
+	expect(ok2 and (none.Items == nil or none.Items.TabletExclusive == nil), "5 in 100, not more")
 end)
 
 test(

@@ -4,6 +4,7 @@
 local Sprites = require(script.Parent.Parent.Parent.Sprites)
 local BagLogic = require(script.Parent.Parent.BagLogic)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
+local HowMany = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HowMany"))
 local PipAbilities = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("PipAbilities"))
 local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
 local DieMastery = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DieMastery"))
@@ -145,6 +146,7 @@ function Dice.GetItems(meta, catalog)
 				MasteryOn = meta ~= nil and meta.MasteryOn == true,
 				Trait = die.Trait,
 				Shiny = die.Shiny, -- nil = not owned, true = worn, false = switched off
+				No = die.No, -- its number (server Rules/Numbers)
 				Equipped = equipped,
 				Icon = art(die.Id),
 				Tint = if art(die.Id) == nil then info.Color else nil, -- elemental art keeps its own colours
@@ -284,6 +286,7 @@ function Dice.Detail(item)
 		Rarity = item.Rarity,
 		StatusTag = if equipped then "EQUIPPED" else nil,
 		Shiny = if locked then nil elseif item.Shiny == nil then "None" elseif item.Shiny then "On" else "Off", -- the look's switch beside the art
+		Number = if locked then nil else HowMany.Text(item.Id, item.No and { item.No }),
 		Icon = item.Icon,
 		Tint = item.Tint,
 		BtnW = { 125, 125 },

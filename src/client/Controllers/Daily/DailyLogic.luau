@@ -8,6 +8,8 @@ local DailyLogic = {}
 
 DailyLogic.DAYS = 7
 
+local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
+
 -- Catalog reward line -> reward cell (Controllers/RewardCell). Unlisted kinds (Cosmetic) are not drawn.
 local CHIP = {
 	Gold = { Kind = "Coin" },
@@ -23,12 +25,12 @@ local CHIP = {
 	RandomDie = { Kind = "RandomDie" }, -- Id = the rarity of the die drawn at claim time
 }
 
-function DailyLogic.chip(line: { Kind: string, Id: string?, Amount: number }): any
-	local look = CHIP[line.Kind]
+function DailyLogic.chip(line: { Kind: string, Id: string?, Amount: number, Die: string? }): any
+	local look = CHIP[if line.Die then "Die" else line.Kind]
 	return look
 		and {
 			Kind = look.Kind,
-			Id = look.Id or line.Id,
+			Id = look.Id or line.Die or line.Id,
 			Label = look.Label,
 			Rarity = look.Rarity or (if string.match(line.Id or "", "^Potion") then "Rare" else nil),
 			Plain = true,
@@ -56,6 +58,27 @@ function DailyLogic.focusDay(login: { Streak: number, NextDay: number? }?): numb
 	return if login == nil then 1 else login.NextDay or clampStreak(login.Streak) + 1
 end
 
+-- The calendar as this player gets it: the next random die of the borrowed die's rarity is that very die (login.Lent, Rules/Claims).
+function DailyLogic.days(catalog: any, login: any): { any }?
+	local days = catalog and catalog.Daily and catalog.Daily.Days
+	local lent = login and login.Lent and Display.Dice[login.Lent]
+	if type(days) ~= "table" or not lent then
+		return days
+	end
+	local out, found = table.clone(days), false
+	for n = clampStreak(login.Streak) + 1, #out do
+		for i, line in out[n].Rewards do
+			if not found and line.Kind == "RandomDie" and line.Id == lent.Rarity then
+				found = true
+				local rewards = table.clone(out[n].Rewards)
+				rewards[i] = { Kind = line.Kind, Id = line.Id, Amount = line.Amount, Die = login.Lent }
+				out[n] = { Day = out[n].Day, Rewards = rewards }
+			end
+		end
+	end
+	return out
+end
+
 -- A day's best reward (the one its tile shows) and the others in their order: a die by its rarity, then a shard, a potion, Gems.
 local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Exclusive = 6, Secret = 7 }
 local WORTH = { RandomDie = 100, Die = 90, Item = 80, RollPotion = 70, Gems = 50 }
@@ -78,14 +101,16 @@ end
 
 -- The results window's line while the day after the open (or last claimed) one pays a Legendary die or better, else nil.
 function DailyLogic.tomorrowText(catalog: any, meta: any): string?
-	local days = catalog and catalog.Daily and catalog.Daily.Days
 	local login = meta and meta.Login
+	local days = DailyLogic.days(catalog, login)
 	if type(days) ~= "table" or type(login) ~= "table" then
 		return nil
 	end
 	local day = days[(login.NextDay or clampStreak(login.Streak)) % DailyLogic.DAYS + 1]
 	local best = day and DailyLogic.headline(day)
-	if best and best.Kind == "RandomDie" and (RANK[best.Id] or 0) >= RANK.Legendary then
+	if best and best.Die then
+		return `Come back tomorrow and {Display.Dice[best.Die].Name} is yours to keep!`
+	elseif best and best.Kind == "RandomDie" and (RANK[best.Id] or 0) >= RANK.Legendary then
 		return `Come back tomorrow for a FREE {best.Id} Die!`
 	end
 	return nil
@@ -115,10 +140,12 @@ local NAME = {
 	RollPotion = "Roll Potion",
 	Xp = "XP",
 }
-function DailyLogic.lineText(line: { Kind: string, Id: string?, Amount: number }): string
+function DailyLogic.lineText(line: { Kind: string, Id: string?, Amount: number, Die: string? }): string
 	local many = line.Amount ~= 1
 	local count = if many then QuestLogic.short(line.Amount) .. " " else ""
-	if line.Kind == "RandomDie" then
+	if line.Die then
+		return Display.Dice[line.Die].Name
+	elseif line.Kind == "RandomDie" then
 		return `{count}{line.Id} {if many then "Dice" else "Die"}`
 	end
 	local shard = line.Kind == "Item" and string.match(line.Id or "", "^Tablet(.+)")

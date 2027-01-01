@@ -10,7 +10,7 @@ local calls
 local function fake(throwing)
 	calls = {}
 	local b = {}
-	for _, method in { "LogEconomyEvent", "LogOnboardingFunnelStepEvent", "LogFunnelStepEvent", "LogCustomEvent" } do
+	for _, method in { "LogEconomyEvent", "LogFunnelStepEvent", "LogCustomEvent" } do
 		b[method] = function(_, player, ...)
 			if throwing then
 				error("boom")
@@ -25,32 +25,13 @@ local function fake(throwing)
 end
 local player = { UserId = 7 }
 
-test("onboarding follows the new guide and emits named milestones once", function()
-	fake()
-	local order = {
-		Analytics.Onboard.Joined,
-		Analytics.Onboard.RunStarted,
-		Analytics.Onboard.FirstSummon,
-		Analytics.Onboard.FirstMerge,
-		Analytics.Onboard.RunFinished,
-		Analytics.Onboard.FirstStageCleared,
-		Analytics.Onboard.SecondRunStarted,
-	}
-	for i, step in order do
-		expectEq(step, i, "step order")
-		expect(Analytics.Onboarding(player, step), "milestone sent")
-		expectEq(calls[i].args[1], i, "reported index")
-	end
-	expect(not Analytics.Onboarding(player, Analytics.Onboard.RunStarted), "duplicate suppressed")
-end)
-
 test("each Guidebook chapter has its own funnel in the current order (a new order needs a new funnel name)", function()
 	local config = require(Server.Config.Quests)
 	local seen = 0
 	for funnel, ids in
 		{
-			GuidebookV5 = { "G3", "G18", "G2", "S1", "G11", "G19", "G5", "G6", "G9", "GF" },
-			Guidebook2V1 = { "G12", "G13", "G14", "G15", "G16", "G17", "G8", "G10", "GF2" },
+			GuidebookV6 = { "G3", "G18", "G2", "S1", "G11", "G19", "G5", "G6", "G9", "GF" },
+			Guidebook2V2 = { "G12", "G13", "G14", "G15", "G16", "G17", "G8", "G10", "GF2" },
 		}
 	do
 		for i, id in ids do
@@ -67,25 +48,79 @@ test("each Guidebook chapter has its own funnel in the current order (a new orde
 	expectEq((Analytics.GuidebookStep(config.List, "DA3")), nil, "a daily quest is in none")
 end)
 
-test("the first-match funnel stops at the first hint the player has not done", function()
-	fake()
-	Analytics.FirstMatch(player, { true, true, false, false, false, true })
-	expectEq(#calls, 2, "2x speed alone does not mark the merge as done")
-	Analytics.FirstMatch(player, { true, true, true, true, false, true })
-	expectEq(#calls, 4, "only the new steps are sent")
-	expectEq(calls[4].args[4], "First Merge", "name")
-	Analytics.FirstMatch(player, { true, true, true, true, true, true })
-	expectEq(calls[6].args[3], 6, "the early speed press counts once the rest is done")
-end)
-
-test("every first-match hint the player acts on is in the funnel", function()
-	local Steps =
-		require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.OnboardingSteps).Steps
-	local acts = 0
-	for _, step in Steps do
-		acts += if step.Done then 1 else 0 -- Hearts has no Done: it is a timed note
+-- The steps sent of one funnel, in order.
+local function sent(funnel: string): { string }
+	local names = {}
+	for _, call in calls do
+		if call.args[1] == funnel then
+			table.insert(names, call.args[4])
+			expectEq(call.args[3], #names, "step numbers in order")
+		end
 	end
-	expectEq(#Analytics.FirstMatchSteps, acts + 1, "one funnel step per hint, after Run Started")
+	return names
+end
+
+test("the new-player funnels: in order, each step once over many sessions, never an older player, no Duel", function()
+	fake()
+	local loaded = nil
+	local p = { UserId = 9 }
+	function p:GetAttribute()
+		return loaded
+	end
+	local profile = {
+		Funnels = {},
+		RunsPlayed = 0,
+		Lent = "",
+		Login = { Streak = 0 },
+		Stats = { Merges = 0, Summons = 0, Rolls = 0 },
+		StagesCleared = {},
+	}
+	Analytics.Progress(p, profile)
+	expectEq(#calls, 1, "Joined only: the loading screen is still up")
+	loaded = true
+	Analytics.Progress(
+		p,
+		profile,
+		{ mode = "Duel", wave = 9, phase = "Playing" },
+		{ summons = 5, merges = 2, bossKills = 1, pressed = true }
+	)
+	expectEq(table.concat(sent("OnboardingV2"), ","), "Joined,Game Loaded", "a Duel is no run")
+	profile.Stats.Rolls = 5
+	Analytics.Progress(p, profile)
+	local match, seat = { mode = "Solo", wave = 5, phase = "Playing" }, { summons = 1, bossKills = 0 }
+	profile.Lent = "L08"
+	Analytics.Progress(p, profile, match, seat)
+	expectEq(sent("OnboardingV2")[4], "First Summon")
+	expectEq(#sent("OnboardingV2"), 4, "stops at the merge though wave 5 is there")
+	expectEq(table.concat(sent("FirstRollV1"), ","), "Game Loaded,Rolled Before Playing,First Run Started")
+	seat.merges, seat.bossKills = 1, 1
+	Analytics.Progress(p, profile, match, seat)
+	expectEq(#sent("FirstBossV1"), 1, "beaten, but the star was never pressed")
+	seat.pressed = true
+	Analytics.Progress(p, profile, match, seat)
+	Analytics.Progress(p, profile, match, seat)
+	expectEq(#sent("FirstBossV1"), 3, "pressed and beaten")
+	expectEq(#sent("OnboardingV2"), 6, "each step once")
+	profile.RunsPlayed, profile.Stats.Merges, profile.StagesCleared.W1S1 = 1, 1, true
+	match.phase = "Ended"
+	Analytics.Progress(p, profile, match, seat)
+	expectEq(#sent("OnboardingV2"), 8, "the finished run is not the second run")
+	Analytics.Progress(p, profile, { mode = "Coop", wave = 0, phase = "Playing" }, { summons = 0, bossKills = 0 })
+	expectEq(sent("OnboardingV2")[9], "Second Run Started")
+	profile.Login.Streak = 1
+	Analytics.Progress(p, profile)
+	profile.Login.Streak, profile.Lent = 2, ""
+	Analytics.Progress(p, profile)
+	expectEq(table.concat(sent("ComeBackV1"), ","), "Die Borrowed,Day 1 Claimed,Day 2 Claimed")
+	local n = #calls
+	Analytics.Progress(p, { StagesCleared = { W1S1 = true } })
+	Analytics.Progress(p, nil)
+	expectEq(#calls, n, "older players and a missing profile send nothing")
+	local funnels = 2 -- the two Guidebook chapters
+	for _ in Analytics.Steps do
+		funnels += 1
+	end
+	expect(funnels <= 10, "Roblox shows ten funnels")
 end)
 
 test("Source and Sink: enums, positive amount, ending balance, sku and fields", function()
@@ -190,7 +225,7 @@ end)
 
 test("Global bucket: server-wide budget of 120 + 20 per player, drops counted", function()
 	local b = {}
-	for _, method in { "LogEconomyEvent", "LogOnboardingFunnelStepEvent", "LogCustomEvent" } do
+	for _, method in { "LogEconomyEvent", "LogCustomEvent" } do
 		b[method] = function() end
 	end
 	now = 0
@@ -281,5 +316,4 @@ test("Canonical tables stay within Roblox limits", function()
 	end
 	expect(n <= 10, "at most 10 currencies")
 	expect(Analytics.Funnels == nil, "funnels are called by name, there is no registry to outgrow")
-	expect(#Analytics.Onboard == 0 and Analytics.Onboard.FirstStageCleared == 6, "onboarding steps are named constants")
 end)

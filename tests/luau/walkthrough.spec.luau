@@ -55,7 +55,7 @@ test("a shut menu names its lobby button and the label shown on it", function()
 end)
 
 test("the same words serve phones and PC, and stay short", function()
-	for _, id in { "Tour", "Reward", table.unpack(Logic.Ids()) } do
+	for _, id in { "Reward", table.unpack(Logic.Ids()) } do
 		for i, s in Logic.Steps(id) do
 			for _, line in { s.Text, s.OpenText or "", s.None or "" } do
 				local low = string.lower(line)
@@ -126,7 +126,6 @@ test("targets: every button a guide or first-match step points at is still built
 		check("first match " .. step.Id, step.Target)
 	end
 	local ids = Logic.Ids()
-	table.insert(ids, "Tour")
 	table.insert(ids, "Reward")
 	for _, id in ids do
 		for _, step in Logic.Steps(id) do

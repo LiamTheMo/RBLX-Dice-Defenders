@@ -7,11 +7,10 @@
 local Remotes = {}
 
 Remotes.Kinds = table.freeze({
-	Start = "Function", -- (seq)
+	Start = "Function", -- (seq): the Story pick (SetWorld). All of Start, StartRaid and StartChallenge play Solo alone and Co-op with a partner in the party (its leader starts); then also NotLeader, PartnerBusy, PartnerLocked, PartnerDeck, ChallengeOver
 	SetWorld = "Function", -- (seq, world 1-4): the Play menu's world pick for this player's next Solo / Co-op run
-	StartRaid = "Function", -- (seq, index): a Solo raid run (Rules/Raids, Config/Raids); modifier, stage and pay derive on the server; codes NotLoaded, BadArgs, StageLocked, BadDeck, WrongPhase, ServerBusy
-	SetChallenge = "Function", -- (seq, kind, index): the challenge, or the raid (kind "Raid"), this player's next Co-op run plays when both are Ready (the leader's pick counts; SetWorld clears it); same codes as StartChallenge, and CoopReady may then answer ChallengeOver (it reset) or PartnerLocked
-	StartChallenge = "Function", -- (seq, kind "Half"|"Daily"|"Weekly", index): a Solo run of the window's random Story map (Rules/Challenges); the map, modifier, HP and drops are derived on the server; codes NotLoaded, BadArgs, StageLocked, AlreadyDone, WrongPhase, ServerBusy
+	StartRaid = "Function", -- (seq, index): a raid run (Rules/Raids, Config/Raids); modifier, stage and pay derive on the server; codes NotLoaded, BadArgs, StageLocked, BadDeck, WrongPhase, ServerBusy
+	StartChallenge = "Function", -- (seq, kind "Half"|"Daily"|"Weekly", index): a run of the window's random Story map (Rules/Challenges); the map, modifier, HP and drops are derived on the server; codes NotLoaded, BadArgs, StageLocked, AlreadyDone, WrongPhase, ServerBusy
 	StartRanger = "Function", -- (seq, world, level)
 	ViewPlayer = "Function", -- (seq, userId): the public profile card of a player in THIS server (Rules/PublicProfile); replies (true, jsonSummary) with only public fields (name, level, title, rank, best wave, runs, deck dice), or (false, "NotFound")
 	Summon = "Function", -- (seq)
@@ -45,7 +44,7 @@ Remotes.Kinds = table.freeze({
 	AdminAnnounce = "Function", -- (seq, text): admin only; a banner for every player on every server (Services/AdminService); codes Forbidden, BadText, Unavailable
 	AdminRoll = "Function", -- (seq, userId, rarity, count): admin only; the next `count` Roll results of a player in THIS server are `rarity` (0 clears); memory only, gone when they leave; codes Forbidden, NotInServer
 	AdminBoss = "Function", -- (seq, userId, kind, variant, drop): admin only; spawns a Boss (variant "" = next in the run, or a Bosses.List id; drop = it drops its boss die) or Brute in that player's live match in THIS server; codes Forbidden, NotInServer, NoLiveMatch
-	CoopReady = "Function", -- (seq, ready)
+	Spectate = "Function", -- (seq, userId): admin only; look on at the live match of a player in THIS server (0 = stop): State carries Watching = their name; codes Forbidden, NoLiveMatch, WrongPhase
 	PartyAction = "Function", -- (seq, action, arg): Co-op party (Rules/Party.ACTIONS, Services/PartyService): Create/Leave (arg false), Join (code), Invite/Accept/Decline (userId), Search (boolean); codes WrongPhase, BadCode, OwnCode, PartyFull, NotLeader, NotInServer, AlreadyInParty, InviteExpired, Cooldown, Unavailable, FinishStarterRolls, BadDeck
 	QueueDuel = "Function", -- (seq, on): search (true) or stop searching (false) for a ranked 1v1 Duel (Services/QueueService); codes NotLoaded, FinishStarterRolls, BadDeck, WrongPhase, Unavailable, Cooldown
 	SetSpeed = "Function", -- (seq, speed): vote for 1, 2 or 3 x speed in the live match and save it as the default vote; code Unavailable (3 without the 3x Speed pass)

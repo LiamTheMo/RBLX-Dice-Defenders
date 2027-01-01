@@ -2,14 +2,22 @@
 -- Modifier holds the Match fields (Rules/Match.SetModifier: Lives, BossVariant, Fight, Burn). Stage names the stage whose pay it shares, Unlock
 -- what opens it (Shared/UnlockDefs). Pay is flat on purpose: no HP
 -- term, no per-wave term. Every number is *tune*. Rules/Raids owns the cleared key (profile.Challenges "R_<id>", opens the next stage); a raid may be played any time, any number of times.
+local Balance = require(script.Parent.Balance)
+
 local Raids = {}
 
-local LAWS = table.freeze({ "NoMerge", "NoSummon", "NoTap", "Merge", "Summon", "Tap", "Row" }) -- Shared/RaidRules.Laws
+local LAWS = { "NoMerge", "NoSummon", "Merge", "Summon", "Row" } -- Shared/RaidRules.Laws
+if Balance.Tap.On then
+	table.insert(LAWS, "NoTap")
+	table.insert(LAWS, "Tap")
+end
+table.freeze(LAWS)
 
 -- Levels = the raid's stages, easiest first; the last one is the fight as written. Hp, Score = times its health / its points per round; Slack = seconds
--- longer a marked cell shows; Guests = false: no World 4 boss visits. Pay = what every clear pays. Raid
+-- longer a marked cell shows; Guests = false: no World 4 boss visits. Pay = what every clear pays ({ min, max } = a random amount between the two). Raid
 -- Tokens (profile.RaidTokens) come from raids only. Dice (Balance.RaidDice, rarest first: the menu's order) roll once each per clear and
 -- come from nowhere else, besides a Mythic in each raid bundle (Config/Shop); their evolution items are sold for tokens (Config/Market).
+-- Every Odyssey stage also rolls Items = { { Id, Chance } } once per clear: the Exclusive Shard.
 -- The bosses of the two Odysseys of Legends of Uruk: what they do between two rides. lineup() gives each his share of the health and his stops.
 local URUK = {
 	HUMBABA = table.freeze({
@@ -471,7 +479,7 @@ local RAIDS = {
 	table.freeze({
 		Id = "CrimsonSiege", -- the first raid's id, kept
 		Name = "SHIBUYA",
-		Desc = "One long fight with the Hex Emperor. Move your dice out of his red cuts, then strike while he reels.",
+		Desc = "One long fight with the Hex Emperor. Move your dice out of his red cuts, then your dice hit harder while he reels.",
 		World = 1, -- the run's enemies, HP and stage rules
 		Map = 5, -- its own street (Shared/Worlds.RaidMaps, ReplicatedStorage.Maps.World5)
 		Stage = 3, -- World 1 stage 3; his whole health pays Stages.FightWaves waves
@@ -484,7 +492,7 @@ local RAIDS = {
 				Kit = "HexEmperor", -- Shared/BossKits: where the openers and the slash come from
 				-- 2026-12-24 sim (merging, dodging, tapping bots at one action per 0.9 s): a maxed Mythic / Secret duo clears in 6 to 8 minutes,
 				-- one alone mostly falls 20% short, five Secrets need 3.
-				Hp = 3.25e9,
+				Hp = 3e9, -- 2026-12-31: 3.25e9 while players could hit him (Shared/TapConfig); bots win as often as before
 				CoopHpMul = 1.8, -- both boards take every attack, so a pair gets a little less than twice his health
 				PctMul = 0.1, -- share of "cuts x% health" moves he takes: at full strength one Secret took 2.5% a cast at any health
 				LookWorld = 4, -- his curses wear the Cursed School models
@@ -589,7 +597,7 @@ local RAIDS = {
 			Lives = 3,
 			BossVariant = "HighRoller",
 			Fight = table.freeze({
-				Hp = 4.55e9, -- of all three together
+				Hp = 4.2e9, -- of all three together (2026-12-31: 4.55e9 while players could hit them)
 				CoopHpMul = 1.8,
 				PctMul = 0.1,
 				Seconds = 900,
@@ -811,7 +819,7 @@ local RAIDS = {
 			{
 				Hp = 0.0083,
 				Slack = 0,
-				Pay = { Lapis = 60, Gems = 100 },
+				Pay = { Lapis = { 40, 60 }, Gems = 100 },
 				Dice = {},
 				Bosses = lineup({
 					{ URUK.HUMBABA, 0.45, { "Forest", "Market" } },
@@ -821,7 +829,7 @@ local RAIDS = {
 			{
 				Hp = 0.035,
 				Slack = 0,
-				Pay = { Lapis = 140, Gems = 250 },
+				Pay = { Lapis = { 90, 110 }, Gems = 250 },
 				Dice = { { Id = "S10", Chance = 0.003 } },
 				Bosses = lineup({
 					{ URUK.SCORPION, 0.3, { "Forest", "Market" } },
@@ -832,7 +840,7 @@ local RAIDS = {
 			{
 				Hp = 0.11,
 				Slack = 0,
-				Pay = { Lapis = 300, Gems = 600 },
+				Pay = { Lapis = { 140, 160 }, Gems = 600 },
 				Dice = { { Id = "S10", Chance = 0.01 } },
 				Bosses = lineup({
 					{ URUK.ENKIRU, 0.3, { "Forest", "Market" } },
@@ -884,7 +892,7 @@ local RAIDS = {
 			{
 				Hp = 0.0042,
 				Slack = 0,
-				Pay = { Lapis = 80, Gems = 100 },
+				Pay = { Lapis = { 70, 90 }, Gems = 100 },
 				Dice = {},
 				Bosses = lineup({
 					{ URUK.BOATMAN, 0.5, { "Street", "Canal" } },
@@ -894,7 +902,7 @@ local RAIDS = {
 			{
 				Hp = 0.032,
 				Slack = 0,
-				Pay = { Lapis = 180, Gems = 250 },
+				Pay = { Lapis = { 120, 140 }, Gems = 250 },
 				Dice = { { Id = "S11", Chance = 0.003 }, { Id = "S09", Chance = 0.003 } },
 				Bosses = lineup({
 					{ URUK.BOATMAN, 0.25, { "Street" } },
@@ -905,7 +913,7 @@ local RAIDS = {
 			{
 				Hp = 0.2,
 				Slack = 0,
-				Pay = { Lapis = 400, Gems = 600 },
+				Pay = { Lapis = { 170, 190 }, Gems = 600 },
 				Dice = { { Id = "S11", Chance = 0.01 }, { Id = "S09", Chance = 0.01 } },
 				Bosses = lineup({
 					{ URUK.DROWNED_GILGA, 0.3, { "Street", "Canal" } },
@@ -919,6 +927,7 @@ local RAIDS = {
 
 -- Raids.List = one entry per stage, in order: a client asks for a run by this index. The last stage is the raid as written above and keeps its
 -- Id (the first-clear key of Rules/Raids); Group = the raid it belongs to.
+local EVENT_ITEMS = table.freeze({ table.freeze({ Id = "TabletExclusive", Chance = Balance.ExclusiveShardChance }) })
 local list = {}
 for _, raid in RAIDS do
 	for n, level in raid.Levels do
@@ -949,6 +958,7 @@ for _, raid in RAIDS do
 		mod.Fight = fight
 		entry.Modifier = mod
 		entry.Pay, entry.Dice = level.Pay, level.Dice
+		entry.Items = if raid.Mode == "Odyssey" then EVENT_ITEMS else nil
 		table.insert(list, entry)
 	end
 end

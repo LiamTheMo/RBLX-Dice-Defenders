@@ -1,8 +1,7 @@
 -- Level curves. Need(level) is what it takes to go from level to level + 1; *tune*
 -- marks placeholder numbers.
 --   Account: total account Xp
---   Mastery: a die's mastery points; Milestones are the levels that pay a reward,
---            Rewards[level] the Rules/Rewards bundle each pays once per die
+--   Mastery: retired 2026-12-31, nothing earns or pays it; Rules/ProfileSchema still reads the curve to keep old saves valid
 --   DieLevel: a die's level cap and the spare copies each level-up spends
 local Validate = require(script.Parent.Parent.Rules.Validate)
 

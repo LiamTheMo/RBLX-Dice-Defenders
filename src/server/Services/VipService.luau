@@ -97,7 +97,18 @@ function VipService.IsVip(player: Player): boolean
 	return VipService.Owns(player, "Vip")
 end
 
+-- The VIP title (Shared/TitleDefs) goes to everyone who has the pass, once the pass and the profile are both known.
+local function grantTitle(player: Player)
+	local profile = ProfileService.Get(player)
+	if profile and VipService.IsVip(player) and profile.Titles.Granted.VIP ~= true then
+		profile.Titles.Granted.VIP = true
+		ProfileService.MarkChanged(player)
+	end
+end
+
 function VipService.Start()
+	VipService.Changed:Connect(grantTitle)
+	ProfileService.Loaded:Connect(grantTitle)
 	Players.PlayerAdded:Connect(VipService.Fetch)
 	for _, player in Players:GetPlayers() do
 		VipService.Fetch(player)

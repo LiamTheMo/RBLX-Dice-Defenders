@@ -110,7 +110,7 @@ function View:_header(root)
 	}, rgb(60, 204, 255))
 	self._fill = fill
 	self:Text(root, "Hint", 19, 4, 488, W, {
-		Text = "Clear waves and finish quests for Pass XP. Odyssey waves count double!",
+		Text = "Play and finish quests for Pass XP. Odyssey and raids give the most!",
 		TextColor3 = rgb(206, 222, 250),
 		TextXAlignment = LEFT,
 	}, 2)

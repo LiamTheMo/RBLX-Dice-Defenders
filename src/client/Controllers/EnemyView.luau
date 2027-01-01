@@ -9,6 +9,7 @@ local RaidAudio = require(script.Parent.Effects.RaidAudio)
 local Display = require(ReplicatedStorage.Shared.Display)
 local MatchClock = require(script.Parent.MatchClock)
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local TapConfig = require(ReplicatedStorage.Shared.TapConfig)
 local Worlds = require(ReplicatedStorage.Shared.Worlds)
 local Parts = require(script.Parent.Bag.Parts)
 local EnemyRig = require(script.Parent.EnemyRig)
@@ -41,6 +42,7 @@ local TRACER_SECONDS = 0.12
 local GROUND_Y = Layout.Y - 0.8 + 0.05 -- flat dice-effect layers sit just over the route cap (Projectiles GROUND_Y)
 
 local enemies = {} -- id -> { part, fill, spawnAt, speed, maxHp, lift }
+local TOSS_SECONDS, TOSS_HIGH = 0.7, 6
 local folder: Folder
 local tracers = {} -- pool of { part, until }
 local tracerFolder: Folder
@@ -317,7 +319,7 @@ function spawn(record, finishedWaiting: boolean?)
 		ZIndex = 10,
 	}, 1.5) -- the name's outline thickness
 	hpText.TextXAlignment = Enum.TextXAlignment.Center
-	local breakBar = if boss and not record.BornAt then buildBreak(gui, room, S) else nil
+	local breakBar = if TapConfig.On and boss and not record.BornAt then buildBreak(gui, room, S) else nil
 	showBar({ gui = gui, kind = record.Kind, standsSince = record.BornAt })
 
 	p.Parent = folder
@@ -694,8 +696,17 @@ local function onFrame(dt: number)
 				end
 			end
 		end
+		local up = e.hover or 0 -- a lane enemy lifted by the King Ant's Updraft
+		if e.tossed then
+			local t = (os.clock() - e.tossed) / TOSS_SECONDS
+			if t < 1 then
+				up += TOSS_HIGH * 4 * t * (1 - t)
+			else
+				e.tossed = nil
+			end
+		end
 		-- a rig's invisible box keeps its full size (health bar, hit point); only a cube grows from the ground
-		local target = Vector3.new(p.X, p.Y + (e.hover or 0) + e.lift * (if e.rig then 1 else e.scale), p.Z) -- e.hover: a lane enemy lifted by the King Ant's Updraft
+		local target = Vector3.new(p.X, p.Y + up + e.lift * (if e.rig then 1 else e.scale), p.Z)
 		if e.part.Position ~= target then
 			e.part.Position = target
 		end
@@ -772,6 +783,27 @@ function EnemyView.Front(seat: number?): number
 		end
 	end
 	return front / Layout.PathLength
+end
+
+-- Where the living enemy closest to the base stands, a raid's boss included; nil with nobody on the road.
+function EnemyView.FrontSpot(): Vector3?
+	local spot, most, now = nil, -1, MatchClock.Now()
+	for _, e in enemies do
+		local walked = if e.dead then -1 else e.speed * (now - e.spawnAt)
+		if walked > most then
+			spot, most = e.part.Position - Vector3.yAxis * e.lift, walked
+		end
+	end
+	return spot
+end
+
+-- A shock throws everybody but the bosses into the air for a moment (looks only; the server moves nobody).
+function EnemyView.Toss()
+	for _, e in enemies do
+		if not e.dead and e.kind ~= "Boss" then
+			e.tossed = os.clock()
+		end
+	end
 end
 
 -- The living bosses on screen: fn(entry).

@@ -97,7 +97,7 @@ A Duel pays a random amount per player (`Balance.DuelReward`): a win 25-45 XP, 1
 | Resource | Earned from | Used for |
 |---|---|---|
 | Gold | Run rewards, login calendar, quests, codes, Duel rewards and streaks, DR road, leaderboards, Shop | Die level-ups, evolution, the Gold Shop in the lobby Market (`Config/Market`) |
-| Gems | Run rewards, Challenges, quests, achievements, mastery, login calendar, codes, Duel, DR road, Shop | Rolls |
+| Gems | Run rewards, Challenges, quests, login calendar, codes, Duel, DR road, Shop | Rolls |
 | Trait Crystals | Stage and Ranger first clears, Challenges, waves in Worlds 2 to 4, login calendar, quests, codes, leaderboards, Shop | Trait rerolls (1 each) |
 | Shards | Wave drops, quests, login, DR road, Shop | One shard = one spare copy of a die of its rarity |
 | Gold Pouch | Items | Use for 200 Gold |
@@ -121,7 +121,6 @@ Levels follow a class: `class = level + offset` (`Progression.DieLevel`), every 
 - Account crit damage per class step (percent): 1, 2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5.
 - Hit damage x6 at the top level, spread evenly.
 
-Mastery: Mastery XP per owned deck die = waves completed; need `5 x level` per step, max level 20; levels 5 / 10 / 15 / 20 pay 20 Gems / 30 Gems + 3 Common Shards / 50 Gems / 100 Gems once per die.
 
 Traits: each owned die has one trait, rerolled for 1 Trait Crystal (`TraitDefs`). Rarity odds Common 48.2%, Rare 30%, Epic 15%, Legendary 4%, Mythic 2.5%, Secret 0.3%.
 
@@ -146,3 +145,13 @@ Every remote has a token bucket per player (`Balance.Remotes`) and a kick thresh
 - Chests with disclosed odds and pity, a Universal Dust and crafting economy, a rotating shop, permanent profile upgrade tracks (Global Damage, Starting MP, Gold, XP, MP per kill).
 - A leaderboard score beyond the highest completed wave (then kills, then time); the Wave boards rank by best wave only.
 - Telemetry targets: clear rates by party size, damage share per die, merges per wave, 7-pip conversion, phone FPS.
+
+## First game and boss moments (2026-12-31, my numbers until the owner confirms)
+
+- Stage 1 of World 1 has `Stages.FirstHpMul` 0.33 of the health (was 0.575). Bots that press every 2 to 10 seconds clear a new player's first game 16 of 16 times.
+- A new player's first game lends Mahuragu (`Balance.LentDie`); the first Daily that draws a Legendary (Day 2) gives that die for good.
+- In Stage 1 alone a boss keeps half of its health until its first ability has played (`Balance.ShowBossAt`); the first boss also waits for the star (`Balance.CastLesson`, at most 12 s).
+- Pressing a star alone stops the match for `Balance.CastMoment` 1.2 s.
+- Before each wave boss his banner shows for `Balance.BossIntro` 2 s (real seconds): alone the match stands still, in Co-op only the boss waits. Setting "Boss Announcements" turns it off. Raids, Odyssey and 1v1 show the banner without a stop.
+- SKIP WAVE? stays hidden until Stage 1 is cleared (since 2026-12-31: never in Story).
+- Pass XP goes by mode and never above 60 per real minute (`Config/Pass`).

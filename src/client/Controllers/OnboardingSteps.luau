@@ -1,5 +1,5 @@
 -- First-match onboarding, pure part (FirstRunHints draws it; onboarding.spec covers this). One ordered step table, shown once:
--- summon, summon until two dice match, merge, hearts, speed, then the tap-cast star the first time a die can cast. The server flag profile.Onboarded
+-- summon, summon until two dice match, merge, do it again, hearts, speed, then the tap-cast star the first time a die can cast. The server flag profile.Onboarded
 -- (snapshot Onboarded) keeps it away for good; the client sends FinishOnboarding when Pick reports `save`: at the first merge, the end
 -- of the first run or a skip, so leaving the game mid-run does not bring it back. The rest of that run still gets its steps. Text is a few words, "press" not
 -- "tap" (phones and PC read the same line). Duel never shows a step. The admin panel can clear the flag: the steps then start over on the
@@ -71,6 +71,12 @@ OnboardingSteps.Steps = table.freeze({
 			return (snap.Merges or 0) >= 1
 		end,
 	}),
+	table.freeze({ -- without it many stopped here, with two or three dice, and lost by wave 3
+		Id = "Again",
+		Target = "Summon",
+		Text = "Summon and merge again!",
+		Timed = table.freeze({ After = 0, For = 4 }),
+	}),
 	table.freeze({
 		Id = "Hearts",
 		Target = "Hearts",
@@ -90,8 +96,13 @@ OnboardingSteps.Steps = table.freeze({
 		Id = "Cast",
 		Target = "Cast",
 		Text = "Press the star to cast.",
-		Gate = castable,
+		Gate = function(snap)
+			return snap.CastTaught ~= false and castable(snap) -- a first game with a borrowed die teaches it on the first boss (Hold)
+		end,
 		Done = function(snap, state)
+			if snap.CastTaught then
+				return true
+			end
 			if castable(snap) then
 				state.castSeen = true
 			end
@@ -99,6 +110,9 @@ OnboardingSteps.Steps = table.freeze({
 		end,
 	}),
 })
+
+-- The match stands still on the first boss (snapshot CastHold) until the star of the borrowed die is pressed: everything else is dark.
+OnboardingSteps.Hold = table.freeze({ Id = "Hold", Target = "Cast", Text = "Press the star to use its ability!" })
 
 -- state = the client's persistent table ({}); it keeps progress across the matches of one session.
 -- Returns (step or nil, save). `save`: tell the server (FinishOnboarding), then set state.sent.
@@ -158,15 +172,15 @@ function OnboardingSteps.Pick(snap: any, state: any, now: number): (any?, boolea
 	return nil, unsaved
 end
 
--- A new player with two matching dice left lying for a while: the finger shows the drag, without a word, whether or not they closed the
+-- The first run, two matching dice left lying for a while: the finger shows the drag, without a word, whether or not they closed the
 -- steps. `state` is its own table.
-local NUDGE_RUNS, NUDGE_AFTER = 5, 6 -- the first runs only; seconds a pair waits
+local NUDGE_AFTER = 6 -- seconds a pair waits
 function OnboardingSteps.Nudge(snap: any, state: any, now: number): boolean
 	if
 		type(snap) ~= "table"
 		or snap.Phase ~= "Playing"
 		or snap.Mode == "Duel"
-		or (snap.RunsPlayed or NUDGE_RUNS) >= NUDGE_RUNS
+		or snap.RunsPlayed ~= 0
 		or not hasPair(snap)
 	then
 		state.since = nil
@@ -176,6 +190,35 @@ function OnboardingSteps.Nudge(snap: any, state: any, now: number): boolean
 		state.since, state.merges = now, snap.Merges
 	end
 	return now - state.since >= NUDGE_AFTER
+end
+
+-- The first run of a player who merged once and then only watches: SUMMON is affordable, a cell is free and no pair lies there (Nudge shows those).
+-- `state` is its own table.
+local IDLE_AFTER = 5
+OnboardingSteps.Idle = table.freeze({
+	Id = "Idle",
+	Target = "Summon",
+	Text = "Keep pressing SUMMON!", -- short: on a phone a longer card covers the board,
+})
+function OnboardingSteps.IsIdle(snap: any, state: any, now: number): boolean
+	if
+		type(snap) ~= "table"
+		or snap.Phase ~= "Playing"
+		or snap.Mode == "Duel"
+		or snap.RunsPlayed ~= 0
+		or (snap.Merges or 0) < 1
+		or (snap.MP or 0) < (snap.SummonCost or math.huge)
+		or type(snap.Board) ~= "table"
+		or not table.find(snap.Board, false)
+		or hasPair(snap)
+	then
+		state.since = nil
+		return false
+	end
+	if state.since == nil or state.summons ~= snap.Summons then
+		state.since, state.summons = now, snap.Summons
+	end
+	return now - state.since >= IDLE_AFTER
 end
 
 return OnboardingSteps

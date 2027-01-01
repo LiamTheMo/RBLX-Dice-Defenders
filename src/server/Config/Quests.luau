@@ -235,8 +235,8 @@ local List = table.freeze({
 	}),
 	quest({
 		Id = "G10",
-		Name = "Redeem RELEASE",
-		Desc = "Redeem the code RELEASE",
+		Name = "Redeem ODYSSEY",
+		Desc = "Redeem the code ODYSSEY",
 		Goal = 1,
 		Stat = "ReleaseRedeemed",
 		Guide = true,

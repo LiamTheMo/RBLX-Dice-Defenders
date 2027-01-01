@@ -8,7 +8,8 @@ local TenseLogic = {}
 TenseLogic.ENTER, TenseLogic.LEAVE, TenseLogic.LAST = 0.72, 0.62, 0.87 -- share of the road the front enemy has walked
 local MIN_DANGER, CALL_GAP = 1, 12 -- seconds in danger before a CLOSE CALL counts, and between two of them
 
--- state = a persistent table ({}). input = { Now, Front (0..1), Lives, Pair, Ult, Mate (the partner just merged) }.
+-- state = a persistent table ({}). input = { Now, Front (0..1), Lives, Pair, Ult, Mate (the partner just merged),
+-- Calm (a Story stage: no danger calls) }.
 -- Returns { Level = 0 | 1 | 2, Text?, Tone? = "Danger" | "Duo", Guide (light the mergeable pair), Event? = "Danger" | "Close" }.
 function TenseLogic.Step(state: any, input: any)
 	local event
@@ -23,7 +24,7 @@ function TenseLogic.Step(state: any, input: any)
 			end
 			state.since = nil
 		end
-	elseif input.Front >= TenseLogic.ENTER then
+	elseif input.Front >= TenseLogic.ENTER and not input.Calm then
 		state.since, state.hit, event = input.Now, false, "Danger"
 	end
 	state.lives = input.Lives

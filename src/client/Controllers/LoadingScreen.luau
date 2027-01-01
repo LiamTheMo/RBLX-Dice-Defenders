@@ -1,6 +1,6 @@
 -- The loading screen: a full-screen picture, "LOADING", what is loading right now ("Lobby 40/88", "UI 12/430"), a yellow
 -- progress bar and a SKIP button. Preload loads the stages side by side and reports here; the screen goes once the profile
--- and the essentials (lobby, sounds, main screen art) are in, or on SKIP; the camera then flies down to the player and the rest loads behind.
+-- and the essentials (lobby, main screen art) are in, or on SKIP; the camera then flies down to the player and the rest loads behind.
 -- The picture is the live lobby seen from LOBBY_VIEW (sharp at any resolution): the whole island from above. Until the lobby is in, and on a match
 -- server that has none, Sprites.Loading covers it: a picture taken from the same spot, so the change does not show.
 
@@ -26,8 +26,8 @@ local DEFAULT_FOV = 70
 -- After the screen goes, the camera waits where it is until the body exists, then flies to the usual follow position
 -- behind it (*tune*): distance back and height above the character, and the flight time.
 local CAM_BACK, CAM_UP, FLY_TIME = 12, 6.5, 0.5
--- The screen goes once the server has the profile in (the first real State) and Preload has the essentials, or after MAX_WAIT
--- seconds at the latest (*tune*). The menus' art, dice icons and dice models keep loading in the background (Preload).
+-- The screen goes once the server has the profile in (the first real State) and Preload has the essentials (8 seconds at most), or
+-- after MAX_WAIT seconds when the profile is late (*tune*). The menus' art, dice icons and dice models keep loading in the background (Preload).
 local MAX_WAIT = 30
 
 local KEEP = { LoadingScreen = true, PreloadWarmup = true, TeleportingGui = true, AfkChamber = true } -- gui names that stay on

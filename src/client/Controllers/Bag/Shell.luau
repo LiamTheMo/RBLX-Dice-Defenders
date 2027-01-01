@@ -706,14 +706,15 @@ function Shell:OnClose(cb)
 end
 
 -- A second window that takes this one's place (menus never pop up over each other): the X or gamepad B brings this one
--- back, closing this one closes it too. Its Slots.Content is 1068 x 582 design px.
-function Shell:Sub(name: string, title: string)
+-- back, closing this one closes it too. Its Slots.Content is 1068 x 582 design px, or `window` = { W, H } less 44 x 84.
+function Shell:Sub(name: string, title: string, window: any?)
 	local host = self
 	local child = Shell.new(host.Bag.Parent, {
 		fit = host._deps.fit,
 		name = name,
 		free = true,
 		banner = { text = title },
+		window = window,
 		rainbow = host._deps.rainbow,
 		snakeColors = host._deps.snakeColors,
 	})

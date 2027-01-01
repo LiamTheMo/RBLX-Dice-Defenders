@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Chrome = require(script.Parent.Parent.Bag.Chrome)
 local FxCore = require(script.Parent.Parent.Effects.FxCore)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
+local NetClient = require(script.Parent.Parent.NetClient)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local QuestLogic = require(script.Parent.Parent.QuestLog.QuestLogic)
 local RarityCell = require(script.Parent.Parent.RarityCell)
@@ -40,6 +41,16 @@ local RAINBOW = ColorSequence.new({ -- rim of a card that brought a die's Shiny 
 	ColorSequenceKeypoint.new(0.6, Color3.fromRGB(80, 235, 160)),
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 170, 255)),
 })
+
+-- The number of a rare die (server Rules/Numbers), nil while it is still being counted.
+local function numberOf(id: string): number?
+	for _, d in NetClient.LastMeta and NetClient.LastMeta.Dice or {} do
+		if d.Id == id then
+			return d.No
+		end
+	end
+	return nil
+end
 
 local RollRevealView = {}
 
@@ -199,7 +210,14 @@ function RollRevealView.Show(parent: GuiObject, results: { any }, opts)
 			return t
 		end
 		local info = Display.Dice[r.Id]
-		line("DieName", if info then info.Name else tostring(r.Id), 25, 113, WHITE)
+		local mine = if r.New then numberOf(r.Id) else nil
+		line(
+			"DieName",
+			(if info then info.Name else tostring(r.Id)) .. (if mine then ` #{mine}` else ""),
+			25,
+			113,
+			WHITE
+		)
 		line("Rarity", r.Rarity, 19, 136, tone:Lerp(WHITE, 0.4))
 		if r.Count > 1 then
 			local qty = line("Qty", "x" .. r.Count, 30, 20, WHITE)

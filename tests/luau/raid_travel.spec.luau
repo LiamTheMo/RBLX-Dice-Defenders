@@ -45,6 +45,21 @@ local function toEnd(s) -- his last hit points of this phase
 	boss.hp = math.max(boss.floor or 0, 0)
 end
 
+test("the first stops are known before the boss stands, and are the ones the fight then names", function()
+	for _, raid in { WALLS, FLOOD } do
+		local s = Match.New(7, Random.new(3), 0, Dice.Deck)
+		Match.SetModifier(s, raid.Modifier)
+		local early = RaidFight.FirstStops(s)
+		for t = 1, 200 do
+			Match.Step(s, t * 0.05)
+		end
+		local travel = RaidFight.View(s, 1).Travel
+		expect(travel.N == 1 and RaidFight.FirstStops(s) == nil, "the fight has begun")
+		expectEq(early.Kind .. early.Stop .. early.Ahead, travel.Kind .. travel.Stop .. travel.Ahead)
+	end
+	expectEq(RaidFight.FirstStops(Match.New(7, Random.new(3), 0, Dice.Deck)), nil, "no other run has stops")
+end)
+
 test("dice reach only the road beside them, the middle never the boss", function()
 	local s, step = run(WALLS)
 	step(0.2)

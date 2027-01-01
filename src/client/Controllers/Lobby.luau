@@ -58,7 +58,6 @@ local TEXT_STROKE = Color3.fromRGB(9, 14, 24)
 
 local TOAST_NAMES = {
 	Start = true,
-	SetChallenge = true,
 	StartChallenge = true,
 	StartRaid = true,
 	StartRanger = true,
@@ -66,7 +65,6 @@ local TOAST_NAMES = {
 	TeamAction = true,
 	ClaimQuest = true,
 	ClaimQuests = true,
-	CoopReady = true,
 	PartyAction = true,
 	QueueDuel = true,
 	Surrender = true,
@@ -78,7 +76,7 @@ local TOASTS = {
 	BadTeam = "Unknown team slot",
 	WrongPhase = "Not available right now",
 	AlreadyDone = "You already finished that challenge.",
-	ChallengeOver = "That challenge is over. The party leader must pick another one.",
+	ChallengeOver = "That challenge is over. Pick another one.",
 	ServerBusy = "This server is full. Try again in a moment.",
 	WorldLocked = "Clear every stage of the world before it to unlock this one.",
 	StageLocked = "Clear the earlier stages first. Infinite mode unlocks after every stage.",
@@ -86,8 +84,6 @@ local TOASTS = {
 	PartnerDeck = "Both players need five equipped dice to play Co-op.",
 	FinishStarterRolls = "Finish your starter rolls first.",
 	CoopLocked = "Finish your first run to unlock Co-op.",
-	NeedPartner = "Join the same server as your partner to play co-op.",
-	PartnerNotReady = "Your partner must press READY first.",
 	PartnerLocked = "Your partner has not cleared the earlier stages yet.",
 	UnknownDie = "Unknown die",
 	NotOwned = "You don't own that die",
@@ -101,7 +97,8 @@ local TOASTS = {
 	BadCode = "That code is not valid or has expired.",
 	PartyFull = "That party is full.",
 	OwnCode = "That is your own code. Enter a friend's.",
-	NotLeader = "Only the party leader can do that.",
+	NotLeader = "Only the leader of your team can do that.",
+	PartnerBusy = "Your partner is still in a match.",
 	NotInServer = "That player is not in this server.",
 	AlreadyInParty = "You are already in a party.",
 	InviteExpired = "That invite has expired.",
@@ -197,30 +194,13 @@ local function outline(lbl)
 	make("UIStroke", { Color = TEXT_STROKE, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Round }, lbl)
 end
 
-local newcomer = false -- joined without a finished run: the Daily menu and the Guidebook tour wait until after the first one
+local newcomer = false -- joined without a finished run: nothing but their first Guidebook reward opens by itself this session (owner: leave them be)
+local rollShown = false -- their first roll was offered this session
 local playShown = false -- the "start a game" walkthrough of a newcomer has started this session
-local guideSeen = false -- the Guide menu has been opened this session
-local firstDonePointed = false -- the Guide arrow has pointed back once after the first step was finished
+local ledOn = false -- the Guidebook has opened by itself after the first run
 local startingNext = false -- a run is being started from the lobby: nothing else opens while the requests are out
 local playNext -- (stage, won die id?) -> (): below
 local function showPanel(name: string?, tab: (number | string)?)
-	local snap = NetClient.Last
-	if name == "Play" and tab == nil and snap and snap.RunsPlayed == 0 and not ui.Play:IsOpen() then
-		if not startingNext then -- PLAY before the first run is that run: Stage 1 is all a new player can choose
-			closeMenus()
-			playNext({ World = 1, Stage = 1 })
-		end
-		return
-	end
-	if name == "Guide" and ui.LobbyHud then
-		guideSeen = true
-		local m = NetClient.LastMeta
-		local first = m and QuestLogic.guideRows(m.Quests)[1]
-		if first and QuestLogic.claimState(first) == "Claim" then
-			firstDonePointed = true -- opened while the first step waits to be claimed: that was the last pointing
-		end
-		ui.LobbyHud:SetGuideArrow(false)
-	end
 	for _, menu in MENUS do -- the menus are their own windows, not placeholder panels: opening one closes the rest
 		if menu.Name == name then
 			for _, other in MENUS do
@@ -354,25 +334,22 @@ local function celebrate()
 	})
 end
 
--- CONTINUE after a run: a new player (Guidebook chapter I) is led to a waiting Guidebook reward; a step still in
--- progress is not forced on them. Once per step and join, and the walkthrough's X ends it.
-local ledTo: { [string]: boolean } = {}
+-- CONTINUE after the first run opens the Guidebook at its first reward. Once, and never again: the book is the player's own from there.
 local function leadOn()
 	task.delay(1.5, function() -- the reward icons fly into the HUD first, then a level-up is celebrated
 		while lobbyActive and (PurchaseFlow.IsBusy() or dueLevel()) do
 			task.wait(0.5)
 		end
 		local meta = NetClient.LastMeta
-		local step = QuestLogic.guideReward(meta and meta.Quests)
-		if not (ui and step) or ledTo[step] or not lobbyActive then
+		if ledOn or not (ui and newcomer and lobbyActive) or QuestLogic.guideReward(meta and meta.Quests) ~= "G3" then
 			return
 		end
 		if anyMenuOpen() or ui.Results:IsOpen() or ui.Walkthrough:IsRunning() then
 			return
 		end
-		ledTo[step] = true
+		ledOn = true
 		showPanel("Guide")
-		ui.Walkthrough:Start(if step == "G3" then "Tour" else "Reward")
+		ui.Walkthrough:Start("Reward")
 	end)
 end
 
@@ -389,6 +366,11 @@ function playNext(next: { World: number, Stage: number, Deck: { string }? }, won
 		if equipped then
 			task.wait(if ok then 0.5 else 0) -- until the run's HUD stands: the line goes under its wave bar
 			toast(if won then "Your new Epic die is equipped!" else "Your stronger dice are equipped!")
+		end
+		local lent = NetClient.Last and NetClient.Last.Lent
+		if ok and lent then
+			task.wait(0.5)
+			toast(`Borrowed for this game: {Display.Dice[lent].Name}, a {Display.Dice[lent].Rarity} die!`)
 		end
 		if ok then
 			return
@@ -463,11 +445,10 @@ end
 
 local dailyShown = false -- the Daily menu auto-opens once per join
 local updateShown = false -- the Update Log auto-opens once per join, only when it has a release the player has not seen
-local dailyPending = false -- the Daily menu waits for a clear lobby (no Update Log, run summary or show), and for a newcomer's first run
+local dailyPending = false -- the Daily menu waits for a clear lobby (no Update Log, run summary or show), and for a newcomer's next visit
 
 local function renderMeta()
 	local meta = NetClient.LastMeta
-	local runs = NetClient.Last and NetClient.Last.RunsPlayed -- nil: not known yet
 	local levels, traits = {}, {}
 	for _, d in meta and meta.Dice or {} do -- the die's class level, the one the Bag cards show ("Lv. 3")
 		if type(d) == "table" and type(d.Id) == "string" and type(d.Level) == "number" then
@@ -515,9 +496,6 @@ local function renderMeta()
 			chapterDone = done
 			maybeShowStarter()
 		end
-		local point = QuestLogic.guidePoint(QuestLogic.guideRows(meta.Quests)[1], guideSeen, firstDonePointed)
-		local ready = QuestLogic.guideChapter(meta.Quests) == 1 and QuestLogic.guideClaimable(meta.Quests) > 0
-		ui.LobbyHud:SetGuideArrow(point ~= nil and runs ~= 0, ready) -- the arrow on the Guide tile (a newcomer is sent to Play instead)
 	end
 	if NetClient.Last then
 		ui.Results:Render(NetClient.Last) -- the paid button reads Meta, which can land after the Ended snapshot
@@ -589,11 +567,12 @@ local function build()
 		end,
 	})
 	ui.QuestLog = QuestLog.new(ui.Root, { hud = ui.LobbyHud, toast = toast })
+	local openTeam -- below: Results is made later
 	ui.Play = Play.new(ui.Root, {
 		hud = ui.LobbyHud,
 		toast = toast,
-		openCoop = function()
-			showPanel("Play", "Coop")
+		openTeam = function()
+			openTeam()
 		end,
 	})
 	for key, pool in { Roll = "Standard", UrukRoll = "Event" } do
@@ -607,6 +586,9 @@ local function build()
 					g.Target = fxTarget("Bag")
 				end
 				RewardFx.Fly({ Groups = groups, OnCue = UiSounds.RewardCue })
+				if rollShown and not playShown then
+					showPanel(nil) -- the first dice are out: on to the game modes
+				end
 			end,
 		})
 	end
@@ -685,6 +667,11 @@ local function build()
 			ui.Walkthrough:Start(id)
 		end,
 	})
+	function openTeam() -- somebody joined: show who is in the team, unless Play or a run's results are up already
+		if not ui.Play:IsOpen() and not ui.Results:IsOpen() then
+			showPanel("Play", "Team")
+		end
+	end
 	local function openCoop()
 		if ui.Play:IsOpen() then
 			ui.Play:OpenCoop()
@@ -692,7 +679,7 @@ local function build()
 			showPanel("Play", "Coop") -- closes the other menus
 		end
 	end
-	ui.Invites = InviteToast.new(gui, { toast = toast, openCoop = openCoop })
+	ui.Invites = InviteToast.new(gui, { toast = toast })
 	-- Unified results window (Summary / Victory / Defeat); CONTINUE dismisses locally, or runs LeaveDuel in a duel server.
 	ui.Results = Results.new(ui.Root, {
 		hud = ui.LobbyHud,
@@ -879,14 +866,17 @@ local function watchZones(dt: number)
 	then
 		local meta = NetClient.LastMeta
 		if runs == 0 then
-			if meta and not playShown then
+			if meta and not rollShown and NetClient.Last.Onboarded ~= true and Coach.firstRoll(meta) then
+				rollShown = true -- their starting Gems buy the first dice: a prize before the first fight (owner, 2026-12-31)
+				showPanel("Roll")
+				ui.Walkthrough:Start("S1")
+			elseif meta and not playShown then
 				playShown = true
-				ui.LobbyHud:SetGuideArrow(false, false) -- set before the run count was known
 				if NetClient.Last.Onboarded ~= true then -- already merged in a run they left: no second lesson
 					ui.Walkthrough:Start("G3")
 				end
 			end
-		elseif dailyPending and not (newcomer and (runs == 1 or QuestLogic.guideReward(meta and meta.Quests))) then -- the first run is followed by the Guidebook alone
+		elseif dailyPending and not newcomer then -- a newcomer finds it on its tile, it opens by itself from their next visit
 			dailyPending, dailyShown = false, true
 			if DailyLogic.claimState(meta and meta.Login) == "Ready" then
 				ui.Daily:Open()
@@ -1053,6 +1043,16 @@ function Lobby.InviteCoop(player: Player)
 			end
 		end)
 	end
+end
+
+-- The player list's SPECTATE (admins): the server sends that player's match here until STOP (Hud) or its end.
+function Lobby.Spectate(player: Player)
+	task.spawn(function()
+		local ok, code = NetClient.Request("Spectate", player.UserId)
+		if not ok and code == "NoLiveMatch" then
+			toast(`{player.DisplayName} is not in a match.`)
+		end
+	end)
 end
 
 -- The Trait NPC's prompt: opens the Trait Reroll menu (lobby only).

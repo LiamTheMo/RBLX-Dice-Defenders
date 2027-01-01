@@ -8,6 +8,7 @@ local Passes = require(script.Parent.Parent.Config.Passes)
 local RangerConfig = require(script.Parent.Parent.Config.Ranger)
 local Stages = require(script.Parent.Parent.Config.Stages)
 local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
+local TitleDefs = require(game:GetService("ReplicatedStorage").Shared.TitleDefs)
 local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Economy = require(script.Parent.Economy)
 local Pass = require(script.Parent.Pass)
@@ -101,6 +102,9 @@ function Admin.Shape(action, userId, kind, id, quantity)
 	if kind == "Passes" then
 		return Passes[id] ~= nil and quantity == 1
 	end
+	if kind == "Titles" then -- any but the owner's; Take only takes back a given one, an earned title stays
+		return TitleDefs.ById[id] ~= nil and id ~= "OWNER" and quantity == 1
+	end
 	if kind == "OdysseyPass" then -- what its two products give; Take starts the pass over
 		return (id == "Premium" or id == "Skip") and quantity == 1
 	end
@@ -184,6 +188,13 @@ function Admin.Apply(profile, action, kind, id, quantity)
 		profile.GrantedPasses[id] = if action == "Give" then true else nil
 		return true
 	end
+	if kind == "Titles" then
+		if action == "Take" and not profile.Titles.Granted[id] then
+			return false, "NotOwned"
+		end
+		profile.Titles.Granted[id] = if action == "Give" then true else nil
+		return true
+	end
 	if kind == "OdysseyPass" then
 		if action == "Give" then
 			Pass.Give(profile, id)
@@ -225,6 +236,7 @@ function Admin.Apply(profile, action, kind, id, quantity)
 			return false, "NotOwned"
 		end
 		profile.Items[TradeRules.Card(id)] = nil -- every card of it
+		profile.CardNo[TradeRules.Card(id)] = nil
 		return true
 	end
 	if kind == "Dice" then

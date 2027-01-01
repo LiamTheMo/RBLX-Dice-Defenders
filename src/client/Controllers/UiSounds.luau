@@ -8,6 +8,8 @@ local FeedbackAssets = require(script.Parent.Effects.GameFeedbackAudioAssets)
 local StoryMusic = require(script.Parent.Effects.StoryMusic)
 local RollMusicDuck = require(script.Parent.Roll.Cutscene.RollMusicDuck)
 local NetClient = require(script.Parent.NetClient)
+local Preload = require(script.Parent.Preload)
+local waitLoaded = require(script.Parent.Effects.AudioSettle)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 
 -- Menus report Open/Close (Shell does); a button press only says "something was clicked".
@@ -25,7 +27,7 @@ local function resync()
 	end
 end
 
--- Keep the lobby, duel and raid scores ready. The world scores load right after the lobby's own.
+-- A track's player, loading from its first use on; loadAll fetches the ones not played yet.
 local function loop(track, ambience: boolean?): AudioPlayer
 	if music[track.id] then
 		return music[track.id]
@@ -225,14 +227,12 @@ local function stopFade()
 end
 
 function syncBgm(snapshot)
+	if not Preload.Ready then
+		return -- the loading screen is up: its pictures come first
+	end
 	local track = StoryMusic.Select(snapshot, resultsOpen)
 	local volume = SettingsLogic.get("masterVolume") * SettingsLogic.get("musicVolume") / 10000
 	local selected = if track and volume > 0 then loop(track) else nil
-	if track == StoryMusic.Lobby and selected and selected.IsReady then
-		for _, score in StoryMusic.ByWorld do
-			loop(score)
-		end
-	end
 	local waiting = false
 	if selected and not selected.IsReady and track ~= StoryMusic.Lobby then
 		if raidLoop and snapshot.RunKind == "Raid" and snapshot.Phase == "Playing" then
@@ -326,26 +326,53 @@ local function hoverTarget(playerGui: PlayerGui, x: number, y: number): GuiButto
 	return nil
 end
 
+-- Everything that sounds, once the loading screen is done, file after file in the order it is likely heard: the player's own dice
+-- first. All of it at once (170 files, 100 minutes) held every picture back on a slow phone. A sound asked for earlier loads at once.
+local function loadAll()
+	local Combat = require(script.Parent.Effects.CombatAudio)
+	resync()
+	Feedback.PrepareShow("UiClick") -- the buttons: the first press comes within seconds
+	local deadline = os.clock() + 10
+	while not NetClient.LastMeta and os.clock() < deadline do
+		task.wait(0.1)
+	end
+	Combat.Preload((NetClient.LastMeta and NetClient.LastMeta.Deck) or {})
+	Feedback.Preload(true)
+	waitLoaded(loop(StoryMusic.ByWorld[1])) -- every first run is there
+	require(script.Parent.Effects.CinematicAudio).Preload()
+	Combat.Preload()
+	stall = loop({ name = "MarketStall", id = 86157785283252 }, true)
+	for _, score in StoryMusic.ByWorld do
+		waitLoaded(loop(score))
+	end
+	Feedback.Preload()
+	for _, score in { StoryMusic.Battle, StoryMusic.Raid, StoryMusic.Culling } do
+		waitLoaded(loop(score))
+	end
+end
+
 function UiSounds.Start()
 	output = Instance.new("AudioDeviceOutput")
 	output.Name = "UiAudio"
 	output.Player = Players.LocalPlayer
 	output.Parent = SoundService
-	task.defer(function()
-		require(script.Parent.Effects.CombatAudio).Preload()
-	end)
-	Feedback.Preload()
-	task.defer(function()
-		require(script.Parent.Effects.CinematicAudio).Preload()
-	end)
-	loop(StoryMusic.Lobby)
-	loop(StoryMusic.Battle)
-	loop(StoryMusic.Raid)
-	loop(StoryMusic.Culling)
-	stall = loop({ name = "MarketStall", id = 86157785283252 }, true)
-	local chamber = loop({ name = "AfkChamber", id = 124437889984859 }, true)
+	if Preload.Ready then
+		task.spawn(loadAll)
+	else
+		Preload.Essentials:Connect(function()
+			task.spawn(loadAll)
+		end)
+	end
+	local chamber: AudioPlayer?
 	local function syncChamber()
 		local on = Players.LocalPlayer:GetAttribute("Afk") == true
+		if on and not chamber then
+			chamber = loop({ name = "AfkChamber", id = 124437889984859 }, true)
+			chamber:GetPropertyChangedSignal("IsReady"):Connect(syncChamber)
+		end
+		if not chamber then
+			return
+		end
 		chamber.Volume = SettingsLogic.get("masterVolume") * SettingsLogic.get("ambienceVolume") * 0.055 / 10000
 		if on and chamber.IsReady and chamber.Volume > 0 then
 			if not chamber.IsPlaying then
@@ -356,7 +383,6 @@ function UiSounds.Start()
 		end
 	end
 	Players.LocalPlayer:GetAttributeChangedSignal("Afk"):Connect(syncChamber)
-	chamber:GetPropertyChangedSignal("IsReady"):Connect(syncChamber)
 	syncChamber()
 	local previous = NetClient.Last
 	local clockRate = 1

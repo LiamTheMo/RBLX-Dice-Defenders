@@ -29,6 +29,7 @@ local TINT = { -- rim colour per shard rarity
 	TabletLegendary = Color3.fromRGB(255, 195, 70),
 	TabletMythic = Color3.fromRGB(255, 90, 100),
 	TabletSecret = Color3.fromRGB(255, 255, 255),
+	TabletExclusive = Color3.fromRGB(64, 224, 208),
 	Gems = Color3.fromRGB(190, 110, 255),
 	Gold = Color3.fromRGB(255, 210, 80),
 	TraitCrystals = Color3.fromRGB(255, 120, 60),

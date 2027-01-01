@@ -59,6 +59,19 @@ local function upgrade(deck: { string }?, ids: { string }, may: ((own: string) -
 	return out, added
 end
 
+-- A new player who can pay for a roll, may roll here and never did: the lobby opens the Roll menu for them before their first run.
+function Coach.firstRoll(meta: any): boolean
+	if meta.RollAllowed ~= true or (meta.Gems or 0) < 100 then -- one roll of the Standard pool
+		return false
+	end
+	for _, q in if type(meta.Quests) == "table" then meta.Quests else {} do
+		if q.Id == "S1" then
+			return (q.Progress or 0) < 1
+		end
+	end
+	return false
+end
+
 -- New dice only ever push out a Common nobody has invested in: no trait, not evolved, level 5 at most.
 function Coach.gained(deck: { string }?, dice: { any }?, new: { string }): ({ string }?, string?)
 	local plain = {}

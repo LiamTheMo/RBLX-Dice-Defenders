@@ -285,8 +285,8 @@ test(
 		expect(Redeem.Claim(profile, "BETA", 0), "one is claimed")
 		local ready, claimed = CodesLogic.tickets(Redeem.View(profile, 0))
 		expectEq(ready[1].Code, "CHRISTMAS", "the best one")
-		expectEq(ready[2].Code, "RAIDS", "then the newest")
-		expect(#ready == 8 and #claimed == 1 and claimed[1].Code == "BETA", "claimed apart")
+		expectEq(ready[2].Code, "ODYSSEY", "then the newest")
+		expect(#ready == 9 and #claimed == 1 and claimed[1].Code == "BETA", "claimed apart")
 		for _, row in ready do
 			for _, reward in row.Rewards do
 				expect(DailyLogic.chip(reward) ~= nil, row.Code .. " " .. reward.Kind)

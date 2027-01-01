@@ -1691,6 +1691,24 @@ function Parts.Detail(parent)
 		shinyFace.Color = if state == "On" then SHINY_FACE else ColorSequence.new(FIELD_FILL)
 		shinyRim.Color = if state == "On" then GOLD else FIELD_RIM
 	end
+	-- The number of a rare die, left of the art: "#12" over "of 124", or "124" over "exist" (Shared/HowMany).
+	local number = Parts.text(preview, {
+		Name = "Number",
+		RichText = true,
+		TextSize = 19,
+		TextTruncate = Enum.TextTruncate.None,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 6, 0.5, 8),
+		Size = UDim2.fromOffset(110, 56),
+		ZIndex = icon.ZIndex + 1,
+	}, 2.5)
+	local function renderNumber(str: string?)
+		number.Visible = str ~= nil
+		if str then
+			local top, rest = string.match(str, "^(%S+) ?(.*)$")
+			number.Text = `<font size="28" color="#FFD24A">{top}</font>` .. (if rest ~= "" then `\n{rest}` else "")
+		end
+	end
 	local nameRibbon = img(
 		body,
 		{ Name = "NameRibbon", AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = body.ZIndex + 1 }
@@ -2473,6 +2491,7 @@ function Parts.Detail(parent)
 		}
 		renderTags(model, c)
 		renderShiny(model.Shiny)
+		renderNumber(model.Number)
 		Parts.skin(glow, GLOW[model.Rarity] or "GlowCommon")
 		local has = model.Icon ~= nil and model.Icon ~= ""
 		Parts.image(icon, if has then model.Icon else fallback)

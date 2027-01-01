@@ -12,7 +12,6 @@ local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("
 local CurrencyPicker = require(script.Parent.CurrencyPicker)
 local Scroller = require(script.Parent.Scroller)
 local Sprites = require(script.Parent.Sprites)
-local SharedSprites = require(script.Parent.SharedSprites)
 local SettingsLogic = require(script.Parent.Settings.SettingsLogic)
 local UiKit = require(script.Parent.UiKit)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
@@ -793,29 +792,6 @@ function LobbyHud.build(parent, cb)
 	end
 	self.QuestBadge = makeBadge(quests)
 	self.GuideBadge = makeBadge(buttons.Guide)
-	-- A bobbing arrow beside the Guide tile: until the Guide has been opened once, and whenever a Chapter I step waits to be claimed.
-	local arrow = make("ImageLabel", {
-		Name = "GuideArrow",
-		BackgroundTransparency = 1,
-		Image = SharedSprites.MenuArrowRight.Image,
-		ImageColor3 = Color3.fromRGB(255, 40, 40),
-		ScaleType = Enum.ScaleType.Fit,
-		Rotation = 180, -- the art points right; this one points left at the tile
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(1, 6, 0.5, 0),
-		Size = UDim2.fromOffset(44, 44),
-		Visible = false,
-		ZIndex = 30,
-	}, buttons.Guide)
-	register(fast, function(_, now)
-		if arrow.Visible then
-			-- never over a menu that wants something else pressed; a finished step still points from the menu it was done in
-			local hide = self.BagOn and (self.BagMenu == "Guide" or not self.GuideArrowReady)
-			arrow.ImageTransparency = if hide then 1 else 0
-			arrow.Position = UDim2.new(1, 6 + math.abs(math.sin(now * 4)) * 10, 0.5, 0)
-		end
-	end)
-	self.GuideArrow = arrow
 	self.DailyBadge = makeBadge(buttons.Daily)
 	self.RightCol, self.PassTile, self.PassBadge = rightCol, buttons.Pass, makeBadge(buttons.Pass)
 	self:SetPass(false, false)
@@ -1404,11 +1380,6 @@ function LobbyHud:_paintDaily()
 end
 
 -- The red "!" on the Guide tile: shown while a guide step's reward is waiting to be claimed.
-function LobbyHud:SetGuideArrow(on: boolean, ready: boolean)
-	self.GuideArrow.Visible = on or ready
-	self.GuideArrowReady = ready
-end
-
 function LobbyHud:SetGuideBadge(on: boolean)
 	self.GuideBadge.Visible = on
 end

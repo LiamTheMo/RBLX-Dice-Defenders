@@ -121,6 +121,16 @@ return {
 		Size = Vector2.new(1942, 809),
 		Ink = Rect.new(0, 0, 1942, 809),
 	},
+	Backdrop = {
+		Image = "rbxassetid://87568797935225",
+		Size = Vector2.new(1536, 1024),
+		Ink = Rect.new(0, 0, 1536, 1024),
+	}, -- Assets/UI/play menu/hub/Play_Backdrop.png (the first page)
+	Platform = {
+		Image = "rbxassetid://134319272010522",
+		Size = Vector2.new(1000, 341),
+		Ink = Rect.new(0, 0, 1000, 341),
+	}, -- Assets/UI/play menu/hub/Play_Platform.png (a team place)
 	Start = { Image = "rbxassetid://137516428251478", Size = Vector2.new(458, 120), Ink = Rect.new(0, 0, 458, 120) }, -- Play_Start.png (green button, play arrow, no text)
 	Crown = { Image = "rbxassetid://136843704207563", Size = Vector2.new(125, 90), Ink = Rect.new(0, 0, 125, 90) }, -- Play_Crown.png
 	StreakFire = {

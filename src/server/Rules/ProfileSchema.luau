@@ -31,6 +31,7 @@ local Refund = require(script.Parent.Refund)
 local Challenges = require(script.Parent.Challenges)
 local Market = require(script.Parent.Market)
 local Trade = require(script.Parent.Trade)
+local Numbers = require(script.Parent.Numbers)
 local Pass = require(script.Parent.Pass)
 local RangerConfig = require(script.Parent.Parent.Config.Ranger)
 local Teams = require(script.Parent.Teams)
@@ -149,6 +150,8 @@ function ProfileSchema.Default()
 		StageStars = {}, -- the stars of each Story stage: [flag] = bit mask, 1 cleared + 2 hearts + 4 goal (Rules/Stars)
 		BoardClaims = {}, -- Wave board seasons whose placement rewards were taken: [season] = true
 		RunsPlayed = 0,
+		Funnels = {}, -- [funnel] = last step sent (Infrastructure/Analytics.Steps); nil = joined before those funnels existed, never counted
+		Lent = "", -- the die borrowed in the first game, until the Daily has paid it (Rules/Claims); "" = none
 		Onboarded = false, -- the first-match Spotlight steps (client OnboardingSteps) finished or skipped once
 		PlaySeconds = 0, -- time spent in the game, added by ProfileService
 		TrialCleared = false,
@@ -182,6 +185,7 @@ function ProfileSchema.Default()
 		Lapis = 0, -- the event modes pay it, the event banner spends it (a save without it loads 0)
 		Xp = 0,
 		Items = { TabletCommon = 1 }, -- the Guidebook's "Use a Shard" step needs one in the Bag from the first join
+		CardNo = {}, -- { [card id] = { number, ... } } (Rules/Numbers)
 		Cosmetics = { Owned = {}, Equipped = {} },
 		Stats = {
 			Kills = 0,
@@ -501,6 +505,7 @@ local function cleanDice(stored: any)
 						then entry.Mas
 						else nil, -- mastery set by Rules/Mastery
 					ShinyOff = if entry.ShinyOff == true or entry.Shiny == false then true else nil, -- the look of its card is switched off
+					No = if Validate.IsInt(entry.No, 1) then entry.No else nil, -- "you were the 12th to get it" (Rules/Numbers)
 				}
 			end
 		end
@@ -956,6 +961,19 @@ end
 
 -- Saved client settings: the cleaned value of each registry key that has one (a missing key
 -- reads as its default on the client). Walks the registry, so a huge stored table costs nothing.
+local function cleanFunnels(stored: any): { [string]: number }?
+	if type(stored) ~= "table" then
+		return nil
+	end
+	local funnels = {}
+	for name, step in stored do
+		if type(name) == "string" and #name <= 40 and Validate.IsInt(step, 1, 100) then
+			funnels[name] = step
+		end
+	end
+	return funnels
+end
+
 local function cleanSettings(stored: any)
 	local settings = {}
 	if type(stored) == "table" then
@@ -1026,6 +1044,7 @@ function ProfileSchema.Migrate(stored: any)
 	local login = if type(data.Login) == "table" then data.Login else {}
 	local deck = if Deck.Check(dice, data.Deck) then table.clone(data.Deck) else table.clone(Dice.Deck)
 
+	local items = cleanCounts(currentItems(data), Inventory.Items)
 	local profile = {
 		Version = ProfileSchema.VERSION,
 		Gold = count(data.Gold),
@@ -1035,6 +1054,8 @@ function ProfileSchema.Migrate(stored: any)
 		StageStars = cleanStars(data.StageStars, data.StagesCleared),
 		BoardClaims = cleanBoardClaims(data.BoardClaims),
 		RunsPlayed = count(data.RunsPlayed),
+		Funnels = cleanFunnels(data.Funnels),
+		Lent = if type(data.Lent) == "string" and Dice.Types[data.Lent] then data.Lent else "",
 		Onboarded = data.Onboarded == true,
 		PlaySeconds = count(data.PlaySeconds),
 		TrialCleared = data.TrialCleared == true,
@@ -1073,7 +1094,8 @@ function ProfileSchema.Migrate(stored: any)
 		RaidTokens = count(data.RaidTokens),
 		Lapis = count(data.Lapis),
 		Xp = count(data.Xp),
-		Items = cleanCounts(currentItems(data), Inventory.Items),
+		Items = items,
+		CardNo = Numbers.Clean(data.CardNo, items), -- the numbers of the Shiny cards
 		Cosmetics = cleanCosmetics(data.Cosmetics),
 		Stats = {
 			Kills = count(stats.Kills),

@@ -34,6 +34,16 @@ function InMemoryTeleport:TeleportPlayerToReserved(player, accessCode: string, t
 	return true
 end
 
+function InMemoryTeleport:TeleportToInstance(player, placeId: number, jobId: string, teleportData: any)
+	return self:_record({
+		Kind = "Instance",
+		Player = player,
+		PlaceId = placeId,
+		JobId = jobId,
+		TeleportData = teleportData,
+	})
+end
+
 function InMemoryTeleport:TeleportToLobby(player, teleportData: any?)
 	if not self:_record({ Kind = "Lobby", Player = player, TeleportData = teleportData }) then
 		return false, "simulated failure"

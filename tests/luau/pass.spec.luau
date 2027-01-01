@@ -39,19 +39,49 @@ test("level 1 is there from the start and pays once", function()
 	expectEq(p.Pass.Paid, 0, "the Premium row stays unclaimed")
 end)
 
-test("a run gives XP per wave, double in an Odyssey, and stops at the end of the season", function()
-	local p = profile()
-	expectEq(Pass.Run(p, 10, true, false, NOW, true), 10 * Config.WaveXp + Config.WinXp)
-	expectEq(Pass.Run(p, 10, false, true, NOW, true), 10 * Config.WaveXp * Config.OdysseyMul)
-	expectEq(Pass.Run(p, 10, true, false, Config.EndsAt, true), 0)
-	expectEq(Pass.Quest(p, "Daily", NOW, true), Config.QuestXp.Daily)
-	expectEq(Pass.Quest(p, nil, NOW, true), 0)
-	for _ = 1, 400 do
-		Pass.Run(p, 100, true, true, NOW, true)
+test(
+	"a run gives XP per wave by mode, never more than its minutes allow, and stops at the end of the season",
+	function()
+		local p = profile()
+		local wave, daily = Config.WaveXp, Config.QuestXp.Daily
+		local function run(mode: string, seconds: number?, cleared: boolean?)
+			return { Mode = mode, Seconds = seconds or 1e6, Cleared = cleared == true, Admin = true }
+		end
+		local seen = {}
+		for seed = 1, 40 do
+			local xp = Pass.Run(p, 10, nil, run("Infinite", nil, true), NOW, Random.new(seed))
+			local n = 10 + Config.WinWaves
+			expect(xp >= n * wave.Infinite[1] and xp <= n * wave.Infinite[2], "a won run: " .. xp)
+			seen[xp] = true
+			p.Pass.Xp = 0
+		end
+		expect(next(seen, next(seen)) ~= nil, "not the same amount every time")
+		local ride = Pass.Run(p, 20, 1, run("Odyssey"), NOW)
+		expect(ride >= 20 * wave.Odyssey[1] and ride <= 20 * wave.Odyssey[2], "an Odyssey")
+		expectEq(Pass.Run(p, 10, 1, run("Infinite"), Config.EndsAt), 0)
+		expectEq(
+			Pass.Run(p, 20, 1, run("Odyssey", 30), NOW),
+			Config.MaxPerMinute / 2,
+			"half a minute gives half a minute's worth"
+		)
+		expectEq(Pass.Run(p, 20, 1, { Mode = "Duel", Seconds = 900, Admin = true }, NOW), 0, "no other mode pays")
+		local last = 0
+		for _, range in
+			{ wave.Story[1], wave.Story[2], wave.Story[3], wave.Story[4], wave.Infinite, wave.Raid, wave.Odyssey }
+		do
+			expect(range[1] + range[2] > last, "the longer the mode, the more a wave gives")
+			last = range[1] + range[2]
+		end
+		local quest = Pass.Quest(p, "Daily", NOW, true)
+		expect(quest >= daily[1] and quest <= daily[2], "a daily quest")
+		expectEq(Pass.Quest(p, nil, NOW, true), 0)
+		for _ = 1, 400 do
+			Pass.Run(p, 100, 1, run("Odyssey", nil, true), NOW)
+		end
+		expectEq(Pass.View(p).Level, 50)
+		expectEq(p.Pass.Xp, 49 * Config.XpPerLevel, "never past the last level")
 	end
-	expectEq(Pass.View(p).Level, 50)
-	expectEq(p.Pass.Xp, 49 * Config.XpPerLevel, "never past the last level")
-end)
+)
 
 test("Premium pays its row back to level 1; everything lands in one claim", function()
 	local p = profile()
@@ -95,7 +125,7 @@ test("the event lock closes the pass for players", function()
 	local ok, code = Claims.Claim(p, "PASS", NOW, false)
 	expectEq(ok, false)
 	expectEq(code, "Locked")
-	expectEq(Pass.Run(p, 10, true, false, NOW, false), 0)
+	expectEq(Pass.Run(p, 10, 1, { Mode = "Raid", Seconds = 900 }, NOW), 0)
 end)
 
 test("a save keeps its pass and its Shiny choice; another season starts over", function()

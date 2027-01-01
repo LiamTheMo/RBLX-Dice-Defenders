@@ -779,7 +779,11 @@ function Prims.Tick(env, state, now: number)
 			emit(state, obj, "expire", marks(obj).Expire)
 		elseif obj.mode == "Persist" and now >= obj.expireAt then
 			remove(state, obj)
-			runList(env, state, obj, obj.spec.OnExpire or {})
+			for _, op in obj.spec.OnExpire or {} do
+				if Balance.Tap.On or op.Op == "Summon" then -- eggs still hatch; the rest punished players who did not break it, and nobody can now
+					runList(env, state, obj, { op })
+				end
+			end
 			emit(state, obj, "expire", marks(obj).Expire, true)
 		end
 	end

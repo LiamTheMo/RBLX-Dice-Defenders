@@ -5,6 +5,7 @@ local TextService = game:GetService("TextService")
 local Net = require(script.Parent.Parent.Infrastructure.Net)
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Passes = require(script.Parent.Parent.Config.Passes)
+local TitleDefs = require(game:GetService("ReplicatedStorage").Shared.TitleDefs)
 local Admin = require(script.Parent.Parent.Rules.Admin)
 local Gift = require(script.Parent.Parent.Rules.Gift)
 local MatchService = require(script.Parent.MatchService)
@@ -48,6 +49,7 @@ local function edit(action, userId, kind, id, quantity)
 		local text = if bundle
 			then Gift.Describe(bundle)
 			elseif kind == "Passes" then `Gift: {Passes[id].Name} game pass`
+			elseif kind == "Titles" then `New title: {TitleDefs.ById[id].text}! Equip it in your Profile.`
 			elseif kind == "Shiny" then `Gift: Shiny {Dice.Types[id].name}`
 			elseif kind == "OdysseyPass" then `Gift: Odyssey Pass {if id == "Skip" then "+10 levels" else id}`
 			else ("Gift: %d %s"):format(quantity, if id ~= "" then id else kind)

@@ -30,6 +30,11 @@ function Pass.Level(xp: number): number
 	return math.min(MAX, 1 + xp // Config.XpPerLevel)
 end
 
+-- `times` x a random amount of the range { least, most }.
+local function roll(range: { number }, times: number, rng: Random?): number
+	return (rng or Random.new()):NextInteger(range[1] * times, range[2] * times)
+end
+
 local function add(profile, xp: number): number
 	local pass = profile.Pass
 	local before = pass.Xp
@@ -41,19 +46,23 @@ local function open(now: number, isAdmin: boolean?): boolean
 	return now < Config.EndsAt and FeatureLocks.CanAccess(Config.Lock, isAdmin == true)
 end
 
--- Pass XP of a counted run. Returns what was added.
-function Pass.Run(profile, waves: number, won: boolean, odyssey: boolean, now: number, isAdmin: boolean?): number
-	if not open(now, isAdmin) then
+-- Pass XP of a counted run; run = { Mode, Seconds (real ones), Cleared, Admin }. Returns what was added.
+function Pass.Run(profile, waves: number, world: number?, run: any, now: number, rng: Random?): number
+	local range = Config.WaveXp[run.Mode]
+	if range == nil or not open(now, run.Admin) then
 		return 0
 	end
-	local wave = Config.WaveXp * (if odyssey then Config.OdysseyMul else 1)
-	return add(profile, waves * wave + (if won then Config.WinXp else 0))
+	if run.Mode == "Story" then
+		range = range[world or 1]
+	end
+	local xp = roll(range, waves + (if run.Cleared then Config.WinWaves else 0), rng)
+	return add(profile, math.min(xp, math.floor((run.Seconds or 0) / 60 * Config.MaxPerMinute)))
 end
 
 -- ... and of a claimed quest: `period` "Daily" | "Weekly" (any other pays none).
 function Pass.Quest(profile, period: string?, now: number, isAdmin: boolean?): number
-	local xp = if period then Config.QuestXp[period] else nil
-	return if xp and open(now, isAdmin) then add(profile, xp) else 0
+	local range = if period then Config.QuestXp[period] else nil
+	return if range and open(now, isAdmin) then add(profile, roll(range, 1)) else 0
 end
 
 -- Adds `from` to `into`, key by key.

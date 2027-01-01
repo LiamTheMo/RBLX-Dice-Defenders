@@ -251,7 +251,7 @@ function TitlesPopup:_draw()
 	local have, all = 0, 0
 	for id, c in self._cards do
 		local got, on = earned[id] == true, self._equipped == id
-		c.Card.Visible = id ~= "OWNER" or got
+		c.Card.Visible = got or (id ~= "OWNER" and id ~= "DEVPICK") -- nobody can work toward these
 		if c.Card.Visible then
 			all += 1
 			have += if got then 1 else 0

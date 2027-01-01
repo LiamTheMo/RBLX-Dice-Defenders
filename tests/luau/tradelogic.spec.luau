@@ -15,6 +15,14 @@ test("the cards left to offer: only cards, what is on the table taken off, the r
 	expectEq(#out, 2, "two kinds left")
 	expect(out[1].Id == "ShinyS05" and out[2].Id == "ShinyM05" and out[2].Left == 1, "order and count")
 	expectEq(#TradeLogic.Cards(nil, nil, function() end), 0, "before the first Meta")
+	local own = TradeLogic.Cards(items, { "ShinyM05#7" }, function(die)
+		return rarity[die]
+	end, { ShinyM05 = { 7 }, ShinyS12 = { 3 } })
+	expectEq(#own, 3, "the counted one is on the table")
+	expect(
+		own[2].Card == "ShinyS12#3" and own[3].Card == "ShinyM05" and own[3].Left == 1,
+		"one without a number is left"
+	)
 end)
 
 test("the line at the bottom warns before a gift and counts down", function()

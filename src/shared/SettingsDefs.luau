@@ -126,6 +126,14 @@ SettingsDefs.DEFS = table.freeze({
 		default = true,
 	},
 	{
+		id = "bossIntro", -- the server reads it too (MatchService.tickRoom: the pause before the boss)
+		tab = "GAMEPLAY",
+		kind = "toggle",
+		name = "Boss Announcements",
+		desc = "Stop for a moment and show each boss before the fight.",
+		default = true,
+	},
+	{
 		id = "healthBars",
 		tab = "GAMEPLAY",
 		kind = "select",

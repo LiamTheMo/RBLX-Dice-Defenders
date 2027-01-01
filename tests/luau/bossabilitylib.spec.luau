@@ -3,6 +3,7 @@
 
 local Server = game:GetService("ServerScriptService").Server
 local Shared = game:GetService("ReplicatedStorage").Shared
+local Balance = require(Server.Config.Balance)
 local Match = require(Server.Rules.Match)
 local BossPrims = require(Server.Rules.BossPrims)
 local Board = require(Server.Rules.Board)
@@ -324,7 +325,7 @@ test("Boss penalty sounds distinguish timers, struck dice, breaks and a boss lea
 	end
 end)
 
-test("Persist object expires: the seal lapses and OnExpire runs (lane enemies get faster)", function()
+test("Persist object expires: the seal lapses; OnExpire punishes only while players can break it", function()
 	local state = setup("CursedKing", "FrostSeal")
 	local grunt = add(state, "Grunt", nil, 10)
 	park(state, grunt, 10)
@@ -341,7 +342,7 @@ test("Persist object expires: the seal lapses and OnExpire runs (lane enemies ge
 	expectEq(ops[1], "spawn", "spawn record first")
 	expectEq(ops[#ops], "expire", "expire last")
 	expect(kinds[#kinds].Info.TimedOut, "the client can distinguish OnExpire from quiet cleanup")
-	expect(grunt.rush ~= nil and grunt.rush > 1, "OnExpire Haste reached the lane")
+	expectEq(grunt.rush ~= nil, Balance.Tap.On, "OnExpire Haste")
 end)
 
 test(

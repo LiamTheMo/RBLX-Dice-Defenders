@@ -139,9 +139,9 @@ Look: tar black, pale silver, cold jade light.
 
 | Stage | Walls of Uruk | The Black Flood |
 |---|---|---|
-| 1 | 60 Lapis, 100 Gems | 80 Lapis, 100 Gems |
-| 2 | 140 Lapis, 250 Gems, Enkiru 0.3% | 180 Lapis, 250 Gems, Ereshka 0.3%, Ashtara 0.3% |
-| 3 | 300 Lapis, 600 Gems, Enkiru 1% | 400 Lapis, 600 Gems, Ereshka 1%, Ashtara 1% |
+| 1 | 40-60 Lapis, 100 Gems | 70-90 Lapis, 100 Gems |
+| 2 | 90-110 Lapis, 250 Gems, Enkiru 0.3% | 120-140 Lapis, 250 Gems, Ereshka 0.3%, Ashtara 0.3% |
+| 3 | 140-160 Lapis, 600 Gems, Enkiru 1% | 170-190 Lapis, 600 Gems, Ereshka 1%, Ashtara 1% |
 
 ## 7. Cutscenes (rules of DROP_CUTSCENES.md)
 
@@ -168,7 +168,7 @@ partner on one computer, not yet with two real players. The event opens with `Ev
 ## 9. The Odyssey Pass (2026-12-30)
 
 - Numbers and rewards: `Config/Pass`; rules: `Rules/Pass`; menu: `Controllers/Pass` (laid out in code, HUD tile "Pass").
-- 1,000 Pass XP a level, level 1 at once. 15 XP for each cleared wave in any mode (double in Odyssey), 150 for a win, 200 for a claimed Daily quest, 1,000 for a Weekly one. Runs that would not count for quests (too few summons or merges) give none. About 25 minutes of play a day finish it.
+- 1,000 Pass XP a level, level 1 at once. XP for each cleared wave by mode (`Pass.WaveXp`: Story 1-2 in World 1 up to 3-5 in World 4, Ranger 3-5, Challenge 4-6, Infinite 5-8, raid 10-16, Odyssey 14-22; a raid or Odyssey boss is worth 20 waves), a clear counts as 5 waves more, never more than 60 XP per real minute, 80-120 for a claimed Daily quest, 400-600 for a Weekly one, a random amount each time. Runs that would not count for quests (too few summons or merges) give none. About half an hour of raids or Odyssey a day finishes it; Story alone does not.
 - No regular dice in either row (owner, 2026-12-30). Level 50 is **Tiamat** (S12), the first Exclusive die and the only one, free for everyone. Premium's level 50 is her Shiny look and two copies.
 - Robux products: Premium 499 (3756384404) and Skip 10 Levels 499 (3756384429). A second Premium or a skip past level 50 is paid back in Gems.
 - XP stops on Wed 2027-01-27 17:00 UTC-6; claims stay open. A claim takes everything that is ready. A new season starts at level 1 (`Pass.Season`).

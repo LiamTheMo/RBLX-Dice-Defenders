@@ -6,8 +6,6 @@
 --     Items = {{Id, Name, Rarity, Description, Icon?, Sell?, Use?}},
 --     Cosmetics = {{Id, Name, Rarity, Type, Slot, Description}},
 --     Daily = { Days = {{Day, Rewards}} }, Milestones = {{Id, Wave, Reachable, Rewards}},
---     Achievements = {{Id, Name, Desc, Goal, Badge, Rewards}},
---     Mastery = { Max, Need = { per level 1..Max-1 }, Milestones = {{Lv, Rewards}} },
 --     DieLevel = { Max, MaxClass, DamageBonus, MaxBy = { [rarity] = cap }, Copies = Common's list, CopiesBy = { [rarity] = { per level } },
 --       Gold = { per class }, Crit = { per class percent }, Offset = { [rarity] = class offset } },
 --     CritChance = account-wide crit chance percent (every die),
@@ -22,7 +20,6 @@
 -- pip (2 dp, Formulas.Period); Stats (optional) the extra Bag combat-stat rows of a die, {{Label, Value, Suffix?, Icon?}}; Aura (aura dice only) its base attack-speed bonus to adjacent dice in percent; Use is display text
 -- ("+100 XP"); Rewards are Rewards.Lines: {{Kind, Id?, Amount}}. Roll odds are basis points (sum 10000): the menu
 -- shows exactly these numbers.
-local Achievements = require(script.Parent.Parent.Config.Achievements)
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Daily = require(script.Parent.Parent.Config.Daily)
 local Dice = require(script.Parent.Parent.Config.Dice)
@@ -134,11 +131,7 @@ end
 
 -- now (os.time): the Featured roll dice for that moment (Config/Roll.FeaturedAt); nil keeps the configured list.
 function Catalog.Build(now: number?)
-	local mastery, reward, dieLevel = Progression.Mastery, Balance.Reward, Progression.DieLevel
-	local need = {}
-	for level = 1, mastery.Max - 1 do
-		need[level] = mastery.Need(level)
-	end
+	local reward, dieLevel = Balance.Reward, Progression.DieLevel
 	local maxBy, copiesBy = {}, {}
 	for rarity, list in dieLevel.CopiesBy do
 		maxBy[rarity] = Progression.MaxLevel(rarity)
@@ -246,23 +239,6 @@ function Catalog.Build(now: number?)
 			end
 			return { Id = r.Id, DR = r.DR, Rewards = lines }
 		end),
-		Achievements = map(Achievements.List, function(a)
-			return {
-				Id = a.Id,
-				Name = a.Name,
-				Desc = a.Desc,
-				Goal = a.Goal,
-				Badge = a.Badge,
-				Rewards = Rewards.Lines(a.Reward),
-			}
-		end),
-		Mastery = {
-			Max = mastery.Max,
-			Need = need,
-			Milestones = map(mastery.Milestones, function(level)
-				return { Lv = level, Rewards = Rewards.Lines(mastery.Rewards[level]) }
-			end),
-		},
 		CritChance = Balance.Crit.Chance,
 		Evolution = { -- the Evolve menu's cost and switch (Rules/Evolution spends it; a tier's material comes from either world)
 			Enabled = Balance.Evolution.Enabled,

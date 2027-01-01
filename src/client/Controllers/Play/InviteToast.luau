@@ -1,7 +1,7 @@
 -- Co-op invite and trade request card: a small card that slides in from the right edge, low on the right side: the player's picture,
 -- name, level and title, ACCEPT / DECLINE and a countdown bar. Real px (it lives on the Lobby ScreenGui, above the menus, under the
 -- plain toast).
--- InviteToast.new(gui, { toast = (string) -> (), openCoop = () -> () }) -> :Destroy()
+-- InviteToast.new(gui, { toast = (string) -> () }) -> :Destroy()
 -- Listens to NetClient.Invite. One card at a time, the rest queue (CoopLogic.queue). Ignored while a
 -- match is on. A timeout counts as a decline WITHOUT sending anything (the server expires the invite itself).
 
@@ -84,10 +84,7 @@ function InviteToast.new(gui, deps)
 				end
 				return
 			end
-			local ok = NetClient.Request("PartyAction", action, invite.FromUserId) -- a rejection toasts from Lobby
-			if ok and action == "Accept" and alive then
-				deps.openCoop()
-			end
+			NetClient.Request("PartyAction", action, invite.FromUserId) -- a rejection toasts from Lobby; Play opens on the new team by itself
 		end)
 	end
 
@@ -175,8 +172,8 @@ function InviteToast.new(gui, deps)
 		cur.Beat = RunService.Heartbeat:Connect(function()
 			local left = CoopLogic.fractionLeft(cur.Start, invite.Seconds, os.clock())
 			fill.Size = UDim2.fromScale(left, 1)
-			if left <= 0 and current == cur then
-				dismiss() -- timeout = decline, nothing sent
+			if (left <= 0 or (not invite.Trade and CoopLogic.teamFull(NetClient.Last))) and current == cur then
+				dismiss() -- timeout, or in a team by now: nothing sent
 			end
 		end)
 		tween(card, -EDGE, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.35)
@@ -184,7 +181,11 @@ function InviteToast.new(gui, deps)
 
 	local function arrived(payload, trade: boolean?)
 		local invite: any = CoopLogic.cleanInvite(payload)
-		if not invite or CoopLogic.inviteBlocked(NetClient.Last) then
+		if
+			not invite
+			or CoopLogic.inviteBlocked(NetClient.Last)
+			or (not trade and CoopLogic.teamFull(NetClient.Last))
+		then
 			return
 		end
 		invite.Trade = trade

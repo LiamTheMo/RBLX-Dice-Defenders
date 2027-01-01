@@ -8,7 +8,7 @@ Dice Defenders is a Roblox dice-merging lane defense written in Luau. Enemies wa
 - **Challenges:** Half-hourly, Daily and Weekly solo runs with a twist. They drop evolution materials.
 - **Co-op:** two players share wave progress and lives. Each has their own board, deck and MP. Players team up by random search, a join code or a friend invite.
 - **Duel (1v1, ranked):** each player has their own lane and lives, with a boss per lane after each wave. Players are matched by rank, or get a bot after 6 s, and earn Dice Rating (DR).
-- **Raids:** a weekly two-player boss run. Built, but admins only for now.
+- **Raids:** long boss fights in stages, alone or in Co-op, that drop Raid Tokens and raid dice.
 
 ## How a match works
 

@@ -11,7 +11,7 @@ local Economy = require(Server.Rules.Economy)
 local ProfileSchema = require(Server.Rules.ProfileSchema)
 local RemoteGuard = require(Server.Infrastructure.RemoteGuard)
 
-local T = 1_800_000_000 -- a fixed os.time()
+local T = 1_790_000_000 -- a fixed os.time()
 local L = Balance.Redeem
 
 local function fresh()
@@ -183,7 +183,7 @@ test("limiter: the 50th failure of a session flags abuse exactly once", function
 end)
 
 test("shipped catalog: the launch code BETA first; every code is well formed", function()
-	expectEq(#Codes.List, 10, "nine typeable codes and the Rewards NPC gift")
+	expectEq(#Codes.List, 11, "ten typeable codes and the Rewards NPC gift")
 	local beta = Codes.ByCode.BETA
 	expect(beta ~= nil and beta.Id == "beta", "BETA -> beta")
 	expectEq(beta.Gold, 1500, "1500 Gold")
@@ -213,6 +213,7 @@ test("shipped catalog: the launch code BETA first; every code is well formed", f
 			"spiral",
 			"raidlaunch",
 			"christmas2026",
+			"odyssey2026",
 			"community",
 		}
 	do
@@ -220,7 +221,7 @@ test("shipped catalog: the launch code BETA first; every code is well formed", f
 	end
 end)
 
-test("the Update Log shows every typeable code with exactly what the server pays", function()
+test("the Update Log shows every code that still works with exactly what the server pays", function()
 	local Log =
 		require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.UpdateLog.UpdateLogData)
 	local FIELD = { Coin = "Gold", Gem = "Gems", TraitCrystal = "TraitCrystals", RaidToken = "RaidTokens" }
@@ -229,6 +230,7 @@ test("the Update Log shows every typeable code with exactly what the server pays
 		for _, section in release.Sections do
 			for _, item in if section.Kind == "Codes" then section.Items else {} do
 				local entry = Codes.ByCode[item.Code]
+				expectEq(entry.ExpiresAt, nil, item.Code .. " still works")
 				local paid = 0
 				for _ in entry.Items or {} do
 					paid += 1
@@ -245,7 +247,7 @@ test("the Update Log shows every typeable code with exactly what the server pays
 			end
 		end
 	end
-	expectEq(shown, #Codes.List - 1, "all but the Rewards NPC gift")
+	expectEq(shown, 3, "CHRISTMAS, RAIDS and ODYSSEY")
 end)
 
 test("no module under src/shared or src/client holds a code or a code table", function()
@@ -262,9 +264,8 @@ test("no module under src/shared or src/client holds a code or a code table", fu
 			expect(display or not string.find(source, "BETA", 1, true), path .. " contains BETA")
 			expect(not string.find(source, "ByCode", 1, true), path .. " has a code lookup")
 			for _, entry in Codes.List do
-				-- RELEASE is the public Guidebook code: the walkthrough types it into the Codes box for the player
-				local guideCode = entry.Code == "RELEASE"
-					and string.find(path, "Guide/WalkthroughLogic", 1, true) ~= nil
+				-- ODYSSEY is the public Guidebook code: the walkthrough types it into the Codes box for the player
+				local guideCode = entry.Code == "ODYSSEY" -- and the name of the event's mode, all over the client
 				-- SPIRAL is also in the world name SPIRAL TOWN, RAIDS is also the game mode's name
 				local worldName = (entry.Code == "SPIRAL" and string.find(path, "Play/PlayLogic", 1, true) ~= nil)
 					or (
@@ -328,6 +329,19 @@ test("RAIDS pays Raid Tokens; CHRISTMAS pays more Gold, Gems and crystals than a
 	for id, n in best.Items do
 		expectEq(p.Items[id], n, id)
 	end
+end)
+
+test("since 2026-12-31 only CHRISTMAS, RAIDS and ODYSSEY still pay", function()
+	local p, working = ProfileSchema.Default(), {}
+	for _, entry in Codes.List do
+		local ok, code = Redeem.Claim(p, entry.Code, 1798675200)
+		if ok then
+			table.insert(working, entry.Code)
+		else
+			expectEq(code, if entry.Community then "Invalid" else "Expired", entry.Code)
+		end
+	end
+	expectEq(table.concat(working, " "), "RAIDS CHRISTMAS ODYSSEY")
 end)
 
 test("the Rewards NPC gift is never typeable: only ClaimId pays it, once", function()

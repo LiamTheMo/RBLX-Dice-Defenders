@@ -37,11 +37,21 @@ end
 
 local RANK = { Secret = 1, Exclusive = 2, Mythic = 3 }
 
--- The cards in the Bag that can be traded and are not on the table: { { Id, Left } }, the rarest first. rarityOf(die id).
-function TradeLogic.Cards(items: { any }?, mine: { string }?, rarityOf: (string) -> string?): { any }
-	local used = {}
-	for _, id in mine or {} do
-		used[id] = (used[id] or 0) + 1
+-- The cards in the Bag that can be traded and are not on the table: { { Id, Card, No?, Left } }, the rarest first, then the lowest number. A
+-- card with a number is a cell of its own, so its owner picks which one goes. Card = what the server is told. `numbers` = Meta.CardNo.
+function TradeLogic.Cards(
+	items: { any }?,
+	mine: { string }?,
+	rarityOf: (string) -> string?,
+	numbers: { [string]: { number } }?
+): { any }
+	local used, placed = {}, {}
+	for _, card in mine or {} do
+		local id, n = TradeRules.Split(card)
+		placed[card] = true
+		if id and n == nil then
+			used[id] = (used[id] or 0) + 1
+		end
 	end
 	local out = {}
 	for _, it in items or {} do
@@ -49,13 +59,24 @@ function TradeLogic.Cards(items: { any }?, mine: { string }?, rarityOf: (string)
 		if not TradeRules.CanTrade(it.Id) then
 			continue
 		end
-		local left = it.Quantity - (used[it.Id] or 0)
-		if die and left > 0 then
-			table.insert(out, { Id = it.Id, Left = left, Rank = RANK[rarityOf(die) or ""] or 9 })
+		local own = numbers and numbers[it.Id] or {}
+		local rank = RANK[rarityOf(die :: string) or ""] or 9
+		for _, n in own do
+			local card = `{it.Id}#{n}`
+			if not placed[card] then
+				table.insert(out, { Id = it.Id, Card = card, No = n, Left = 1, Rank = rank })
+			end
+		end
+		local left = it.Quantity - #own - (used[it.Id] or 0)
+		if left > 0 then
+			table.insert(out, { Id = it.Id, Card = it.Id, Left = left, Rank = rank })
 		end
 	end
 	table.sort(out, function(a, b)
-		return if a.Rank ~= b.Rank then a.Rank < b.Rank else a.Id < b.Id
+		if a.Rank ~= b.Rank then
+			return a.Rank < b.Rank
+		end
+		return if a.Id ~= b.Id then a.Id < b.Id else (a.No or math.huge) < (b.No or math.huge)
 	end)
 	return out
 end

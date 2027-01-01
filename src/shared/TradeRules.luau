@@ -21,6 +21,16 @@ function TradeRules.Parse(id: any): string?
 	return (string.match(tostring(id), "^Shiny(%u%d%d)$"))
 end
 
+-- A card on the trade table: "ShinyM05#12" = the one with that number (Rules/Numbers), "ShinyM05" = one without. Returns card id, number?;
+-- nil for anything else.
+function TradeRules.Split(token: any): (string?, number?)
+	local id, digits = string.match(tostring(token), "^(Shiny%u%d%d)#([1-9]%d*)$")
+	if id then
+		return id, tonumber(digits)
+	end
+	return if TradeRules.Parse(token) then token else nil, nil
+end
+
 -- The Shiny look of a die: nil = no card for it, true = worn, false = switched off. `owner` = a profile, or a fighter with its Dice and Items.
 function TradeRules.Look(owner: any, die: string): boolean?
 	if (owner.Items[TradeRules.Card(die)] or 0) < 1 then

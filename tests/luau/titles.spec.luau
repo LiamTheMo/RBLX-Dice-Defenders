@@ -21,6 +21,8 @@ local STATS = {
 	Secret = 1,
 	Owner = 1,
 	Beta = 1,
+	DevPick = true, -- granted in the admin panel
+	Vip = true, -- granted by VipService
 } -- Owner and Beta are granted, not derived
 
 test("registry: unique short ids, known stats, frozen, readable names", function()
@@ -48,6 +50,22 @@ test("BETA is a granted title", function()
 	p.Titles.Granted.BETA = true
 	expect(Titles.Earned(Titles.Stats(p, 1), p.Titles.Granted).BETA, "granted")
 	expectEq(TitleDefs.clean("BETA"), "BETA", "BETA is a known id")
+end)
+
+test("the admin panel gives any title but the owner's, and takes back only a given one", function()
+	local Admin = require(Server.Rules.Admin)
+	local p = ProfileSchema.Default()
+	expect(Admin.Shape("Give", 123, "Titles", "DEVPICK", 1), "allowed")
+	for _, bad in { "OWNER", "zzz", "" } do
+		expect(not Admin.Shape("Give", 123, "Titles", bad, 1), "refused: " .. bad)
+	end
+	expect(not Admin.Shape("Give", 123, "Titles", "DEVPICK", 2), "one at a time")
+	expect(Admin.Apply(p, "Give", "Titles", "DEVPICK", 1))
+	p = ProfileSchema.Migrate(p) -- saved and loaded
+	expect(Titles.Equip(p, "DEVPICK", 1), "can be worn")
+	expect(Admin.Apply(p, "Take", "Titles", "DEVPICK", 1))
+	expectEq(Titles.Equipped(p, 1), "", "taken off with it")
+	expectEq(select(2, Admin.Apply(p, "Take", "Titles", "T01", 1)), "NotOwned", "Newcomer was earned, not given")
 end)
 
 test("every title has its own animated look, and its sprites exist", function()

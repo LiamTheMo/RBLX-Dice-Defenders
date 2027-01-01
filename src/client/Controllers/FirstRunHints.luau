@@ -1,6 +1,6 @@
 -- First-match onboarding (only the first SUMMON darkens everything but its button; the merge step lights the two dice and drags a finger
 -- from one to the other; the later ones only point, with the fight in full view): the ordered steps of OnboardingSteps (summon,
--- merge, hearts, speed, cast). Shown only while the profile's Onboarded flag is false; a skip X ends it, and finishing or skipping
+-- merge, again, hearts, speed, cast), and in the first run a reminder to keep summoning. Shown only while the profile's Onboarded flag is false; a skip X ends it, and finishing or skipping
 -- the first merge tells the server (FinishOnboarding) so it never shows again, in Solo, Co-op or Duel.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -94,7 +94,7 @@ function FirstRunHints.Start()
 		ZIndex = 5,
 	}, gui)
 
-	local state, nudgeState = {}, {}
+	local state, nudgeState, idleState = {}, {}, {}
 	local step: any = nil
 	local nudge = false -- no step, but a pair has waited: only the finger
 	local enemyAt = -math.huge -- os.clock() an enemy was last on the lane
@@ -137,7 +137,7 @@ function FirstRunHints.Start()
 	local function place()
 		hand.Visible = false
 		local phone = gui.AbsoluteSize.Y < 500 -- small screens: a smaller card and arrow
-		card.Visible, skip.Visible = not nudge, not nudge
+		card.Visible, skip.Visible = not nudge, not nudge and (step == nil or step.Id ~= "Hold") -- a standing match has no way past the star
 		if nudge then
 			sp:Hide()
 			dimGui.Enabled = false
@@ -159,7 +159,12 @@ function FirstRunHints.Start()
 		if resolvedName ~= targetName or (cTarget and cTarget.Parent == nil) or now - resolvedAt >= 0.25 then
 			resolvedAt, resolvedName = now, targetName
 			local hudRoot = Players.LocalPlayer.PlayerGui:FindFirstChild("Hud")
-			cTarget = if hudRoot and targetName then findVisible(hudRoot, targetName) else nil
+			local from = if hudRoot
+					and step
+					and step.Id == "Hold" -- that star and no other
+				then hudRoot:FindFirstChild("DieTile_" .. tostring(NetClient.Last.Lent), true)
+				else hudRoot
+			cTarget = if from and targetName then findVisible(from, targetName) else nil
 			cGeo = if cTarget then cTarget:FindFirstChild("Face", true) or cTarget else nil
 			cTop = if cTarget then cTarget:FindFirstAncestor("Top") else nil
 		end
@@ -168,7 +173,7 @@ function FirstRunHints.Start()
 			local geo = cGeo or target -- the drawn face, not the taller hit box
 			local p, s = geo.AbsolutePosition + off, geo.AbsoluteSize
 			local top = p.Y < gui.AbsoluteSize.Y * 0.35 -- a target at the top (the hearts): the arrow hangs below it, pointing up
-			dimGui.Enabled = step ~= nil and step.Id == "Summon" -- mid-fight the target is only pointed at: nothing is dark or blocked
+			dimGui.Enabled = step ~= nil and (step.Id == "Summon" or step.Id == "Hold") -- mid-fight the target is only pointed at: nothing is dark or blocked
 			sp:Show(geo, {
 				Arrow = if top then "up" else "down",
 				Gap = if top then 2 else 4,
@@ -248,6 +253,16 @@ function FirstRunHints.Start()
 		end
 		if picked and picked.Id == "Cast" and os.clock() - enemyAt > ENEMY_GAP then
 			picked = nil -- a cast needs a target: the star would refuse the press
+		end
+		if
+			OnboardingSteps.IsIdle(NetClient.Last, idleState, os.clock())
+			and not state.skipped
+			and (picked == nil or picked.Timed or picked.Id == "Cast")
+		then
+			picked = OnboardingSteps.Idle -- losing the run matters more than hearts, speed or a cast
+		end
+		if NetClient.Last and NetClient.Last.CastHold then
+			picked = OnboardingSteps.Hold
 		end
 		step = picked
 		local msg, name = if picked then picked.Text else nil, if picked then picked.Target else nil

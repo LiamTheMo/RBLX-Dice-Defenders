@@ -86,6 +86,7 @@ local function world()
 	for uid, card in { [A] = MYTHIC, [B] = SECRET } do
 		local p = ProfileSchema.Default()
 		p.Items[card] = 1
+		p.CardNo[card] = { uid }
 		w.live[uid], w.disk[uid] = p, ProfileSchema.DeepCopy(p)
 	end
 	w.env = {
@@ -106,8 +107,8 @@ local function world()
 		changed = function() end,
 	}
 	local s = Trade.New(A, B)
-	Trade.Add(s, A, MYTHIC, w.live[A])
-	Trade.Add(s, B, SECRET, w.live[B])
+	Trade.Add(s, A, MYTHIC .. "#11", w.live[A])
+	Trade.Add(s, B, SECRET, w.live[B]) -- put down before it was counted
 	w.session = s
 	-- The server is gone: both players join again from what was saved.
 	function w.rejoin()
@@ -124,6 +125,11 @@ local function world()
 		expectEq(b.Items[MYTHIC], if traded then 1 else nil, label .. ": A's card at B")
 		expectEq(b.Items[SECRET], if traded then nil else 1, label .. ": B's old card")
 		expectEq(a.Items[SECRET], if traded then 1 else nil, label .. ": B's card at A")
+		for card, number in { [MYTHIC] = A, [SECRET] = B } do
+			local at, gone = if (card == MYTHIC) == traded then b else a, if (card == MYTHIC) == traded then a else b
+			expectEq(at.CardNo[card] and at.CardNo[card][1], number, label .. ": the number went with " .. card)
+			expectEq(gone.CardNo[card], nil, label .. ": and only once")
+		end
 	end
 	return w
 end
@@ -190,6 +196,23 @@ test("a card that is gone when the countdown ends stops the trade", function()
 	local ok, code = TradeDeal.Run(w.env, w.session, "t6")
 	expect(ok == false and code == "NotOwned", "refused")
 	expect(w.live[B].Items[SECRET] == 1 and w.live[B].Trade == nil, "B keeps theirs")
+end)
+
+test("a numbered card: only the one you own, once", function()
+	local s, p = Trade.New(A, B), ProfileSchema.Default()
+	p.Items[MYTHIC], p.CardNo[MYTHIC] = 3, { 4, 9 }
+	expect(Trade.Shape("Add", MYTHIC .. "#9") and not Trade.Shape("Add", MYTHIC .. "#09"), "one way to write it")
+	expect(not Trade.Shape("Add", "ShinyC01#1") and not Trade.Shape("Add", MYTHIC .. "#"), "no Common, no empty number")
+	expectEq(select(2, Trade.Add(s, A, MYTHIC .. "#5", p)), "NotOwned", "somebody else's")
+	expect(Trade.Add(s, A, MYTHIC .. "#4", p), "mine")
+	expectEq(select(2, Trade.Add(s, A, MYTHIC .. "#4", p)), "NotOwned", "twice")
+	expect(Trade.Add(s, A, MYTHIC, p) and Trade.Add(s, A, MYTHIC, p), "and two without saying which")
+	expectEq(select(2, Trade.Add(s, A, MYTHIC .. "#9", p)), "NotOwned", "all three are on the table")
+	local q = ProfileSchema.Default()
+	expect(Trade.Hold(s, { [A] = p, [B] = q }, "n1"), "held")
+	expect(p.CardNo[MYTHIC] == nil and p.Items[MYTHIC] == nil, "nothing stays behind")
+	expect(Trade.Settle(q, "n1", true), "settled")
+	expect(q.Items[MYTHIC] == 3 and q.CardNo[MYTHIC][1] == 4 and q.CardNo[MYTHIC][2] == 9, "both numbers arrived")
 end)
 
 test("a stored pending trade is cleaned", function()

@@ -132,7 +132,7 @@ end)
 test("fight: the raid's clock and the one thing to do now", function()
 	local f: any = { EndsAt = 500, OpenMul = 3 }
 	expectEq(HudLogic.fight(f, 38, 1).Clock, "7:42", "clock")
-	expectEq(HudLogic.fight(f, 38, 1).Kind, "Tap", "nothing else to do")
+	expectEq(HudLogic.fight(f, 38, 1).Text, nil, "nothing to do: no call")
 	f.Cuts = { { Id = 1, Cells = { 1 }, At = 40 } }
 	expectEq(HudLogic.fight(f, 38, 1).Kind, "Dodge")
 	f.OpenUntil = 41
@@ -165,7 +165,7 @@ test("fight: a travelling raid says where it goes and what is new", function()
 	expect(string.find(said(), "MERGE", 1, true), "water")
 	fight.Cuts = {}
 	expect(string.find(said({ Leak = true }), "GATE", 1, true), "his gate")
-	expect(string.find(said({ Plug = true }), "BREAK THE PALE STAR", 1, true), "her star")
+	expect(string.find(said({ Plug = true }), "THE PALE STAR", 1, true), "her star")
 end)
 
 test("the stage's third star is followed during a run", function()

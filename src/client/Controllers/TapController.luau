@@ -40,7 +40,7 @@ local punches: { [Model]: { at: number, left: boolean } } = {}
 local function targets(): { Target }
 	local list: { Target } = {}
 	local last = NetClient.Last
-	if last == nil or last.Phase ~= "Playing" then
+	if last == nil or last.Phase ~= "Playing" or last.Watching then
 		return list
 	end
 	local arena, seat = last.Mode or last.PlayerCount, last.Seat or 1
@@ -291,10 +291,6 @@ local function watch(other: Player)
 end
 
 function TapController.Start()
-	UserInputService.InputBegan:Connect(onBegan)
-	UserInputService.InputEnded:Connect(onEnded)
-	RunService.Heartbeat:Connect(held)
-	RunService.PreSimulation:Connect(pose)
 	NetClient.Enemies:Connect(function(batch)
 		for _, record in batch.A or {} do
 			RaidAudio.Event(record)
@@ -307,6 +303,13 @@ function TapController.Start()
 			end
 		end
 	end)
+	if not TapConfig.On then
+		return
+	end
+	UserInputService.InputBegan:Connect(onBegan)
+	UserInputService.InputEnded:Connect(onEnded)
+	RunService.Heartbeat:Connect(held)
+	RunService.PreSimulation:Connect(pose)
 	Players.PlayerAdded:Connect(watch)
 	for _, other in Players:GetPlayers() do
 		if other ~= player then -- the own punch already played

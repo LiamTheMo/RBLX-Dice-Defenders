@@ -32,6 +32,12 @@ test("danger starts near the base and ends with a CLOSE CALL only when no heart 
 	expectEq(step(s, 36, 0.1).Event, nil, "not twice in a row")
 end)
 
+test("a Story stage stays calm: no danger calls, the Duo Merge call stays", function()
+	local view = step({}, 1, 0.95, { Calm = true, Pair = true })
+	expect(view.Level == 0 and view.Event == nil and view.Text == nil and not view.Guide, "calm")
+	expect(step({}, 1, 0.95, { Calm = true, Pair = true, Mate = true }).Text ~= nil, "Duo Merge")
+end)
+
 test("the partner's merge asks for mine, but only with a pair to merge", function()
 	expectEq(step({}, 0, 0.1, { Mate = true }).Text, nil)
 	local call = step({}, 0, 0.9, { Mate = true, Pair = true, Ult = true })
@@ -81,6 +87,36 @@ test("Duo Merge: both players merging in the window hits every enemy, then recha
 	expectEq(Match.DuoView(state, 1).N, 1, "too late")
 	merge(state, 1)
 	expectEq(Match.DuoView(state, 1).N, 2, "but that merge opened a new window")
+end)
+
+test("Merge Streak: five quick merges set off one blast, a pause loses the streak, no streaks in the 1v1", function()
+	local cfg = Balance.MergeStreak
+	local state = Match.New(1, Random.new(1), 0, DECK)
+	local boss = { id = 1, kind = "Boss", hp = 1e6, maxHp = 1e6, speed = 0.001, spawnAt = 0, dist = 20, seat = 1 }
+	table.insert(state.enemies, boss)
+	expectEq(Match.StreakView(state, 1), nil, "nothing before the first merge")
+	for n = 1, cfg.Goal - 1 do
+		merge(state, 1)
+		expectEq(Match.StreakView(state, 1).N, n)
+		state.lastNow += cfg.Window
+	end
+	local before = boss.hp
+	merge(state, 1)
+	local view = Match.StreakView(state, 1)
+	expect(view.Blasts == 1 and view.N == 0 and view.Cell == 15, "the blast, and an empty streak")
+	expect(before - boss.hp >= 1e6 * cfg.Boss and before - boss.hp < 1e6 * cfg.Mob, "a boss takes the small share")
+	for _ = 1, cfg.Goal do
+		merge(state, 1)
+	end
+	expect(Match.StreakView(state, 1).Blasts == 1 and Match.StreakView(state, 1).N == cfg.Goal, "full, but recharging")
+	state.lastNow += cfg.Window + 0.1
+	expectEq(Match.StreakView(state, 1).N, 0, "too slow")
+	state.lastNow += cfg.Cooldown
+	merge(state, 1)
+	expectEq(Match.StreakView(state, 1).N, 1, "starts again")
+	local duel = Match.NewDuel(1, Random.new(1), 0, DECK, DECK)
+	merge(duel, 1)
+	expectEq(Match.StreakView(duel, 1), nil, "not in the 1v1")
 end)
 
 test("no Duo Merge alone or against each other", function()

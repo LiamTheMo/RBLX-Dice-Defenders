@@ -5,6 +5,8 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local BossKits = require(Shared.BossKits)
 local DiceQuestDefs = require(Shared.DiceQuestDefs)
 local Display = require(Shared.Display)
+local HowMany = require(Shared.HowMany)
+local TapConfig = require(Shared.TapConfig)
 local Worlds = require(Shared.Worlds)
 
 local IndexLogic = {}
@@ -64,6 +66,7 @@ function IndexLogic.dice(catalog: any, meta: any)
 				Hidden = have == nil and info.Rarity == "Secret",
 				Copies = if have then have.Copies or 0 else 0,
 				Level = if have then have.Level else nil,
+				Number = HowMany.Text(d.Id, have and have.No and { have.No }),
 				Damage = d.Damage,
 				Speed = d.AttackSpeed,
 				Target = d.Targeting,
@@ -162,7 +165,7 @@ function IndexLogic.abilityText(ability: any): string
 		end
 	end
 	local object = ability.Object
-	if object and object.Hits then
+	if TapConfig.On and object and object.Hits then
 		table.insert(
 			parts,
 			`Tap its object {object.Hits} times to {if object.Mode == "Cancel" then "stop this" else "end this"}`

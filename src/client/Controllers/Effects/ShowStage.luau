@@ -9,6 +9,7 @@
 --         enter = fn?, leave = fn?   run under the black, when the stage takes the camera and when it gives it back (own lighting)
 --   stage.reduced, .folder (3D), .gui (2D, over it), .origin (CFrame, the middle of the set; the camera looks down -Z)
 --   stage.at(time, fn)                       runs once at that time
+--   stage.score(key)                         gives the show its one score late, when it is known what it shows: it joins at the current time
 --   stage.sound(key)                         plays a variable layer owned by this show
 --   stage.camera(from, to, fov, roll?)       studs from the origin
 --   stage.shake(studs)                       a jolt that dies away (nothing with reduced motion)
@@ -140,6 +141,9 @@ local function run(name, seconds, build, opts, undo)
 		end
 	end
 	table.insert(undo, stopAudio)
+	function stage.score(key: string)
+		score = key
+	end
 	function stage.sound(key: string)
 		Feedback.PlayShow(stage, key)
 	end

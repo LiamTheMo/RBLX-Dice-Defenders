@@ -167,7 +167,7 @@ function Walkthrough.new(deps)
 
 	local function advance(from, deckBefore)
 		if from ~= nil and from ~= self._steps then
-			return -- a press started another walkthrough meanwhile (the Tour's last tap): this one is not ours to move
+			return -- a press started another walkthrough meanwhile (its last tap): this one is not ours to move
 		end
 		if self._id == "G11" and self._idx == 2 then
 			if deckBefore and #deckBefore >= 5 then
@@ -439,6 +439,7 @@ function Walkthrough:_frame()
 			view.Target, view.Text = "GuideConfirm", "Press the green button."
 		end
 	end
+	self._dimGui.Enabled = not (step and step.Bright and view.Kind == "Step")
 	self:_walk(if step and step.Walk and (view.Kind == "Open" or not step.Target) then step.Walk else nil)
 	self._head.Text = `GUIDE  {view.Index}/{view.Total}`
 	self._text.Text = view.Text
@@ -539,8 +540,8 @@ function Walkthrough:_frame()
 	end
 	-- the card keeps to the bottom edge, clear of a target sitting there
 	local cardTop = screen.Y * 0.8 - self._card.AbsoluteSize.Y
-	local lowTarget = false -- the target overlaps the card's spot (both ways), so the card hops to the top
-	if target then
+	local lowTarget = step ~= nil and step.Bright == true and view.Kind == "Step" -- the card sits at the top: it would cover the menu being shown
+	if target and not lowTarget then -- or the target overlaps the card's spot (both ways)
 		local at = target.AbsolutePosition - self._gui.AbsolutePosition
 		local cardL = (screen.X - self._card.AbsoluteSize.X) / 2
 		lowTarget = at.Y + target.AbsoluteSize.Y > cardTop - 10

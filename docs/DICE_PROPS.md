@@ -63,4 +63,5 @@ including L08 Mahuragu and R04 Direfang. Nothing in the game uses them.
 ## Merge abilities, bonds and Joker copies
 
 - The `MRG` pack (`tools/dice_props/MRG.py`) holds the shared props of the merge abilities.
+- The `STK` pack (`tools/dice_props/STK.py`) holds the giant die, its shards and the rings of the Merge Streak (`Effects/StreakFx`).
 - `Effects/PropShow.luau` plays a short prop scene outside a die profile. `BondFx` (two bonded dice link), `DuoMergeFx` (Co-op) and the Joker copy in `BoardView` use it.

@@ -51,9 +51,17 @@ end
 -- A move is on when the die has its pip row and, for an Evo move (`evo` = 1 or 2), that evolution stage. An Evo move is a permanent
 -- upgrade: it is on at any pip once the die is evolved (its pip 7 row in the data is only where it is listed). Every evolution also
 -- opens the die's Tap one tier earlier (Data.TapPip).
+-- The borrowed die of a first game has its star from pip 1, and only once the cast lesson has come (Match, seat.lesson).
+local function tapPip(seat, typeId: string, move): number
+	if seat.lent == typeId then
+		return if seat.lesson then 1 else Board.MAX_PIP
+	end
+	return Data.TapPip(move, seat.evo and seat.evo[typeId])
+end
+
 local function active(seat, die, move): boolean
 	local stage = seat.evo and seat.evo[die.type] or 0
-	return (move.evo ~= nil or die.pip >= (if move.on == "Tap" then Data.TapPip(move, stage) else move.pip))
+	return (move.evo ~= nil or die.pip >= (if move.on == "Tap" then tapPip(seat, die.type, move) else move.pip))
 		and (move.evo or 0) <= stage
 end
 
@@ -1187,6 +1195,9 @@ end
 
 -- Auto Ultimate: casts a ready tap move when its policy says so (enough enemies, a boss, or a full meter).
 local function autoCast(env, state, index: number, seat, now: number)
+	if seat.lent and not seat.lesson then
+		return -- the first star is the player's own press (Match.castLesson)
+	end
 	local seen = {}
 	for _, typeId in seat.deck do
 		local def = defOf(typeId)
@@ -1529,7 +1540,7 @@ function Moveset.View(state, index: number, now: number): { any }
 				Tier = (if pip >= 3 then 1 else 0) + (if pip >= 5 then 1 else 0) + (if pip >= 7 then 1 else 0),
 				Evo = seat.evo and seat.evo[typeId] or 0,
 				Tap = move ~= nil,
-				TapPip = if move then Data.TapPip(move, seat.evo and seat.evo[typeId]) else nil,
+				TapPip = if move then tapPip(seat, typeId, move) else nil,
 				CdLeft = if readyAt then math.max(0, readyAt - now) else nil,
 				ReadyAt = readyAt,
 				CdTotal = if move then math.max(Data.CastGap, tag("cd", move.cooldown or 0)) else nil,

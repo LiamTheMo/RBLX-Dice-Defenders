@@ -3,6 +3,7 @@
 -- primary and its legacy fallback can never play the same beat together.
 local SoundService = game:GetService("SoundService")
 local Assets = require(script.Parent.CinematicAudioAssets)
+local settle = require(script.Parent.AudioSettle)
 local CinematicAudio = {}
 
 export type Region = { id: number, start: number, finish: number }
@@ -36,6 +37,7 @@ function CinematicAudio.Preload()
 		if not warm[id] or warm[id].Parent ~= device then
 			warm[id] = make(id, device)
 		end
+		settle(warm[id])
 	end
 	for _, id in Assets.RollTracks do
 		preload(id)

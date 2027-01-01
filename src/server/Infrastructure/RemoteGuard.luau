@@ -39,12 +39,6 @@ RemoteGuard.MAX_SEQ = 2 ^ 31 - 1
 -- arguments after seq and must return exactly true.
 RemoteGuard.Specs = table.freeze({
 	Start = table.freeze({ argc = 1 }),
-	CoopReady = table.freeze({
-		argc = 2,
-		check = function(ready)
-			return type(ready) == "boolean"
-		end,
-	}),
 	PartyAction = table.freeze({ argc = 3, check = Party.Shape }),
 	QueueDuel = table.freeze({
 		argc = 2,
@@ -79,12 +73,6 @@ RemoteGuard.Specs = table.freeze({
 		argc = 3,
 		check = function(world, stage)
 			return Worlds.Valid(world) and (stage == 0 or Stages.Valid(world, stage)) -- stage 0 = Infinite mode
-		end,
-	}),
-	SetChallenge = table.freeze({
-		argc = 3,
-		check = function(kind, index) -- (kind, index); kind "Raid" = a Config/Raids index
-			return if kind == "Raid" then Raids.Shape(index) else Challenges.Shape(kind, index)
 		end,
 	}),
 	StartChallenge = table.freeze({ argc = 3, check = Challenges.Shape }), -- (kind, index)
@@ -153,6 +141,12 @@ RemoteGuard.Specs = table.freeze({
 	AdminAnnounce = table.freeze({ argc = 2, check = Admin.AnnounceShape }), -- (text)
 	AdminRoll = table.freeze({ argc = 4, check = Admin.RollShape }), -- (userId, rarity, count)
 	AdminBoss = table.freeze({ argc = 5, check = Admin.BossShape }), -- (userId, kind, variant, drop)
+	Spectate = table.freeze({ -- (userId), 0 = stop
+		argc = 2,
+		check = function(userId)
+			return Validate.IsInt(userId, 0, 2 ^ 53 - 1)
+		end,
+	}),
 	Cast = table.freeze({ -- a die type id, 1..8 bytes; whether it has a tap move is the rule's job
 		argc = 2,
 		check = function(id)

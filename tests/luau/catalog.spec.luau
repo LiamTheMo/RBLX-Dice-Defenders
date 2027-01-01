@@ -10,7 +10,6 @@ local Rewards = require(Server.Rules.Rewards)
 local Balance = require(Server.Config.Balance)
 local DailyConfig = require(Server.Config.Daily)
 local MilestoneConfig = require(Server.Config.Milestones)
-local AchievementConfig = require(Server.Config.Achievements)
 local Progression = require(Server.Config.Progression)
 
 -- Deterministic text form; errors on a sparse or mixed table (it would not survive a remote).
@@ -138,7 +137,7 @@ test("Rewards.Lines: one {Kind, Id?, Amount} per part in a fixed order", functio
 	expectEq(#Rewards.Lines({}), 0, "empty bundle")
 end)
 
-test("Daily, Milestones, Achievements, Mastery and Repeat equal config", function()
+test("Daily, Milestones and Repeat equal config", function()
 	local c = Catalog.Build()
 	expectEq(#c.Daily.Days, #DailyConfig.Days, "calendar days")
 	for i, day in c.Daily.Days do
@@ -168,26 +167,6 @@ test("Daily, Milestones, Achievements, Mastery and Repeat equal config", functio
 		end
 		expectEq(dump(m.Rewards), dump(want), cfg.Id .. " rewards")
 	end
-	expectEq(#c.Achievements, #AchievementConfig.List, "achievements")
-	for i, a in c.Achievements do
-		local cfg = AchievementConfig.List[i]
-		for _, field in { "Id", "Name", "Desc", "Goal", "Badge" } do
-			expectEq(a[field], cfg[field], cfg.Id .. " " .. field)
-		end
-		expectEq(a.Stat, nil, cfg.Id .. " no server-side stat key")
-		expectEq(dump(a.Rewards), dump(Rewards.Lines(cfg.Reward)), cfg.Id .. " rewards")
-	end
-	local curve = Progression.Mastery
-	expectEq(c.Mastery.Max, curve.Max, "mastery max")
-	expectEq(#c.Mastery.Need, curve.Max - 1, "one need per level below max")
-	for level, need in c.Mastery.Need do
-		expectEq(need, curve.Need(level), "need " .. level)
-	end
-	expectEq(#c.Mastery.Milestones, #curve.Milestones, "mastery milestones")
-	for i, m in c.Mastery.Milestones do
-		expectEq(m.Lv, curve.Milestones[i], "milestone level " .. i)
-		expectEq(dump(m.Rewards), dump(Rewards.Lines(curve.Rewards[m.Lv])), "Lv" .. m.Lv .. " rewards")
-	end
 	local r = Balance.Reward
 	local perWave = {
 		Gold = Balance.WaveGems[1].wave * Balance.GoldPerGem,
@@ -202,14 +181,6 @@ test("Daily, Milestones, Achievements, Mastery and Repeat equal config", functio
 		"repeat boss wave"
 	)
 	expectEq(c.Repeat.Win, nil, "no win bonus")
-end)
-
-test("every achievement Badge is a sprite the Quest Log already has", function()
-	local sprites = __sources["StarterPlayer/StarterPlayerScripts/Client/Controllers/QuestLog/QuestSprites"]
-	expect(sprites ~= nil, "QuestSprites scanned")
-	for _, a in Catalog.Build().Achievements do
-		expect(string.find(sprites, "\n\t" .. a.Badge .. " = {", 1, true) ~= nil, a.Id .. " badge " .. a.Badge)
-	end
 end)
 
 test("Roll: each pool equals Config/Roll (prices, odds summing to 10000, dice, pity, Featured)", function()

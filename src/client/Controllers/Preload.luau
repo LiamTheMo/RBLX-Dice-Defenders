@@ -1,9 +1,9 @@
 -- Fetch every menu sprite once at join, so no menu opens blank (Roblox only fetches a hidden image when it is first shown).
 -- Gathers each "rbxassetid://<digits>" from every ModuleScript under Controllers whose name ends in "Sprites" (a new menu's
 -- sprite table is picked up automatically) and preloads them, then draws each once so its texture is decoded before any
--- menu shows it. The loading screen waits for the essentials only: the lobby (its meshes, textures and effect sprites), the
--- interface and feedback sounds and the main screen's art, all requested at once (one after another took several times as long).
--- The other menus' art, the dice icons and the dice models follow in the background.
+-- menu shows it. The loading screen waits for the essentials only: the lobby (its meshes, textures and effect sprites) and the main
+-- screen's art, both requested at once, and for SCREEN seconds at most: on a slow phone the rest of them arrives in view of the player.
+-- The other menus' art, the dice icons and the dice models follow in the background. No sound loads before the essentials are in (UiSounds).
 -- Arena maps, enemies and combat effects are not loaded here: all of them at once would sit in a phone's memory for nothing.
 -- Preload.Ready / Preload.Essentials (boolean / Signal, fired once): the essentials are in. Preload.Done / Preload.Finished: everything is.
 -- Preload.Progress (Signal: stage name, done, total, overall 0-1 of the essentials).
@@ -15,11 +15,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Signal = require(ReplicatedStorage.Shared.Core.Signal)
 
+local SCREEN = 8 -- seconds (tune) the loading screen waits for the essentials: a third of new players left while it took up to 30
 local CAP = 45 -- seconds (tune): download + warm-up; stop waiting even if either has not finished
 local LABEL_BATCH = 75 -- throwaway ImageLabels created per frame
 local MODEL_CHUNK = 3 -- dice models per PreloadAsync call: they load during play, so a few at a time
 local DECODE_WAIT = 3 -- seconds to wait for downloaded art to be decoded
-local HUD = { Sprites = true, SharedSprites = true, RankSprites = true, ShowSprites = true } -- the main screen, and shows due at join
+local HUD = { Sprites = true, SharedSprites = true } -- the main screen
 
 local Preload =
 	{ Ready = false, Essentials = Signal.new(), Done = false, Finished = Signal.new(), Progress = Signal.new() }
@@ -54,7 +55,6 @@ local CONTENT = { -- class -> the properties that name what it downloads
 	Decal = { "Texture" },
 	Texture = { "Texture" },
 	Beam = { "Texture" },
-	Sound = { "SoundId" },
 }
 
 -- One instance per distinct mesh / texture (a lobby of 800 parts shares under a hundred).
@@ -110,6 +110,7 @@ local function finish()
 end
 
 function Preload.Init()
+	task.delay(SCREEN, essentials)
 	task.delay(CAP, finish) -- in Init: the Loader runs every Init before any Start, so a stalled Start cannot hold the cap
 end
 
@@ -178,20 +179,9 @@ function Preload.Start()
 		box.Parent = warmup
 		warmup.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-		local sounds, heard = {}, {}
-		for _, cue in require(script.Parent.Effects.GameFeedbackAudioAssets) :: any do
-			if not heard[cue.id] then
-				heard[cue.id] = true
-				local sound = Instance.new("Sound")
-				sound.SoundId = "rbxassetid://" .. cue.id
-				table.insert(sounds, sound)
-			end
-		end
-
 		-- The essentials, all at once. The counter shows the first stage that is not in yet.
 		local stages = {
 			{ name = "Lobby", done = 0, total = 1 }, -- counted once the lobby has replicated
-			{ name = "Sounds", done = 0, total = Preload.files(sounds) },
 			{ name = "UI", done = 0, total = Preload.files(hudLabels) },
 		}
 		local function report()
@@ -219,9 +209,6 @@ function Preload.Start()
 			end)
 		end
 		run(stages[2], function(each)
-			pcall(ContentProvider.PreloadAsync, ContentProvider, sounds, each)
-		end)
-		run(stages[3], function(each)
 			art(hudLabels, box, each)
 		end)
 		run(stages[1], function(each)

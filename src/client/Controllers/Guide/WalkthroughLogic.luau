@@ -3,6 +3,7 @@
 -- button's name on screen (default Open), OpenText = what to say while it is shut (default "Press <Label>.", the word on that button),
 -- Walk = "Roll" | "Trait": arrows on the ground lead to that lobby spot while the player has not arrived (shown when the step has no target, or its menu is shut).
 -- Target = GuideTarget attribute or Name of the thing to press, Until = menu name (the step ends by itself when that menu opens),
+-- Bright = true (the target is outlined, but nothing is darkened),
 -- Gone = true (the step ends by itself when its target, once shown, goes away),
 -- Pick = true (something inside the target must be chosen: no NEXT while it shows),
 -- Stay = true (pressing the target does not end the step: the quest's goal does) }.
@@ -16,7 +17,7 @@ local WalkthroughLogic = {}
 
 local NO_UPGRADE = "No die can be upgraded yet. Roll for more copies."
 
-local function PLAY(solo: string) -- Play menu (it opens on the mode select) -> STORY -> SOLO
+local function PLAY(solo: string) -- Play menu (it opens on the first page, the mode cards) -> STORY -> START
 	return {
 		{ Open = "Play", Hud = "Play", Text = "Pick STORY.", Target = "GuideStory" },
 		{ Open = "Play", Hud = "Play", Text = solo, Target = "GuideSolo" },
@@ -24,31 +25,25 @@ local function PLAY(solo: string) -- Play menu (it opens on the mode select) -> 
 end
 
 local STEPS = {
-	Tour = { -- after the first run: a look around the Guidebook, ending with the first CLAIM
-		{
-			Open = "Guide",
-			Hud = "Guide",
-			Text = "Complete steps for rewards.",
-			Target = "GuideList",
-		},
-		{
-			Open = "Guide",
-			Hud = "Guide",
-			Text = "Finish the guide for these rewards.",
-			Target = "GuideRewards",
-		},
-		{
-			Open = "Guide",
-			Hud = "Guide",
-			Text = "Claim your reward.",
-			Target = "GuideNow",
-		},
-	},
-	Reward = { -- back from a run with a finished step: its CLAIM
+	Reward = { -- after the first run: the first CLAIM, and then the book is the player's own
 		{ Open = "Guide", Hud = "Guide", Text = "Claim your reward.", Target = "GuideNow" },
 	},
-	G3 = PLAY("Press SOLO."), -- Start a Game
-	G18 = PLAY("Press SOLO, then drag matching dice together."), -- Merge Two Dice
+	G3 = { -- Start a Game: STORY stands out alone, then its map and stages stay in full view
+		{
+			Open = "Play",
+			Hud = "Play",
+			Text = "Start with STORY. More opens as you play!",
+			Target = "GuideStory",
+		},
+		{
+			Open = "Play",
+			Hud = "Play",
+			Text = "Clear all 6 stages to open the next world. Press START!",
+			Target = "GuideSolo",
+			Bright = true,
+		},
+	},
+	G18 = PLAY("Press START, then drag matching dice together."), -- Merge Two Dice
 	G2 = { -- Daily Reward
 		{
 			Open = "Daily",
@@ -87,7 +82,7 @@ local STEPS = {
 			Pick = true,
 		},
 	},
-	G19 = PLAY("Press SOLO and clear Stage 2."), -- the Play menu picks the first uncleared stage by itself
+	G19 = PLAY("Press START and clear Stage 2."), -- the Play menu picks the first uncleared stage by itself
 	G5 = { -- Use a Shard (the lobby's Items button opens the Bag on its Items tab)
 		{
 			Open = "Bag",
@@ -147,10 +142,10 @@ local STEPS = {
 		{ Open = "Quests", Hud = "Quests", Text = "Press CLAIM.", Target = "GuideClaim" },
 	},
 	-- Guidebook II
-	G12 = PLAY("Press SOLO, then SUMMON dice."),
-	G13 = PLAY("Press SOLO, then drag matching dice together."),
-	G14 = PLAY("Press SOLO. Each merge adds a pip."),
-	G15 = PLAY("Press SOLO and clear the stage."), -- the Play menu picks the first uncleared stage by itself
+	G12 = PLAY("Press START, then SUMMON dice."),
+	G13 = PLAY("Press START, then drag matching dice together."),
+	G14 = PLAY("Press START. Each merge adds a pip."),
+	G15 = PLAY("Press START and clear the stage."), -- the Play menu picks the first uncleared stage by itself
 	G16 = { -- Level a die to 3
 		{
 			Open = "Bag",
@@ -185,9 +180,9 @@ local STEPS = {
 		{
 			Open = "Codes",
 			Hud = "Codes",
-			Text = "Use code RELEASE.",
+			Text = "Use code ODYSSEY.",
 			Target = "Box",
-			Fill = "RELEASE",
+			Fill = "ODYSSEY",
 		},
 		{ Open = "Codes", Hud = "Codes", Text = "Press REDEEM.", Target = "Redeem" },
 	},
@@ -211,7 +206,7 @@ end
 function WalkthroughLogic.Ids()
 	local out = {}
 	for id in STEPS do
-		if id ~= "Tour" and id ~= "Reward" then -- the quest steps only
+		if id ~= "Reward" then -- the quest steps only
 			table.insert(out, id)
 		end
 	end

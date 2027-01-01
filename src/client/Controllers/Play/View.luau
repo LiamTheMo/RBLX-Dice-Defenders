@@ -1,17 +1,20 @@
--- Play menu view, six pages in the shared window's content box (the Shell draws the title and the close X; page 0 is the game-mode select):
---   STORY: world title + chips, stage nodes, Drops / Enemies cards, START + CO-OP, world carousel (one scrolling panel)
+-- Play menu view: the full-screen first page (your team and the mode cards, page 0) and six pages in the shared window's content box over it
+-- (the Shell draws the title and the close X):
+--   STORY: world title + chips, stage nodes, Drops / Enemies cards, START, world carousel (one scrolling panel)
 --   CHALLENGES / RAIDS / ODYSSEY / RANGER: the STORY look for the picked challenge / the picked raid / the picked Ranger level (title, Rewards / Drops, Effects, START, bottom cards)
 --   1v1:    DR leaderboard | trophy road (scrolls) | your rank, DR, progress, streak, 1V1 RANKED ready button
 -- Visual only. Design px under the shell's UIScale; one layout path from the slot's Size offset (1068 x 507 at the Full tier,
 -- smaller on phones, where the lists and the right column scroll). Fixed-shape art is drawn whole at its native aspect.
--- View.new(slot) -> :SetPage(0..5) :SetModes(rows) :OnMode(cb(page)) :OnBack(cb()) :SetWorlds(list) :SetSelected(id) :SetMilestones(rows) :SetRepeat(tiles, boss)
+-- View.new(slot, parent) -> :ShowHub(on) :DimHub(on) :OnHubClose(cb()) :SetPage(0..6) :SetModes(rows) :OnMode(cb(page)) :OnBack(cb()) :SetWorlds(list) :SetSelected(id) :SetMilestones(rows) :SetRepeat(tiles, boss)
 --   :SetStartState("Ready"|"Busy"|"Disabled") :OnSelect(cb(id)) :OnLocked(cb(id)) :OnStart(cb()) :OnClaim(cb(row))
 --   :SetScroll(0) :Destroy()
 -- worlds = PlayLogic.worlds, rows = PlayLogic.milestones, tiles / boss = PlayLogic.repeatTiles.
 
 local TextService = game:GetService("TextService")
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parent.Bag.Parts)
@@ -23,9 +26,11 @@ local Shared = require(script.Parent.Parent.SharedSprites)
 local Sprites = require(script.Parent.Parent.Sprites)
 local PlaySprites = require(script.Parent.PlaySprites)
 local StarArt = require(script.Parent.Parent.Roll.RollSprites).StarCommon -- white: a stage star, tinted
+local CoopLogic = require(script.Parent.CoopLogic)
 local PlayLogic = require(script.Parent.PlayLogic)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local RankSprites = require(script.Parent.Parent.RankSprites)
+local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 local RewardCell = require(script.Parent.Parent.RewardCell)
 local BossPortraits = require(script.Parent.Parent.BossPortraitSprites)
 
@@ -49,6 +54,7 @@ end
 -- Gold / Gems always draw the HUD's currency sprites (owner rule); the sizes are the Shared_Coin / Shared_Gem exports.
 local COIN = { Image = Sprites.Coin, Size = Shared.Coin.Size, Ink = whole(Shared.Coin.Size).Ink }
 local GEM = { Image = Sprites.Gem, Size = Shared.Gem.Size, Ink = whole(Shared.Gem.Size).Ink }
+local DUO = { Image = Shared.Moment.Duo, Size = Vector2.new(1, 1), Ink = Rect.new(0, 0, 1, 1) }
 local ICON = { -- PlayLogic icon keys
 	Coin = COIN,
 	Gem = GEM,
@@ -64,7 +70,7 @@ local ICON = { -- PlayLogic icon keys
 local BANNER = PlayLogic.BANNER
 local ASP = 413 / 173 -- world banner aspect (w / h)
 local START_ASP = 458 / 120
-local btnAsp = START_ASP -- phones: a chunkier pill (set per build), the slim art ratio leaves SOLO / CO-OP too small to hit
+local btnAsp = START_ASP -- phones: a chunkier pill (set per build), the slim art ratio leaves START too small to hit
 
 local round = UiKit.round
 
@@ -202,21 +208,20 @@ local function bigButton(
 	end, btn.Label
 end
 
--- START / SOLO / CO-OP on every page: the same small pill under the cards.
+-- START on every page: the same small pill under the cards.
 local PILL_ASP = 3.2 -- about 112 x 35
 local function pillHeight(sc: (number) -> number): number
 	return math.max(sc(35), math.min(math.ceil(26 / K), 28))
 end
 
--- To the right of a CO-OP button: "EASIER TOGETHER! +15%" and the gem (playing with a friend pays more gems, Balance.CoopFriendGemBonus), or a
--- padlock and what opens Co-op (need).
-local function coopTag(btn: GuiObject, h: number, need: string?)
+-- To the right of a START button: who plays, or what a friend would add (Balance.CoopFriendGemBonus).
+local function teamTag(btn: GuiObject, h: number, size: number)
 	local th = math.max(round(h * 0.75), math.ceil(18 / K))
-	local size = math.floor(th * 0.62)
-	local str = need or "EASIER TOGETHER! +15%"
-	local tw = round(Parts.measure(str, size) + th + 18)
+	local px = math.floor(th * 0.62)
+	local str = if size > 1 then `CO-OP, {size} PLAYERS` else "+15% WITH A FRIEND"
+	local tw = round(Parts.measure(str, px) + th + 18)
 	local tag = Chrome.panel(btn, {
-		Name = "FriendBonus",
+		Name = "TeamTag",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(1, 10, 0.5, 0),
 		Size = UDim2.fromOffset(tw, th),
@@ -224,12 +229,12 @@ local function coopTag(btn: GuiObject, h: number, need: string?)
 		Radius = math.floor(th / 2),
 		Rim = 2,
 	})
-	icon(tag, if need then Shared.Padlock else GEM, 4 + th / 2, th / 2, th * 0.8, th * 0.8, btn.ZIndex + 3)
+	icon(tag, if size > 1 then DUO else GEM, 4 + th / 2, th / 2, th * 0.8, th * 0.8, btn.ZIndex + 3)
 	Parts.text(tag, {
 		Name = "Label",
 		Text = str,
 		TextColor3 = Chrome.Gold,
-		TextSize = size,
+		TextSize = px,
 		Position = UDim2.fromOffset(th + 4, 0),
 		Size = UDim2.fromOffset(tw - th - 10, th),
 		ZIndex = btn.ZIndex + 3,
@@ -238,6 +243,7 @@ end
 
 local View = {}
 View.__index = View
+local startButton -- with the Challenges page below; the Story page uses it too
 
 -- Column shares of the free width (the STORY mockup, 331 / 399 / 333 of 1060); the 1v1 page uses the same three frames.
 local SHARE = { 0.312, 0.316 }
@@ -441,7 +447,7 @@ local function rowRoles(rows, w: number, h: number, hasClaim: boolean, phone: bo
 end
 
 -- STORY page ---------------------------------------------------------------------------------------------------------
--- One panel that scrolls down when the slot is short: world title, chips, stage nodes, Drops / Enemies cards, START + CO-OP and the
+-- One panel that scrolls down when the slot is short: world title, chips, stage nodes, Drops / Enemies cards, START and the
 -- world carousel. Wide slots put the world art and the buttons in a right column; narrow ones stack them.
 
 local GOLD = Color3.fromRGB(255, 200, 40)
@@ -1049,7 +1055,7 @@ function View:_carousel(M, o)
 end
 
 -- STORY page ------------------------------------------------------------------------------------------------------------
--- One page that never scrolls: world title + chips, stage nodes, Drops / Enemies cards, SOLO + CO-OP and the world carousel.
+-- One page that never scrolls: world title + chips, stage nodes, Drops / Enemies cards, START and the world carousel.
 
 function View:_buildWorlds()
 	local L = self._L
@@ -1120,35 +1126,23 @@ function View:_buildWorlds()
 
 	-- layout of what is left: cards, buttons, carousel (one path for every size) ------------------------------------------
 	local sh = pillHeight(sc)
-	local btnW = math.ceil(sh * btnAsp)
 	local S = stack(L, M, y, sc, sh, 16)
 	local colsY, colsH, hb, cell = S.colsY, S.colsH, S.hb, S.cell
 
-	-- START + CO-OP: side by side directly under the Drops card, at its left edge ----------------------------------------------
+	-- START: directly under the Drops card, at its left edge
 	local soon = wd.Locked
-	local sy = S.btnY
-	local sx = pad + btnW / 2
-	local cx2, cy2 = sx + btnW + 10, sy
-	local hit, setOn = bigButton(body, if soon then "LOCKED" else "SOLO", btnW, sh, sx, sy, z + 5)
+	S.btnH = sh
+	local hit, setOn, held = startButton(self, M, S, if soon then "LOCKED" else "START", not soon, "Start")
 	hit:SetAttribute("GuideTarget", "GuideSolo")
 	hit.Activated:Connect(function()
 		if self._startState == "Ready" and self._onStart then
 			self._onStart()
 		end
 	end)
-	self._startBtn, self._setStartOn = hit, setOn
-	setOn(self._startState == "Ready")
-	local mode = self._coopState
-	local coop, setCoop = bigButton(body, if soon then "LOCKED" else "CO-OP", btnW, sh, cx2, cy2, z + 5)
-	setCoop(mode == "Ready")
-	if (mode == "Ready" or self._coopNeed) and not soon then
-		coopTag(coop, sh, self._coopNeed)
+	if not held then
+		self._startBtn, self._setStartOn = hit, setOn
+		setOn(self._startState == "Ready")
 	end
-	coop.Activated:Connect(function()
-		if self._onCoop and mode == "Ready" then
-			self._onCoop() -- opens the Co-op popup
-		end
-	end)
 
 	-- Drops (left) and Enemies & Effects / milestones (right) -----------------------------------------------------------
 	local compact = picked ~= nil or #miles == 0
@@ -2315,8 +2309,14 @@ end
 -- CHALLENGES page: the Story look for the picked challenge (hourly, one of today's three, or the daily chest) ---------------------------
 -- Title = the modifier, Effects = what it does, Rewards = its cells, START on the left; the carousel under it picks the challenge.
 
--- The START pill under the cards, Story's size; a longer label (a lock note) widens it. Returns the button.
-local function startButton(M, S, text: string, on: boolean, name: string)
+-- The one START pill under the cards of every page: the server looks at the team and starts Solo or Co-op. A longer label (a lock note, or why
+-- this team cannot start here) widens it. alone = a mode for one player. Returns the button, its on / off switch and whether the team holds it.
+function startButton(self, M, S, text: string, on: boolean, name: string, alone: boolean?)
+	local team = self._team
+	local hold = if not on then nil elseif alone and team.Size > 1 then "1 PLAYER ONLY" else team.Hold
+	if hold then
+		text, on = hold, false
+	end
 	local bh = S.btnH
 	btnAsp = PILL_ASP -- bigButton clamps the height to width / btnAsp
 	local bw = math.ceil(bh * PILL_ASP)
@@ -2326,24 +2326,10 @@ local function startButton(M, S, text: string, on: boolean, name: string)
 	local hit, setOn = bigButton(M.body, text, bw, bh, M.pad + bw / 2, S.btnY, M.z + 5, if on then nil else text)
 	hit.Name = name
 	setOn(on)
-	return hit
-end
-
--- The CO-OP pill beside a challenge's or a raid's start pill: `open` opens the Co-op popup for that run.
-local function coopButton(self, M, S, name: string, open: boolean, pick: () -> ())
-	local btnH = S.btnH
-	local btnW = math.ceil(btnH * PILL_ASP)
-	local coop, setCoop = bigButton(M.body, "CO-OP", btnW, btnH, M.pad + btnW * 1.5 + 10, S.btnY, M.z + 5)
-	coop.Name = name
-	setCoop(open)
-	if open then
-		coopTag(coop, btnH)
+	if on and not alone and (team.Size > 1 or (team.On and not team.Need)) then
+		teamTag(hit, bh, team.Size)
 	end
-	coop.Activated:Connect(function()
-		if open and self._onChallengeCoop then
-			pick()
-		end
-	end)
+	return hit, setOn, hold ~= nil
 end
 
 -- Drops / Effects widths for the pages whose cards sit side by side: the cells set the Drops width (<= 62% of the page `pageW`; more
@@ -2461,19 +2447,14 @@ function View:_buildChallenges()
 		elseif data.Soon then "COMING SOON"
 		elseif row.State == "Locked" then data.Need or row.Note
 		elseif data.Locked then "LOCKED"
-		else "SOLO"
+		else "START"
 	local ready = row.State == "Ready" and not data.Locked
-	local hit = startButton(M, S, text, ready, "ChallengeStart")
+	local hit = startButton(self, M, S, text, ready, "ChallengeStart")
 	hit.Activated:Connect(function()
 		if ready and self._onChallenge then
 			self._onChallenge(row.Kind, row.Index)
 		end
 	end)
-	if ready then
-		coopButton(self, M, S, "ChallengeCoop", data.CanCoop == true, function()
-			self._onChallengeCoop(row.Kind, row.Index, row.World or 1)
-		end)
-	end
 
 	local cards = {} -- carousel items (the rows keep their own Name: the modifier)
 	for _, it in items do
@@ -2613,9 +2594,9 @@ function View:_buildRanger()
 		Text = if cur.HasRelics then "Relics evolve one specific die." else "No relics drop on this map yet.",
 		Wrap = true,
 	})
-	local text = if data.Soon then "COMING SOON" elseif locked then cur.Note else "SOLO"
+	local text = if data.Soon then "COMING SOON" elseif locked then cur.Note else "START"
 	local ready = not data.Soon and not locked and data.CanSolo
-	local hit = startButton(M, S, text, ready, "RangerStart")
+	local hit = startButton(self, M, S, text, ready, "RangerStart", true)
 	hit.Activated:Connect(function()
 		if ready and self._onRanger then
 			self._onRanger(data.World, cur.Level)
@@ -2775,19 +2756,14 @@ function View:_buildRaid()
 			Z = z,
 		})
 	end
-	local text = if data.Soon then "COMING SOON" elseif data.State == "Locked" then data.Need or "LOCKED" else "SOLO"
+	local text = if data.Soon then "COMING SOON" elseif data.State == "Locked" then data.Need or "LOCKED" else "START"
 	local ready = data.State == "Ready"
-	local hit = startButton(M, S, text, ready, "RaidStart")
+	local hit = startButton(self, M, S, text, ready, "RaidStart")
 	hit.Activated:Connect(function()
 		if ready and self._onRaid then
 			self._onRaid(data.Index)
 		end
 	end)
-	if ready then
-		coopButton(self, M, S, "RaidCoop", data.CanCoop, function()
-			self._onChallengeCoop("Raid", data.Index)
-		end)
-	end
 	local items = {}
 	for _, raid in data.List do
 		table.insert(items, {
@@ -2812,8 +2788,10 @@ function View:_buildRaid()
 	})
 end
 
--- GAME-MODE SELECT: tall cards under their group headings ---------------------------------------------------------------------
+-- THE FIRST PAGE: the team and the mode cards ---------------------------------------------------------------------------------
 
+local SEAT = { Color3.fromRGB(64, 142, 255), Color3.fromRGB(255, 138, 40) } -- the blue and the orange die of the Duo emblem
+local OPEN_SEAT = Color3.fromRGB(96, 214, 84) -- a place that waits for a friend
 local CARD_R = 14 -- the mode cards' corner radius: the rim, the art and the fade all use it
 local MODE_LOOK = {
 	Story = { Color = Color3.fromRGB(90, 160, 255), Art = "BannerDice" },
@@ -2824,111 +2802,389 @@ local MODE_LOOK = {
 	Odyssey = { Color = Color3.fromRGB(255, 200, 80), Art = "BannerWalls" },
 }
 
-function View:_buildModes()
-	local L = self._L
-	local rows = self._modes
-	if #rows == 0 then
+-- A heading: a diamond, the title and a thin rule that ends at x + w.
+local GROUP_H = 34
+local function heading(host, text: string, color: Color3, x: number, y: number, w: number, z: number)
+	make("Frame", {
+		Name = "GroupDiamond",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(x + 10, y + GROUP_H / 2),
+		Rotation = 45,
+		Size = UDim2.fromOffset(14, 14),
+		ZIndex = z,
+	}, host)
+	local tw = measure(text, 26)
+	label(host, {
+		Name = "Group",
+		Text = text,
+		Size = 26,
+		Fixed = true,
+		AX = 0,
+		X = x + 28,
+		Y = y + GROUP_H / 2,
+		W = tw + 8,
+		Z = z,
+	})
+	local lx = x + 28 + tw + 14
+	local rule = make("Frame", {
+		Name = "GroupRule",
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = color,
+		BackgroundTransparency = 0.4,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(lx, y + GROUP_H / 2),
+		Size = UDim2.fromOffset(math.max(0, x + w - lx), 2),
+		ZIndex = z,
+	}, host)
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, rule)
+end
+
+-- The full-screen first page: your team on its stone stands (left), the mode cards (right), and the buttons under each side. Rebuilt when
+-- the screen, the team or a card's content changes. A mode page is the window over it.
+local HUB_M, HUB_FOOT = 44, 66 -- margin, button row
+function View:_buildHub()
+	local size = self._hubSize
+	if not size or not self._hub.Visible then
 		return
 	end
-	-- Two rows of cards in columns: a tall mode takes a whole column, the others stack two to a column. The grid sits inside a
-	-- 14 px margin on every side (the 3 px rim is drawn outside the card, and a hovered card grows a few px): nothing touches the edge.
-	local M, gap, headH = 14, 14, 36
+	local host = self._hubBody
+	for _, c in host:GetChildren() do
+		if c:IsA("GuiObject") then -- not its UIScale
+			c:Destroy()
+		end
+	end
+	self._teamLabel = nil
+	local z = host.ZIndex + 1
+	local W, H, M = size.X, size.Y, HUB_M
+	local top = self._hubTop
+	local footY = H - 26 - HUB_FOOT
+	local bottom = footY - 20 -- where the cards and the stands end
+	local leftW = math.floor((W - 2 * M) * 0.39)
+	local rx = M + leftW + 34
+	local rw = W - M - rx
+
+	-- Mode cards: MODES.Col puts each card in a column, the cards of a column share its height. A heading spans the columns its group starts;
+	-- a group that starts lower in a column gets its own line there.
 	local cols = {}
-	for _, row in rows do
-		local last = cols[#cols]
-		if row.Tall or not last or last.Tall or #last.Rows == 2 then
-			table.insert(cols, { Tall = row.Tall, Rows = { row } })
-		else
-			table.insert(last.Rows, row)
+	for _, row in self._modes do
+		cols[row.Col] = cols[row.Col] or {}
+		table.insert(cols[row.Col], row)
+	end
+	local gap = 16
+	local cw = math.floor((rw - (#cols - 1) * gap) / math.max(1, #cols))
+	local function color(row): Color3
+		return (MODE_LOOK[row.Id] or MODE_LOOK.Story).Color
+	end
+	for ci, rows in cols do
+		local x = rx + (ci - 1) * (cw + gap)
+		if ci == 1 or cols[ci - 1][1].Group ~= rows[1].Group then
+			local last = ci
+			while cols[last + 1] and cols[last + 1][1].Group == rows[1].Group do
+				last += 1
+			end
+			heading(host, rows[1].Group, color(rows[1]), x, top, (last - ci + 1) * (cw + gap) - gap, z)
+		end
+		local lines = 0
+		for i, row in rows do
+			lines += if i > 1 and rows[i - 1].Group ~= row.Group then 1 else 0
+		end
+		local y = top + GROUP_H + 10
+		local ch = math.floor((bottom - y - (#rows - 1) * gap - lines * (GROUP_H + 10)) / #rows)
+		for i, row in rows do
+			if i > 1 and rows[i - 1].Group ~= row.Group then
+				heading(host, row.Group, color(row), x, y, cw, z)
+				y += GROUP_H + 10
+			end
+			self:_modeCard(host, row, x, y, cw, ch, z)
+			y += ch + gap
 		end
 	end
-	local n = #cols
-	local cw = math.clamp(math.floor((L.W - 2 * M - (n - 1) * gap) / n), 200, 300)
-	local gridW = n * cw + (n - 1) * gap
-	local top = M + headH + 6
-	local gridH = L.h - top - M
-	local halfH = math.floor((gridH - gap) / 2)
-	local sf = scroll(self._host, "Modes", 0, 0, L.W, L.h)
-	sf.ScrollingDirection = Enum.ScrollingDirection.X
-	sf.ScrollBarThickness = 0
-	sf.CanvasSize = UDim2.fromOffset(math.max(L.W, gridW + 2 * M), 0) -- padded at both ends
-	sf.ClipsDescendants = true
-	self._scrolls.Modes = sf
-	local z = sf.ZIndex + 1
-	local ox = math.max(M, math.floor((L.W - gridW) / 2)) -- centred when there is room
-	local group
-	local function closeGroup(x1: number) -- heading: a diamond, the title and a thin rule that stops short of the next heading
-		if not group then
-			return
-		end
-		local color = group.Color
-		make("Frame", {
-			Name = "GroupDiamond",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundColor3 = color,
-			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(group.X + 10, M + headH / 2),
-			Rotation = 45,
-			Size = UDim2.fromOffset(14, 14),
-			ZIndex = z,
-		}, sf)
-		local tsz = 24
-		local tw = measure(group.Name, tsz)
-		label(sf, {
-			Name = "Group",
-			Text = group.Name,
-			Size = tsz,
-			Fixed = true,
-			AX = 0,
-			X = group.X + 28,
-			Y = M + headH / 2,
-			W = tw + 8,
-			Stroke = 3,
-			Z = z,
+
+	local team = self._team
+	local two = team.Size > 1
+	local open = team.On and team.Need == nil -- a friend can be asked
+	local function button(name: string, style: string, text: string, w: number, x: number, right: boolean, cb)
+		local btn = Parts.button(host, {
+			Name = name,
+			Style = style,
+			Label = text,
+			TextSize = 28,
+			Size = UDim2.fromOffset(w, HUB_FOOT),
 		})
-		local lx = group.X + 28 + tw + 14
-		if x1 - lx > 12 then
-			local rule = make("Frame", {
-				Name = "GroupRule",
-				BackgroundColor3 = color,
-				BackgroundTransparency = 0.4,
+		btn.AnchorPoint, btn.Position = Vector2.new(if right then 1 else 0, 0), UDim2.fromOffset(x, footY)
+		btn.ZIndex, btn.Label.ZIndex = z + 1, z + 2
+		btn:SetAttribute("TextFixed", 28)
+		btn.Label.TextSize, btn.Label.TextTruncate = 28, Enum.TextTruncate.None
+		btn.Activated:Connect(cb)
+		return btn
+	end
+	local function ask(what: string)
+		return function()
+			if self._onTeam then
+				self._onTeam(what)
+			end
+		end
+	end
+	button("Close", "Grey", "BACK", 200, W - M, true, function()
+		if self._onHubClose then
+			self._onHubClose()
+		end
+	end)
+	if team.On and team.Size < team.Max then
+		Parts.setButton(
+			button("Invite", "Green", "INVITE PLAYERS", 320, W - M - 216, true, ask("Open")),
+			{ Enabled = open }
+		)
+	end
+	heading(host, if team.On then `YOUR TEAM {team.Size}/{team.Max}` else "YOU", SEAT[1], M, top, leftW, z)
+
+	-- The stands: one per place, the first a little lower (nearer) than the next.
+	local n = if team.On then team.Max else 1
+	local pw = math.min(leftW / math.max(2, n), 400)
+	local x0 = M + (leftW - n * pw) / 2
+	local standW = pw * 0.96
+	local standH = standW * 341 / 1000
+	for i = 1, n do
+		local member = team.Members[i]
+		local tint = if member then SEAT[i] or SEAT[1] elseif open then OPEN_SEAT else GREY
+		local cx = x0 + (i - 0.5) * pw
+		local feet = bottom - standH * 0.62 - (i - 1) * 26
+		local place = make("ImageButton", { -- the whole place asks for the team window
+			Name = "Place" .. i,
+			AnchorPoint = Vector2.new(0.5, 1),
+			AutoButtonColor = false,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(cx, feet + standH * 0.62),
+			Size = UDim2.fromOffset(pw, math.max(160, feet + standH * 0.62 - top - GROUP_H - 10)),
+			ZIndex = z,
+		}, host)
+		local ph = place.Size.Y.Offset
+		local fy = ph - standH * 0.62 -- the feet, inside the place
+		make("ImageLabel", {
+			Name = "Stand",
+			AnchorPoint = Vector2.new(0.5, 1),
+			BackgroundTransparency = 1,
+			Image = PlaySprites.Platform.Image,
+			ImageColor3 = if member then WHITE else Color3.fromRGB(150, 150, 170),
+			Position = UDim2.fromOffset(pw / 2, ph),
+			Size = UDim2.fromOffset(standW, standH),
+			ZIndex = z,
+		}, place)
+		local halo = Draw.img(place, { Name = "Halo", ZIndex = z + 1 }) -- the place's colour on the stone
+		Draw.apply(halo, Q.GlowRadial, pw / 2, fy, standW * 0.95, standH * 0.95)
+		halo.ImageColor3 = tint
+		if member then
+			local ah = math.min(fy - 62, pw * 1.5) -- under the name plate
+			make("ImageLabel", {
+				Name = "Avatar",
+				AnchorPoint = Vector2.new(0.5, 1),
+				BackgroundTransparency = 1,
+				Image = if member.UserId > 0 then `rbxthumb://type=Avatar&id={member.UserId}&w=720&h=720` else "", -- Studio's test players have none
+				ScaleType = Enum.ScaleType.Fit,
+				Position = UDim2.fromOffset(pw / 2, fy + ah * 0.05),
+				Size = UDim2.fromOffset(ah, ah),
+				ZIndex = z + 2,
+			}, place)
+			local text = member.Name
+			local px = fitSize(text, pw - 90, 26, 14)
+			local w = math.max(120, measure(text, px) + 36)
+			local plate = Chrome.panel(place, {
+				Name = "NamePlate",
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.fromOffset(pw / 2, fy - ah * 0.93),
+				Size = UDim2.fromOffset(w, 42),
+				ZIndex = z + 3,
+				Radius = 14,
+				Rim = 2,
+			})
+			label(plate, { Name = "Name", Text = text, Size = px, Fixed = true, X = w / 2, Y = 21, W = w, Z = z + 4 }).AutoLocalize =
+				false
+			if member.Leader and two then
+				icon(plate, PlaySprites.Crown, w / 2, -10, 44, 32, z + 5).Name = "Leader"
+			end
+		else
+			local side = math.min(118, pw * 0.42)
+			local cy = fy - side * 0.95
+			local box = make("Frame", {
+				Name = "Add",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundColor3 = tint:Lerp(Color3.new(), 0.7),
+				BackgroundTransparency = 0.15,
 				BorderSizePixel = 0,
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.fromOffset(lx, M + headH / 2),
-				Size = UDim2.fromOffset(x1 - lx, 2),
-				ZIndex = z,
-			}, sf)
-			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, rule)
+				Position = UDim2.fromOffset(pw / 2, cy),
+				Size = UDim2.fromOffset(side, side),
+				ZIndex = z + 2,
+			}, place)
+			make("UICorner", { CornerRadius = UDim.new(0, 22) }, box)
+			make("UIStroke", { Color = tint, Thickness = 4 }, box)
+			if team.Need then
+				icon(box, Shared.Padlock, side / 2, side / 2, side * 0.6, side * 0.6, z + 3)
+			else
+				label(box, {
+					Name = "Plus",
+					Text = "+",
+					Size = 88,
+					Fixed = true,
+					X = side / 2,
+					Y = side / 2 - 4,
+					W = side,
+					Color = tint,
+					Z = z + 3,
+				})
+			end
+			label(place, {
+				Name = "What",
+				Text = if team.Need then team.Need elseif team.Searching then "SEARCHING" else "INVITE A FRIEND",
+				Size = 26,
+				X = pw / 2,
+				Y = cy - side / 2 - 58,
+				W = pw - 10,
+				Z = z + 3,
+			})
+			label(place, {
+				Name = "Gain",
+				Text = "+15% GEMS",
+				Size = 22,
+				X = pw / 2 + 14,
+				Y = cy - side / 2 - 28,
+				W = 130,
+				Color = YELLOW,
+				Z = z + 3,
+			})
+			icon(place, GEM, pw / 2 - 64, cy - side / 2 - 28, 28, 28, z + 3)
+		end
+		if team.On then
+			Parts.interact(place)
+			place.Activated:Connect(ask("Open"))
 		end
 	end
-	for ci, col in cols do
-		local x = ox + (ci - 1) * (cw + gap)
-		local look = MODE_LOOK[col.Rows[1].Id] or MODE_LOOK.Story
-		local g = col.Rows[1].Group
-		if not group or group.Key ~= g then
-			closeGroup(x - gap - 6)
-			group = {
-				Key = g,
-				Name = string.gsub(g, "^(%a)(%a*)$", function(a, b)
-					return a .. string.lower(b)
-				end),
-				X = x,
-				Color = look.Color,
-			}
-		end
-		for ri, row in col.Rows do
-			local h = if col.Tall then gridH else halfH
-			self:_modeCard(sf, row, x, top + (ri - 1) * (halfH + gap), cw, h, z)
+	if team.On then
+		local what = if two then "Leave" elseif team.Searching then "Cancel" else "Search"
+		local btn = button(
+			"TeamAction",
+			if two then "Red" elseif team.Searching then "Grey" else "Purple",
+			if two then "LEAVE TEAM" elseif team.Searching then "CANCEL 0:00" else "FIND A PARTNER",
+			300,
+			M,
+			false,
+			ask(what)
+		)
+		Parts.setButton(btn, { Enabled = open or two })
+		self._teamLabel = if what == "Cancel" then btn.Label else nil
+		if two then
+			label(host, {
+				Name = "Note",
+				Text = if team.Hold then "THE LEADER PICKS THE STAGE" else "PICK A MODE FOR YOUR TEAM",
+				Size = 22,
+				AX = 0,
+				X = M + 318,
+				Y = footY + HUB_FOOT / 2,
+				W = leftW - 318,
+				Color = YELLOW,
+				Z = z + 1,
+			})
 		end
 	end
-	closeGroup(ox + gridW)
+end
+
+-- Shows or hides the first page (Play opens and closes the menu with it). It slides in from both sides.
+function View:ShowHub(on: boolean)
+	self._hub.Visible, self._backdrop.Enabled = on, on
+	self._backdrop.Parent = self._hub:FindFirstAncestorOfClass("ScreenGui").Parent -- not in PlayerGui yet when the lobby is built
+	if not on then
+		return
+	end
+	self:_buildHub()
+	if SettingsLogic.get("reducedMotion") then
+		return
+	end
+	local mid = self._hubSize and self._hubSize.X * 0.4 or 0
+	for _, c in self._hubBody:GetChildren() do
+		if not c:IsA("GuiObject") then
+			continue
+		end
+		local goal = c.Position
+		c.Position = goal + UDim2.fromOffset(if goal.X.Offset > mid then 90 else -90, 0)
+		TweenService:Create(c, TweenInfo.new(0.28, Enum.EasingStyle.Quart), { Position = goal }):Play()
+	end
+end
+
+-- A window stands over the first page.
+function View:DimHub(on: boolean)
+	self._hubDim.Visible = on
+	self._hubBody.Interactable = not on -- its cards stay in place behind the window, but take no press
+end
+
+function View:OnHubClose(cb) -- BACK on the first page
+	self._onHubClose = cb
+end
+
+-- YOUR TEAM on a mode page: a square tile per place (a face, or +) in the BACK row, right-aligned at x. A press opens the team window.
+function View:_buildTeam(x: number, y: number)
+	local team = self._team
+	if not team.On then
+		return -- a Duel server
+	end
+	local host = self._root
+	local z = host.ZIndex + 6
+	local size, gap = 40, 8
+	local px, cy = x - team.Max * size - (team.Max - 1) * gap, y + size / 2
+	label(host, { Name = "TeamTitle", Text = "YOUR TEAM", Size = 20, AX = 1, X = px - 12, Y = cy, W = 160, Z = z }).TextXAlignment =
+		Enum.TextXAlignment.Right
+	for i = 1, team.Max do
+		local member = team.Members[i]
+		local color = if member then SEAT[i] or SEAT[1] elseif team.Need then GREY else OPEN_SEAT
+		local tile = make("ImageButton", {
+			Name = "Place" .. i,
+			AnchorPoint = Vector2.new(0, 0.5),
+			AutoButtonColor = false,
+			BackgroundColor3 = color:Lerp(Color3.new(), if member then 0.55 else 0.72),
+			BorderSizePixel = 0,
+			Image = if member and member.UserId > 0
+				then `rbxthumb://type=AvatarHeadShot&id={member.UserId}&w=150&h=150`
+				else "",
+			Position = UDim2.fromOffset(px, cy),
+			Size = UDim2.fromOffset(size, size),
+			ZIndex = z + 1,
+		}, host)
+		make("UICorner", { CornerRadius = UDim.new(0, 12) }, tile)
+		make("UIStroke", { Color = color, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile)
+		if member then
+			if member.Leader and team.Size > 1 then
+				icon(tile, PlaySprites.Crown, size / 2, 0, size * 0.5, size * 0.36, z + 3).Name = "Leader"
+			end
+		elseif team.Need then
+			icon(tile, Shared.Padlock, size / 2, size / 2, size * 0.56, size * 0.56, z + 2)
+		else
+			label(tile, {
+				Name = "Plus",
+				Text = "+",
+				Size = 32,
+				Fixed = true,
+				X = size / 2,
+				Y = size / 2,
+				W = size,
+				Color = color,
+				Z = z + 2,
+			})
+		end
+		Parts.interact(tile)
+		tile.Activated:Connect(function()
+			if self._onTeam then
+				self._onTeam("Open")
+			end
+		end)
+		px += size + gap
+	end
 end
 
 -- One mode card at (x, y) in `host`: art under a bottom fade, (i) badge, COMING SOON or what-unlocks-it ribbon, then name / subtitle / info lines /
 -- progress bar / "click to play" stacked up from the bottom.
 function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number, z: number)
 	local look = MODE_LOOK[row.Id] or MODE_LOOK.Story
-	local tall = row.Tall
+	local tall = ch > 400
 	local shut = row.Soon or row.Need ~= nil
 	local c = make("ImageButton", {
 		Name = "Mode_" .. row.Id,
@@ -2941,7 +3197,7 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 		AutoButtonColor = false,
 	}, host)
 	if row.Id == "Story" then
-		c:SetAttribute("GuideTarget", "GuideStory") -- the Guidebook points here before SOLO
+		c:SetAttribute("GuideTarget", "GuideStory") -- the Guidebook points here before START
 	end
 	make("UICorner", { CornerRadius = UDim.new(0, CARD_R) }, c)
 	make("UIStroke", { Color = look.Color, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, c)
@@ -2962,7 +3218,7 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 		}, c))
 	end
 	if BossPortraits[row.Portrait or ""] then -- the boss stands in the art, under the fade
-		local ps = math.floor(math.min(ch * 0.62, cw - 12))
+		local ps = math.floor(math.min(ch - 20, cw * 0.72))
 		fadeFeet(make("ImageLabel", {
 			Name = "Boss",
 			BackgroundTransparency = 1,
@@ -2970,7 +3226,7 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 			ImageTransparency = if shut then 0.5 else 0,
 			ScaleType = Enum.ScaleType.Fit,
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.fromOffset(cw - 6, 16),
+			Position = UDim2.fromOffset(cw + 4, 14),
 			Size = UDim2.fromOffset(ps, ps),
 			ZIndex = cz,
 		}, c))
@@ -3069,14 +3325,19 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 		Color = YELLOW,
 		Stroke = 2,
 		Z = bz,
-	})
+	}).TextXAlignment =
+		Enum.TextXAlignment.Right
 	-- hero: whatever height the text stack leaves above it, centred there
 	local heroH = nameY - nameSize * 0.6 - 40
 	local hs = math.min(cw * 0.5, heroH)
 	local hasBossArt = BossPortraits[row.Portrait or ""] ~= nil -- the "Boss" layer already shows it
 	if row.Need then
-		local lk = math.clamp(round(heroH), 34, 84) -- between the ribbon and the name
-		icon(c, Shared.Padlock, cw / 2, 44 + math.max(heroH, lk) / 2, lk, lk, bz + 1).Name = "Padlock"
+		if heroH < 40 then -- no room above the name: beside the text
+			icon(c, Shared.Padlock, cw - 46, ch / 2 + 14, 48, 48, bz + 1).Name = "Padlock"
+		else
+			local lk = math.min(round(heroH), 84) -- between the ribbon and the name
+			icon(c, Shared.Padlock, cw / 2, 44 + heroH / 2, lk, lk, bz + 1).Name = "Padlock"
+		end
 	elseif hs >= 40 and not hasBossArt then
 		local cy = 40 + (heroH - 40) / 2
 		if row.Id == "Duel" and RankSprites[row.Rank or ""] then
@@ -3085,18 +3346,6 @@ function View:_modeCard(host, row, x: number, y: number, cw: number, ch: number,
 			glow.ImageColor3 = look.Color
 			local art = emblem(row.Rank)
 			icon(c, art, cw / 2, cy, hs * art.Size.X / art.Size.Y, hs, bz + 1).Name = "Hero"
-		elseif row.Id ~= "Story" and row.Id ~= "Ranger" then -- these cards are all art
-			local image = if row.Id == "Challenges" then Sprites.Icon.Daily else Sprites.Wave.Boss
-			make("ImageLabel", {
-				Name = "Hero",
-				BackgroundTransparency = 1,
-				Image = image,
-				ScaleType = Enum.ScaleType.Fit,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromOffset(round(cw / 2), round(cy)),
-				Size = UDim2.fromOffset(round(hs), round(hs)),
-				ZIndex = bz,
-			}, c)
 		end
 	end
 	-- (i) badge, top right (visual only: the whole card is the button)
@@ -3185,26 +3434,27 @@ function View:_build()
 		c:Destroy()
 	end
 	table.clear(self._scrolls)
+	self._clockFns = {}
 	self._cycGen = (self._cycGen or 0) + 1 -- stops the icon-cycling loop of the previous build
 	if self._tipConn then
 		self._tipConn:Disconnect()
 		self._tipConn = nil
 	end
 	self._startBtn, self._setStartOn, self._duelLabel = nil, nil, nil
-	self._clockFns = {}
-	-- mode pages sit under a slim BACK row (the drawn pill is BACK_H tall; its hit box is bigger and overlaps the page's empty corner)
-	local top = if page == 0 then 0 else BACK_H + 6
-	self._host = self._root
-	if page ~= 0 then
-		self._host = make("Frame", {
-			Name = "Page",
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(0, top),
-			Size = UDim2.fromOffset(self._size.X, self._size.Y - top),
-			ZIndex = self._root.ZIndex,
-		}, self._root)
-		self:_buildBack()
+	if page == 0 then
+		return -- the window is shut: the first page is not in it
 	end
+	-- mode pages sit under a slim BACK row (the drawn pill is BACK_H tall; its hit box is bigger and overlaps the page's empty corner)
+	local top = BACK_H + 6
+	self._host = make("Frame", {
+		Name = "Page",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, top),
+		Size = UDim2.fromOffset(self._size.X, self._size.Y - top),
+		ZIndex = self._root.ZIndex,
+	}, self._root)
+	self:_buildBack()
+	self:_buildTeam(self._size.X - 8, 3)
 	self._L = compute(self._size.X, self._size.Y - top, page == 2)
 	if page == 5 then
 		self:_buildRanger()
@@ -3214,10 +3464,8 @@ function View:_build()
 		self:_buildChallenges()
 	elseif page == 2 then
 		self:_buildRanks()
-	elseif page == 1 then
-		self:_buildWorlds()
 	else
-		self:_buildModes()
+		self:_buildWorlds()
 	end
 	for name, s in self._scrolls do
 		if keep[name] and not (name == "Road" and self._recenter) then
@@ -3239,12 +3487,56 @@ function View:_queue()
 	end)
 end
 
-function View.new(slot)
+function View.new(slot, parent)
 	local self = setmetatable({}, View)
+	-- The first page: its picture in a layer of its own (under the lobby's, over the world and into a phone's notch), the rest over the HUD.
+	self._backdrop = make("ScreenGui", {
+		Name = "PlayBackdrop",
+		DisplayOrder = 5,
+		Enabled = false,
+		ResetOnSpawn = false,
+		ScreenInsets = Enum.ScreenInsets.None,
+	})
+	make("ImageLabel", {
+		Name = "Art",
+		Active = true, -- no click reaches the world
+		BackgroundColor3 = Color3.fromRGB(20, 12, 52),
+		BorderSizePixel = 0,
+		Image = PlaySprites.Backdrop.Image,
+		ScaleType = Enum.ScaleType.Crop,
+		Size = UDim2.fromScale(1, 1),
+	}, self._backdrop)
+	self._hub = make("Frame", { Name = "PlayHub", BackgroundTransparency = 1, Visible = false, ZIndex = 2 }, parent)
+	self._hub.Size = UDim2.fromScale(1, 1)
+	self._hubBody = make("Frame", { Name = "Body", BackgroundTransparency = 1, ZIndex = 2 }, self._hub)
+	local hubScale = make("UIScale", {}, self._hubBody)
+	self._hubDim = make("Frame", { -- under the window (Shell Z 20)
+		Name = "Dim",
+		Active = true,
+		BackgroundColor3 = Color3.fromRGB(6, 4, 18),
+		BackgroundTransparency = 0.4,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		Visible = false,
+		ZIndex = 18,
+	}, self._hub)
+	local function fitHub()
+		local screen = UiKit.screenSize(parent)
+		if screen.X <= 0 or screen.Y <= 0 then
+			return
+		end
+		local s = math.min(screen.X / 1672, screen.Y / 941)
+		hubScale.Scale = s
+		self._hubBody.Size = UDim2.fromScale(1 / s, 1 / s)
+		self._hubTop = math.max(GuiService.TopbarInset.Height, 40) / s + 6 -- below Roblox's own buttons
+		self._hubSize = screen / s
+		self:_buildHub()
+	end
 	self._conns, self._scrolls = {}, {}
 	self._page, self._worlds, self._selected, self._rows, self._road = 0, {}, nil, {}, {}
 	self._modes, self._clockFns, self._raids, self._raidKeys = {}, {}, {}, {}
 	self._board, self._myRank = {}, nil
+	self._team = CoopLogic.team(nil, 0)
 	self._tiles, self._boss, self._startState = {}, nil, "Disabled"
 	self._duel, self._ratingRaw, self._rating = { State = "Disabled", Label = "FIND MATCH" }, nil, nil
 	self._root = make(
@@ -3286,6 +3578,9 @@ function View.new(slot)
 	table.insert(self._conns, slot:GetPropertyChangedSignal("Size"):Connect(relayout))
 	table.insert(self._conns, slot:GetAttributeChangedSignal("Compact"):Connect(relayout))
 	relayout()
+	table.insert(self._conns, parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitHub))
+	table.insert(self._conns, parent:GetAttributeChangedSignal("EmulateSize"):Connect(fitHub))
+	fitHub()
 	return self
 end
 
@@ -3311,9 +3606,7 @@ function View:SetModes(rows)
 	self._modes = rows
 	if key ~= self._modesKey then
 		self._modesKey = key
-		if self._page == 0 then
-			self:_queue()
-		end
+		self:_buildHub()
 	end
 end
 
@@ -3358,11 +3651,6 @@ function View:OnChallenge(cb) -- cb(kind "Half"|"Daily"|"Weekly", index)
 	self._onChallenge = cb
 end
 
-function View:OnChallengeCoop(cb) -- cb(kind, index, world)
-	self._onChallengeCoop = cb
-end
-
--- data = PlayLogic.ranger (nil until the first Meta). Rebuilds only when something changed.
 function View:SetRanger(data)
 	local key = if data then data.Key else ""
 	self._ranger = data
@@ -3461,11 +3749,27 @@ function View:OnStart(cb)
 	self._onStart = cb
 end
 
-function View:SetCoopState(state: string, need: string?)
-	if self._coopState ~= state or self._coopNeed ~= need then
-		self._coopState, self._coopNeed = state, need
+-- team = CoopLogic.team(...).
+function View:SetTeam(team)
+	local old = self._team
+	self._team = team
+	if old.Key ~= team.Key then
+		self:_buildHub()
 		self:_queue()
 	end
+end
+
+-- The search time on the CANCEL button, in place (no rebuild).
+function View:SetTeamClock(str: string)
+	local l = self._teamLabel
+	if l and l.Parent then
+		l.Text = `CANCEL {str}`
+	end
+end
+
+-- cb("Open" (a place was pressed) | "Search" | "Cancel" | "Leave")
+function View:OnTeam(cb)
+	self._onTeam = cb
 end
 
 -- state = RatingLogic.queueButton(...) ({ State = "Find"|"Searching"|"Matched"|"Disabled", Label, Note }); rating = snap.Rating (nil on an old snapshot).
@@ -3488,10 +3792,6 @@ end
 
 function View:OnDuelBlocked(cb)
 	self._onDuelBlocked = cb
-end
-
-function View:OnCoop(cb)
-	self._onCoop = cb
 end
 
 function View:OnClaim(cb)
@@ -3535,6 +3835,8 @@ function View:Destroy()
 	end
 	table.clear(self._conns)
 	self._root:Destroy()
+	self._hub:Destroy()
+	self._backdrop:Destroy()
 end
 
 return View

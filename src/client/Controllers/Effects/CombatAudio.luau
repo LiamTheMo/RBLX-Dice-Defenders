@@ -5,6 +5,7 @@ local Settings = require(script.Parent.Parent.Settings.SettingsLogic)
 local Assets = require(script.Parent.CombatAudioAssets)
 local Cues = require(script.Parent.CombatAudioCueData)
 local MatchClock = require(script.Parent.Parent.MatchClock)
+local settle = require(script.Parent.AudioSettle)
 local CombatAudio = {}
 
 local LIMITS = { 4, 6, 8, 10 }
@@ -72,21 +73,30 @@ local function poolFor(id)
 	return pools[id]
 end
 
-function CombatAudio.Preload()
+-- File after file. deck (die ids): only what these dice need plus the core sounds everything falls back to. A cue played before its own file is in falls back to the core, or asks for the file itself.
+function CombatAudio.Preload(deck: { string }?)
 	if not refreshOutput() then
 		return
 	end
-	for _, asset in Assets do
-		if type(asset) == "table" then
-			local pool = poolFor(asset.id)
-			while #pool < (asset.warm or 1) do
-				makeVoice(asset.id, pool)
+	for key, asset in Assets do
+		local bank = type(asset) == "table"
+		if deck then
+			local wanted = bank and asset.fallback ~= nil
+			for _, die in deck do
+				wanted = wanted or string.find(key, die, 1, true) ~= nil
 			end
-			if asset.fallback then
-				poolFor(asset.fallback)
+			if not wanted then
+				continue
 			end
-		else
-			poolFor(asset)
+		end
+		local id = if bank then asset.id else asset
+		local pool = poolFor(id)
+		while bank and #pool < (asset.warm or 1) do
+			makeVoice(id, pool)
+		end
+		settle(pool[1])
+		if bank and asset.fallback and not (pool[1] and pool[1].IsReady) then
+			poolFor(asset.fallback)
 		end
 	end
 end

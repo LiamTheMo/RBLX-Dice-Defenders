@@ -45,6 +45,13 @@ local function mount(player)
 		launch.Size = UDim2.fromOffset(100, if playing then 32 else 42)
 		launch.Position = UDim2.new(1, -16, 1, if playing then -64 else -16)
 	end)
+	task.spawn(function() -- the Play page has its BACK button in that corner
+		while gui.Parent do
+			local play = gui.Parent:FindFirstChild("PlayBackdrop")
+			launch.Visible = not (play and play.Enabled)
+			task.wait(0.2)
+		end
+	end)
 	local window = make("Frame", gui, {
 		AnchorPoint = Vector2.one,
 		Position = UDim2.new(1, -16, 1, -66),

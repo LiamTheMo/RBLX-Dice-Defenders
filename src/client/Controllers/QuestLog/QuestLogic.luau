@@ -42,17 +42,6 @@ local COUNTER_ICON = {
 }
 local SECTION_ORDER = { "Daily", "Weekly", "Endless", "Event" } -- the Dice rows (QuestLogic.diceRows) follow these
 -- Reward line Kind -> icon: a QuestSprites key, or the HUD coin / gem asset id (menus reuse the HUD currency icons).
-local REWARD_ICON = {
-	Gold = Sprites.Coin,
-	Gems = Sprites.Gem,
-	Xp = "BadgeXp",
-	Material = "Crystals",
-	Item = "Potion",
-	Die = "IconDie",
-	Cosmetic = "CrownPlain",
-}
-local COUNTER_LABEL = { Gold = "Gold", Gems = "Gems", Xp = "XP" }
-local CATALOG_LIST = { Material = "Items", Item = "Items", Cosmetic = "Cosmetics", Die = "Dice" }
 
 -- 2,500 / -2,500
 function QuestLogic.format(n: number): string
@@ -241,19 +230,6 @@ function QuestLogic.guideClaimable(quests): number
 	return n
 end
 
--- Why the lobby's Guide arrow shows: "New" until the Guide is first opened with the first step unclaimed; "Done" once, when
--- that first step is finished and waiting to be claimed (`donePointed`: the Guide was already opened in that state); else nil.
-function QuestLogic.guidePoint(first, guideSeen: boolean, donePointed: boolean): string?
-	if first == nil then
-		return nil
-	elseif not guideSeen and not first.Claimed then
-		return "New"
-	elseif QuestLogic.claimState(first) == "Claim" and not donePointed then
-		return "Done"
-	end
-	return nil
-end
-
 -- The Chapter I step whose reward waits after a run (its id), or nil: a step still in progress is never forced on the player.
 function QuestLogic.guideReward(quests): string?
 	for _, row in QuestLogic.guideRows(quests) do
@@ -261,7 +237,7 @@ function QuestLogic.guideReward(quests): string?
 			return if QuestLogic.claimState(row) == "Claim" then row.Id else nil
 		end
 	end
-	return nil -- only the chapter reward is left: the arrow on the Guide button points at it
+	return nil -- only the chapter reward is left
 end
 
 -- How many quests are complete and not yet claimed (the red number on the lobby's Quests button).
@@ -318,148 +294,6 @@ function QuestLogic.filterQuests(rows, query: string?, mode: string?)
 	return out
 end
 
--- Name-only search for achievements / mastery.
-function QuestLogic.filterByName(items, query: string?)
-	local q = trimLower(query)
-	local out = {}
-	for _, item in items do
-		if q == "" or string.find(string.lower(item.Name or ""), q, 1, true) then
-			table.insert(out, item)
-		end
-	end
-	return out
-end
-
--- Stable copy sort: `before(a, b)` is the primary order, original index breaks ties.
-local function stableSort(items, before)
-	local list = {}
-	for i, item in items do
-		list[i] = { Item = item, Index = i }
-	end
-	table.sort(list, function(a, b)
-		if before(a.Item, b.Item) then
-			return true
-		elseif before(b.Item, a.Item) then
-			return false
-		end
-		return a.Index < b.Index
-	end)
-	local out = {}
-	for i, entry in list do
-		out[i] = entry.Item
-	end
-	return out
-end
-
-local function achPercent(a): number
-	return QuestLogic.percent(a.Progress, a.Goal)
-end
-
--- Complete first, then in progress.
-local function achGroup(a): number
-	return if achPercent(a) >= 1 then 1 else 2
-end
-
-local function nameLess(a, b): boolean
-	return string.lower(a.Name or "") < string.lower(b.Name or "")
-end
-
-function QuestLogic.sortAchievements(items, key: string?)
-	if key == "ProgressAsc" then
-		return stableSort(items, function(a, b)
-			return achPercent(a) < achPercent(b)
-		end)
-	elseif key == "Name" then
-		return stableSort(items, nameLess)
-	end
-	return stableSort(items, function(a, b)
-		local ga, gb = achGroup(a), achGroup(b)
-		if ga ~= gb then
-			return ga < gb
-		end
-		return ga == 2 and achPercent(a) > achPercent(b)
-	end)
-end
-
-function QuestLogic.sortMastery(rows, key: string?)
-	if key == "LevelAsc" then
-		return stableSort(rows, function(a, b)
-			return a.Level < b.Level
-		end)
-	elseif key == "Name" then
-		return stableSort(rows, nameLess)
-	end
-	return stableSort(rows, function(a, b)
-		return a.Level > b.Level
-	end)
-end
-
-function QuestLogic.achievementCount(items): (number, number)
-	local done = 0
-	for _, a in items do
-		if achPercent(a) >= 1 then
-			done += 1
-		end
-	end
-	return done, #items
-end
-
--- Icon for one Catalog reward line {Kind, Id?, Amount}: a QuestSprites key or a raw asset id (draw with Draw.icon).
-function QuestLogic.rewardIcon(line): string
-	return REWARD_ICON[line and line.Kind] or "Crystals"
-end
-
--- "30 Gems + Gold Pouch": Catalog reward lines as text; ids are named from the catalogue lists (" x2" when more than one).
-function QuestLogic.rewardsText(lines, catalog): string
-	local parts = {}
-	for _, line in lines or {} do
-		local text = COUNTER_LABEL[line.Kind]
-		if text then
-			text = QuestLogic.format(line.Amount) .. " " .. text
-		else
-			text = line.Id or line.Kind
-			for _, entry in catalog and catalog[CATALOG_LIST[line.Kind]] or {} do
-				if entry.Id == line.Id then
-					text = entry.Name
-				end
-			end
-			if line.Amount > 1 then
-				text ..= " x" .. QuestLogic.format(line.Amount)
-			end
-		end
-		table.insert(parts, text)
-	end
-	return table.concat(parts, " + ")
-end
-
--- Catalog.Achievements (config order) joined with Meta.Achievements by Id; one missing from either side is left out.
--- { Id, Name, Desc, Goal, Badge, Rewards, Progress, Claimed }
-function QuestLogic.achievementRows(catalog, meta)
-	local state = {}
-	for _, s in meta and meta.Achievements or {} do
-		if type(s) == "table" and type(s.Id) == "string" and type(s.Progress) == "number" then
-			state[s.Id] = s
-		end
-	end
-	local out = {}
-	for _, a in catalog and catalog.Achievements or {} do
-		local s = state[a.Id]
-		if s then
-			table.insert(out, {
-				Id = a.Id,
-				Name = a.Name,
-				Desc = a.Desc,
-				Goal = a.Goal,
-				Badge = a.Badge,
-				Rewards = a.Rewards or {},
-				Progress = s.Progress,
-				Claimed = s.Claimed == true,
-			})
-		end
-	end
-	return out
-end
-
 -- Die art: the elemental Sprites.DieArt image, else the roll glyph tinted with the Display colour (the Bag DICE rule).
 local function dieArt(id: string): (string, Color3?)
 	local name = Sprites.DieArt[id]
@@ -471,71 +305,6 @@ local function dieArt(id: string): (string, Color3?)
 	return Sprites.Icon.Roll, info and info.Color
 end
 QuestLogic.dieArt = dieArt -- the Roll menu's die tiles use the same rule
-
--- One row per Meta.Mastery entry (owned dice): { Id, Name, Level, Xp, XpGoal, Art, Tint?, Milestones }, each milestone
--- { Lv, Icon (its first reward line), Name (rewardsText), State = Done (claimed) | Claimable (Level >= Lv) | Locked }.
-function QuestLogic.masteryRows(catalog, meta)
-	local names = {}
-	for _, d in catalog and catalog.Dice or {} do
-		names[d.Id] = d.Name
-	end
-	local milestones = catalog and catalog.Mastery and catalog.Mastery.Milestones or {}
-	local out = {}
-	for _, m in meta and meta.Mastery or {} do
-		if type(m) == "table" and type(m.Id) == "string" and type(m.Level) == "number" then
-			local claimed = {}
-			for _, lv in m.Claimed or {} do
-				claimed[lv] = true
-			end
-			local list = {}
-			for _, ms in milestones do
-				table.insert(list, {
-					Lv = ms.Lv,
-					Icon = QuestLogic.rewardIcon(ms.Rewards[1]),
-					Name = QuestLogic.rewardsText(ms.Rewards, catalog),
-					State = if claimed[ms.Lv] then "Done" elseif m.Level >= ms.Lv then "Claimable" else "Locked",
-				})
-			end
-			local art, tint = dieArt(m.Id)
-			local info = Display.Dice[m.Id]
-			table.insert(out, {
-				Id = m.Id,
-				Name = names[m.Id] or (info and info.Name) or m.Id,
-				Level = m.Level,
-				Xp = m.Xp or 0,
-				XpGoal = m.XpGoal or 0,
-				Art = art,
-				Tint = tint,
-				Milestones = list,
-			})
-		end
-	end
-	return out
-end
-
--- The Mastery detail's CLAIM: ("<dieId>:<Lv>" of the lowest Claimable milestone or nil, state Claim | Claimed | Progress).
-function QuestLogic.masteryClaim(row): (string?, string)
-	local done = 0
-	for _, m in row.Milestones do
-		if m.State == "Claimable" then
-			return row.Id .. ":" .. m.Lv, "Claim"
-		elseif m.State == "Done" then
-			done += 1
-		end
-	end
-	return nil, if done > 0 and done == #row.Milestones then "Claimed" else "Progress"
-end
-
--- The first two milestones not yet claimed.
-function QuestLogic.nextRewards(row)
-	local out = {}
-	for _, m in row.Milestones do
-		if m.State ~= "Done" and #out < 2 then
-			table.insert(out, m)
-		end
-	end
-	return out
-end
 
 -- The Dice tab: one row per die (owned dice first in roster order, then the unowned ones locked and greyed).
 -- `meta` = Meta.DiceQuests { {Id, Kills, Boss, Pip, Level, Evo, Claimed = bitmask} }. A row: Id "DIE_<die>", Goal = the die's quest count,

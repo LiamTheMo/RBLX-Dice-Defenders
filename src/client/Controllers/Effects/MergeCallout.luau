@@ -1,12 +1,12 @@
 -- What a die just did, popping up over it: a MERGE shows its name over a dark plate with its result (icon + value, two at most), an ultimate
--- and a proc only the plate (a proc's is smaller). DiceWiring asks AbilityText what to say. One short billboard each; nothing is held.
+-- the die's name, bigger and longer, a proc only the plate (a proc's is smaller). DiceWiring asks AbilityText what to say. One short billboard each; nothing is held.
 -- Settings: Ability Texts.
 
 local TweenService = game:GetService("TweenService")
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 
 local RISE = 4 -- studs it climbs
-local NAME, PLATE, PROC = 28, 32, 25 -- heights (px)
+local NAME, PLATE, PROC, ULT = 28, 32, 25, 50 -- heights (px)
 local DARK = Color3.fromRGB(16, 16, 30)
 local WHITE = Color3.new(1, 1, 1)
 local MergeCallout = {}
@@ -84,7 +84,7 @@ local function plate(gui: Instance, chips, rim: Color3, y: number, h: number)
 end
 
 -- name = the merge's name (nil: only the result), color = the die's rarity, cf = the die's frame, size = its size in studs,
--- still = Reduced Motion (no climb, no pop), chips = what it did (AbilityText), proc = a small plate without a sound.
+-- ult = a star ability (big, no call of its own: the cast has its sound), still = Reduced Motion (no climb, no pop), chips = what it did (AbilityText), proc = a small plate without a sound.
 function MergeCallout.Show(
 	name: string?,
 	color: Color3,
@@ -92,9 +92,10 @@ function MergeCallout.Show(
 	size: number,
 	still: boolean?,
 	chips: { { look: string, text: string } }?,
-	proc: boolean?
+	proc: boolean?,
+	ult: boolean?
 )
-	if name and name ~= "Bond" then
+	if name and name ~= "Bond" and not ult then
 		require(script.Parent.GameFeedbackAudio).Play("MergeCall", "sfxVolume", 0.66)
 	end
 	if not SettingsLogic.get("abilityTexts") then
@@ -112,7 +113,7 @@ function MergeCallout.Show(
 	local cam = workspace.CurrentCamera
 	local k = if cam and cam.ViewportSize.Y < 500 then 0.7 else 1 -- phones: smaller, as the tap counters
 	local any = chips ~= nil and #chips > 0
-	local top = if name then math.round(NAME * k) else 0
+	local top = if name then math.round((if ult then ULT else NAME) * k) else 0
 	local under = if any then math.round((if proc then PROC else PLATE) * k) else 0
 	gui.Size = UDim2.fromOffset(math.round(480 * k), top + under + 12) -- 12: room for the outlines
 	local root = Instance.new("Frame")
@@ -129,7 +130,7 @@ function MergeCallout.Show(
 	end
 	gui.Parent = part
 	part.Parent = workspace
-	local life = if proc then 1.1 elseif any then 1.6 else 1.2
+	local life = if ult then 2.2 elseif proc then 1.1 elseif any then 1.6 else 1.2
 	if not still then
 		local scale = Instance.new("UIScale")
 		scale.Scale = 0.4

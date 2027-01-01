@@ -36,6 +36,8 @@ title needs a row in `TitleDefs.List` and one in `Looks` (the spec fails without
 | Id | Title | Colour | Unlock |
 |----|-------|--------|--------|
 | OWNER | Owner | Crimson | Reserved for the owner. |
+| DEVPICK | Dev's Pick | Lime | Only the developer gives this one (admin panel, GIVE, Titles). |
+| VIP | VIP | Gold | Owns the VIP pass. |
 | BETA | BETA | Teal | Joined during the beta. |
 | T01 | Newcomer | Common | Level >= 1: Everyone starts here. |
 | T02 | Apprentice | Uncommon | Level >= 5: Reach level 5. |

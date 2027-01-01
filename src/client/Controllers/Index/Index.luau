@@ -251,7 +251,12 @@ local function build(root, Z: number, shell)
 	end
 
 	local function detail(row)
-		local key = tab .. row.Id .. tostring(row.Found) .. tostring(row.Copies) .. tostring(row.Level)
+		local key = tab
+			.. row.Id
+			.. tostring(row.Found)
+			.. tostring(row.Copies)
+			.. tostring(row.Level)
+			.. tostring(row.Number)
 		if key == shownKey then
 			return
 		end
@@ -293,6 +298,9 @@ local function build(root, Z: number, shell)
 					then "copy"
 					else "copies"}`
 				else IndexLogic.source(row.Id, NetClient.LastCatalog, NetClient.LastMeta)
+			if row.Number then
+				footText.Text = `{row.Number}. {footText.Text}`
+			end
 			footText.TextColor3 = if row.Found then WHITE else GOLD
 		else
 			die.set(nil)

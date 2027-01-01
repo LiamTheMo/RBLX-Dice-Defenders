@@ -168,7 +168,7 @@ local function onState(snapshot)
 			)
 		end
 	end
-	if board and not bodyOn then
+	if board and not bodyOn and not snapshot.Watching then -- an admin who looks on stays in the lobby
 		setBody(true) -- retried on the next snapshot while the character is still loading
 	end
 end

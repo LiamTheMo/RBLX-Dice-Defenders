@@ -7,6 +7,7 @@ local QuestLogic = require(script.Parent.Parent.Parent.QuestLog.QuestLogic)
 local SharedSprites = require(script.Parent.Parent.Parent.SharedSprites)
 local Sprites = require(script.Parent.Parent.Parent.Sprites)
 local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
+local HowMany = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("HowMany"))
 local TradeRules = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TradeRules"))
 
 local Items = {}
@@ -59,6 +60,7 @@ function Items.GetItems(meta, catalog, sprites, category: string?) -- sprites = 
 			Material = it.Kind == "Material" or nil,
 			Icon = if die then QuestLogic.dieArt(die) else BagLogic.iconFor(it.Id, it.Icon, sprites),
 			Shiny = die ~= nil or nil, -- the star
+			Number = if die then HowMany.Text(it.Id, (meta.CardNo or {})[it.Id]) else nil,
 			Sell = it.Sell,
 			Use = it.Use,
 			TopTag = string.upper(it.Rarity),
@@ -128,6 +130,9 @@ function Items.Detail(item)
 	if item.Sell then
 		local price = BagLogic.formatCount(item.Sell) .. " Gold"
 		table.insert(stats, { Icon = Sprites.Coin, Tint = AMBER, Label = "Sells for", Value = price })
+	end
+	if item.Number then
+		table.insert(stats, { Icon = Sprites.Stat.Target, Tint = BLUE, Label = "Number", Value = item.Number })
 	end
 	if item.Minutes then
 		table.insert(

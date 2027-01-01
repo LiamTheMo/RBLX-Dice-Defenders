@@ -5,12 +5,15 @@
 --   :RoomOf(player)                -> room or nil
 --   :Release(room)                 the match ended: its plot is free again (the room stays so the result can still show)
 --   :Leave(player)                 drops the player; a room nobody is in any more is forgotten and its plot freed
+--   :Watch(viewer, target)        an admin looks on at the match of target (nil = stops); starting a match of their own ends it too
+--   :Watching(viewer)              -> target or nil
+--   :Audience(room)                -> everybody the match is sent to: its players and who looks on
 --   :Busy() / :Free() / :Rooms()   plots in use / free, and a copy of every room
 local Plots = {}
 Plots.__index = Plots
 
 function Plots.new(capacity: number)
-	return setmetatable({ capacity = capacity, rooms = {}, roomOf = {} }, Plots)
+	return setmetatable({ capacity = capacity, rooms = {}, roomOf = {}, watching = {} }, Plots)
 end
 
 function Plots:Busy(): number
@@ -33,6 +36,27 @@ end
 
 function Plots:RoomOf(player)
 	return self.roomOf[player]
+end
+
+function Plots:Watch(viewer, target)
+	self.watching[viewer] = target
+end
+
+function Plots:Watching(viewer)
+	return self.watching[viewer]
+end
+
+function Plots:Audience(room)
+	if next(self.watching) == nil then
+		return room.participants
+	end
+	local list = table.clone(room.participants)
+	for viewer, target in self.watching do
+		if self.roomOf[target] == room then
+			table.insert(list, viewer)
+		end
+	end
+	return list
 end
 
 function Plots:Leave(player)
@@ -78,6 +102,7 @@ function Plots:Open(players)
 	table.insert(self.rooms, room)
 	for _, player in players do
 		self.roomOf[player] = room
+		self.watching[player] = nil
 	end
 	return room
 end

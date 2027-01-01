@@ -22,14 +22,9 @@ test("every rarity: throw, bloom, colour, fall, die, end; only a Secret kneels",
 	expect(math.abs(Times.Of(5, false).Total - 7.2) < 0.1, "a Mythic takes as long as in the normal roll")
 end)
 
-test("every sound of the roll is there", function()
+test("every rarity has its one track", function()
 	local assets = require(Cut.Parent.Parent.Effects.GameFeedbackAudioAssets)
-	local keys = { "Hold", "Throw", "One", "Ring", "Kneel" }
-	for rank = 1, 6 do
-		table.insert(keys, "Step" .. rank)
-		table.insert(keys, "Land" .. rank)
-	end
-	for _, key in keys do
-		expect(assets["EventRoll" .. key] ~= nil, "EventRoll" .. key)
+	for rarity in require(Cut.RollCutsceneLogic).RANK do
+		expect(assets["EventRollScore" .. rarity] ~= nil, rarity)
 	end
 end)

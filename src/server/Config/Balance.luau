@@ -9,6 +9,13 @@ Balance.TrialWave = 10 -- clearing this wave counts as a Trial clear (the run it
 Balance.MaxAlive = 90
 Balance.FirstWaveDelay = 4 -- seconds after Start
 Balance.WaveGap = 4 -- seconds after a wave is cleared
+Balance.FirstMergeWait = 30 -- *tune*: a new player's first wave waits this long for the first merge (Match.HoldFirstWave)
+Balance.LentDie = "L08" -- a new player's first game (Stage 1, alone) is played with this die in the last slot; Daily Day 2 gives it to them for good
+Balance.ShowBossAt = 0.5 -- in Stage 1 (alone) a boss keeps this share of its health until its first ability has played (bots: it died in 2 s, unseen)
+Balance.CastLesson = { After = 1.2, Wait = 12, BossAt = 0.9 } -- its star: this long after the first boss appears the match stands still for the
+-- press (at most Wait seconds, then it casts by itself); until then the boss keeps BossAt of its health, so the ability is what hurts him
+Balance.CastMoment = 1.2 -- *tune*: real seconds the whole match stands still when a player alone presses a star, so the ability is seen
+Balance.BossIntro = 2 -- *tune*: real seconds before a wave boss walks in, for his banner (the players' setting bossIntro)
 Balance.SendWaveMp = 20 -- MP each player gets for sending the next wave early (Match.TrySend): what one early mob pays (*tune*)
 -- Attacks one die may fire per Match.Step. A Step covers at most MaxStep s, so this must be at least
 -- MaxStep x the fastest die (highest rate x 7 pips x (1 + AuraCap)); Needle 1.75 x 7 x 1.3 x 0.25 s = 4.0. Spec-checked.
@@ -106,6 +113,9 @@ Balance.TabletDrops = table.freeze({
 	drop("TabletMythic", 50, 0.03, 0.0014, 2),
 	drop("TabletSecret", 100, 0.01, 0.0005, 1),
 })
+-- Exclusive Shards (owner, 2026-12-30): only event modes drop them, this chance on every clear, so each new event lets players level the Exclusive
+-- dice of the older ones.
+Balance.ExclusiveShardChance = 0.05
 -- Gems per wave cleared: Random Dice co-op's card schedule x10 (a gem is worth a tenth of a card). By wave number:
 -- up to 35 a plain wave pays 1 card, a mini-boss wave (w % 5 == 3) 2, a boss wave (w % 5 == 0) 3; from 36 there are no plain
 -- waves: even = mini-boss, odd = boss (2 / 6 cards). The first band whose maxWave >= w; `brute` = mini-boss wave.
@@ -127,6 +137,17 @@ Balance.ChallengeTiers = table.freeze({
 })
 -- Duo Merge (Co-op): both players merge within Window seconds and every enemy loses this share of its full health. *tune*
 Balance.DuoMerge = table.freeze({ Window = 8, Cooldown = 10, Mob = 0.12, Brute = 0.06, Boss = 0.03, RaidBoss = 0.004 })
+-- Merge Streak (every mode but the 1v1): Goal merges, each within Window seconds of the last, set off one blast that takes this share of every
+-- enemy's full health. The next streak starts empty; Cooldown = the shortest time between two blasts of one player. *tune*
+Balance.MergeStreak = table.freeze({
+	Goal = 5,
+	Window = 4,
+	Cooldown = 10,
+	Mob = 0.15,
+	Brute = 0.08,
+	Boss = 0.04,
+	RaidBoss = 0.005,
+})
 Balance.TaintMul = 0.5 -- damage of a die the black water touched, until it is merged (Rules/RaidPlay Flood). *tune*
 Balance.CoopFriendGemBonus = 0.15 -- extra run gems when the two Co-op players are Roblox friends
 Balance.VipGemBonus = 0.10 -- extra run gems for a VIP pass holder; additive with the friend bonus (together +25%)
@@ -195,7 +216,6 @@ Balance.DuelReward = table.freeze({
 -- Net: token buckets per player and remote, and the hard-violation kick.
 Balance.Remotes = table.freeze({
 	Start = table.freeze({ rate = 1, burst = 2 }),
-	CoopReady = table.freeze({ rate = 10, burst = 12 }),
 	PartyAction = table.freeze({ rate = 2, burst = 6 }), -- *tune* (Join / Search can cost MemoryStore calls)
 	QueueDuel = table.freeze({ rate = 1, burst = 3 }), -- *tune* (each call can cost a MemoryStore write)
 	SetSpeed = table.freeze({ rate = 1, burst = 3 }), -- *tune*
@@ -216,7 +236,6 @@ Balance.Remotes = table.freeze({
 	ClaimCommunity = table.freeze({ rate = 1, burst = 3 }),
 	Afk = table.freeze({ rate = 0.2, burst = 3 }), -- each one can reserve a server
 	SetWorld = table.freeze({ rate = 2, burst = 4 }),
-	SetChallenge = table.freeze({ rate = 2, burst = 4 }),
 	StartChallenge = table.freeze({ rate = 1, burst = 3 }),
 	StartRaid = table.freeze({ rate = 1, burst = 3 }),
 	StartRanger = table.freeze({ rate = 1, burst = 3 }),
@@ -240,6 +259,7 @@ Balance.Remotes = table.freeze({
 	AdminAction = table.freeze({ rate = 1, burst = 2 }),
 	AdminRoll = table.freeze({ rate = 1, burst = 3 }),
 	AdminBoss = table.freeze({ rate = 1, burst = 3 }),
+	Spectate = table.freeze({ rate = 2, burst = 4 }),
 	AdminAnnounce = table.freeze({ rate = 0.2, burst = 2 }),
 	AdminGift = table.freeze({ rate = 0.2, burst = 2 }), -- *tune*; the real gate is Config/Gifts.CooldownSeconds
 })

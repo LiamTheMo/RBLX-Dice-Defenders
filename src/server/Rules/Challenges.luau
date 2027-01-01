@@ -221,7 +221,7 @@ function Challenges.Pick(profile: any, kind: any, index: any, now: number, admin
 	return entry, nil
 end
 
--- Both are Ready: may the leader's pick start? entry, code = Pick(leader) now; key = the key picked earlier (the window may have
+-- The leader pressed START: may the pick start with this partner? entry, code = Pick(leader) now; key = the key picked earlier (the window may have
 -- rolled over since). The partner needs the Story lock open; one who already finished it may help (Claim pays each key once).
 function Challenges.CoopReady(entry: any, code: string?, key: string, partner: any, admin: boolean?): (boolean, string?)
 	if code == "AlreadyDone" or code == "StageLocked" or (entry and entry.Key ~= key) then

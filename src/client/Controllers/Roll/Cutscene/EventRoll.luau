@@ -262,18 +262,6 @@ local function build(r)
 			end
 		end
 
-		local function sound(key: string) -- reduced motion goes straight to the dice: all moments before them pass in one frame
-			if not still then
-				stage.sound(key)
-			end
-		end
-		stage.at(0, function()
-			sound("EventRollHold")
-		end)
-		stage.at(Times.THROW, function()
-			sound("EventRollThrow")
-		end)
-
 		-- what is only known with the answer of the server
 		local best, dice, T, particles = 1, {}, nil, nil
 		local wall = 0 -- seconds that pass even while she waits
@@ -290,6 +278,10 @@ local function build(r)
 				T.Total, T.KNEEL = T.KNEEL or T.Total, nil
 			end
 			r.times = T
+			-- one track from the first to the last frame, as in the normal roll; reduced motion joins it at the dice
+			stage.at(if still then T.DIE else 0, function()
+				stage.score("EventRollScore" .. list[1].Rarity)
+			end)
 			shots[3].from, shots[4].from = T.FALL, T.DIE
 			if T.KNEEL then
 				shots[5].from = T.KNEEL
@@ -365,15 +357,8 @@ local function build(r)
 				local jolt = 0.06 * k
 				stage.at(Times.Beat(k), function()
 					stage.shake(jolt)
-					sound("EventRollStep" .. k)
 				end)
 			end
-			stage.at(T.FALL - 0.2, function()
-				sound("EventRollLand" .. best)
-			end)
-			stage.at(T.DIE, function()
-				stage.sound(if many then "EventRollRing" else "EventRollOne")
-			end)
 			stage.at(T.FALL + Times.HIT, function()
 				stage.shake(0.5)
 				stage.flash(colour, 0.12 + 0.03 * best, 0.2)
@@ -381,7 +366,6 @@ local function build(r)
 			if T.KNEEL then
 				stage.at(T.KNEEL, function()
 					stage.flash(WHITE, 0.4, 0.3)
-					stage.sound("EventRollKneel")
 				end)
 			end
 		end
@@ -787,6 +771,7 @@ function EventRoll.Start(opts)
 		ShowStage.Play("EventRoll", math.huge, build(r), {
 			origin = ORIGIN,
 			black = 0.22,
+			quiet = 0.8, -- a single die is shorter than the track
 			clock = clock,
 			enter = function()
 				MoveControls.Hold(r, true)

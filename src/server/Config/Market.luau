@@ -56,7 +56,7 @@ local function dailyPool(mul: number)
 	return table.freeze(pool)
 end
 
--- Lapis: a roll costs 20, a last stage pays 300 (Walls of Uruk) or 400 (The Black Flood).
+-- Lapis: a roll costs 20, a last stage pays 140-160 (Walls of Uruk) or 170-190 (The Black Flood).
 local URUK_PRICE = { Legendary = 120, Mythic = 220, Exclusive = 320, Secret = 450 }
 local uruk = {}
 for _, list in { Balance.EventDice.Banner, Balance.EventDice.Drops, Balance.EventDice.Pass } do
