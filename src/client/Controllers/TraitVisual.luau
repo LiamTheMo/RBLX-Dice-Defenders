@@ -51,6 +51,10 @@ TraitVisual.Colors = TRAIT_COLORS
 TraitVisual.Gradient = traitGradient
 TraitVisual.Create = traitIcon
 
+function TraitVisual.Art(id: string?): string
+	return traitArt(TraitDefs.ById[id or ""]) or ""
+end
+
 function TraitVisual.Set(icon, id: string?)
 	local trait = TraitDefs.ById[id or ""]
 	local key = trait and trait.Id or ""

@@ -171,13 +171,13 @@ test("dual lookup: C01 resolves to the new profile, an unmigrated die to the old
 	expectEq((Dice.Lookup("C01")), "new", "C01 new")
 	Dice.legacySources = { -- the headless runner cannot load ProjectileStyles
 		function()
-			return { C12 = { name = "old" } }
+			return { C99 = { name = "old" } }
 		end,
 	}
 	expectEq((Dice.Lookup("C06")), "new", "C06 registered")
-	expectEq((Dice.Lookup("C12")), "old", "C12 (unregistered) still on the old styles")
+	expectEq((Dice.Lookup("C99")), "old", "C99 (unregistered) still on the old styles")
 	expectEq((Dice.Lookup("Z99")), nil, "unknown")
-	local handled = Dice.Play("C12", "impact", ctx())
+	local handled = Dice.Play("C99", "impact", ctx())
 	expectEq(handled, false, "unmigrated die: caller uses the old path")
 end)
 
@@ -329,33 +329,47 @@ test("mesh part pool cap: a failed borrow drops the layer, never errors, nothing
 	end
 end)
 
-test("registry holds all 36 profiles; extra phases validate, bad ones are rejected", function()
-	local ids = "C01 C02 C03 C04 C05 C06 C07 C08 C09 C10 C11 R01 R02 R03 R04 R05 R06 R07 E01 E02 E03 E11 E12 E13 E14"
-		.. " L01 L02 L07 L08 L09 L10 L11 M01 M02 S01 S02"
-	local n = 0
-	for id in ids:gmatch("%S+") do
-		n += 1
-		expect(Dice.Get(id) ~= nil, id .. " registered")
+test(
+	"registry holds a profile for every one of the 92 roster dice; extra phases validate, bad ones are rejected",
+	function()
+		local n = 0
+		for id in require(game:GetService("ReplicatedStorage").Shared.Display).Dice do
+			n += 1
+			expect(Dice.Get(id) ~= nil, id .. " registered")
+		end
+		expectEq(n, 92, "92 dice in the roster")
+		local mesh = { kind = "mesh", mesh = "Fx_Star4", dur = 100, size = 1 }
+		local phase = { layers = { a = mesh }, timeline = { { t = 0, layer = "a" } } }
+		for _, name in { "pre", "proc", "status", "merge" } do
+			expectEq(Dice.validate("C01", { id = "C01", name = "x", [name] = phase }), nil, name .. " phase validates")
+		end
+		expect(
+			Dice.validate("C01", { id = "C01", name = "x", bogus = phase }) ~= nil,
+			"unknown phase name is not a phase"
+		)
+		local travel = { speed = 100, core = { color = AT, size = 0.5 } }
+		expectEq(Dice.validate("C01", { id = "C01", name = "x", travel = travel }), nil, "travel alone is enough")
+		expect(
+			Dice.validate("C01", { id = "C01", name = "x", travel = { speed = 0, core = travel.core } }) ~= nil,
+			"speed"
+		)
+		expect(
+			Dice.validate("C01", { id = "C01", name = "x", travel = { speed = 1 } }) ~= nil,
+			"core or emitters required"
+		)
+		expect(
+			Dice.validate("C01", { id = "C01", name = "x", travel = { speed = 1, core = travel.core, fadeIn = 2 } })
+				~= nil,
+			"fadeIn"
+		)
+		expect(
+			Layers.validate({ kind = "mesh", mesh = "Fx_Ring", dur = 100, size = 1, flat = 1 }) ~= nil,
+			"flat boolean"
+		)
+		expectEq(Layers.validate({ kind = "mesh", mesh = "Fx_Ring", dur = 100, size = 1, flat = true }), nil, "flat ok")
+		expect(Layers.validate({ kind = "status", mesh = "Fx_Star6", size = 1 }) ~= nil, "status needs offset")
 	end
-	expectEq(n, 36, "36 ids listed")
-	local mesh = { kind = "mesh", mesh = "Fx_Star4", dur = 100, size = 1 }
-	local phase = { layers = { a = mesh }, timeline = { { t = 0, layer = "a" } } }
-	for _, name in { "pre", "proc", "status", "merge" } do
-		expectEq(Dice.validate("C01", { id = "C01", name = "x", [name] = phase }), nil, name .. " phase validates")
-	end
-	expect(Dice.validate("C01", { id = "C01", name = "x", bogus = phase }) ~= nil, "unknown phase name is not a phase")
-	local travel = { speed = 100, core = { color = AT, size = 0.5 } }
-	expectEq(Dice.validate("C01", { id = "C01", name = "x", travel = travel }), nil, "travel alone is enough")
-	expect(Dice.validate("C01", { id = "C01", name = "x", travel = { speed = 0, core = travel.core } }) ~= nil, "speed")
-	expect(Dice.validate("C01", { id = "C01", name = "x", travel = { speed = 1 } }) ~= nil, "core or emitters required")
-	expect(
-		Dice.validate("C01", { id = "C01", name = "x", travel = { speed = 1, core = travel.core, fadeIn = 2 } }) ~= nil,
-		"fadeIn"
-	)
-	expect(Layers.validate({ kind = "mesh", mesh = "Fx_Ring", dur = 100, size = 1, flat = 1 }) ~= nil, "flat boolean")
-	expectEq(Layers.validate({ kind = "mesh", mesh = "Fx_Ring", dur = 100, size = 1, flat = true }), nil, "flat ok")
-	expect(Layers.validate({ kind = "status", mesh = "Fx_Star6", size = 1 }) ~= nil, "status needs offset")
-end)
+)
 
 test("flat mesh sits on ctx.groundCf and ignores the camera", function()
 	local host = fakeHost()
@@ -928,7 +942,7 @@ test("emitter status layer: validated, rides a pooled carrier on the enemy, side
 	host.advance(0.05, 0.01)
 	expectEq(host.carriers.live() + host.emitters.live(), 0, "enemy removed: released")
 	expectEq(host.sched.live(), 0, "loop idle")
-	-- a 30 s status (S02 countdown) is accepted; over 35 s clamps
+	-- a 30 s status (XS02 countdown) is accepted; over 35 s clamps
 	expectEq(Layers.duration(layer, { statusMs = 30000 }), 30000, "30 s status")
 	expectEq(Layers.duration(layer, { statusMs = 90000 }), 35000, "clamped at 35 s")
 	-- mesh mode honours offsetX too

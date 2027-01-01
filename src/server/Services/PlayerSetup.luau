@@ -2,13 +2,15 @@
 -- limit hides them) and no collision between players; also tames the water glare.
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
+
+local NameTagLogic = require(ReplicatedStorage.Shared.NameTagLogic)
 
 local PlayerSetup = {}
 
 local GROUP = "Players"
 local SEE_DISTANCE = 10000 -- studs, chat bubbles
-local NAME_DISTANCE = 200 -- studs, name tags: far enough for the match camera, not across the ocean
 
 local function setGroup(character: Model)
 	for _, part in character:GetDescendants() do
@@ -26,8 +28,7 @@ end
 local function onCharacter(character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	if humanoid then
-		humanoid.NameDisplayDistance = NAME_DISTANCE
-		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None -- Controllers/PlayerNameTags draws the tag
 		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	end
 	setGroup(character)
@@ -47,7 +48,12 @@ function PlayerSetup.Init()
 	bubbles.Enabled = true
 	bubbles.MaxDistance = SEE_DISTANCE
 	bubbles.MinimizeDistance = SEE_DISTANCE
-	bubbles.TextSize = 24
+	bubbles.AdorneeName = "Head" -- like the name tag; Controllers/PlayerNameTags sets the height above it
+	bubbles.TextSize = 20
+	bubbles.FontFace = Font.fromEnum(NameTagLogic.Style.Font)
+	bubbles.TextColor3 = NameTagLogic.Style.NameColor
+	bubbles.BackgroundColor3 = NameTagLogic.Style.StrokeColor
+	bubbles.BackgroundTransparency = 0.2
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(onCharacter)
 		if player.Character then

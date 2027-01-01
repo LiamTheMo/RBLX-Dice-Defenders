@@ -13,7 +13,7 @@ test("a clean enemy adds no field", function()
 	)
 end)
 
-test("S01 lane burn and E01 burn both become Bu (the latest end)", function()
+test("XS01 lane burn and E04 burn both become Bu (the latest end)", function()
 	local e = { dots = { w3 = { dps = 5, endsAt = 15, burn = true }, burn = { dps = 5, endsAt = 13, burn = true } } }
 	expectEq(Stamps.Build(e, 10, 0).Bu, 15)
 	expectEq(Stamps.Build(e, 10, 2).Bu, 17, "the pause offset is added like Wd")

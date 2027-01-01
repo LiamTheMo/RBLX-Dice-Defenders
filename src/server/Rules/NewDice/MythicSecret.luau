@@ -2,7 +2,7 @@ local Dice = require(script.Parent.Parent.Parent.Config.Dice)
 local Formulas = require(script.Parent.Parent.Formulas)
 
 local Registry = require(script.Parent.TimerRegistry)
--- M02 Eclipse (Mythic) and S02 Doomsday (Secret) rules. Hooks are documented in Rules/NewDice. All state lives on the die
+-- XM02 Eclipse (Mythic) and XS02 Doomsday (Secret) rules. Hooks are documented in Rules/NewDice. All state lives on the die
 -- (eclT0/eclOn/eclOff/eclBonus/eclBoss, doomAt) or on the enemy (doomT/doomN), so selling or merging a die ends its effect.
 --
 -- Eclipse: cycle = telegraph 0.4 s (no bonus) + window 5.0 s + fade 0.5 s (visual) + cooldown, 15 s start to start at the
@@ -18,14 +18,14 @@ local Registry = require(script.Parent.TimerRegistry)
 --   Dm, Ds             Doomsday: next strike time (telegraph = Dm - 1, countdown starts one period earlier);
 --                      Ds = victims hit, Dv = their ids (<= 12), present only on the strike marker
 -- Boosted shots also carry Ecl = true and Eb = the bonus fraction applied. Doomsday markers also carry Dp / Dpb (pct, bossPct);
--- S01 Wyvern marker { Wf = { T, Dur, Pct, Every, Nx, Ids }, Wf0 } at each Wyrmfire trigger (Nx = Wf0 = the next trigger, Ids = burning enemies).
+-- XS01 Wyvern marker { Wf = { T, Dur, Pct, Every, Nx, Ids }, Wf0 } at each Wyrmfire trigger (Nx = Wf0 = the next trigger, Ids = burning enemies).
 
 local TELEGRAPH = 0.4
 local CHUNKS_PER_SECOND = 3
 
 local MythicSecret = {}
 
--- Prism contract (L10): Prism owns the 10 s gap (it stamps die.nextAt.relayAt and refuses before calling); this only
+-- Prism contract (XL10): Prism owns the 10 s gap (it stamps die.nextAt.relayAt and refuses before calling); this only
 -- restarts the clock so Timers starts a fresh cycle on its next check and waits a full `every` again.
 Registry.eclipse = function(die, ab, now: number): boolean
 	if not ab.eclipse or die.eclNext == nil then

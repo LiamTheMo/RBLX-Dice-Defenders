@@ -7,11 +7,15 @@
 -- Pure logic lives in FxCore (tested headless); mesh ids/sizes come from FxMeshes (generated).
 
 local AssetService = game:GetService("AssetService")
+local ContentProvider = game:GetService("ContentProvider")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local FxCore = require(script.Parent.FxCore)
 local FxMeshes = require(script.Parent.FxMeshes)
+local LoadQueue = require(ReplicatedStorage.Shared.LoadQueue)
+local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic) :: any
 
 export type Easing = FxCore.Easing
 export type Key = FxCore.Key
@@ -79,7 +83,7 @@ local function isPhone(): boolean
 end
 
 function Fx.Tier(reducedMotion: boolean): Tier
-	return FxCore.tier(reducedMotion, isPhone())
+	return FxCore.tier(reducedMotion, isPhone() or SettingsLogic.get("effectsQuality") ~= "High")
 end
 
 -- layer: "projectile" | "flash" | "trail" | "ring" | "shard" | "support" | "status"
@@ -161,6 +165,11 @@ local function buildTemplate(key: string): MeshPart?
 	part.CastShadow = false
 	part.Locked = true
 	part.Size = FxMeshes[key].Size
+	local texture = FxMeshes[key].Texture
+	if texture then
+		part.TextureID = texture
+		task.spawn(pcall, ContentProvider.PreloadAsync, ContentProvider, { texture }) -- else the first play shows a grey prop
+	end
 	return part
 end
 
@@ -184,20 +193,51 @@ local function poolFor(key: string): FxCore.Pool<MeshPart>
 	return pool
 end
 
--- Load the template then pre-warm 8. Yields; runs in its own thread at load.
-local function warmKey(key: string)
-	local pool = poolFor(key)
-	if templates[key] == nil then
-		local template = buildTemplate(key)
-		if template == nil then
-			return
-		end
-		templates[key] = template
-	end
-	pool.warm(FxCore.POOL_WARM)
+local WARM_WORKERS = 12 -- there are over 500 meshes: all at once, a weak connection got none of them
+local WARM_TRIES = 6
+
+-- The engine readies a mesh for drawing only once it is on screen, for up to 20 seconds, preloaded or not, and the effect is missing until
+-- then. So the first modelled prop of a pack (its first three letters: one die or one boss) puts the whole pack in view, each a dot too
+-- faint to see. Tried in Studio: a prop that was a dot before shows at once.
+local PRIME_SECONDS = 30
+local primed: { [string]: boolean } = {}
+
+local function dot(key: string)
+	local part = templates[key]:Clone()
+	part.Size *= 0.01
+	part.Transparency = 0.97
+	part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(0, 0, -24)
+	part.Parent = workspace
+	task.delay(PRIME_SECONDS, part.Destroy, part)
 end
 
--- Pre-warm the given mesh keys (all of FxMeshes when omitted). Called once at load.
+local function prime(meshKey: string)
+	local pack = string.sub(meshKey, 1, 3)
+	if primed[pack] or FxMeshes[meshKey].source ~= "dice_props" then
+		return
+	end
+	primed[pack] = true
+	for key, info in FxMeshes do
+		if templates[key] and info.source == "dice_props" and string.sub(key, 1, 3) == pack then
+			dot(key)
+		end
+	end
+end
+
+Fx.Prime = prime
+
+-- Load the template; its copies are made when they are first borrowed.
+local function warmKey(key: string): boolean
+	if templates[key] == nil then
+		templates[key] = buildTemplate(key)
+		if templates[key] and primed[string.sub(key, 1, 3)] and FxMeshes[key].source == "dice_props" then
+			dot(key) -- its pack is in use already
+		end
+	end
+	return templates[key] ~= nil
+end
+
+-- Load the given mesh keys (all of FxMeshes when omitted), a few at a time. Called once at load.
 function Fx.Warm(keys: { string }?)
 	local list = keys
 	if list == nil then
@@ -210,8 +250,8 @@ function Fx.Warm(keys: { string }?)
 		if FxMeshes[key] == nil then
 			error("Fx.Warm: unknown mesh " .. key, 2)
 		end
-		task.spawn(warmKey, key)
 	end
+	task.spawn(LoadQueue.Run, list :: { string }, WARM_WORKERS, WARM_TRIES, warmKey)
 end
 
 -- True once the mesh template of key has loaded (Fx.Part returns nil before that).
@@ -234,6 +274,7 @@ function Fx.Part(meshKey: string, props: PartProps?): MeshPart?
 	if part == nil then
 		return nil
 	end
+	prime(meshKey)
 	local scale = p.Scale
 	if scale ~= nil then
 		local base = FxMeshes[meshKey].Size
@@ -288,6 +329,9 @@ local function newTrailHandle(): TrailHandle?
 end
 
 local function resetTrail(h: TrailHandle)
+	if h.a0.Parent == nil or h.a1.Parent == nil then
+		return false -- its part was destroyed and took the attachments: drop the handle (it can never be re-parented)
+	end
 	h.trail.Enabled = false
 	h.trail:Clear()
 	h.trail.Parent = nil
@@ -307,6 +351,9 @@ local function newBeamHandle(): BeamHandle?
 end
 
 local function resetBeam(h: BeamHandle)
+	if h.a0.Parent == nil or h.a1.Parent == nil then
+		return false
+	end
 	h.beam.Enabled = false
 	h.beam.Parent = nil
 	h.beam.Segments = 10
@@ -420,9 +467,17 @@ local function newEmitterHandle(): EmitterHandle?
 end
 
 local function resetEmitter(h: EmitterHandle)
-	FxCore.resetEmitter(h.emitter, EMITTER_DEFAULTS)
-	h.emitter.Parent = h.att -- it stays on its own attachment; only the attachment leaves the world
-	h.att.Parent = nil
+	local ok = pcall(function()
+		FxCore.resetEmitter(h.emitter, EMITTER_DEFAULTS)
+		h.emitter.Parent = h.att -- it stays on its own attachment; only the attachment leaves the world
+		h.att.Parent = nil
+	end)
+	if not ok then -- an anchored emitter's part was destroyed first (Destroy takes its attachments with it): rebuild the pair in place
+		local fresh = newEmitterHandle()
+		if fresh then
+			h.emitter, h.att = fresh.emitter, fresh.att
+		end
+	end
 end
 
 local emitterPool = FxCore.newPool(newEmitterHandle, resetEmitter, EMITTER_POOL_MAX)

@@ -1,10 +1,9 @@
 -- Daily Rewards menu controller: one Shell (banner, close) hosting the Daily View.
 -- Daily.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open() :Close() :Toggle() :IsOpen() :Destroy()
--- Renders Catalog.Daily + Meta.Login (a loading card until both arrived); CLAIM sends ClaimQuest("LOGIN") and the server's next Meta
+-- Renders Catalog.Daily + Meta.Login ("Loading..." until both arrived); CLAIM sends ClaimQuest("LOGIN") and the server's next Meta
 -- shows the result (a rejection is toasted by Lobby's NetClient.Rejected handler). The client never opens a day itself.
 
 local ContextActionService = game:GetService("ContextActionService")
-local GuiService = game:GetService("GuiService")
 
 local DailyLogic = require(script.Parent.DailyLogic)
 local NetClient = require(script.Parent.Parent.NetClient)
@@ -27,34 +26,26 @@ function Daily.new(parent, deps)
 		end,
 		name = "Daily",
 		free = true,
-		tight = true, -- content starts higher (Shell hiddenTop)
 		banner = { text = "DAILY" }, -- mockup title
 	})
 	local view = View.new(shell.Slots.Content)
 	local conns = {}
 
-	local function refreshTimer()
+	local function times()
 		local meta = NetClient.LastMeta
-		view:SetTimes(DailyLogic.times(meta and meta.Login, workspace:GetServerTimeNow()))
+		return DailyLogic.times(meta and meta.Login, workspace:GetServerTimeNow())
 	end
 	local function render()
 		local catalog, meta = NetClient.LastCatalog, NetClient.LastMeta
-		local days = catalog and catalog.Daily and catalog.Daily.Days
 		local login = meta and meta.Login
-		if type(days) ~= "table" or type(login) ~= "table" then
-			view:SetSoon(true)
-			return
-		end
-		view:SetSoon(false)
-		view:SetDays(DailyLogic.days(days))
-		view:SetLogin(login)
-		view:SetClaimState(DailyLogic.claimState(login))
-		refreshTimer()
+		local days = DailyLogic.days(catalog, login)
+		local ready = type(days) == "table" and type(login) == "table"
+		view:Render(if ready then { Days = days, Login = login, Times = times() } else nil)
 	end
 
 	local flight = ShopLogic.guard()
 	local metaSeen, awaitMeta = 0, false -- a successful claim holds the button until a Meta newer than the press
-	view:OnAction(function()
+	view:OnClaim(function()
 		if not flight.begin() then
 			return
 		end
@@ -89,26 +80,13 @@ function Daily.new(parent, deps)
 		end)
 	)
 
-	table.insert(
-		conns,
-		NetClient.State:Connect(function(snap)
-			if shell:IsOpen() and snap.Phase ~= "Lobby" and snap.Phase ~= "Ended" then
-				shell:Close() -- a match started
-			end
-		end)
-	)
+	shell:AutoClose(conns)
 	local timerToken = 0
 	shell:OnClose(function()
 		timerToken += 1
 		ContextActionService:UnbindAction(ACTION)
 		hud:SetBagMode(false)
 	end)
-	table.insert(
-		conns,
-		GuiService.MenuOpened:Connect(function()
-			shell:Close()
-		end)
-	)
 
 	self.Shell, self.View, self._conns = shell, view, conns
 	self._open = function()
@@ -124,7 +102,7 @@ function Daily.new(parent, deps)
 			while token == timerToken do
 				task.wait(1)
 				if token == timerToken then
-					refreshTimer()
+					view:Tick(times())
 				end
 			end
 		end)

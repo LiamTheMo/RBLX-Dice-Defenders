@@ -30,16 +30,21 @@ test("coalesce: first hit is due at once, later hits wait for the window and are
 	expectEq(#out, 1, "after window: one number")
 	expectEq(out[1].damage, 12, "summed")
 	expectEq(out[1].crit, true, "crit if any")
+	expectEq(out[1].skill, false, "no ability among them")
 	expectEq(#c.Flush(0.5, 40), 0, "nothing pending")
 end)
 
 test("coalesce: enemies are independent and bad damage is ignored", function()
 	local c = DamageText.newCoalescer(0.15)
 	c.Add(1, ORIGIN, 3, nil)
-	c.Add(2, ORIGIN, 4, nil)
+	c.Add(2, ORIGIN, 4, nil, true)
 	c.Add(3, ORIGIN, 0, nil)
 	c.Add(3, ORIGIN, -2, nil)
-	expectEq(#c.Flush(0, 40), 2, "two enemies, zero damage skipped")
+	local out = c.Flush(0, 40)
+	expectEq(#out, 2, "two enemies, zero damage skipped")
+	for _, n in out do
+		expectEq(n.skill, n.id == 2, "an ability's number is marked")
+	end
 end)
 
 test("cap: over-room entries are dropped, not queued", function()

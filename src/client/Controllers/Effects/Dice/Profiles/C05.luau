@@ -1,309 +1,127 @@
 --!strict
--- C05 Longshot (Common), schema 2, EMITTER-FIRST (W-155). Look only: the server owns every number (the shot, the lock-on
--- target and all damage are the server's; nothing here gates a reward). Source: _work_vfx\dice\C05\study.json +
--- emitter_build.md. Zero meshes: the sniper orb is a pale-lime HardGlow over a lime SoftGlow halo with a Streak comet tail,
--- brackets and the lock reticle are the FxTex_C05_Reticle ring-and-ticks emitter, impact is a soft flash + core bloom + a
--- fan of stretched Star4 sparks. Palette: lime #66FF33 over pale lime / dark green; no white stops.
--- Common: <= 3 roles (layers) and <= 6 emitters per beat, live <= 30, Low keeps <= 2 non-flash layers, flight emitters locked.
-local C05 = {}
+-- C05 Tai-Gyo: mint crosshair, closing half sights, sight arrow and a target lock
+-- (props: tools/dice_props/C05.py, mockup: Assets/Models/Dice/_overhaul_v3/W1/C05_Deadeye/vfx_concept.png).
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
+local GROUND = { anchor = "ground" }
 
-local PALE, LIME, MID, BASE = "#CFFFB0", "#66FF33", "#3FD41F", "#17A93A"
-local BRIGHT = "#EAFFD6" -- near-white lime tint: the sheet's white core without a white stop
-local RAMP = { BRIGHT, PALE, LIME } -- core / flash
-local BODY = { LIME, MID, BASE } -- halos, sparks (ends dark green so it reads on bright ground)
-local DUST = { "#9FD8A0", "#5FA86A", "#3A6E48" } -- green-grey ring, no white/grey donut
-
-C05.schema = 2
-C05.id = "C05"
-C05.name = "Longshot"
-C05.palette = { hot = PALE, mid = LIME, cool = BASE }
-
-local function SOFT(a: number, b: number, c: number)
-	return { { 0, a }, { 0.5, b }, { 1, c } }
+local function half(side: number)
+	return keys({
+		{ 0, { x = side * 3.2, y = 0.6, roll = side * 0.4, s = 1.00 } },
+		{ 0.45, { x = side * 0.05, roll = 0, s = 1.25 }, "in" },
+		{ 0.6, { x = side * 0.45 } },
+		{ 1, { x = side * 0.95, s = 1.31 } },
+	})
 end
 
-local function em(
-	id: string,
-	role: string,
-	tex: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = "emitter",
-		tier = tier,
-		texture = "FxTex_" .. tex,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = { size, size, size },
-		count = 0,
-	}
-	for k, v in o do
-		l[k] = v
-	end
-	return l
-end
+local TILT = 0.9 -- floor sights lean back so the top-down camera sees their full ring
 
-local function dc(
-	id: string,
-	role: string,
-	tex: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string }
-)
-	return {
-		id = id,
-		role = role,
-		kind = "decal",
-		tier = tier,
-		texture = "FxTex_" .. tex,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = "outCubic", alpha = "linearOut" },
-		colors = colors,
-		size_studs = { size, 1, size },
-		count = 0,
-		anchor = "ground",
-	}
-end
-
--- Crosshair ring + four ticks that closes in (size_keys from -> to); one particle, camera-facing.
-local function reticle(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	from: number,
-	to: number,
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_keys = { { 0, from }, { 0.7, to }, { 1, to } },
-		rot = { 7, 31 },
-		rot_speed = { 0, 0 },
-		alpha_keys = SOFT(0.35, 0.3, 1),
-		neon = true,
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "CORE", "C05_Reticle", tier, at, dur, from, { LIME, LIME, MID }, "snap", "linearOut", t)
-end
-
--- One hit beat; k grows flash / core / sparks with the enemy (normal 1, heavy 1.5, boss 2.0).
-local function hit(sfx: string, durMs: number, k: number, sparks: number, speed: { number })
-	return {
-		dur_ms = durMs,
-		layers = {
-			em("hit_flash" .. sfx, "FLASH", "SoftGlow", "low", 0, 60, 3.6 * k, RAMP, "easeOut", "decay", {
-				count = 1,
-				lifetime = 0.07,
-				size_start = 1.8 * k,
-				alpha_keys = SOFT(0.3, 0.45, 1),
-				neon = true,
-			}),
-			em("hit_core" .. sfx, "CORE", "SoftGlow", "low", 0, 250, 4.4 * k, BODY, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.25, -- r13b: bloom 1.0 to 3.4 (was ~70 px)
-				size_start = 1.6 * k,
-				alpha_keys = { { 0, 0.2 }, { 0.6, 0.4 }, { 1, 1 } },
-				neon = true,
-			}),
-			em(
-				"hit_sparks" .. sfx,
-				"SPARKS",
-				"Star4",
-				"low",
-				0,
-				200,
-				0.6 * math.sqrt(k),
-				BODY,
-				"linearOut",
-				"linearOut",
-				{
-					count = sparks,
-					lifetime = 0.35, -- sheet: 6 star sparks over 200 ms, same for every enemy type
-					speed_range = speed,
-					spread = 180,
-					alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
-					rot = { 5, 41 }, -- star shapes (no squash / VelocityParallel needles)
-					size_keys = { { 0, 0.6 * math.sqrt(k) }, { 0.5, 0.45 * math.sqrt(k) }, { 1, 0.1 } },
-					neon = true,
-				}
-			),
+return PropBuild.die({
+	id = "C05",
+	name = "Tai-Gyo",
+	palette = { cool = "#2B6150", hot = "#D5F5E5", mid = "#B7ECCE" },
+	muzzleOffset = { 0, 2.28, 1.8 },
+	moveBeats = { last = { 2, 3, 4 }, mark = { 1 }, pierce = { 5, 6 } },
+	fx = { chip = "W2Facet", star = "Star4" },
+	ability = { "mark", "last", "last_fall", "last_land", "pierce", "pierce_victim" },
+	beats = {
+		idle = {
+			{ "sight", "DeaSight", hover({ y = 3.6, lean = 0.75, s = 0.8 }, { bob = 0.2, spin = 1, beats = 2 }) },
+			seconds = 6,
 		},
-	}
-end
-
-C05.beats = {
-	-- Idle: brackets breathe around the die over a faint lime halo (4 Neon blocks became one reticle emitter).
-	idle = {
-		dur_ms = 1389,
-		loop = true,
-		layers = {
-			reticle("idle_brackets", "low", 0, 1389, 2.4, 2.4, {
-				rate = 1.5,
-				lifetime = 2,
-				size_start = 2.0,
-				alpha_keys = { { 0, 0.7 }, { 0.5, 0.5 }, { 1, 1 } },
-			}),
-			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 1389, 1.6, BODY, "easeOut", "snap", {
-				rate = 1.5,
-				lifetime = 2,
-				size_start = 1.2,
-				alpha_keys = { { 0, 0.8 }, { 0.5, 0.7 }, { 1, 1 } },
-				neon = true,
-			}),
-		},
-	},
-	-- Fire (400): brackets close in on the muzzle, a centre dot swells.
-	fire = {
-		dur_ms = 400,
-		layers = {
-			reticle("fire_brackets_in", "low", 0, 300, 3.4, 1.4),
-			em("fire_centre_dot", "GLOW", "SoftGlow", "full", 0, 400, 1.6, RAMP, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.4,
-				size_start = 0.5,
-				alpha_keys = SOFT(0.5, 0.45, 1),
-				neon = true,
-			}),
-		},
-	},
-	-- Flight: pale-lime head over a lime halo, a long tapered comet tail; all ride the part.
-	flight = {
-		dur_ms = 170,
-		layers = {
-			-- Layers.travelScale pins the largest non-SPARKS size to ~1.2-1.44 studs and scales EVERY layer by it: anchors (role CORE) stay <= 1.44; big body/halo/trail ride role SPARKS. Texture coverage: HardGlow solid 27%, SoftGlow faint 41%, Streak 75% x 11%. Live estimate = count + rate*min(life,window) per layer.
-
-			em("flight_core", "CORE", "HardGlow", "low", 0, 170, 0.7, { BRIGHT, PALE, LIME }, "snap", "linearOut", {
-				count = 1,
-				rate = 0,
-				lifetime = 0.17,
-				locked_to_part = true,
-				squash = 0,
-				alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 0.3 } },
-				neon = true,
-			}),
-			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 170, 1.5, { LIME, LIME, MID }, "snap", "linearOut", {
-				count = 1,
-				rate = 0,
-				lifetime = 0.17,
-				locked_to_part = true,
-				size_keys = { { 0, 1.5 }, { 1, 1.5 } },
-				alpha_keys = { { 0, 0.25 }, { 0.5, 0.3 }, { 1, 0.35 } },
-				neon = true,
-			}),
-			-- 6 stud tail tapering to ~0, width ~0.6 at the head, behind only
-			em("flight_trail", "SPARKS", "StreakClean", "low", 0, 170, 3.2, { LIME, LIME, MID }, "snap", "linearOut", {
-				count = 1,
-				rate = 0,
-				lifetime = 0.25,
-				locked_to_part = true,
-				att_offset = { 0, 0, 3.8 }, -- r13d: C02 recipe, touches the head and tapers
-				emit_dir = "Front",
-				speed_range = { 0.2, 0.5 },
-				spread = 4,
-				squash = -0.5,
-				orient = "VelocityParallel",
-				aim = true,
-				alpha_keys = { { 0, 0.2 }, { 1, 1 } },
-				neon = true,
-			}),
-		},
-	},
-	hit = {
-		normal = hit("", 400, 1, 3, { 18, 24 }),
-		heavy = hit("_heavy", 400, 1.7, 3, { 14, 20 }),
-		boss = hit("_boss", 450, 3.4, 3, { 16, 24 }),
-	},
-	-- Ability 1: the lock-on reticle snaps onto the Strongest target, a lime flash at the lock (look only).
-	ability = {
-		{
-			name = "lock",
-			dur_ms = 770,
-			layers = {
-				reticle("proc_reticle", "low", 0, 770, 6.0, 2.0),
-				em("proc_lock_flash", "FLASH", "SoftGlow", "low", 570, 100, 2.4, RAMP, "easeOut", "decay", {
-					count = 1,
-					lifetime = 0.1,
-					size_start = 1.2,
-					alpha_keys = SOFT(0.3, 0.45, 1),
-					neon = true,
-				}),
+		summon = {
+			{
+				"sight",
+				"DeaSight",
+				keys({
+					{ 0, { y = 3.6, lean = TILT, s = 2.6, roll = 2 } },
+					{ 0.4, { s = 0.9, roll = 0 }, "back" },
+					{ 1, { s = 0.72 } },
+				}, 0.06, 0.75),
 			},
-		},
-	},
-	-- Status: a faint lime haze on the floor where the shot landed, lifted glow so a short window still draws (R12).
-	status = {
-		start = {
-			dur_ms = 400,
-			layers = {
-				dc("status_ground_mark", "DECAL", "SoftGlow", "low", 0, 400, 4, BODY),
-				dc("status_glow", "DECAL", "SoftGlow", "full", 0, 400, 3, BODY),
+			{
+				"arrow",
+				"DeaArrow",
+				keys(
+					{ { 0.1, { y = 9, lean = -math.pi / 2, s = 1.2 } }, { 0.4, { y = 3.8 }, "in" }, { 1, { y = 4.2 } } },
+					0.08,
+					0.6
+				),
 			},
+			seconds = 0.9,
 		},
-	},
-	merge = {
-		dur_ms = 350,
-		layers = {
-			em("merge_ring", "RING", "RingThin", "low", 0, 300, 3.2, DUST, "outCubic", "linearOut", {
-				count = 1,
-				lifetime = 0.3,
-				size_start = 1.0,
-				att_offset = { 0, 1.4, 0 },
-				alpha_keys = SOFT(0.15, 0.3, 1),
-				neon = true,
-			}),
-			em("merge_sparks", "SPARKS", "Star4", "low", 0, 350, 0.9, BODY, "linearOut", "linearOut", {
-				count = 3,
-				lifetime = 0.5,
-				speed_range = { 5, 8 },
-				spread = 180,
-				squash = -0.5,
-				orient = "VelocityParallel",
-				rot = { 5, 41 },
-				neon = true,
-			}),
-			em("merge_glow", "GLOW", "SoftGlow", "full", 0, 300, 3.0, BODY, "easeOut", "linearOut", {
-				count = 1,
-				lifetime = 0.3,
-				size_start = 1.2,
-				att_offset = { 0, 1.4, 0 },
-				alpha_keys = SOFT(0.5, 0.6, 1),
-				neon = true,
-			}),
+		merge = (function()
+			local l, r = P.pair("DeaHalfL", "DeaHalfR", half)
+			return { l, r, seconds = 0.9 }
+		end)(),
+		flight = { { "arrow", "DeaArrow", P.shot(0.7, 0), { ribbon = { 0.5, 0.16 } } }, seconds = 0.15, kind = "aim" },
+		hit = { { "sight", "DeaSight", P.pull(0.3, 1, 0.45, { lean = 0.75, turn = 0 }) }, seconds = 0.4 },
+		mark = {
+			{
+				"sight",
+				"DeaSight",
+				keys({
+					{ 0, { y = 0.4, lean = 0.75, s = 2, roll = 3 } },
+					{ 0.08, { s = 0.85, roll = 0 }, "back" },
+					{ 1, { roll = 5 }, "line" },
+				}, 0.02, 0.92),
+				{ anchor = "enemy" },
+			},
+			seconds = 4,
+			at = 0.06,
 		},
-	},
-	-- Summon (300): the reticle stamps down, a small lime glint pops at the end.
-	summon = {
-		dur_ms = 300,
-		layers = {
-			reticle("summon_reticle_stamp", "low", 0, 150, 5.0, 2.4),
-			em("summon_glint", "FLASH", "SoftGlow", "low", 150, 150, 1.8, RAMP, "easeOut", "decay", {
-				count = 1,
-				lifetime = 0.15,
-				size_start = 0.8,
-				alpha_keys = SOFT(0.3, 0.45, 1),
-				neon = true,
-			}),
+		last = {
+			{
+				"sight",
+				"DeaSight",
+				keys({
+					{ 0, { y = FLOOR + 0.1, lean = math.pi / 2, s = 2.4, roll = 2 } },
+					{ 0.6, { s = 1.1, roll = 0 }, "back" },
+					{ 1, { s = 1.05 } },
+				}, 0.08, 0.75),
+			},
+			seconds = 0.5,
+			fx = "pull",
 		},
+		last_fall = {
+			{
+				"arrow",
+				"DeaArrow",
+				keys(
+					{ { 0, { y = 11, lean = -math.pi / 2, s = 1.5 } }, { 0.8, { y = 2.4 }, "in" }, { 1, { y = 2.4 } } },
+					0.08,
+					0.85
+				),
+			},
+			seconds = 0.3,
+			fx = "none",
+		},
+		last_land = {
+			{ "sight", "DeaSight", P.spread(FLOOR + 0.1, 0.5, 1.7, { lean = math.pi / 2 }) },
+			{
+				"arrow",
+				"DeaArrow",
+				keys(
+					{ { 0, { y = 2.2, lean = -math.pi / 2, s = 1.5 } }, { 0.3, { y = 1.2 }, "in" }, { 1, { y = 1.4 } } },
+					0.05,
+					0.5
+				),
+			},
+			seconds = 0.45,
+			at = 0.05,
+		},
+		-- Ultimate: one giant arrow goes straight through the row.
+		pierce = {
+			{
+				"arrow",
+				"DeaArrow",
+				keys({ { 0, { y = 0.6, z = -2, s = 2 } }, { 1, { z = -24, s = 2.4 }, "line" } }, 0.1, 0.75),
+				{ ribbon = { 1.2, 0.25 } },
+			},
+			seconds = 0.35,
+			kind = "lane",
+		},
+		pierce_victim = { { "sight", "DeaSight", P.pull(0.3, 1.5, 0.6, { lean = 0.75 }) }, seconds = 0.35 },
 	},
-}
-
-return C05
+})

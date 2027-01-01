@@ -1,656 +1,287 @@
 --!strict
--- M01 Astral (Mythic), schema 2, EMITTER-FIRST (W-155/W-195): look only, the server owns every number (5x singularity, 10%
--- crit, damage); nothing here gates a reward or damage. Source: spec M01-astral.md + _work_vfx\dice\M01\study.json,
--- emitter_build.md. Zero meshes: the 4-point star is the Star4 texture, every glow is SoftGlow, rings are flat RingThin /
--- RingThick emitters, the crit rays and the lane sweep are Streaks (VelocityParallel), the summon pillar is an upward Streak.
--- Palette (note hex, no white): #F7B6FF pink, #C58CF0 lilac (the blend), #7A3CF3 violet, #4B0082 indigo (dark smoke / glow
--- tails only, never a body colour). Mythic: <= 6 layers and <= 6 emitters per beat, Low keeps <= 2 non-flash layers.
--- Staging: the crit is ability[1] "crit" (on the struck enemy), the lane sweep ability[2] "sweep" (needs a cf looking down the
--- lane), singularity start / loop / end are ability[3..5]; see emitter_build.md for what the wiring must send.
-local M01 = {}
+-- M01 Komysh: iron wings, flame crown, winged-flame marks, fire comet, talon trap, blaze wheel, fire whirl
+-- (props: tools/dice_props/M01.py, mockups: Assets/Models/Dice/_overhaul_v3/W1/M01_Dreadwing/vfx_concept*.png).
+local G = require(script.Parent.Parent.W1GrandBuild)
+local M = require(script.Parent.Parent.MythicBuild)
+local PropBuild = require(script.Parent.Parent.PropBuild)
+local P = require(script.Parent.Parent.PropMotion)
+local keys, hover, FLOOR = P.keys, P.hover, P.FLOOR
 
-local PINK, LILAC, VIO, IND = "#F7B6FF", "#C58CF0", "#7A3CF3", "#4B0082"
-local RAMP = { PINK, LILAC, VIO } -- stars, motes, streaks
-local GLOWC = { PINK, VIO, VIO } -- glows: bright soft start, violet tail
-local DEEP = { LILAC, VIO, IND } -- crit / boss glow: ends indigo
-local SMOKE = { VIO, IND, IND } -- dark under the additive layers (bright-ground read)
-local RIM = { PINK, VIO, VIO } -- rings keep one bright SOFT stop
-local FLASHC = { PINK, LILAC }
+local FIRE, HOTS = { "#FAD684", "#F8730C", "#8A2A06" }, { "#F9F0CE", "#FAD684", "#F8730C" }
 
-M01.schema = 2
-M01.id = "M01"
-M01.name = "Astral"
-M01.palette = { hot = PINK, mid = VIO, cool = IND }
-
--- Floating text label (schema-2 text layer): static text, or the server value from ctx.badgeText when text is nil.
-local function tx(id: string, at: number, dur: number, text: string?, color: string, anchor: string, rise: number)
-	return {
-		id = id,
-		role = "BADGE",
-		kind = "text",
-		tier = "full", -- Low keeps <= 2 non-flash layers: the label is dropped on Low
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = "backOut", alpha = "snap" },
-		colors = { color },
-		size_studs = { 2.4, rise, 2.4 },
-		count = 0,
-		anchor = anchor,
-		text = text,
-	}
+-- Both wings from one motion: side = -1 (left mesh) / 1 (right mesh); yaw folds them to the front.
+local function wings(pose: (number) -> P.Motion)
+	return { "wing_l", "DreadWingL", pose(-1) }, { "wing_r", "DreadWingR", pose(1) }
 end
-
-local function em(
-	id: string,
-	role: string,
-	tex: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: number,
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = "emitter",
-		tier = tier,
-		texture = "FxTex_" .. tex,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = { size, size, size },
-		count = 0,
-	}
-	for k, v in o do
-		l[k] = v
+local function pair(pose: (number) -> P.Motion, rest: { any }, plan: { [string]: any }): any
+	local l, r = wings(pose)
+	local out: any = { l, r, table.unpack(rest) }
+	for k, v in plan do
+		out[k] = v
 	end
-	return l
+	return out
 end
 
--- Non-emitter layer (light, screen): size = size_studs, anchor optional.
-local function plain(
-	id: string,
-	role: string,
-	kind: string,
-	tier: string,
-	at: number,
-	dur: number,
-	size: { number },
-	colors: { string },
-	sizeC: string,
-	alphaC: string,
-	o: { [string]: any }?
-)
-	local l: { [string]: any } = {
-		id = id,
-		role = role,
-		kind = kind,
-		tier = tier,
-		start_ms = at,
-		dur_ms = dur,
-		curves = { size = sizeC, alpha = alphaC },
-		colors = colors,
-		size_studs = size,
-		count = 0,
-	}
-	for k, v in o or {} do
-		l[k] = v
-	end
-	return l
-end
-
-local function SOFT(a: number, b: number, c: number)
-	return { { 0, a }, { 0.5, b }, { 1, c } }
-end
-
-local FLAT = { orient = "VelocityPerpendicular", speed = 0.01, spread = 0 } -- ring that lies flat
-
-local function light(id: string, tier: string, at: number, dur: number, range: number, peak: number, alphaC: string)
-	return plain(
-		id,
-		"LIGHT",
-		"light",
-		tier,
-		at,
-		dur,
-		{ range, peak, 1 },
-		{ PINK },
-		"easeInOut",
-		alphaC,
-		{ anchor = "die" }
-	)
-end
-
--- Flash: SoftGlow (never a Star), tinted to the die colour, transparency never below ~0.3.
-local function flash(id: string, at: number, dur: number, s: number)
-	return em(id, "FLASH", "SoftGlow", "low", at, dur, s, FLASHC, "easeOut", "decay", {
-		count = 1,
-		lifetime = dur / 1000,
-		size_start = 0.5 * s,
-		alpha_keys = SOFT(0.35, 0.5, 1),
+local function mark(at: number, size: number)
+	return keys({
+		{ 0, { y = at + 1.4, s = size * 0.3, yaw = -2.4 } },
+		{ 0.4, { y = at, s = size, yaw = 0 }, "back" },
+		{ 1, { y = at + 0.5 } },
 	})
 end
 
--- The star: Star4 with an unequal spin so it never reads as an equal-armed plus. Rises, holds, fades.
-local function star(id: string, role: string, tier: string, at: number, dur: number, s: number, o: { [string]: any }?)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_keys = { { 0, 0.5 * s }, { 0.4, s }, { 1, 0.75 * s } },
-		rot = { 8, 38 },
-		rot_speed = { -40, -15 },
-		alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, role, "Star4", tier, at, dur, s, RAMP, "outCubic", "linearOut", t)
-end
-
-local function glow(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	s: number,
-	colors: { string },
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		size_keys = { { 0, 0.4 * s }, { 0.4, 0.9 * s }, { 1, s } },
-		alpha_keys = SOFT(0.45, 0.6, 1),
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "GLOW", "SoftGlow", tier, at, dur, s, colors, "outCubic", "linearOut", t)
-end
-
--- Flat ring lying on the ground plane (flat Disc-style emitter, lifted so it does not sink into the floor plate).
-local function ring(
-	id: string,
-	tier: string,
-	at: number,
-	dur: number,
-	s0: number,
-	s1: number,
-	colors: { string },
-	o: { [string]: any }?
-)
-	local t: { [string]: any } = {
-		count = 1,
-		lifetime = dur / 1000,
-		orient = FLAT.orient,
-		speed = FLAT.speed,
-		spread = FLAT.spread,
-		size_keys = { { 0, s0 }, { 1, s1 } },
-		alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
-		att_offset = { 0, 0.6, 0 },
-	}
-	for k, v in o or {} do
-		t[k] = v
-	end
-	return em(id, "RING", "RingThin", tier, at, dur, s1, colors, "outCubic", "linearOut", t)
-end
-
--- Hit beat; k = 1 normal, 1.35 heavy, 1.7 boss. Normal keeps the drawn six (flash, star, ghost, glow, motes, smoke, no ring);
--- heavy / boss swap the motes for a flat violet ring (the note drops the motes there) and drop the light + nudge (cap).
-local function hit(sfx: string, durMs: number, k: number, withRing: boolean)
-	local ghostMs = math.floor(300 + 50 * (k - 1) + 0.5)
-	local gs = if k > 1.5 then 4.4 elseif k > 1 then 3.2 else 2.6
-	local gl = if k > 1.5 then 6.8 elseif k > 1 then 6.2 else 4.5
-	local layers = {
-		flash("hit_flash" .. sfx, 0, 90, 2.6 * k),
-		star("hit_star" .. sfx, "CORE", "low", 0, 100, (if k > 1.5 then 2.8 elseif k > 1 then 1.9 else 1.6)),
-		star("hit_ghost" .. sfx, "CORE", "full", 0, ghostMs, gs, {
-			size_keys = { { 0, 0.5 * gs }, { 0.35, gs }, { 1, 1.05 * gs } },
-			rot = { 14, 44 },
-			rot_speed = { 15, 40 },
-			alpha_keys = { { 0, 0.3 }, { 0.5, 0.5 }, { 1, 1 } },
-		}),
-		glow("hit_glow" .. sfx, "low", 40, ghostMs, gl, if k > 1.5 then DEEP else GLOWC),
-	}
-	if withRing then
-		table.insert(
-			layers,
-			ring("hit_ring" .. sfx, "full", 0, math.floor(250 + 100 * (k - 1) + 0.5), 1.0, 2.5 * k, RIM, {
-				count = 1,
-			})
-		)
-	else
-		table.insert(
-			layers,
-			em("hit_motes" .. sfx, "SPARKS", "HardGlow", "full", 0, 300, 0.55, RAMP, "linearOut", "linearOut", {
-				count = 3,
-				lifetime = 0.45,
-				speed_range = { 8, 16 },
-				spread = 180,
-				drag = 5,
-				squash = 0,
-				size_keys = { { 0, 0.12 }, { 1, 0.1 } },
-				alpha_keys = { { 0, 0.5 }, { 0.5, 0.5 }, { 1, 1 } },
-			})
-		)
-	end
-	table.insert(
-		layers,
-		em("hit_smoke" .. sfx, "SMOKE-DUST", "Smoke2", "full", 50, 300, 1.2 * k, SMOKE, "outCubic", "linearOut", {
-			count = 1,
-			lifetime = 0.45,
-			speed_range = { 0.3, 1.2 },
-			spread = 180,
-			rot = { 0, 360 },
-			size_keys = { { 0, 0.6 * k }, { 0.5, 1.2 * k }, { 1, 1.0 } },
-			alpha_keys = { { 0, 0.8 }, { 0.6, 0.85 }, { 1, 1 } },
-			neon = false,
-		})
-	)
-	return { dur_ms = durMs, layers = layers }
-end
-
--- Singularity aura: a violet halo over the die + a pink crown star, one phase per beat (ids carry the phase).
-local function sing(phase: string)
-	local at = { 0, 0.9, 0 }
-	if phase == "start" then
-		return {
-			name = "sing_start",
-			dur_ms = 400,
-			layers = {
-				glow(
-					"sing_aura",
-					"low",
-					0,
-					400,
-					3.0,
-					{ VIO, VIO, IND },
-					{ att_offset = at, alpha_keys = SOFT(0.65, 0.55, 1) }
-				),
-				star("sing_crown", "CORE", "low", 0, 400, 1.4, { att_offset = { 0, 1.2, 0 } }),
-				tx("sing_5x_start", 0, 400, "10x", PINK, "die", 0.8),
-				ring("sing_rim", "full", 0, 400, 1.6, 4.4, RIM, { att_offset = at }),
-			},
-		}
-	elseif phase == "loop" then
-		return {
-			name = "sing_loop",
-			dur_ms = 2000,
-			loop = true,
-			layers = {
-				em(
-					"sing_aura_loop",
-					"GLOW",
-					"SoftGlow",
-					"low",
-					0,
-					2000,
-					3.6,
-					{ VIO, VIO, IND },
-					"easeInOut",
-					"pulse",
-					{
-						count = 1, -- one aura for the whole 2 s loop
-						lifetime = 2,
-						size_start = 2.6,
-						att_offset = at,
-						alpha_keys = SOFT(0.7, 0.55, 0.7),
-					}
-				),
-				em("sing_crown_loop", "CORE", "Star4", "low", 0, 2000, 1.4, RAMP, "easeInOut", "pulse", {
-					count = 1,
-					lifetime = 2,
-					size_start = 1.0,
-					rot = { 8, 38 },
-					rot_speed = { 0, 0 },
-					att_offset = { 0, 1.2, 0 },
-					alpha_keys = SOFT(0.4, 0.25, 0.4),
-				}),
-			},
-		}
-	end
-	return {
-		name = "sing_end",
-		dur_ms = 300,
-		layers = {
-			glow("sing_aura_end", "low", 0, 300, 3.6, { VIO, VIO, IND }, {
-				att_offset = at,
-				size_keys = { { 0, 3.6 }, { 1, 1.0 } },
-				alpha_keys = SOFT(0.55, 0.7, 1),
-			}),
-			star("sing_crown_end", "CORE", "low", 0, 300, 1.4, {
-				att_offset = { 0, 1.2, 0 },
-				size_keys = { { 0, 1.4 }, { 1, 0.4 } },
-			}),
-		},
-	}
-end
-
-M01.beats = {
-	-- Idle (2000 loop): the tilted orbit swoosh turns at 60 deg/s over the die, motes drift, a glint on the top-face star.
-	idle = {
-		dur_ms = 2000,
-		loop = true,
-		layers = {
-			light("idle_light", "full", 0, 2000, 5.0, 0.45, "pulse"),
-			em("idle_orbit", "RING", "RingThin", "low", 0, 2000, 4.5, { VIO, LILAC, PINK }, "linearOut", "snap", {
-				count = 1, -- one long-lived ring per loop (was a rate-6 spinning stream)
-				lifetime = 2,
-				size_start = 4.5,
-				flat = true,
-				orient = FLAT.orient,
-				speed = FLAT.speed,
-				spread = FLAT.spread,
-				rot = { 11, 37 },
-				rot_speed = { 0, 0 },
-				att_offset = { 0, 1, 0 },
-				alpha_keys = SOFT(0.35, 0.3, 0.45),
-			}),
-			em("idle_motes", "SPARKS", "HardGlow", "full", 0, 2000, 0.4, RAMP, "linearOut", "linearOut", {
-				count = 1,
-				rate = 1.5,
-				lifetime = 1.8,
-				speed_range = { 0.3, 0.8 },
-				spread = 180,
-				squash = 0,
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 0.4 }, { 1, 0.12 } },
-				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
-			}),
-			em("idle_glint", "SPARKS", "Star4", "low", 0, 2000, 0.8, RAMP, "easeInOut", "pulse", {
-				count = 1,
-				lifetime = 2,
-				size_start = 0.6,
-				rot = { 8, 38 },
-				rot_speed = { 0, 0 },
-				att_offset = { 0, 1.1, 0 },
-				alpha_keys = SOFT(0.45, 0.2, 0.45),
-			}),
-			em("idle_glow", "GLOW", "SoftGlow", "full", 0, 2000, 2.4, { VIO, VIO, IND }, "linearOut", "snap", {
-				count = 1,
-				lifetime = 2,
-				size_start = 2.4,
-				flat = true,
-				att_offset = { 0, 1, 0 },
-				alpha_keys = SOFT(0.75, 0.6, 0.75),
-			}),
-		},
+return PropBuild.die({
+	id = "M01",
+	name = "Komysh",
+	palette = { cool = "#DD4501", hot = "#FAD684", mid = "#F8730C" },
+	muzzleOffset = { -2.15, 1.66, 1.93 },
+	moveBeats = {
+		breath = { 1 },
+		contagion = { 2, 3 },
+		roar = { 7, 8, 9, 10, 11 },
+		sovereign = { 6 },
+		terror = { 4, 5 },
+		wyrm = { 6 },
 	},
-	-- Fire (180): small stars gather into the die top (0-150), the flare peaks at 60, the bolt leaves.
-	fire = {
-		dur_ms = 180,
-		layers = {
-			em("fire_gather", "SPARKS", "Star4", "low", 0, 150, 0.8, RAMP, "linearOut", "linearOut", {
-				count = 3,
-				lifetime = 0.15,
-				speed_range = { 4, 8 },
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-				att_offset = { 0, 1, 0 },
-				rot = { 8, 52 },
-				rot_speed = { -120, 120 },
-				alpha_keys = { { 0, 0.15 }, { 0.6, 0.3 }, { 1, 1 } },
-			}),
-			glow(
-				"fire_glow",
-				"low",
-				0,
-				150,
-				2.8,
-				GLOWC,
-				{ att_offset = { 0, 1, 0 }, size_start = 1.0, lifetime = 0.15, count = 1 }
-			),
-			flash("fire_flare", 60, 120, 2.4),
-			star("fire_star", "CORE", "full", 60, 120, 2.2, { att_offset = { 0, 1, 0 } }),
-			light("fire_light", "full", 0, 180, 6.0, 1.2, "easeOut"),
-		},
-	},
-	-- Flight (300): steady star head + halo on the orb (locked), streak left in the world (unlocked, Back only), shed motes.
-	flight = {
-		dur_ms = 300,
-		layers = {
-			em("flight_star", "CORE", "Star4", "low", 0, 300, 5.5, { PINK, PINK, LILAC }, "snap", "linearOut", {
-				count = 1,
-				rate = 24,
-				lifetime = 0.15,
-				size_start = 7,
-				locked_to_part = true,
-				rot = { 0, 0 },
-				rot_speed = { 0, 0 },
-				alpha_keys = { { 0, 0 }, { 0.7, 0.05 }, { 1, 1 } },
-			}),
-			em("flight_glow", "SPARKS", "SoftGlow", "full", 0, 300, 3.4, GLOWC, "snap", "linearOut", {
-				count = 1,
-				rate = 12,
-				lifetime = 0.25,
-				size_start = 3.6,
-				locked_to_part = true,
-				alpha_keys = SOFT(0.15, 0.3, 1),
-			}),
-			em("flight_streak", "SPARKS", "StreakRev", "low", 0, 300, 3.4, RAMP, "linearOut", "linearOut", {
-				count = 1,
-				rate = 60,
-				lifetime = 0.4, -- live ~24
-				speed_range = { 0, 0.3 }, -- overlap into one band
-				spread = 0,
-				squash = 0.5,
-				size_keys = { { 0, 8 }, { 1, 0.8 } }, -- live-tuned: no forward needle, continuous band
-				orient = "VelocityParallel",
-				aim = true,
-				att_offset = { 0, 0, 4.0 },
-				emit_dir = "Front",
-				alpha_keys = { { 0, 0.4 }, { 1, 1 } },
-			}),
-			em("flight_streak_head", "SPARKS", "SoftGlow", "full", 0, 300, 1.2, GLOWC, "linearOut", "linearOut", {
-				count = 1,
-				rate = 60,
-				lifetime = 0.15,
-				speed_range = { 0, 0.3 },
-				spread = 0,
-				att_offset = { 0, 0, 0.8 },
-				emit_dir = "Front",
-				alpha_keys = { { 0, 0.3 }, { 1, 1 } },
-			}),
-			em("flight_motes", "SPARKS", "HardGlow", "full", 0, 300, 0.8, RAMP, "linearOut", "linearOut", {
-				count = 1,
-				rate = 4,
-				lifetime = 0.5,
-				speed_range = { 0.5, 2 },
-				spread = 25,
-				emit_dir = "Back",
-				squash = 0,
-				size_keys = { { 0, 0.8 }, { 1, 0.15 } },
-				alpha_keys = { { 0, 0.05 }, { 0.5, 0.25 }, { 1, 1 } },
-			}),
-			light("flight_light", "full", 0, 300, 6.0, 0.5, "easeInOut"),
-		},
-	},
-	hit = {
-		normal = hit("", 350, 1, false),
-		heavy = hit("_heavy", 400, 1.35, true),
-		boss = hit("_boss", 560, 1.7, true),
-	},
+	fx = { chip = "Ember", star = "StarBurst", mote = "Sparkle4" },
 	ability = {
-		-- [1] crit (server Critical): the normal hit plays too; star to 6 studs, violet glow, 10 unequal rays, flash, light + tint.
-		{
-			name = "crit",
-			dur_ms = 450,
-			layers = {
-				star(
-					"crit_star",
-					"CORE",
-					"low",
-					0,
-					300,
-					6.0,
-					{ size_keys = { { 0, 2.8 }, { 0.35, 6.0 }, { 1, 5.0 } } }
+		"breath",
+		"contagion",
+		"contagion_mark",
+		"terror",
+		"terror_loop",
+		"wyrm",
+		"roar",
+		"roar_crown",
+		"roar_mark",
+		"roar_mark_boss",
+		"roar_howl",
+		"dragon",
+	},
+	beats = {
+		idle = pair(function(side)
+			return hover(
+				{ x = side * 1.7, y = 0.7, z = 1.5, yaw = side * 0.25, s = 0.7 },
+				{ bob = 0.12, turn = side * 0.3, rock = side * 0.08, beats = 2 }
+			)
+		end, {
+			{ "crown", "DreadCrown", hover({ y = 2.15, s = 0.78 }, { laps = 1, bob = 0.1, beats = 2 }) },
+		}, {
+			seconds = 6,
+			add = {
+				M.stream(
+					"idle_glints",
+					"SPARKS",
+					"Sparkle4",
+					"full",
+					0.8,
+					HOTS,
+					3,
+					1.4,
+					2,
+					{ spread = 120, att_offset = { 0, 1.4, 0 } }
 				),
-				glow("crit_glow", "full", 0, 400, 11.0, DEEP, { size_keys = { { 0, 3.5 }, { 0.4, 10 }, { 1, 11 } } }),
-				em("crit_rays", "SPARKS", "Streak", "low", 20, 280, 1.4, RAMP, "linearOut", "linearOut", {
-					count = 6,
-					lifetime = 0.45,
-					speed_range = { 10, 26 },
-					spread = 180,
-					drag = 5,
-					squash = -0.85,
-					orient = "VelocityParallel",
-					size_keys = { { 0, 1.4 }, { 0.5, 1.0 }, { 1, 0.2 } },
-					alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-				}),
-				flash("crit_flash", 0, 160, 4.5),
-				-- sheet "123,456" damage label (60-900 ms): text comes from ctx.badgeText, none is sent yet (wiring list); replaces crit_light for the 6-layer cap
-				tx("crit_label", 60, 390, nil, PINK, "enemy", 1.2),
-				plain("crit_tint", "SCREEN", "screen", "full", 0, 300, { 0.25, 0.1, 0.25 }, { VIO }, "pulse", "pulse"),
 			},
-		},
-		-- [2] sweep (lane): a star + halo + 8 streaks leave the struck enemy at 25 studs/s down the lane (emit_dir Front of a
-		-- cf that looks away from the die); the streaks fan from 8 to 24 studs/s so they trail the head.
-		{
-			name = "sweep",
-			dur_ms = 1600,
-			layers = {
-				em("sweep_star", "CORE", "M01_CometStar2", "low", 750, 800, 2.4, RAMP, "linearOut", "linearOut", {
-					count = 1,
-					lifetime = 0.9,
-					speed = 25,
-					spread = 0,
-					emit_dir = "Front",
-					size_keys = { { 0, 3.4 }, { 1, 2.8 } },
-					squash = 0,
-					orient = "VelocityParallel",
-					alpha_keys = { { 0, 0.1 }, { 0.7, 0.2 }, { 1, 1 } },
+		}),
+		-- The wings snap open round a column of fire, the crown lights last.
+		summon = pair(function(side)
+			return keys({
+				{ 0, { x = side * 0.7, y = -1.6, z = 1.2, yaw = side * 1.7, s = 0.35 } },
+				{ 0.4, { y = 0.9, yaw = side * 1.5, s = 0.95 } },
+				{ 0.62, { x = side * 1.7, yaw = -side * 0.1 }, "back" },
+				{ 1, { y = 0.7, yaw = side * 0.25, s = 0.7 }, "inout" },
+			}, 0.1, 0.8)
+		end, {
+			{
+				"crown",
+				"DreadCrown",
+				keys({
+					{ 0.45, { y = 1, s = 0.1, yaw = -3 } },
+					{ 0.75, { y = 2.15, s = 1.05, yaw = 0 }, "back" },
+					{ 1, { s = 0.8, yaw = 0.5 } },
 				}),
-				em(
-					"sweep_trail",
-					"TRAIL",
-					"M01_CometStar2",
-					"low",
-					750,
-					800,
-					2.7,
-					{ LILAC, VIO, VIO },
-					"linearOut",
-					"linearOut",
+			},
+		}, {
+			seconds = 1.1,
+		}),
+		-- The wings close into a cocoon, fire winds round it, they burst open on the new die.
+		merge = pair(function(side)
+			return keys({
+				{ 0, { x = side * 2.4, y = 0.6, z = 1.4, yaw = -side * 0.2, s = 0.9 } },
+				{ 0.4, { x = side * 1.9, z = 0.2, yaw = side * 2 }, "inout" },
+				{ 0.52, { s = 0.82 } },
+				{ 0.75, { x = side * 1.9, z = 1.5, yaw = -side * 0.15, s = 1.1 }, "back" },
+				{ 1, { yaw = side * 0.25 } },
+			}, 0.1, 0.8)
+		end, {
+			{
+				"whirl",
+				"DreadWhirl",
+				keys({
+					{ 0, { y = -1.4, yaw = 0, s = 1.1 } },
+					{ 0.55, { y = 0, yaw = 6, s = 0.85 }, "line" },
+					{ 1, { y = 1.6, yaw = 10, s = 1.4 } },
+				}),
+			},
+		}, { seconds = 0.9 }),
+		flight = {
+			{
+				"comet",
+				"DreadComet",
+				keys({ { 0, { s = 0.7 } }, { 0.2, { s = 0.95, roll = 1 } }, { 1, { roll = 7 }, "line" } }, 0.05, 0.999),
+			},
+			seconds = 0.4,
+			kind = "aim",
+		},
+		hit = { { "mark", "DreadMark", mark(1, 0.55) }, seconds = 0.4 },
+		breath = {
+			{ "mark", "DreadMark", mark(2.4, 0.85) },
+			seconds = 0.6,
+		},
+		-- The mark splits: two winged flames leap off to the next victims.
+		contagion = {
+			{
+				"leap_a",
+				"DreadMark",
+				keys({
+					{ 0, { y = 1.6, s = 0.5 } },
+					{ 0.35, { x = -2.6, y = 5, s = 0.9, roll = 0.5 } },
+					{ 1, { x = -8, y = 1.5, s = 0.5, roll = 1.3 }, "in" },
+				}),
+			},
+			{
+				"leap_b",
+				"DreadMark",
+				keys({
+					{ 0, { y = 1.6, s = 0.5 } },
+					{ 0.35, { x = 2.6, y = 5, s = 0.9, roll = -0.5 } },
+					{ 1, { x = 8, y = 1.5, s = 0.5, roll = -1.3 }, "in" },
+				}),
+			},
+			seconds = 0.6,
+		},
+		contagion_mark = {
+			{ "mark", "DreadMark", mark(2.3, 0.9) },
+			seconds = 0.6,
+		},
+		-- Eight iron talons shut over the enemy.
+		terror = {
+			{
+				"talons",
+				"DreadTalons",
+				keys({
+					{ 0, { y = -3.4, s = 1.1, yaw = -0.7 } },
+					{ 0.35, { y = 0, s = 1.1, yaw = 0 }, "back" },
+					{ 0.6, { s = 0.72, yaw = 0.5 }, "in" },
+					{ 1, { y = -1.6 }, "in" },
+				}, 0.08, 0.7),
+				{ anchor = "ground" },
+			},
+			seconds = 0.9,
+		},
+		terror_loop = {
+			{
+				"talons",
+				"DreadTalons",
+				hover({ y = -0.6, s = 0.85 }, { laps = 1, bob = 0.12, beats = 2 }),
+				{ anchor = "ground" },
+			},
+			loop = true,
+			seconds = 2,
+		},
+		wyrm = {
+			{ "whirl", "DreadWhirl", keys({ { 0, { y = -1, s = 0.5 } }, { 1, { y = 2.4, yaw = 8, s = 0.95 } } }) },
+			{ "mark", "DreadMark", mark(3, 1.15) },
+			seconds = 0.8,
+		},
+		-- Ultimate: a wheel of fire blades rolls out from under the die, the wings tower over it, every enemy is branded.
+		roar = {
+			{
+				"blaze",
+				"DreadBlaze",
+				keys({
+					{ 0, { y = FLOOR + 0.1, s = 0.25 } },
+					{ 0.7, { yaw = -2.6, s = 1.9 } },
+					{ 1, { yaw = -3.1, s = 2.15 }, "line" },
+				}, 0.08, 0.6),
+			},
+			{
+				"blaze_in",
+				"DreadBlaze",
+				keys({
+					{ 0.15, { y = FLOOR + 0.5, s = 0.15 } },
+					{ 0.8, { yaw = 2.8, s = 1.1 } },
+					{ 1, { yaw = 3.4, s = 1.25 }, "line" },
+				}, 0.1, 0.6),
+			},
+			seconds = 1,
+		},
+		roar_crown = pair(function(side)
+			return keys({
+				{ 0, { x = side * 1.2, y = 1, z = 1.6, yaw = side * 1.4, s = 0.6 } },
+				{ 0.3, { x = side * 2, y = 2, yaw = -side * 0.2, s = 1.35 }, "back" },
+				{ 0.6, { yaw = side * 0.35 }, "inout" },
+				{ 0.8, { yaw = -side * 0.15 }, "inout" },
+				{ 1, { y = 2.8, s = 1.45 } },
+			}, 0.1, 0.82)
+		end, {
+			{
+				"crown",
+				"DreadCrown",
+				keys({
+					{ 0.1, { y = 2, s = 0.3 } },
+					{ 0.45, { y = 2.6, s = 1.9 }, "back" },
+					{ 1, { y = 3.6, yaw = 2, s = 2 } },
+				}),
+			},
+		}, { seconds = 1.2 }),
+		roar_mark = {
+			{ "mark", "DreadMark", mark(2.6, 1.25) },
+			seconds = 0.9,
+		},
+		roar_mark_boss = {
+			{ "mark", "DreadMark", mark(2.6, 1) },
+			seconds = 0.8,
+		},
+		roar_howl = {
+			{ "whirl", "DreadWhirl", keys({ { 0, { y = 0, s = 0.7 } }, { 1, { y = 5, yaw = 9, s = 1.8 } } }) },
+			seconds = 0.8,
+			add = { G.flat("rh_ring", "RingThick", "full", 0, 700, 13, FIRE, 3, 0, { att_offset = { 0, -1.8, 0 } }) },
+		},
+		-- Merge: a dragon head rises over the die and breathes down the lane.
+		dragon = {
+			{
+				"dragon",
+				"MrgDragon",
+				keys(
 					{
-						count = 3,
-						lifetime = 1.0,
-						speed_range = { 8, 24 },
-						spread = 2,
-						emit_dir = "Front",
-						squash = 0,
-						orient = "VelocityParallel",
-						alpha_keys = { { 0, 0.35 }, { 0.5, 0.5 }, { 1, 1 } },
-					}
+						{ 0, { y = 2, z = 2.5, s = 0.4 } },
+						{ 0.25, { y = 4.6, z = 0, pitch = -0.12, s = 1.25 }, "back" },
+						{ 0.9, {}, "line" },
+						{ 1, { y = 3, s = 0.9 } },
+					},
+					0.06,
+					0.85
 				),
-				em("sweep_glow", "GLOW", "SoftGlow", "full", 750, 800, 3.0, GLOWC, "linearOut", "linearOut", {
-					count = 1,
-					lifetime = 0.9,
-					speed = 25,
-					spread = 0,
-					emit_dir = "Front",
-					alpha_keys = SOFT(0.45, 0.65, 1),
-				}),
 			},
-		},
-		sing("start"),
-		sing("loop"),
-		sing("end"),
-		-- [6] sing_pulse (300, once per shot while the singularity is active, on the firing die): the "5x" badge plate never
-		-- renders (R15), so a crown star pops above the die with a violet ring. Cosmetic; the 5x damage is the server's.
-		{
-			name = "sing_pulse",
-			dur_ms = 500,
-			layers = {
-				tx("sing_5x", 0, 500, "10x", PINK, "die", 0.8), -- the lone Astral's x10 (Config.Dice singularity.damage)
-				star("sing_pulse_star", "CORE", "low", 0, 300, 1.8, { att_offset = { 0, 1.4, 0 } }),
-				ring("sing_pulse_ring", "full", 0, 300, 2.0, 4.8, RIM, { att_offset = { 0, 0.9, 0 } }),
-				flash("sing_pulse_flash", 0, 120, 2.4),
+			{
+				"breath",
+				"MrgBreath",
+				keys(
+					{
+						{ 0.25, { y = 4.2, z = -4.6, pitch = -0.14, s = 0.6, sz = 0.6 } },
+						{ 0.55, { y = 3.8, s = 1.4, sz = 2.8 } },
+						{ 0.85, { roll = 0.5, s = 1.6, sz = 3.2 }, "line" },
+						{ 1, { s = 1.8 } },
+					},
+					0.1,
+					0.72
+				),
 			},
+			kind = "lane",
+			seconds = 1.2,
+			at = 0.25,
+			y = 4,
 		},
 	},
-	-- Merge (1400): four corner stars gather in (0-500), flash at 500, ground ring then the echo ring, fading motes, tint.
-	merge = {
-		dur_ms = 1400,
-		layers = {
-			em("md_stars_in", "SPARKS", "Star4", "low", 0, 500, 1.0, RAMP, "linearOut", "linearOut", {
-				count = 3,
-				lifetime = 0.5,
-				speed_range = { 4, 5 },
-				shape = "Disc",
-				shape_style = "Surface",
-				shape_in_out = "Inward",
-				att_offset = { 0, 1.4, 0 },
-				rot = { 8, 52 },
-				rot_speed = { -90, 90 },
-				size_keys = { { 0, 1.0 }, { 1, 0.5 } },
-				alpha_keys = { { 0, 0.4 }, { 0.6, 0.5 }, { 1, 1 } },
-			}),
-			flash("md_flash", 500, 120, 5.0),
-			ring("mb_ground_ring", "full", 0, 500, 0.8, 5.5, RIM, { lifetime = 0.5 }),
-			ring("md_echo_ring", "low", 620, 780, 1.0, 4.0, { LILAC, VIO, IND }, { lifetime = 0.78 }),
-			em("md_fade_motes", "SPARKS", "HardGlow", "full", 500, 900, 0.5, RAMP, "linearOut", "linearOut", {
-				rate = 4,
-				lifetime = 1.5,
-				speed_range = { 0.5, 1.5 },
-				spread = 40,
-				emit_dir = "Top",
-				squash = 0,
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 0.5 }, { 1, 0.12 } },
-				alpha_keys = { { 0, 0.2 }, { 0.5, 0.4 }, { 1, 1 } },
-			}),
-			plain("mc_tint", "SCREEN", "screen", "full", 200, 600, { 0.25, 0.05, 0.25 }, { VIO }, "pulse", "pulse"),
-		},
-	},
-	-- Summon (500): the star pops in (0-350), a light column rises, motes, sparkle, flat base ring, glow.
-	summon = {
-		dur_ms = 500,
-		layers = {
-			star("star_pop", "CORE", "low", 0, 350, 3.0, {
-				att_offset = { 0, 1.4, 0 },
-				size_keys = { { 0, 0.8 }, { 0.4, 3.0 }, { 1, 2.4 } },
-			}),
-			em("motes", "SPARKS", "HardGlow", "full", 0, 400, 0.5, RAMP, "linearOut", "linearOut", {
-				count = 4,
-				lifetime = 0.6,
-				speed_range = { 3, 8 },
-				spread = 180,
-				squash = 0,
-				att_offset = { 0, 1, 0 },
-				size_keys = { { 0, 0.5 }, { 1, 0.1 } },
-				alpha_keys = { { 0, 0.15 }, { 0.5, 0.35 }, { 1, 1 } },
-			}),
-			em("pillar", "CORE", "Streak", "full", 0, 400, 4.0, RAMP, "outCubic", "linearOut", {
-				count = 2,
-				lifetime = 0.6,
-				speed_range = { 3, 7 },
-				spread = 10,
-				squash = -0.5,
-				orient = "VelocityParallel",
-				emit_dir = "Top",
-				att_offset = { 0, 0.8, 0 },
-				alpha_keys = { { 0, 0.3 }, { 0.5, 0.45 }, { 1, 1 } },
-			}),
-			em("sparkle", "SPARKS", "Sparkle4", "full", 200, 300, 0.6, RAMP, "linearOut", "linearOut", {
-				count = 5,
-				lifetime = 0.5,
-				speed_range = { 3, 8 },
-				spread = 180,
-				att_offset = { 0, 1.2, 0 },
-				rot = { 8, 52 },
-				rot_speed = { -90, 90 },
-				alpha_keys = { { 0, 0.1 }, { 0.5, 0.3 }, { 1, 1 } },
-			}),
-			ring("summon_base_ring", "low", 0, 400, 0.8, 4.0, RIM, { lifetime = 0.4 }),
-			glow("sum_glow", "full", 0, 350, 3.2, GLOWC, { att_offset = { 0, 1.1, 0 } }),
-		},
-	},
-}
-
-return M01
+})

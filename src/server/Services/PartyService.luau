@@ -24,11 +24,13 @@ local MemoryStoreGateway = require(script.Parent.Parent.Infrastructure.MemorySto
 local Net = require(script.Parent.Parent.Infrastructure.Net)
 local TeleportGateway = require(script.Parent.Parent.Infrastructure.TeleportGateway)
 local Party = require(script.Parent.Parent.Rules.Party)
+local ProfileService = require(script.Parent.ProfileService)
 local Signal = require(ReplicatedStorage.Shared.Core.Signal)
 
 local PartyService = {}
 
 PartyService.Changed = Signal.new()
+PartyService.PickOf = nil :: ((Player) -> any)? -- set by MatchService: the leader's run pick, carried to a fresh server
 
 local CODE_TTL = 3600 -- seconds a code stays findable (refreshed while the party lives)
 local ENTRY_TTL = 15 -- a searching party re-posts its queue entry every poll; a dead server's entry expires
@@ -219,7 +221,9 @@ local function joinParty(player: Player, party: Party.Info): (boolean, string?)
 end
 
 local function handleCreate(player: Player): (boolean, string?)
-	if registry:Of(player.UserId) then
+	local mine = registry:Of(player.UserId)
+	if mine then
+		publish(mine) -- the window shows its code again: findable for another CODE_TTL
 		return true, nil
 	end
 	newParty(player.UserId)
@@ -254,6 +258,17 @@ local function handleJoin(player: Player, rawCode: string): (boolean, string?)
 	return true, nil
 end
 
+-- The target's Co-op Invites setting (trade requests follow it too). Yields for "Friends"; a failed friend check refuses.
+function PartyService.TakesInvites(target: Player, from: Player): boolean
+	local profile = ProfileService.Get(target)
+	local who = if profile then profile.Settings.coopInvites else nil
+	if who == "Friends" then
+		local ok, friends = pcall(target.IsFriendsWith, target, from.UserId)
+		return ok and friends == true
+	end
+	return who ~= "Off"
+end
+
 local function handleInvite(player: Player, targetId: number): (boolean, string?)
 	local target = playerOf(targetId)
 	if target == nil or target == player then
@@ -265,6 +280,12 @@ local function handleInvite(player: Player, targetId: number): (boolean, string?
 		return false, "Cooldown"
 	end
 	lastInvite[key] = now
+	if not PartyService.TakesInvites(target, player) then
+		return false, "InvitesOff"
+	end
+	if target.Parent == nil or player.Parent == nil then -- the friend check can take a moment
+		return false, "NotInServer"
+	end
 	local party = registry:Of(player.UserId)
 	if party == nil then
 		party = newParty(player.UserId)
@@ -478,7 +499,8 @@ local function onMove(message)
 	if host == nil or party == nil or party.Leader ~= m.Host or #party.Members > 1 or type(m.Joiner) ~= "number" then
 		return
 	end
-	task.spawn(teleportReserved, host, m.Code, { CoopServer = true, Members = { m.Host, m.Joiner } })
+	local pick = if PartyService.PickOf then PartyService.PickOf(host) else nil
+	task.spawn(teleportReserved, host, m.Code, { CoopServer = true, Members = { m.Host, m.Joiner }, Pick = pick })
 end
 
 function PartyService.Start()

@@ -1,12 +1,6 @@
--- Codes art ids (the one place to swap them). Source PNGs: Assets/UI/new/codes menu/export/Codes_<Name>.png, cut by tools/slice_codes.py.
--- Ids stay "" until uploaded to group 33284082; never guess an id.
+-- Codes menu art (Assets/UI/codes menu/export); images must be owned by the experience's group (33284082). Everything else is code-drawn or shared.
 
 return {
-	Gift = { Image = "rbxassetid://132775485197573" }, -- Codes_Gift.png
-	Sparkle = { Image = "rbxassetid://81624488631176" }, -- Codes_Sparkle.png
-	Like = { Image = "rbxassetid://97875606163446" }, -- Codes_Like_DiceStyle.png 1254x1254
-	Community = { Image = "rbxassetid://134442703488759" }, -- Codes_Community_DiceStyle.png 1254x1254
-	InfoBadge = { Image = "rbxassetid://74004808564144" }, -- Codes_InfoBadge.png
-	ShardBlue = { Image = "rbxassetid://94877465419316" }, -- Codes_ShardBlue.png
-	ShardPurple = { Image = "rbxassetid://137720909608798" }, -- Codes_ShardPurple.png
+	Ticket = { Image = "rbxassetid://116576878583016", Size = Vector2.new(1024, 349) }, -- Codes_TicketWide.png
+	TicketBest = { Image = "rbxassetid://72465405815689", Size = Vector2.new(1024, 233) }, -- Codes_TicketBest.png
 }

@@ -1,6 +1,10 @@
--- Play menu controller: one Shell (title, close, WORLDS / 1v1 tabs) hosting the Play View.
--- Play.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open() :OpenCoop() :Close() :Toggle() :IsOpen() :Destroy()
--- CO-OP opens CoopPopup (the party, matchmaking, invites and ready-up live there).
+-- Play menu controller: a full-screen first page (your team, the mode cards) and one Shell window over it for the picked mode (STORY, 1v1,
+-- CHALLENGES, RAIDS, RANGER, ODYSSEY). BACK and the X return to the first page; a window opened from the world (a hologram) shuts everything
+-- with its X.
+-- Play.new(parent, { hud = LobbyHud, toast = (string) -> (), openTeam = () -> () }) -> :Open(mode?) :OpenCoop() :Close() :Toggle(mode?) :IsOpen() :Destroy()
+-- mode = a PlayLogic.MODES id ("Story" | "Duel" | "Challenges" | "Raids" | "Ranger" | "Odyssey"), "Coop" (Toggle only) or its page number; nil = the first page.
+-- YOUR TEAM is on every page; a place in it opens CoopPopup (code, invites, matchmaking). START is the same request alone or
+-- in a team: the server looks at the party.
 -- Renders from PlayLogic with NetClient.Last, LastCatalog and LastMeta on open, whenever the phase, best wave or clear state
 -- changes and on every Catalog / Meta push; START sends the guarded Start request, one at a time. CLAIM sends ClaimQuest for
 -- that milestone, once per id until the next Meta (the server re-checks it and re-pushes Meta).
@@ -11,13 +15,15 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local UnlockDefs = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UnlockDefs"))
 local NetClient = require(script.Parent.Parent.NetClient)
 local CoopLogic = require(script.Parent.CoopLogic)
 local CoopPopup = require(script.Parent.CoopPopup)
+local GameFeedbackAudio = require(script.Parent.Parent.Effects.GameFeedbackAudio)
 local PlayLogic = require(script.Parent.PlayLogic)
 local RatingLogic = require(script.Parent.Parent.RatingLogic)
 local Shell = require(script.Parent.Parent.Bag.Shell)
-local Sprites = require(script.Parent.Parent.Sprites)
+local UiSounds = require(script.Parent.Parent.UiSounds)
 local View = require(script.Parent.View)
 
 local ACTION = "PlayClose"
@@ -36,23 +42,31 @@ function Play.new(parent, deps)
 		name = "Play",
 		free = true,
 		banner = { text = "PLAY" },
-		tabIconScale = 1.5, -- the WORLDS / 1v1 icons read bigger than the default 30 px
+		window = { W = 1200, H = 722 },
 	})
-	local view = View.new(shell.Slots.Content)
-	local selectedWorldOf = function(): number
-		return 1
-	end -- set to the world card's reader below
-	local coop = CoopPopup.new(shell, {
-		toast = deps.toast,
-		world = function()
-			return selectedWorldOf()
-		end,
-	})
-	shell:SetTabs({
-		{ Id = "Worlds", Label = "WORLDS", Icon = Sprites.Icon.Worlds },
-		{ Id = "Ranks", Label = "1v1", Icon = Sprites.Icon.Play },
-	})
-	shell.TabBar.Tab1.Row.Icon.ImageColor3 = Color3.fromRGB(110, 175, 255) -- the castle art is grey: tint it blue
+	local view = View.new(shell.Slots.Content, parent)
+	local isOpen = false -- the menu; the shell is only its mode window
+	local direct = false -- this mode window was opened by itself, not from the first page
+	local close
+	local searchSince: number? = nil -- os.clock() when this search for a partner began (the party has no start time)
+	local function searchTime(): string
+		return CoopLogic.clock(os.clock() - (searchSince or os.clock()))
+	end
+	local coop
+	local function dim()
+		view:DimHub(shell:IsOpen() or coop:IsOpen())
+	end
+	coop = CoopPopup.new(shell, { toast = deps.toast, onShow = dim })
+	local searchSound, searching = {}, false -- the quiet loop while FIND A PARTNER looks for one and the menu is up
+	local function soundSearch()
+		local on = isOpen and searchSince ~= nil
+		if on and not searching then
+			searching = GameFeedbackAudio.PlayShow(searchSound, "CoopSearch", 0) == true
+		elseif searching and not on then
+			GameFeedbackAudio.StopShow(searchSound)
+			searching = false
+		end
+	end
 	local settling = 0
 	local function settleRoad() -- the window scales and lays out while it opens or changes page: keep centring until it settles
 		settling += 1
@@ -77,28 +91,48 @@ function Play.new(parent, deps)
 			conn:Disconnect()
 		end)
 	end
-	shell:OnTab(function(i)
-		view:SetPage(i)
+	local function openPage(page: number, alone: boolean)
+		direct = alone
+		for _, m in PlayLogic.MODES do
+			if m.Page == page then
+				shell:SetTitle(m.Name)
+			end
+		end
+		view:SetPage(page)
+		shell:Open()
+		dim()
 		settleRoad()
+	end
+	view:OnMode(function(page) -- a mode card
+		openPage(page, false)
 	end)
-	shell:SetTab(1)
+	view:OnBack(function()
+		direct = false
+		shell:Close()
+	end)
+	view:OnHubClose(function()
+		close()
+	end)
 
 	local busy = false
 	local alive = true
-	local function stageKey(snap): string -- re-render when a stage is cleared
-		local n = 0
-		for w = 1, 2 do
+	local LocalPlayer = game:GetService("Players").LocalPlayer
+	local function stageKey(snap): string -- re-render when a stage is cleared or gets a star
+		local marks = {}
+		for w = 1, 1 + #PlayLogic.LOCKED_WORLDS do
 			for s = 1, PlayLogic.STAGE_COUNT do
-				n = n * 2 + (if snap.StagesCleared and snap.StagesCleared[`W{w}S{s}`] then 1 else 0)
+				local id = `W{w}S{s}`
+				local stars = snap.StageStars and snap.StageStars[id]
+				table.insert(marks, stars or (if snap.StagesCleared and snap.StagesCleared[id] then "c" else "-"))
 			end
 		end
-		return tostring(n)
+		return table.concat(marks)
 	end
 	local function viewKey(snap)
 		return snap
-			and `{snap.Phase}|{stageKey(snap)}|{snap.BestWave}|{snap.BestWave2}|{snap.TrialCleared}|{snap.CanSolo}|{CoopLogic.key(snap)}|{snap.CanQueue}|{snap.QueueState}|{snap.QueueSince}|{RatingLogic.progress(
-				snap.Rating
-			).Text}|{snap.Rating and snap.Rating.Streak}|{snap.Rating and snap.Rating.Rank}`
+			and `{snap.Phase}|{stageKey(snap)}|{snap.BestWave}|{snap.BestWave2}|{snap.TrialCleared}|{snap.CanSolo}|{CoopLogic.key(
+				snap
+			)}|{snap.CanQueue}|{snap.QueueState}|{snap.QueueSince}|{RatingLogic.progress(snap.Rating).Text}|{snap.Rating and snap.Rating.Streak}|{snap.Rating and snap.Rating.Rank}`
 	end
 	local pending = {} -- milestone ids with a ClaimQuest in flight, held until the next Meta after a success
 
@@ -112,7 +146,6 @@ function Play.new(parent, deps)
 		end
 		return 1
 	end
-	selectedWorldOf = selectedWorld
 	local function previewOnly(): boolean -- a locked world or a locked stage: its rewards can be read, nothing can be started
 		for _, w in PlayLogic.worlds(NetClient.Last) do
 			if w.Id == selected and w.Locked then
@@ -128,9 +161,15 @@ function Play.new(parent, deps)
 		end
 		return false
 	end
-	local function chooseWorld() -- tells the server which world the next Solo / Co-op run uses (it checks the unlock)
-		return NetClient.Request("SetWorld", selectedWorld(), stageSel[selectedWorld()] or PlayLogic.defaultStage(NetClient.Last, selectedWorld()))
+	local function chooseWorld() -- tells the server which world the next run uses (it checks the unlock)
+		return NetClient.Request(
+			"SetWorld",
+			selectedWorld(),
+			stageSel[selectedWorld()] or PlayLogic.defaultStage(NetClient.Last, selectedWorld())
+		)
 	end
+	local raidIndex: { [number]: number } = {} -- [page 4 or 6] = its picked raid stage (nil = the first)
+	local rangerWorld: number? = nil -- the Ranger page's map (nil = the first open one)
 	local shown -- the State fields the last render drew
 	local function render()
 		local snap = NetClient.Last
@@ -138,28 +177,40 @@ function Play.new(parent, deps)
 		local catalog = NetClient.LastCatalog
 		view:SetWorlds(PlayLogic.worlds(snap))
 		view:SetSelected(selected)
-		local rows = PlayLogic.milestones(catalog, NetClient.LastMeta, pending, selectedWorld() == 2)
 		local world = selectedWorld()
 		local list = PlayLogic.stageRows(catalog, snap, world, stageSel[world])
-		table.move(rows, 1, #rows, #list + 1, list) -- stages and INFINITE first, then the Infinite mode wave milestones
 		view:SetMilestones(list)
 		view:SetRepeat(PlayLogic.repeatTiles(catalog, selectedWorld()))
 		view:SetStartState(
 			if previewOnly() or (snap and snap.CanSolo == false) then "Disabled" else PlayLogic.startState(snap, busy)
 		)
-		view:SetCoopState(if not previewOnly() and CoopLogic.canOpen(snap) then "Ready" else "Disabled")
+		view:SetTeam(
+			CoopLogic.team(
+				snap,
+				LocalPlayer.UserId,
+				LocalPlayer.DisplayName,
+				UnlockDefs.Need(NetClient.LastMeta, "UCoop")
+			)
+		)
 		local rating = (snap and snap.Rating) or (NetClient.LastMeta and NetClient.LastMeta.Rating)
 		view:SetDuel(RatingLogic.queueButton(snap, busy, workspace:GetServerTimeNow()), rating)
 		local dr = rating and tonumber(rating.DR) or 0
 		view:SetRoad(PlayLogic.rankRoad(catalog, NetClient.LastMeta, dr, pending))
+		view:SetChallenges(PlayLogic.challenges(NetClient.LastMeta, os.time(), snap))
+		view:SetRanger(PlayLogic.ranger(NetClient.LastMeta, snap, rangerWorld))
+		view:SetRaid(PlayLogic.raid(NetClient.LastMeta, snap, raidIndex[4]), 4)
+		view:SetRaid(PlayLogic.raid(NetClient.LastMeta, snap, raidIndex[6], "Odyssey"), 6)
+		view:SetModes(
+			PlayLogic.modes(snap, NetClient.LastMeta, os.time(), LocalPlayer.UserId, RatingLogic.rating(rating))
+		)
 	end
 
 	view:OnSelect(function(id)
 		selected = id
 		render()
 	end)
-	view:OnLocked(function(id) -- no popup: the card just opens its reward preview, and the gate is told above SOLO
-		selected = id -- the card still opens its reward preview (SOLO and CO-OP stay off)
+	view:OnLocked(function(id) -- no popup: the card just opens its reward preview, and the gate is told above START
+		selected = id -- the card still opens its reward preview (START stays off)
 		render()
 	end)
 	view:OnDuelBlocked(function(note)
@@ -182,13 +233,12 @@ function Play.new(parent, deps)
 			if not ok then
 				pending[id] = nil
 			end
-			if shell:IsOpen() then
+			if isOpen then
 				render()
 			end
 		end)
 	end
 	-- The DR leaderboard: the server publishes the top 100 as JSON and sets this player's own DRRank attribute.
-	local LocalPlayer = game:GetService("Players").LocalPlayer
 	local function pushBoard(value: StringValue)
 		local ok, rows = pcall(HttpService.JSONDecode, HttpService, value.Value)
 		view:SetBoard(if ok and type(rows) == "table" then rows else {}, LocalPlayer:GetAttribute("DRRank"))
@@ -214,6 +264,53 @@ function Play.new(parent, deps)
 		)
 	end)
 	view:OnClaim(claim)
+	view:OnChallenge(function(kind, index) -- the server picks the modifier and checks everything
+		if busy then
+			return
+		end
+		busy = true
+		task.spawn(function()
+			local ok = NetClient.Request("StartChallenge", kind, index) -- a rejection toast comes from Lobby
+			busy = false
+			if ok then
+				close() -- the match is starting
+			end
+		end)
+	end)
+	view:OnRanger(function(world, level) -- the server checks the unlock, the feature and the run
+		if busy then
+			return
+		end
+		busy = true
+		task.spawn(function()
+			local ok = NetClient.Request("StartRanger", world, level) -- a rejection toast comes from Lobby
+			busy = false
+			if ok then
+				close() -- the match is starting
+			end
+		end)
+	end)
+	view:OnRangerWorld(function(world)
+		rangerWorld = world
+		render()
+	end)
+	view:OnRaidPick(function(index)
+		raidIndex[view:GetPage()] = index
+		render()
+	end)
+	view:OnRaid(function(index) -- the server checks the stage
+		if busy then
+			return
+		end
+		busy = true
+		task.spawn(function()
+			local ok = NetClient.Request("StartRaid", index) -- a rejection toast comes from Lobby
+			busy = false
+			if ok then
+				close() -- the match is starting
+			end
+		end)
+	end)
 	view:OnRankClaim(claim) -- the trophy road claims through the same router
 	view:OnStart(function()
 		if busy or previewOnly() then
@@ -226,18 +323,25 @@ function Play.new(parent, deps)
 			local ok = picked and NetClient.Request("Start") -- a rejection toast comes from Lobby
 			busy = false
 			if ok then
-				shell:Close() -- the match is starting
-			elseif shell:IsOpen() then
+				close() -- the match is starting
+			elseif isOpen then
 				render()
 			end
 		end)
 	end)
-	view:OnCoop(function()
-		if previewOnly() then
-			return
+	view:OnTeam(function(what)
+		local need = UnlockDefs.Need(NetClient.LastMeta, "UCoop")
+		if what == "Open" and need and #CoopLogic.members(NetClient.Last) < 2 then
+			deps.toast("Finish your first run to play with friends.")
+		elseif what == "Open" then
+			coop:Open()
+		elseif not busy then
+			busy = true
+			task.spawn(function()
+				NetClient.Request("PartyAction", if what == "Leave" then "Leave" else "Search", what == "Search") -- a rejection toast comes from Lobby
+				busy = false
+			end)
 		end
-		task.spawn(chooseWorld) -- the pair's run uses this pick
-		coop:Open()
 	end)
 	view:OnDuel(function(on)
 		if busy then
@@ -248,7 +352,7 @@ function Play.new(parent, deps)
 		task.spawn(function()
 			NetClient.Request("QueueDuel", on) -- a rejection toast comes from Lobby
 			busy = false
-			if shell:IsOpen() then
+			if isOpen then
 				render()
 			end
 		end)
@@ -258,19 +362,39 @@ function Play.new(parent, deps)
 		while alive do
 			task.wait(1)
 			local snap = NetClient.Last
-			if alive and shell:IsOpen() and snap and snap.QueueState == "Searching" then
+			soundSearch()
+			if alive and isOpen and searchSince then
+				view:SetTeamClock(searchTime())
+			end
+			if alive and isOpen and snap and snap.QueueState == "Searching" then
 				view:SetDuelLabel(RatingLogic.queueButton(snap, false, workspace:GetServerTimeNow()).Label)
+			end
+			if alive and isOpen and view:GetPage() == 3 then
+				local data = PlayLogic.challenges(NetClient.LastMeta, os.time(), snap)
+				if data then
+					view:SetChallengeClock(data.Clocks)
+				end
 			end
 		end
 	end)
+	local teamSize = #CoopLogic.members(NetClient.Last)
 	table.insert(
 		conns,
 		NetClient.State:Connect(function(snap)
-			if not shell:IsOpen() then
+			local rows = CoopLogic.members(snap)
+			local lobby = snap.Phase == "Lobby" or snap.Phase == "Ended"
+			if CoopLogic.formed(teamSize, snap) and lobby then -- an invite was accepted or a search ended
+				GameFeedbackAudio.Play("CoopFound")
+				deps.openTeam()
+			end
+			teamSize = #rows
+			searchSince = if CoopLogic.page(snap) == "Searching" then searchSince or os.clock() else nil
+			soundSearch()
+			if not isOpen then
 				return
 			end
-			if snap.Phase ~= "Lobby" and snap.Phase ~= "Ended" then
-				shell:Close()
+			if not lobby then
+				close()
 			else
 				local key = viewKey(snap)
 				if key ~= shown then
@@ -284,7 +408,7 @@ function Play.new(parent, deps)
 		conns,
 		NetClient.Meta:Connect(function()
 			table.clear(pending)
-			if shell:IsOpen() then
+			if isOpen then
 				render()
 			end
 		end)
@@ -292,22 +416,38 @@ function Play.new(parent, deps)
 	table.insert(
 		conns,
 		NetClient.Catalog:Connect(function()
-			if shell:IsOpen() then
+			if isOpen then
 				render()
 			end
 		end)
 	)
 
-	shell:OnClose(function()
+	function close()
+		if not isOpen then
+			return
+		end
+		isOpen = false
+		soundSearch()
 		coop:Hide()
+		shell:Close()
 		ContextActionService:UnbindAction(ACTION)
 		view:SetScroll(0)
+		view:ShowHub(false)
+		UiSounds.MenuClosed()
+		hud.Hud.Visible = true
 		hud:SetBagMode(false)
+	end
+	shell:OnClose(function() -- BACK, the X or close()
+		view:SetPage(0)
+		dim()
+		if direct then
+			close()
+		end
 	end)
 	table.insert(
 		conns,
 		GuiService.MenuOpened:Connect(function()
-			shell:Close()
+			close()
 		end)
 	)
 
@@ -315,20 +455,32 @@ function Play.new(parent, deps)
 	self._kill = function()
 		alive = false
 	end
-	self._open = function()
-		if shell:IsOpen() then
+	self._close = close
+	self._isOpen = function()
+		return isOpen
+	end
+	self._open = function(page: number?)
+		if isOpen then
 			return
 		end
+		isOpen = true
 		render()
-		shell:Open()
-		settleRoad()
 		hud:SetBagMode(true, "Play")
+		hud.Hud.Visible = false
+		view:ShowHub(true)
+		if page then
+			openPage(page, true)
+		else
+			UiSounds.MenuOpened()
+		end
 		ContextActionService:BindActionAtPriority(ACTION, function(_, inputState)
 			if inputState == Enum.UserInputState.Begin then
 				if coop:IsOpen() then
 					coop:Hide()
+				elseif shell:IsOpen() then
+					shell:Close() -- B steps back to the first page
 				else
-					shell:Close()
+					close()
 				end
 			end
 			return Enum.ContextActionResult.Sink
@@ -337,30 +489,32 @@ function Play.new(parent, deps)
 	return self
 end
 
-function Play:Open()
-	self._open()
+function Play:Open(mode: (string | number)?)
+	self._open(PlayLogic.modePage(mode))
 end
 
--- Opens the Play window with the Co-op popup on top (an accepted invite).
+-- Opens the first page with the team window on top.
 function Play:OpenCoop()
 	self._open()
 	self._coop:Open()
 end
 
 function Play:Close()
-	self.Shell:Close()
+	self._close()
 end
 
-function Play:Toggle()
-	if self.Shell:IsOpen() then
-		self.Shell:Close()
+function Play:Toggle(mode: (string | number)?)
+	if self._isOpen() then
+		self._close()
+	elseif mode == "Coop" then
+		self:OpenCoop()
 	else
-		self._open()
+		self._open(PlayLogic.modePage(mode))
 	end
 end
 
 function Play:IsOpen(): boolean
-	return self.Shell:IsOpen()
+	return self._isOpen()
 end
 
 function Play:Destroy()
@@ -369,9 +523,7 @@ function Play:Destroy()
 		c:Disconnect()
 	end
 	table.clear(self._conns)
-	if self.Shell:IsOpen() then
-		self.Shell:Close() -- unbinds ButtonB and restores the HUD
-	end
+	self._close() -- unbinds ButtonB and restores the HUD
 	self._coop:Destroy()
 	self.View:Destroy()
 	self.Shell:Destroy()

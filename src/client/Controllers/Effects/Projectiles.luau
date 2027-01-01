@@ -507,7 +507,7 @@ end
 local VOLLEY_LANES = { 0, -1, 1 }
 local volley = { cell = 0, seat = 0, at = 0, n = 0 }
 
--- R03: the server sends one record per bolt; the records of one attack fan over three lanes.
+-- R04: the server sends one record per bolt; the records of one attack fan over three lanes.
 local function volleyLane(attack): number
 	local now = os.clock()
 	volley.n = if volley.cell == attack.Cell
@@ -534,6 +534,18 @@ local function routeShot(
 		return false
 	end
 	local size = DiceVisuals.Size(attack.Type)
+	if attack.ImpactOnly then
+		local point = enemy.part.Position
+		return DiceWiring.Shot(attack, {
+			enemy = enemy,
+			parent = parent,
+			reduced = reducedMotion,
+			dieSize = size,
+			impactCf = CFrame.new(point),
+			groundCf = CFrame.new(point.X, GROUND_Y, point.Z),
+			onImpact = onImpact,
+		})
+	end
 	local camera = workspace.CurrentCamera
 	local up = if camera then camera.CFrame.UpVector else Vector3.yAxis
 	local offset = up * ((attack.Lane or lane) * LANE_OFFSET)
@@ -544,7 +556,7 @@ local function routeShot(
 	local flight = attack.Flight or (center - from).Magnitude / 150
 	if enemy.hp > 0 then -- aim ahead of a living enemy by the flight time
 		center = Layout.PositionAt(
-			enemy.speed * (MatchClock.Now() + flight - enemy.spawnAt),
+			enemy.speed * (MatchClock.Now() + flight * MatchClock.Mult() - enemy.spawnAt),
 			enemy.seat,
 			enemy.playerCount
 		) + Vector3.yAxis * enemy.lift
@@ -583,9 +595,9 @@ function Projectiles.Owns(record, field: string): boolean
 	return DiceWiring.Owns(record, field)
 end
 
--- R death record: poison spread (R04) from the dead enemy to the receiver.
+-- R death record: poison spread (R06) from the dead enemy to the receiver.
 function Projectiles.Kill(record, dead, enemies, reducedMotion: boolean, parent: Folder, localSeat: number?)
-	if dead then -- R07 payout beat (paying kills of the local seat only)
+	if dead then -- R02 payout beat (paying kills of the local seat only)
 		DiceWiring.Payout(record, {
 			cf = CFrame.new(dead.part.Position),
 			enemy = dead.part,
@@ -615,9 +627,12 @@ function Projectiles.Fire(
 	onImpact: () -> (),
 	enemies
 ): (boolean, boolean)
-	local lane = if attack.Type == "R03" then volleyLane(attack) else 0
+	local lane = if attack.Type == "R04" then volleyLane(attack) else 0
 	if routeShot(parent, enemy, attack, reducedMotion, onImpact, enemies, lane) then
 		return true, true
+	end
+	if attack.ImpactOnly then
+		return true, false
 	end
 	local common = ProjectileStyles[attack.Type]
 	if common then
@@ -633,10 +648,10 @@ function Projectiles.Fire(
 	return fire(parent, enemy, attack, reducedMotion, style, lane, onImpact)
 end
 
--- Id = 0 marker records of events with no shot: E02 Mirror copy (CopiedCell) and L02 Forge (TransformedCell) fly a
--- damage-less shot between the two dice; E03 Gravity (PullIds + PullUntil) starts the vortex under each pulled enemy.
+-- Id = 0 marker records of events with no shot: E01 Mirror copy (CopiedCell) and XL02 Forge (TransformedCell) fly a
+-- damage-less shot between the two dice; E07 Gravity (PullIds + PullUntil) starts the vortex under each pulled enemy.
 function Projectiles.Marker(parent: Folder, record, reducedMotion: boolean, enemies)
-	local event = record.Det or record.Rf -- E01 detonation / L01 rift: ring at the event's path distance
+	local event = record.Det or record.Rf -- E04 detonation / L07 rift: ring at the event's path distance
 	if event and event.pos then
 		local first = if event.ids then enemies[event.ids[1]] elseif event.S then enemies[event.S[1]] else nil
 		local at =
@@ -655,6 +670,9 @@ function Projectiles.Marker(parent: Folder, record, reducedMotion: boolean, enem
 	local style = styles[record.Type]
 	if not style then
 		return
+	end
+	if record.CopiedCell then
+		style = styles.E01 -- a Joker's copy sends the new die's type: only the Mirror style draws a link between two dice
 	end
 	if record.CopiedCell or record.TransformedCell then
 		-- no enemy: the folder stands in as the target (only its Parent is read); the redirect overrides the aim

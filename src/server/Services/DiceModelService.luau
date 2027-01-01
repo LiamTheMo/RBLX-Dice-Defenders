@@ -4,6 +4,9 @@ local InsertService = game:GetService("InsertService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Assets = require(ReplicatedStorage.Shared.DiceAssets)
+local BodyTextures = require(ReplicatedStorage.Shared.DiceBodyTextures)
+local DiceOverhaul = require(ReplicatedStorage.Shared.DiceOverhaul)
+local LoadQueue = require(ReplicatedStorage.Shared.LoadQueue)
 
 local DiceModelService = {}
 
@@ -19,16 +22,48 @@ local NEON_SUFFIX = {
 	Stars = true,
 	Core = true,
 	Glow = true,
+	OrnGlow = true, -- ornament glow parts: Neon on Epic+ only (the Common/Rare exclusion below keeps them dull)
 }
-local BATCH = 12
+local WORKERS = 12
+
+-- Only these body meshes have the verified top-plate UVs. Tiers 2, 3 and 6
+-- each have two pip layouts. Keep authored textures on future replacement meshes.
+local ENGRAVABLE = {
+	["rbxassetid://96363373297153"] = true,
+	["rbxassetid://106590271871325"] = true,
+	["rbxassetid://126243289955733"] = true,
+	["rbxassetid://99166772286452"] = true,
+	["rbxassetid://109275402866200"] = true,
+	["rbxassetid://115300553892163"] = true,
+	["rbxassetid://130765173968401"] = true,
+	["rbxassetid://125585327019712"] = true,
+	["rbxassetid://137875366338733"] = true,
+	["rbxassetid://105329537422225"] = true,
+}
 
 -- Roblox imports glb colour-only materials as grey and tints textured parts with it: restore every colour-only part
 -- from the generated table (keyed by the part-name suffix: Snake, Trim, Gem, ...) and make textured parts white.
-local function paint(model: Model, typeId: string, tier: number)
-	local colours = Assets.Colors[typeId] and Assets.Colors[typeId][tier]
+-- Neon rule: glow suffixes are Neon on Epic and above; Common/Rare pips do not glow, so neither do their glow parts.
+function DiceModelService.IsNeon(typeId: string, suffix: string?): boolean
+	local first = typeId:sub(1, 1)
+	return first ~= "C" and first ~= "R" and suffix ~= nil and NEON_SUFFIX[suffix] == true
+end
+
+function DiceModelService.Paint(model: Model, typeId: string, colours: { [string]: string }?)
+	local engraving = if model.Name:match("_orn$") then nil else BodyTextures[typeId]
 	for _, part in model:GetDescendants() do
 		if part:IsA("MeshPart") then
-			local hex = colours and part.TextureID == "" and colours[part.Name:match("_(%a+)$")]
+			local partName = part.Name:match("_(%a+)$")
+			if
+				engraving
+				and partName == "Body"
+				and ENGRAVABLE[part.MeshId]
+				and not part:FindFirstChildOfClass("SurfaceAppearance")
+			then
+				-- The texture contains the original base colour, so paint it white below.
+				part.TextureID = "rbxassetid://" .. engraving
+			end
+			local hex = colours and part.TextureID == "" and colours[partName]
 			part.Color = if hex and hex ~= "" then Color3.fromHex(hex) else Color3.new(1, 1, 1)
 			part.Anchored = true
 			part.CanCollide = false
@@ -36,36 +71,30 @@ local function paint(model: Model, typeId: string, tier: number)
 			part.CanQuery = false
 			part.CastShadow = false
 			local suffix = part.Name:gsub("%.%d+$", ""):match("(%a+)%d*$")
-			part.Material = if typeId:sub(1, 1) ~= "C"
-					and typeId:sub(1, 1) ~= "R"
-					and NEON_SUFFIX[suffix]
+			part.Material = if DiceModelService.IsNeon(typeId, suffix)
 				then Enum.Material.Neon
 				else Enum.Material.SmoothPlastic
 		end
 	end
 end
 
-local function loadOne(folder: Folder, typeId: string, tier: number, assetId: number)
-	local attempt = 0
-	while true do -- a die must never stay modelless: keep retrying with a capped back-off
-		attempt += 1
-		local ok, container = pcall(InsertService.LoadAsset, InsertService, assetId)
-		if ok then
-			local model = container:FindFirstChildOfClass("Model")
-			if model then
-				model.Name = typeId .. "_" .. tier
-				paint(model, typeId, tier)
-				model.Parent = folder
-				container:Destroy()
-				return
-			end
-			container:Destroy()
-		end
-		if attempt == 4 then
-			warn(("[DiceModelService] still cannot load %s tier %d (asset %d)"):format(typeId, tier, assetId))
-		end
-		task.wait(math.min(attempt * 2, 30))
+-- name: "<typeId>_<tier>" or "<typeId>_orn" (the overhaul's floating ornament); colours: part suffix -> hex
+local function loadOne(
+	folder: Folder,
+	typeId: string,
+	name: string,
+	colours: { [string]: string }?,
+	assetId: number
+): boolean
+	local container = InsertService:LoadAsset(assetId) -- throws when Roblox cannot serve it: LoadQueue tries again
+	local model = container:FindFirstChildOfClass("Model")
+	if model then
+		model.Name = name
+		DiceModelService.Paint(model, typeId, colours)
+		model.Parent = folder
 	end
+	container:Destroy()
+	return model ~= nil
 end
 
 function DiceModelService.Init()
@@ -74,28 +103,28 @@ function DiceModelService.Init()
 	folder.Parent = ReplicatedStorage
 
 	local jobs = {}
-	for typeId, ids in Assets.Models do
+	for typeId, legacy in Assets.Models do
+		local ids = DiceOverhaul.Models(typeId) or legacy -- overhaul dice: v3 models, else the old ones (flag in DiceOverhaul)
+		local colours = DiceOverhaul.Colors(typeId) or Assets.Colors[typeId]
 		for tier, assetId in ids do
-			table.insert(jobs, { typeId, tier, assetId })
+			table.insert(jobs, { typeId, tier, assetId, typeId .. "_" .. tier, colours and colours[tier] })
+		end
+		local orn, ornColours = DiceOverhaul.Orn(typeId)
+		if orn then
+			table.insert(jobs, { typeId, 8, orn, typeId .. "_orn", ornColours })
 		end
 	end
 	table.sort(jobs, function(a, b)
 		return if a[2] ~= b[2] then a[2] < b[2] else a[1] < b[1] -- low tiers first: they are what a fresh match shows
 	end)
 	task.spawn(function()
-		for first = 1, #jobs, BATCH do
-			local pending = 0
-			for i = first, math.min(first + BATCH - 1, #jobs) do
-				pending += 1
-				task.spawn(function()
-					loadOne(folder, jobs[i][1], jobs[i][2], jobs[i][3])
-					pending -= 1
-				end)
+		-- a die must never stay modelless: no limit on the tries
+		LoadQueue.Run(jobs, WORKERS, math.huge, function(job, attempt)
+			if attempt == 4 then
+				warn(("[DiceModelService] still cannot load %s (asset %d)"):format(job[4], job[3]))
 			end
-			while pending > 0 do
-				task.wait()
-			end
-		end
+			return loadOne(folder, job[1], job[4], job[5], job[3])
+		end)
 		folder:SetAttribute("Ready", true)
 	end)
 end

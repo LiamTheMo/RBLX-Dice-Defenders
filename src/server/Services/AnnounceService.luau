@@ -1,5 +1,5 @@
--- Global "Someone rolled a SECRET X DICE!" chat line. Announce.Secret(dieId) is called by MatchService only after a paid roll
--- succeeded. It publishes {Id} on MessagingService; EVERY server (the publisher too) receives it through its
+-- Global "<player> rolled a SECRET X DICE!" chat line. Announce.Secret(dieId, displayName?) (nil: "Someone") is called by MatchService only after a paid roll
+-- succeeded. It publishes {Id, Name} on MessagingService; EVERY server (the publisher too) receives it through its
 -- subscription, validates it, de-duplicates it and fires the Announce event to its players. The publisher therefore does
 -- not deliver locally, except when the message cannot make the round trip (Studio, no subscription yet, publish failed).
 -- Nothing here yields the caller or throws.
@@ -18,21 +18,21 @@ local cap = Rules.Cap(os.clock, Rules.MaxPerMinute)
 local subscribed = false
 
 local function deliver(payload: any)
-	local id = Rules.Valid(payload, Dice.Types)
-	if id == nil or not seen(id) then
+	local id, name = Rules.Valid(payload, Dice.Types)
+	if id == nil or not seen(`{id}|{name}`) then
 		return
 	end
 	for _, player in Players:GetPlayers() do
-		pcall(Net.Fire, "Announce", player, { Id = id })
+		pcall(Net.Fire, "Announce", player, { Id = id, Name = name })
 	end
 end
 
-function AnnounceService.Secret(dieId: string)
+function AnnounceService.Secret(dieId: string, displayName: string?)
 	if Rules.Valid({ Id = dieId }, Dice.Types) == nil or not cap() then
 		return
 	end
 	task.spawn(function()
-		local payload = { Id = dieId }
+		local payload = { Id = dieId, Name = displayName }
 		local published = false
 		if subscribed then
 			published = pcall(function()

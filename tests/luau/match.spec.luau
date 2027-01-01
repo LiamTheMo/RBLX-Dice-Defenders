@@ -1,3 +1,4 @@
+-- @release XL02
 -- Formulas, breach/loss, boss warning, kill MP, perk damage, First
 -- targeting, layout geometry, and a scripted endless run.
 
@@ -11,6 +12,8 @@ local Dice = require(Server.Config.Dice)
 local Enemies = require(Server.Config.Enemies)
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
 local Display = require(game:GetService("ReplicatedStorage").Shared.Display)
+
+require(game:GetService("ServerStorage").TestSupport.PilotKits).Use(require(Server.Config.Movesets)) -- the test kits, not the live ones
 
 local DT = 0.1
 
@@ -61,9 +64,6 @@ local function runFor(state, seconds)
 end
 
 test("wave formulas", function()
-	expectEq(Formulas.WaveCount(1), 8, "wave 1 count")
-	expectEq(Formulas.WaveCount(10), 11, "wave 10 count")
-	expectEq(Formulas.WaveCount(200), 45, "count cap")
 	expectNear(Formulas.SpawnInterval(1), 1.593, 1e-9, "interval 1")
 	expectNear(Formulas.SpawnInterval(10), 1.53, 1e-9, "interval 10")
 	expectEq(Formulas.SpawnInterval(1000), 0.35, "interval floor")
@@ -184,24 +184,25 @@ test("layout: duel arena (two boards, two U routes, 124-stud scaling, pads match
 		local a, b = Layout.PositionAt(40, seat, "Duel"), Layout.PositionAt(41, seat, "Duel")
 		expectNear((b - a).Magnitude, real / Layout.PathLength, 1e-6, "constant speed on the first leg")
 	end
-	-- Numbers measured from ReplicatedStorage.Maps.Duel (centre x 5400): route corners and pad centres.
-	expectNear((Layout.Path(1, "Duel")[1] - O).X, 18.65, 1e-6, "seat 1 start x (seat 1 runs east to west)")
-	expectNear((Layout.Path(1, "Duel")[1] - O).Z, -20.55, 1e-6, "seat 1 start z")
-	expectNear((Layout.Path(1, "Duel")[2] - O).Z, -2.9, 1e-6, "seat 1 bottom z")
-	expectNear((Layout.Path(2, "Duel")[4] - O).X, 18.65, 1e-6, "seat 2 end x")
-	expectNear((Layout.Path(2, "Duel")[4] - O).Z, 20.55, 1e-6, "seat 2 end z")
-	local padRows = { { -20.5, -14.5, -8.5 }, { 8.5, 14.5, 20.5 } }
+	-- Rift Dungeon duel: seat 1 board west (x -28), seat 2 east (x 28); each route starts at its outer portal, ends at its exit gate.
+	expectNear((Layout.Path(1, "Duel")[1] - O).X, -56, 1e-6, "seat 1 portal x")
+	expectNear((Layout.Path(1, "Duel")[1] - O).Z, -20, 1e-6, "seat 1 portal z")
+	expectNear((Layout.Path(2, "Duel")[1] - O).X, 56, 1e-6, "seat 2 portal x")
+	local boardX = { -28, 28 }
 	for seat = 1, 2 do
 		for cell = 1, 15 do
 			local c = Layout.CellPosition(cell, seat, "Duel") - O
-			expectNear(c.X, (((cell - 1) % 5) - 2) * 6, 1e-6, "pad x seat " .. seat .. " cell " .. cell)
-			expectNear(c.Z, padRows[seat][(cell - 1) // 5 + 1], 1e-6, "pad z seat " .. seat .. " cell " .. cell)
+			expectNear(c.X, boardX[seat] + (((cell - 1) % 5) - 2) * 6, 1e-6, "pad x seat " .. seat .. " cell " .. cell)
+			expectNear(c.Z, (((cell - 1) // 5) - 1) * 6, 1e-6, "pad z seat " .. seat .. " cell " .. cell)
 			expectEq(c.Y, Layout.Y, "pad Y")
 		end
 	end
 	expectEq(Layout.CellPosition(1, 1, 2), Layout.CellPosition(1, 1, "Coop"), "numeric key = name")
-	expect(Layout.DuelCamera(1).Position.Z < Layout.DuelCamera(1).LookAt.Z, "seat 1 camera on -z looks toward +z")
-	expect(Layout.DuelCamera(2).Position.Z > Layout.DuelCamera(2).LookAt.Z, "seat 2 camera on +z looks toward -z")
+	expect(
+		Layout.DuelCamera(1).Position.Z > Layout.DuelCamera(1).LookAt.Z,
+		"world 1: every seat sees the room from the south"
+	)
+	expectEq(Layout.DuelCamera(1), Layout.DuelCamera(2), "both duel seats share one view")
 end)
 
 test("display data covers every die and enemy; pip 7 shows as 7 star", function()
@@ -224,12 +225,16 @@ test("first wave starts 4 s after Start and spawns on schedule", function()
 	runFor(state, 1)
 	expectEq(state.wave, 1, "wave 1 started")
 	expectEq(state.waveState, "Active", "active")
-	expectEq(#state.queue, 20, "20 spawns queued")
+	expectEq(#state.queue, 10, "ten spawns queued")
 	expectEq(#state.enemies >= 1, true, "first enemy out")
 	local batch = Match.TakeOut(state)
 	expectEq(batch.S[1].Kind, "Grunt", "spawn record kind")
-	expectEq(batch.S[1].Hp, 105, "spawn record hp: 100 + 5 x slot 1")
-	expectEq(batch.S[1].Speed, 6, "wave 1 speed")
+	expectEq(
+		batch.S[1].Hp,
+		CoopWaves.Next(1, CoopWaves.InitialHp)[1].hp,
+		"spawn record hp: the wave model's first slot"
+	)
+	expectNear(batch.S[1].Speed, 6 * Balance.PveSpeed.Grunt, 1e-9, "wave 1 speed")
 	local again = Match.TakeOut(state)
 	expectEq(#again.S, 0, "outbox drained")
 end)
@@ -291,9 +296,10 @@ test("kill MP bands and kind multipliers", function()
 		expectEq(Formulas.KillMp("Brute", w), band * 5, "brute w" .. w)
 		expectEq(Formulas.KillMp("Boss", w), band * 10, "boss w" .. w)
 	end
-	for kind, expected in { Grunt = 10, Runner = 10, Brute = 50, Boss = 100 } do
+	for kind, expected in { Grunt = 20, Runner = 20, Brute = 50, Boss = 100 } do -- a mob pays double outside a Duel (half as many come)
 		local state = newState()
 		state.mp = 0
+		state.autoUlt = "Off" -- Gate Maul pip 7 would auto-cast Gate Slam (Rules/Moveset) before its shot
 		openWave(state)
 		place(state, 5, "C03", 7) -- Hammer pip 7: one-shots any 1 hp target
 		local enemy = addEnemy(state, kind, 1, 55)
@@ -527,9 +533,6 @@ test("endless run warns before the wave 10 boss; historical waves use the shared
 		place(state, cell, if cell % 2 == 0 then "C03" else "C05", 7)
 	end
 	state.mp = 0
-	for id in state.tiers do
-		state.tiers[id] = Balance.PowerUp.Max -- the spec is about boss warnings, not survival
-	end
 	-- wave -> lead seconds; waves now follow a clear at once (nextWaveAt = now, WaveGap unused), so the lead is 0
 	local warned = {}
 	local lastWarn
@@ -580,13 +583,13 @@ test("endless run warns before the wave 10 boss; historical waves use the shared
 				.. tostring(bossSpawn[w])
 		)
 	end
-	expectEq(#queues[2], 20, "ordinary wave size")
+	expectEq(#queues[2], 10, "ordinary wave size")
 	expectEq(queues[4][1].kind, "Brute", "wave 4 first-slot miniboss")
-	expectEq(queues[4][20].kind, "Runner", "wave 4 last-slot runner")
+	expectEq(queues[4][10].kind, "Runner", "wave 4 last-slot runner")
 	expectEq(queues[9][1].kind, "Brute", "wave 9 first-slot miniboss")
 	expectEq(#queues[5], 1, "wave 5 is a single boss")
 	expectEq(#queues[10], 1, "boss replaces the wave")
-	expectEq(queues[10][1].hp, 54050, "wave 10 boss: (4600 + 100) x 11.5")
+	expectEq(queues[10][1].hp, CoopWaves.Next(10, 4600)[1].hp, "wave 10 boss: the chain starts at 4600")
 end)
 
 test("max 90 alive: spawns wait and are never dropped", function()
@@ -646,8 +649,67 @@ test("summons and merges draw only from the passed deck, which Match copies", fu
 	expectEq(state.board[cells[2]].type, "C03", "merge result from the deck")
 end)
 
+test("firstPair: the second die repeats the first, on that seat only; the third is random again", function()
+	local function types(board)
+		local list = {}
+		for _, die in board do
+			if die then
+				table.insert(list, die.type)
+			end
+		end
+		return list
+	end
+	local othersMatched, thirdDiffers = 0, 0
+	for seed = 1, 60 do
+		local state = Match.New(1, Random.new(seed), 0, Dice.Deck, Dice.Deck) -- Co-op: seat 2 is a veteran
+		Match.Seat(state, 1).firstPair = true
+		for index = 1, 2 do
+			expect(Match.TrySummon(state, index) and Match.TrySummon(state, index), "two summons")
+		end
+		local mine, other = types(Match.Seat(state, 1).board), types(Match.Seat(state, 2).board)
+		expectEq(mine[1], mine[2], "a pair after two summons")
+		othersMatched += if other[1] == other[2] then 1 else 0
+		expect(Match.TrySummon(state, 1), "third summon")
+		for _, typeId in types(Match.Seat(state, 1).board) do
+			if typeId ~= mine[1] then
+				thirdDiffers += 1
+			end
+		end
+	end
+	expect(othersMatched < 30, "without the flag two summons rarely match")
+	expect(thirdDiffers > 30, "only the second die is fixed")
+end)
+
+test("HoldFirstWave: wave 1 waits for the first merge, then 30 seconds at most, and does not spawn a burst", function()
+	local function run(merge: boolean): number
+		local state = Match.New(1, Random.new(3), 0, Dice.Deck)
+		state.firstPair = true
+		Match.HoldFirstWave(state)
+		local at = 0
+		while state.wave == 0 and at < 60 do
+			at += 0.1
+			Match.Step(state, at)
+			if merge and at >= 12 and state.merges == nil then
+				expect(Match.TrySummon(state) and Match.TrySummon(state), "summons while waiting")
+				local cells = {}
+				for i = 1, Balance.BoardCells do
+					if state.board[i] then
+						table.insert(cells, i)
+					end
+				end
+				expect(Match.TryMerge(state, cells[1], cells[2]), "merge while waiting")
+			end
+		end
+		expect(#state.enemies <= 1, "no burst")
+		return at
+	end
+	local merged, idle = run(true), run(false)
+	expect(merged > 12 and merged < 14, "starts right after the merge: " .. merged)
+	expect(idle > 30 and idle < 32, "starts by itself: " .. idle)
+end)
+
 test("a Rare/Epic/Legendary deck summons, merges and deals damage", function()
-	local deck = { "R03", "E01", "L02", "R04", "E03" }
+	local deck = { "R04", "E04", "XL02", "R06", "E07" }
 	local state = Match.New(1, Random.new(7), 0, deck)
 	openWave(state)
 	for _ = 1, Balance.BoardCells do
@@ -677,7 +739,8 @@ test("stat-only dice: one pip-1 hit deals exactly base, with no perk", function(
 		if
 			cfg.rarity ~= "Common"
 			and not cfg.singularity
-			and not (cfg.poison or cfg.burn or cfg.rift or cfg.pull or cfg.variety)
+			and not (cfg.poison or cfg.burn or cfg.rift or cfg.pull or cfg.variety or cfg.vsArmored)
+			and not string.find(cfg.description, "bleed", 1, true) -- a bleed ticks inside the first 0.1s
 		then
 			local state = newState()
 			openWave(state)
@@ -737,8 +800,7 @@ test("gems per wave follow the card table x10 and the Challenge Tier multiplier 
 end)
 
 test("solo drop pause freezes the sim clock for exactly the pause, coop does not pause", function()
-	local DropCutscene = require(game:GetService("ReplicatedStorage").Shared.DropCutscene)
-	local T = DropCutscene.TOTAL
+	local T = 9
 	local solo = newState(0)
 	openWave(solo)
 	local enemy = addEnemy(solo, "Grunt", 50, 10)
@@ -767,4 +829,182 @@ test("a second drop extends the pause, finishing while paused ends it", function
 	Match.Finish(s, "Lost")
 	Match.Step(s, 20)
 	expectEq(s.phase, "Ended", "ended while paused")
+end)
+
+-- SEND NEXT WAVE
+local function sent(coop: boolean?, stage: number?)
+	local s = Match.New(1, Random.new(11), 0, Dice.Deck, if coop then Dice.Deck else nil)
+	s.stage = stage
+	s.lives = 1000 -- nobody plays here: the mobs may walk through
+	while s.wave < 1 or s.qi < 4 do
+		Match.Step(s, s.lastNow + DT)
+	end
+	return s
+end
+
+test(
+	"send next wave: the two waves take turns twice as close, every mob still comes, a second one has to wait",
+	function()
+		local s = sent()
+		local left, mp = #s.queue - s.qi + 1, s.mp
+		expect(left > 1, "wave 1 is still coming: " .. left)
+		expect(Match.CanSend(s), "allowed")
+		expectEq(Match.TrySend(s, 1), true)
+		expectEq(s.wave, 2, "wave 2 is on")
+		expectEq(s.mp, mp + Balance.SendWaveMp, "paid once")
+		expectEq(#s.queue, left + #CoopWaves.Next(2, 1, false), "nobody is lost")
+		expectEq(table.concat({ s.queue[1].wave, s.queue[2].wave, s.queue[3].wave, s.queue[4].wave }, " "), "2 1 2 1")
+		expectEq(s.queue[1].gap, 0.5, "twice as close")
+		expectEq(s.queue[#s.queue].gap, nil, "the rest comes at the normal pace")
+		expectEq(Match.CanSend(s), false, "not two waves ahead")
+		expectEq(Match.TrySend(s, 1), false)
+		while s.queue[s.qi] and s.wave == 2 and not Match.CanSend(s) do
+			Match.Step(s, s.lastNow + DT)
+		end
+		expect(s.wave == 2 and Match.CanSend(s), "again once wave 1 is all out")
+	end
+)
+
+test("send next wave: a wave counts when its own mobs are gone, in order", function()
+	local s = sent()
+	Match.TrySend(s, 1)
+	while s.qi <= #s.queue do
+		Match.Step(s, s.lastNow + DT)
+	end
+	local old = nil
+	for _, enemy in s.enemies do
+		if enemy.wave == 1 and old == nil then
+			old = enemy
+		else
+			enemy.hp = 0
+		end
+	end
+	expect(old ~= nil, "a mob of wave 1 is alive")
+	Match.Step(s, s.lastNow + DT)
+	expectEq(s.wavesCompleted, 0, "wave 1 still walks: nothing counts, though all of wave 2 is dead")
+	old.hp = 0
+	Match.Step(s, s.lastNow + DT)
+	expectEq(s.wavesCompleted, 2, "both count")
+	expectEq(s.shared, false, "back to one wave")
+end)
+
+test("send next wave: never into or during a boss wave, past a stage's last wave, or in a Duel", function()
+	local s = sent()
+	for wave, may in { [3] = true, [4] = false, [5] = false, [6] = true } do
+		s.wave = wave
+		for i = s.qi, #s.queue do
+			s.queue[i].wave = wave
+		end
+		expectEq(Match.CanSend(s), may, "wave " .. wave)
+	end
+	local last = sent(false, 1)
+	last.wave = 11 -- past Stage 1's ten waves, no boss near
+	expectEq(Match.CanSend(last), false, "last wave of the stage")
+	s.mode = "Duel"
+	expectEq(Match.CanSend(s), false, "Duel")
+end)
+
+test("send next wave: in Co-op both players ask, or the only one left", function()
+	local s = sent(true)
+	expectEq(Match.TrySend(s, 1, 2), true, "asked")
+	expectEq(s.wave, 1, "waits for the partner")
+	expectEq(Match.TrySend(s, 1, 2), true, "asking twice is still one vote")
+	expectEq(s.wave, 1)
+	local mp = s.partner.mp
+	Match.TrySend(s, 2, 2)
+	expectEq(s.wave, 2, "both asked")
+	expectEq(s.partner.mp, mp + Balance.SendWaveMp, "both are paid")
+	expectEq(Match.SendVotes(s), 0, "a new wave, new votes")
+	local alone = sent(true)
+	Match.TrySend(alone, 2, 1)
+	expectEq(alone.wave, 2, "the partner left")
+end)
+
+-- A new player's first game, as MatchService sets it up: the borrowed die, the cast lesson and the boss who waits for his own ability.
+local function firstGame(press: boolean)
+	local lent = Balance.LentDie
+	local deck = table.clone(Dice.Deck)
+	deck[5] = lent
+	local state = Match.New(7, Random.new(7), 0, deck)
+	state.stage, state.firstPair, state.lent, state.showBoss = 1, true, lent, true
+	local at, held, castsAtDeath, hpAtHold, hpAfter = 0, 0, {}, nil, nil
+	local bosses = {}
+	while state.phase == "Playing" and at < 600 do
+		at += 0.1
+		if state.castHold then
+			held += 1
+			for _, e in state.enemies do
+				hpAtHold = if e.kind == "Boss" then e.hp / e.maxHp else hpAtHold
+			end
+			expectEq(
+				select(2, Match.TryCast(state, "C01", 1)),
+				"NotReady",
+				"no other star while the match stands still"
+			)
+			if press and held == 20 then
+				expect(Match.TryCast(state, lent, 1), "the press")
+			end
+		elseif math.floor(at * 10 + 0.5) % 20 == 0 then
+			local seen, done = {}, false
+			for cell = 1, Balance.BoardCells do
+				local die = state.board[cell]
+				local key = if die then die.type .. die.pip else nil
+				if key and seen[key] and not done and die.pip < 7 then
+					done = Match.TryMerge(state, seen[key], cell)
+				elseif key then
+					seen[key] = cell
+				end
+			end
+			if not done then
+				Match.TrySummon(state)
+			end
+		end
+		if state.summons == 1 then
+			for _, die in state.board do
+				expect(not die or die.type == lent, "the borrowed die comes first")
+			end
+		end
+		local was = state.castHold
+		Match.Step(state, at)
+		for _, e in state.enemies do
+			if e.kind == "Boss" then
+				bosses[e.id] = e
+				hpAfter = if was and not state.castHold then e.hp / e.maxHp else hpAfter
+			end
+		end
+	end
+	for _, e in bosses do
+		table.insert(castsAtDeath, e.ability.casts)
+	end
+	return state, held, castsAtDeath, hpAtHold, hpAfter
+end
+
+test(
+	"a first game stands still on its first boss until the star is pressed; no boss falls before his first ability",
+	function()
+		for _, press in { true, false } do
+			local state, held, casts, before, after = firstGame(press)
+			expectEq(state.result, "Cleared", "won")
+			expect(if press then held == 20 else math.abs(held - 120) <= 1, "stood still until the press, 12 s at most")
+			expectEq(#casts, 2, "two bosses")
+			expect(casts[1] >= 1 and casts[2] >= 1, "both used an ability")
+			expect(
+				before >= Balance.CastLesson.BossAt and after <= 0.6,
+				`the star is what hurts him: {before} -> {after}`
+			)
+		end
+	end
+)
+
+test("standStill: a pressed star stops the match for its seconds, once, and nothing is lost", function()
+	local state = Match.New(1, Random.new(3), 0, Dice.Deck)
+	Match.Step(state, 0.1)
+	state.standStill = 1.2
+	Match.Step(state, 0.2)
+	local stood = state.lastNow
+	Match.Step(state, 1.3)
+	expectEq(state.lastNow, stood, "stands still")
+	Match.Step(state, 1.5)
+	expect(state.lastNow > stood and state.standStill == nil and state.pauseUntil == nil, "goes on")
+	expect(math.abs(state.paused - 1.2) < 1e-6, "the clients' clock is shifted by it")
 end)

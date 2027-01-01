@@ -4,6 +4,7 @@ local QL = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controll
 local QuestLogic = require(QL.QuestLogic)
 local Sprites = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Sprites)
 local Display = require(game:GetService("ReplicatedStorage").Shared.Display)
+local DiceQuestDefs = require(game:GetService("ReplicatedStorage").Shared.DiceQuestDefs)
 local CATALOG = require(game:GetService("ServerScriptService").Server.Rules.Catalog).Build()
 
 local function ids(list)
@@ -59,15 +60,6 @@ test("resetText boundaries", function()
 	expectEq(QuestLogic.resetText(6 * 86400 + 12 * 3600), "6d 12h", "6d12h")
 end)
 
-test("weeklyResetAt: next Monday 00:00 UTC (Roll's sample rotation)", function()
-	local monday = 1767571200 -- 2026-01-05 00:00 UTC, a Monday
-	local nextMonday = monday + 7 * 86400
-	expectEq(QuestLogic.weeklyResetAt(monday), nextMonday, "monday 00:00 rolls a full week")
-	expectEq(QuestLogic.weeklyResetAt(monday - 1), monday, "sunday 23:59:59")
-	expectEq(QuestLogic.weeklyResetAt(monday + 3 * 86400 + 5000), nextMonday, "mid-week")
-	expectEq(QuestLogic.weeklyResetAt(monday + 6 * 86400 + 23 * 3600 + 59 * 60), nextMonday, "sunday 23:59")
-end)
-
 test("claimState", function()
 	expectEq(QuestLogic.claimState({ Goal = 5, Progress = 5, Claimed = true }), "Claimed", "claimed")
 	expectEq(QuestLogic.claimState({ Goal = 5, Progress = 5 }), "Claim", "claim")
@@ -79,14 +71,14 @@ end)
 -- Meta.Quests shape (Rules/Quests.View).
 local REAL = {
 	{
-		Id = "S1",
+		Id = "EV1",
 		Name = "First Steps",
 		Desc = "Win a wave",
 		Goal = 1,
 		Progress = 1,
 		Gold = 50,
 		Gems = 10,
-		Section = "Story",
+		Section = "Event",
 	},
 	{
 		Id = "D1",
@@ -99,7 +91,7 @@ local REAL = {
 		Section = "Daily",
 	},
 	{
-		Id = "S3",
+		Id = "EV3",
 		Name = "Verdant Victor",
 		Desc = "Win",
 		Goal = 1,
@@ -107,7 +99,7 @@ local REAL = {
 		Gold = 250,
 		Gems = 0,
 		Claimed = true,
-		Section = "Story",
+		Section = "Event",
 	},
 	{
 		Id = "W1",
@@ -120,35 +112,71 @@ local REAL = {
 		Section = "Weekly",
 	},
 	{
-		Id = "W2",
+		Id = "WCH",
 		Name = "Regular",
 		Desc = "Finish 10 runs",
+		Chest = true,
 		Goal = 10,
 		Progress = 3,
 		Gold = 300,
 		Gems = 30,
 		Section = "Weekly",
 	},
-	{ Id = "X9", Name = "Mystery", Goal = 2, Progress = 0, Section = "Story" },
+	{ Id = "X9", Name = "Mystery", Goal = 2, Progress = 0, Section = "Event" },
 }
 
 test("questRows: sections from Meta, order, icons, gems", function()
 	local rows = QuestLogic.questRows(REAL)
-	expectEq(ids(rows), "S1,S3,X9,D1,W1,W2", "Story, Daily, Weekly; config order inside")
-	expectEq(rows[4].Icon, "IconDie", "D1 icon")
-	expectEq(rows[5].Section, "Weekly", "weekly from Section")
-	expectEq(rows[5].Icon, "IconGalaxyDie", "W1 icon")
-	expectEq(rows[6].Icon, "IconChest", "W2 icon")
-	expectEq(rows[5].Gems, 30, "real gems carried")
-	expectEq(rows[1].Gold, 50, "gold carried")
-	expectEq(rows[2].Gems, nil, "0 gems hides the box")
-	expectEq(rows[2].Claimed, true, "claimed carried")
-	expectEq(rows[3].Icon, "IconQuestScroll", "unknown id icon")
-	expectEq(rows[3].Desc, "", "missing desc")
-	expectEq(rows[3].Gold, 0, "missing gold")
+	expectEq(ids(rows), "D1,W1,WCH,EV1,EV3,X9", "Daily, Weekly, Event; config order inside")
+	expectEq(rows[1].Icon, "IconDie", "daily icon")
+	expectEq(rows[2].Section, "Weekly", "weekly from Section")
+	expectEq(rows[2].Icon, "IconGalaxyDie", "weekly icon")
+	expectEq(rows[3].Icon, "IconChest", "a chest has its own icon")
+	expectEq(rows[2].Gems, 30, "real gems carried")
+	expectEq(rows[4].Gold, 50, "gold carried")
+	expectEq(rows[5].Gems, nil, "0 gems hides the box")
+	expectEq(rows[5].Claimed, true, "claimed carried")
+	expectEq(rows[6].Icon, "IconCrown", "event icon")
+	expectEq(rows[6].Desc, "", "missing desc")
+	expectEq(rows[6].Gold, 0, "missing gold")
 	for _, row in rows do
 		expect(isSprite(row.Icon), "icon sprite exists " .. row.Id)
 	end
+end)
+
+test("Endless rows sit after Weekly; art follows the counter; every reward becomes a chip", function()
+	local rows = QuestLogic.questRows({
+		{ Id = "EN1", Name = "Hunt", Goal = 5, Progress = 5, Section = "Endless", Counter = "BossKills" },
+		{
+			Id = "WCH",
+			Name = "Chest",
+			Goal = 4,
+			Progress = 1,
+			Section = "Weekly",
+			Chest = true,
+			Gold = 0,
+			Gems = 2000,
+			TraitCrystals = 10,
+			RandomDie = "Epic",
+			Items = {
+				{ Id = "EssenceViolet", Amount = 4, Name = "Violet", Rarity = "Epic" },
+				{ Id = "TabletLegendary", Amount = 1, Name = "Legendary Shard", Rarity = "Legendary" },
+			},
+		},
+	})
+	expectEq(ids(rows), "WCH,EN1", "Weekly, then Endless")
+	expectEq(rows[2].Icon, Sprites.Wave.Boss, "boss art")
+	expectEq(#QuestLogic.rewardChips(rows[2]), 0, "no rewards, no chips")
+	local text = {}
+	for _, c in QuestLogic.rewardChips(rows[1]) do
+		table.insert(text, `{c.Kind}:{c.Id or ""}:{c.Label or ""}:{c.Text}`)
+	end
+	expectEq(
+		table.concat(text, " "),
+		"Gem:::2k TraitCrystal:::10 RandomDie:Epic::1 Item:EssenceViolet:Violet:4 Item:TabletLegendary::1",
+		"chips in order, a shard keeps its own name"
+	)
+	expectEq(ids(QuestLogic.readyFirst(rows)), "EN1,WCH", "the finished quest leads")
 end)
 
 test("claimableCount: only finished, unclaimed quests count", function()
@@ -181,219 +209,85 @@ test("filterQuests: modes and query", function()
 	expectEq(#QuestLogic.filterQuests(rows, nil, nil), 6, "nil mode is all")
 	expectEq(#QuestLogic.filterQuests(rows, "", "Daily"), 1, "daily")
 	expectEq(#QuestLogic.filterQuests(rows, "", "Weekly"), 2, "weekly")
-	expectEq(#QuestLogic.filterQuests(rows, "", "Story"), 3, "story")
-	expectEq(ids(QuestLogic.filterQuests(rows, "", "Claimable")), "S1,W1", "claimable: complete unclaimed only")
+	expectEq(#QuestLogic.filterQuests(rows, "", "Event"), 3, "event")
+	expectEq(ids(QuestLogic.filterQuests(rows, "", "Claimable")), "W1,EV1", "claimable: complete unclaimed only")
 	expectEq(ids(QuestLogic.filterQuests(rows, "  PEST ", "All")), "D1", "mixed case + trim, name")
-	expectEq(ids(QuestLogic.filterQuests(rows, "10 runs", "All")), "W2", "desc match")
+	expectEq(ids(QuestLogic.filterQuests(rows, "10 runs", "All")), "WCH", "desc match")
 	expectEq(ids(QuestLogic.filterQuests(rows, "%", "All")), "D1", "percent is literal")
 	expectEq(#QuestLogic.filterQuests(rows, ".", "All"), 0, "dot is literal")
 	expectEq(#QuestLogic.filterQuests(rows, "zzz", "All"), 0, "none")
-	expectEq(#QuestLogic.filterQuests(rows, "regular", "Weekly"), 1, "query within mode")
+	expectEq(#QuestLogic.filterQuests(rows, "weed", "Weekly"), 1, "query within mode")
 end)
 
-test("rewardIcon: HUD currencies and existing sprites only", function()
-	expectEq(QuestLogic.rewardIcon({ Kind = "Gold", Amount = 1 }), Sprites.Coin, "gold = HUD coin")
-	expectEq(QuestLogic.rewardIcon({ Kind = "Gems", Amount = 1 }), Sprites.Gem, "gems = HUD gem")
-	expectEq(QuestLogic.rewardIcon({ Kind = "Xp", Amount = 1 }), "BadgeXp", "xp")
-	expectEq(QuestLogic.rewardIcon({ Kind = "Material", Id = "Fragment", Amount = 1 }), "Crystals", "material")
-	expectEq(QuestLogic.rewardIcon({ Kind = "Item", Id = "GoldPouch", Amount = 1 }), "Potion", "item")
-	expectEq(QuestLogic.rewardIcon({ Kind = "Die", Id = "C01", Amount = 1 }), "IconDie", "die")
-	expectEq(QuestLogic.rewardIcon({ Kind = "Cosmetic", Id = "SproutCap", Amount = 1 }), "CrownPlain", "cosmetic")
-	expectEq(QuestLogic.rewardIcon({ Kind = "Bogus", Amount = 1 }), "Crystals", "unknown kind")
-	expectEq(QuestLogic.rewardIcon(nil), "Crystals", "no line")
-	for _, kind in { "Xp", "Material", "Item", "Die", "Cosmetic", "Bogus" } do
-		expect(isSprite(QuestLogic.rewardIcon({ Kind = kind, Amount = 1 })), "existing QuestSprites key for " .. kind)
-	end
-	expect(not isSprite(Sprites.Coin) and not isSprite(Sprites.Gem), "HUD ids never read as QuestSprites keys")
-end)
-
-test("rewardsText: counters, catalogue names, amounts", function()
-	expectEq(QuestLogic.rewardsText({ { Kind = "Gems", Amount = 20 } }, CATALOG), "20 Gems", "gems")
-	expectEq(QuestLogic.rewardsText({ { Kind = "Gold", Amount = 1000 } }, CATALOG), "1,000 Gold", "gold grouped")
-	expectEq(QuestLogic.rewardsText({ { Kind = "Xp", Amount = 100 } }, CATALOG), "100 XP", "xp")
-	expectEq(
-		QuestLogic.rewardsText(
-			{ { Kind = "Gems", Amount = 30 }, { Kind = "Item", Id = "TabletRare", Amount = 1 } },
-			CATALOG
-		),
-		"30 Gems + Rare Tablet",
-		"joined, item named from the catalogue"
-	)
-	expectEq(
-		QuestLogic.rewardsText({ { Kind = "Material", Id = "TabletCommon", Amount = 5 } }, CATALOG),
-		"Common Tablet x5",
-		"amount > 1"
-	)
-	expectEq(
-		QuestLogic.rewardsText({ { Kind = "Cosmetic", Id = "SproutCap", Amount = 1 } }, CATALOG),
-		"Sprout Cap",
-		"cosmetic"
-	)
-	expectEq(
-		QuestLogic.rewardsText({ { Kind = "Item", Id = "Nope", Amount = 1 } }, nil),
-		"Nope",
-		"no catalogue: the id"
-	)
-	expectEq(QuestLogic.rewardsText(nil, CATALOG), "", "no lines")
-end)
-
--- Meta.Achievements shape (Rules/Claims.View), against the real Catalog (A1..A5).
-local META_ACH = {
-	Achievements = {
-		{ Id = "A1", Progress = 1, Claimed = true },
-		{ Id = "A2", Progress = 1, Claimed = false },
-		{ Id = "A3", Progress = 250, Claimed = false },
-		{ Id = "A4", Progress = 2, Claimed = false },
-		{ Id = "A5", Progress = 8, Claimed = false },
-	},
-}
-
-test("achievementRows: Catalog joined with Meta", function()
-	local rows = QuestLogic.achievementRows(CATALOG, META_ACH)
-	expectEq(ids(rows), "A1,A2,A3,A4,A5", "config order")
-	expectEq(rows[1].Name, "Trailblazer", "name from catalog")
-	expectEq(rows[1].Claimed, true, "claimed from meta")
-	expectEq(rows[3].Progress, 250, "progress from meta")
-	expectEq(rows[3].Goal, 1000, "goal from catalog")
-	expectEq(rows[2].Badge, "BadgeKing", "badge from catalog")
-	expectEq(#rows[2].Rewards, 2, "rewards lines")
-	expectEq(rows[2].Rewards[1].Kind, "Gems", "gems first")
-	expectEq(QuestLogic.claimState(rows[1]), "Claimed", "A1 claimed")
-	expectEq(QuestLogic.claimState(rows[2]), "Claim", "A2 claimable")
-	expectEq(QuestLogic.claimState(rows[3]), "Progress", "A3 in progress")
-	local done, total = QuestLogic.achievementCount(rows)
-	expectEq(done .. "/" .. total, "3/5", "count: complete of all")
-end)
-
-test("achievementRows: missing sides and malformed meta", function()
-	expectEq(#QuestLogic.achievementRows(nil, META_ACH), 0, "no catalog")
-	expectEq(#QuestLogic.achievementRows(CATALOG, nil), 0, "no meta")
-	local rows = QuestLogic.achievementRows(CATALOG, {
-		Achievements = {
-			7,
-			{ Id = "A1" },
-			{ Id = 2, Progress = 1 },
-			{ Id = "A9", Progress = 1 },
-			{ Id = "A3", Progress = 0 },
-		},
+test("diceRows: one card per die, owned first, pips, claim ids, unowned locked", function()
+	local event = game:GetService("ReplicatedStorage").Shared.FeatureLocks
+	local cards = if require(event).IsLocked("EventUruk") then 77 else 92 -- the event's 15 wait for its opening
+	local rows = QuestLogic.diceRows({
+		{ Id = "C01", Kills = 250, Boss = 0, Pip = 3, Level = 1, Evo = 0, Claimed = 1 }, -- 1 claimed, 2 and 3 not done
+		{ Id = "M04", Kills = 0, Boss = 9, Pip = 0, Level = 1, Evo = 0, Claimed = 0 },
+		{ Id = "Z99", Kills = 5 },
+		"junk",
 	})
-	expectEq(ids(rows), "A3", "only a well-formed, catalogued entry")
-end)
-
-local ACH = {
-	{ Id = "a", Name = "Echo", Progress = 5, Goal = 10 },
-	{ Id = "b", Name = "Alpha", Progress = 1, Goal = 1 },
-	{ Id = "c", Name = "Delta", Progress = 9, Goal = 10 },
-	{ Id = "d", Name = "Bravo", Progress = 0, Goal = 4 },
-	{ Id = "e", Name = "Charlie", Progress = 3, Goal = 3, Claimed = true },
-}
-
-test("filterByName", function()
-	expectEq(ids(QuestLogic.filterByName(ACH, " ALP ")), "b", "name substring, trimmed, any case")
-	expectEq(#QuestLogic.filterByName(ACH, "%"), 0, "literal")
-	expectEq(#QuestLogic.filterByName(ACH, ""), 5, "empty keeps all")
-end)
-
-test("sortAchievements: default, asc, name, stable, no mutation", function()
-	local before = ids(ACH)
-	local def = QuestLogic.sortAchievements(ACH, nil)
-	expectEq(ids(def), "b,e,c,a,d", "default: complete first (stable), then percent desc")
-	expectEq(ids(ACH), before, "input untouched")
-	expect(def ~= ACH, "new array")
-	expectEq(ids(QuestLogic.sortAchievements(ACH, "ProgressAsc")), "d,a,c,b,e", "asc, ties keep order")
-	expectEq(ids(QuestLogic.sortAchievements(ACH, "Name")), "b,d,e,c,a", "name")
-	expectEq(ids(QuestLogic.sortAchievements(ACH, "bogus")), ids(def), "unknown key = default")
-end)
-
--- Meta.Mastery shape (Rules/Claims.View): owned dice only, Claimed = claimed milestone levels.
-local META_MASTERY = {
-	Mastery = {
-		{ Id = "C01", Level = 12, Xp = 20, XpGoal = 60, Claimed = { 5 } },
-		{ Id = "M01", Level = 3, Xp = 4, XpGoal = 15, Claimed = {} },
-		{ Id = "E01", Level = 20, Xp = 0, XpGoal = 0, Claimed = { 5, 10, 15, 20 } },
-		{ Id = "C02", Level = 15, Xp = 0, XpGoal = 75, Claimed = { 10 } },
-	},
-}
-
-test("masteryRows: names, die art by the Bag rule, milestones", function()
-	local rows = QuestLogic.masteryRows(CATALOG, META_MASTERY)
-	expectEq(ids(rows), "C01,M01,E01,C02", "meta order")
-	expectEq(rows[1].Name, "Pebble", "catalog name")
-	expectEq(rows[1].Level .. ":" .. rows[1].Xp .. "/" .. rows[1].XpGoal, "12:20/60", "level and xp")
-	expectEq(rows[1].Art, Sprites.Dice[Sprites.DieArt.C01], "DieArt die: its icon")
-	expectEq(rows[1].Tint, nil, "icon untinted")
-	expectEq(rows[2].Art, Sprites.Dice[Sprites.DieArt.M01], "DieArt die: its model thumbnail")
-	expectEq(rows[2].Tint, nil, "thumbnail untinted")
-	expectEq(#rows[1].Milestones, 4, "Lv 5/10/15/20")
-	expectEq(states(rows[1]), "Done,Claimable,Locked,Locked", "lv 12, 5 claimed")
-	expectEq(states(rows[2]), "Locked,Locked,Locked,Locked", "lv 3")
-	expectEq(states(rows[3]), "Done,Done,Done,Done", "maxed and claimed")
-	expectEq(states(rows[4]), "Claimable,Done,Claimable,Locked", "lv 15, only 10 claimed")
-	local m = rows[1].Milestones
-	expectEq(m[1].Lv .. "," .. m[2].Lv .. "," .. m[3].Lv .. "," .. m[4].Lv, "5,10,15,20", "levels from catalog")
-	expectEq(m[2].Name, "30 Gems + Common Tablet x3", "Lv10 label from its catalog lines")
-	expectEq(m[3].Name, "50 Gems", "Lv15 label from its catalog line (no dice skin special case)")
-	expectEq(m[3].Icon, Sprites.Gem, "Lv15 icon: its first line, the HUD gem")
-end)
-
-test("masteryRows: missing sides and malformed meta", function()
-	expectEq(#QuestLogic.masteryRows(CATALOG, nil), 0, "no meta")
-	local rows = QuestLogic.masteryRows(nil, { Mastery = { { Id = "C03", Level = 6 } } })
-	expectEq(rows[1].Name, "Hammer", "no catalog: Display name")
-	expectEq(#rows[1].Milestones, 0, "no catalog: no milestones")
-	expectEq(rows[1].Xp .. "/" .. rows[1].XpGoal, "0/0", "missing xp")
-	expectEq(
-		#QuestLogic.masteryRows(CATALOG, { Mastery = { 7, { Id = "C01" }, { Level = 3 } } }),
-		0,
-		"malformed skipped"
+	expectEq(#rows, cards, "every die has a card")
+	expectEq(rows[1].Id, "DIE_C01", "owned dice first, in roster order")
+	expect(rows[2].Id == "DIE_M04" and not rows[2].Unowned, "second owned die")
+	expect(rows[3].Unowned and rows[#rows].Unowned, "the rest are locked at the bottom")
+	local c = rows[1]
+	expect(c.Section == "Dice" and c.Goal == 3 and c.Progress == 1 and c.Claimed == false, "C01 summary")
+	expectEq(#c.ClaimIds, 0, "the one finished quest is claimed")
+	expect(c.Pips[1].Claimed and not c.Pips[2].Done, "pips")
+	expect(
+		string.find(c.Desc, "250", 1, true) == nil and string.find(c.Desc, "/", 1, true) ~= nil,
+		"next open quest with its count"
 	)
-	expectEq(QuestLogic.masteryRows(CATALOG, { Mastery = { { Id = "ZZ9", Level = 1 } } })[1].Name, "ZZ9", "unknown id")
+	expectEq(QuestLogic.claimState(c), "Progress", "nothing to claim")
+	expect(c.Gems ~= nil and #QuestLogic.rewardChips(c) > 0, "an open die shows its next quest's reward")
+	local open = QuestLogic.diceRows({ { Id = "C01", Kills = 250, Pip = 5, Level = 1, Evo = 0, Claimed = 0 } })[1]
+	expectEq(table.concat(open.ClaimIds, ","), "DQ_C01_1,DQ_C01_2", "finished quests are claimable in order")
+	expectEq(QuestLogic.claimState(open), "Claim", "claim state")
+	expect(open.Gems ~= nil and open.Gold > 0, "waiting rewards add up")
+	expectEq(
+		QuestLogic.claimableCount({}, { { Id = "C01", Kills = 250, Pip = 5, Level = 1, Evo = 0, Claimed = 0 } }),
+		1,
+		"badge counts dice"
+	)
+	expectEq(#QuestLogic.diceRows(nil), cards, "no meta: all locked")
+	expectEq(#QuestLogic.diceRows({ { Id = "S08" } }), math.max(cards, 78), "an owned event die has its card")
+	local Balance = require(game:GetService("ServerScriptService").Server.Config.Balance)
+	for _, list in Balance.EventDice do
+		for _, die in list do
+			expectEq(DiceQuestDefs.Unannounced(die), cards == 77, die)
+		end
+	end
+	expectEq(QuestLogic.diceRows(nil)[1].ClaimIds[1], nil, "nothing to claim")
+	local done = QuestLogic.diceRows({ { Id = "C01", Kills = 250, Pip = 5, Level = 9, Evo = 0, Claimed = 7 } })[1]
+	expect(done.Claimed and done.Progress == 3 and done.Desc == "All quests complete", "fully claimed die")
+	expectEq(#QuestLogic.rewardChips(done), 0, "nothing left to earn")
 end)
 
-test("masteryClaim: lowest claimable, claimed, progress", function()
-	local rows = QuestLogic.masteryRows(CATALOG, META_MASTERY)
-	local id, state = QuestLogic.masteryClaim(rows[1])
-	expectEq(id, "C01:10", "lv 12: the Lv10 milestone")
-	expectEq(state, "Claim", "claim")
-	id, state = QuestLogic.masteryClaim(rows[4])
-	expectEq(id, "C02:5", "the lowest of several")
-	id, state = QuestLogic.masteryClaim(rows[2])
-	expectEq(tostring(id) .. ":" .. state, "nil:Progress", "nothing reached")
-	id, state = QuestLogic.masteryClaim(rows[3])
-	expectEq(tostring(id) .. ":" .. state, "nil:Claimed", "all claimed")
-	id, state = QuestLogic.masteryClaim({ Id = "X", Milestones = {} })
-	expectEq(tostring(id) .. ":" .. state, "nil:Progress", "no milestones")
-end)
-
-test("nextRewards: first two not yet claimed", function()
-	local rows = QuestLogic.masteryRows(CATALOG, META_MASTERY)
-	local nx = QuestLogic.nextRewards(rows[1])
-	expectEq(#nx, 2, "two")
-	expectEq(nx[1].Lv .. ":" .. nx[1].State .. "," .. nx[2].Lv .. ":" .. nx[2].State, "10:Claimable,15:Locked", "lv 12")
-	nx = QuestLogic.nextRewards(rows[4])
-	expectEq(nx[1].Lv .. "," .. nx[2].Lv, "5,15", "skips the claimed Lv10")
-	expectEq(#QuestLogic.nextRewards(rows[3]), 0, "all claimed")
-end)
-
-test("sortMastery: default, asc, name, stable", function()
-	local rows = QuestLogic.masteryRows(CATALOG, META_MASTERY)
-	expectEq(ids(QuestLogic.sortMastery(rows, nil)), "E01,C02,C01,M01", "level desc")
-	expectEq(ids(QuestLogic.sortMastery(rows, "LevelAsc")), "M01,C01,C02,E01", "asc")
-	expectEq(QuestLogic.sortMastery(rows, "Name")[1].Name, "Astral", "name")
-	local ties = { { Id = "a", Level = 3 }, { Id = "b", Level = 3 }, { Id = "c", Level = 3 } }
-	expectEq(ids(QuestLogic.sortMastery(ties, "LevelDesc")), "a,b,c", "stable desc")
-	expectEq(ids(QuestLogic.sortMastery(ties, "LevelAsc")), "a,b,c", "stable asc")
-	expectEq(ids(ties), "a,b,c", "input untouched")
-end)
-
-test("guidePoint: New until the Guide is opened, then Done once when the first step waits to be claimed", function()
-	local open = { Goal = 1, Progress = 0 }
-	local finished = { Goal = 1, Progress = 1 }
-	local claimed = { Goal = 1, Progress = 1, Claimed = true }
-	expectEq(QuestLogic.guidePoint(nil, false, false), nil, "no Guide rows")
-	expectEq(QuestLogic.guidePoint(open, false, false), "New", "a new player")
-	expectEq(QuestLogic.guidePoint(open, true, false), nil, "seen, first step still open")
-	expectEq(QuestLogic.guidePoint(finished, true, false), "Done", "first step finished: point back once")
-	expectEq(QuestLogic.guidePoint(finished, true, true), nil, "the Guide was opened in that state: no more")
-	expectEq(QuestLogic.guidePoint(claimed, true, false), nil, "claimed: nothing to point at")
+test("Guidebook chapters: final per chapter, chapter in progress", function()
+	local function step(id, chapter, claimed)
+		return { Id = id, Name = id, Goal = 1, Progress = 1, Section = "Guide", Chapter = chapter, Claimed = claimed }
+	end
+	local function final(id, chapter, claimed)
+		return {
+			Id = id,
+			Name = id,
+			Goal = 1,
+			Progress = 0,
+			Section = "GuideFinal",
+			Chapter = chapter,
+			Claimed = claimed,
+		}
+	end
+	local q = { step("G1", 1, true), step("G12", 2, false), final("GF", 1, false), final("GF2", 2, false) }
+	expectEq(QuestLogic.guideChapter(q), 1, "an unclaimed chapter I reward keeps chapter I on screen")
+	q[3].Claimed = true
+	expectEq(QuestLogic.guideChapter(q), 2, "chapter I claimed: chapter II shows")
+	expectEq(QuestLogic.guideFinal(q).Id, "GF2", "chapter II final")
+	expectEq(QuestLogic.guideFinal(q, 1).Id, "GF", "chapter I final on request")
+	q[1].Claimed = false
+	expectEq(QuestLogic.guideChapter(q), 1, "an open chapter I step keeps chapter I")
+	expectEq(QuestLogic.guideFinal(q).Id, "GF", "chapter I final")
+	expectEq(QuestLogic.guideRows(q)[2].Locked, true, "chapter II waits for chapter I")
 end)

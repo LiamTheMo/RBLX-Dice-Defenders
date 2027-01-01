@@ -10,17 +10,19 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Signal = require(ReplicatedStorage.Shared.Core.Signal)
+local TitleDefs = require(ReplicatedStorage.Shared.TitleDefs)
 
 local DataStoreGateway = require(script.Parent.Parent.Infrastructure.DataStoreGateway)
 local InMemoryDataStore = require(script.Parent.Parent.Infrastructure.InMemoryDataStore)
 local ProfileStore = require(script.Parent.Parent.Infrastructure.ProfileStore)
-local Claims = require(script.Parent.Parent.Rules.Claims)
+local Deck = require(script.Parent.Parent.Rules.Deck)
 
 local ProfileService = {}
 
 -- Studio playtests get their own store so test progress never touches live profiles.
 ProfileService.STORE_NAME = if RunService:IsStudio() then "DD_Profiles_v1_Studio" else "DD_Profiles_v1"
 ProfileService.AUTOSAVE_SECONDS = 60
+ProfileService.SAVE_GAP_SECONDS = 6 -- SaveSoon writes one player at most this often
 local PLAY_TICK = 30
 -- A crashed server's lease lasts SessionLease.DURATION_SECONDS (120); keep waiting a bit longer.
 ProfileService.LOAD_WAIT_SECONDS = 130
@@ -44,10 +46,12 @@ local activeGateway = nil
 local shuttingDown = false
 local loading = {} -- userId -> true while a load/release for that user is running
 local pendingLoads = 0
+local saveSoon: { [Player]: { queued: boolean, last: number } } = setmetatable({}, { __mode = "k" }) :: any
 
-local function createStore()
+-- A gateway to the DataStore `name`, nil when a live server cannot open it.
+local function createStore(name: string)
 	local opened, dataStore = pcall(function()
-		return DataStoreService:GetDataStore(ProfileService.STORE_NAME)
+		return DataStoreService:GetDataStore(name)
 	end)
 	if opened and RunService:IsStudio() then
 		-- Studio without "Enable Studio Access to API Services" cannot reach DataStores.
@@ -195,6 +199,13 @@ local function loadPlayer(player: Player)
 		setLoadState(player, state, "Failed")
 		return
 	end
+	if Deck.EquipStartersIfNew(profile) then
+		store:MarkDirty(userId)
+	end
+	if TitleDefs.BETA_OPEN and profile.Titles.Granted.BETA ~= true then
+		profile.Titles.Granted.BETA = true
+		store:MarkDirty(userId)
+	end
 	setLoadState(player, state, if usingMemoryStore then "Studio" else "Loaded")
 	ProfileService.Loaded:Fire(player, profile)
 end
@@ -218,9 +229,11 @@ local function removePlayer(player: Player)
 	end
 end
 
+ProfileService.OpenStore = createStore -- TradeService: the trade ledger
+
 function ProfileService.Init()
 	store = nil
-	local gateway = createStore()
+	local gateway = createStore(ProfileService.STORE_NAME)
 	activeGateway = gateway
 	if gateway then
 		local jobId = if game.JobId ~= "" then game.JobId else "studio-" .. HttpService:GenerateGUID(false)
@@ -328,6 +341,25 @@ end
 
 function ProfileService.SaveNow(player: Player)
 	return saveUser(player.UserId, false, player)
+end
+
+-- SaveNow for changes a client can trigger: the first call saves at once, the ones that follow within SAVE_GAP_SECONDS share one
+-- write after it, so a remote sent in a loop cannot use up the server's DataStore budget. Never yields. Leaving always saves.
+function ProfileService.SaveSoon(player: Player)
+	local entry = saveSoon[player]
+	if entry == nil then
+		entry = { queued = false, last = -math.huge }
+		saveSoon[player] = entry
+	end
+	if entry.queued then
+		return
+	end
+	entry.queued = true
+	task.delay(math.max(0, entry.last + ProfileService.SAVE_GAP_SECONDS - os.clock()), function()
+		waitForSaveSlot(player.UserId)
+		entry.queued, entry.last = false, os.clock() -- a change from here on needs the next save
+		saveUser(player.UserId, false, player)
+	end)
 end
 
 function ProfileService.BlockForReset(player: Player)

@@ -9,24 +9,113 @@ local BossWalk = {}
 
 export type Data = { Stride: number, Frames: number, Joints: { [string]: { number } } }
 
-BossWalk.Data = {
-	GoblinKing = require(script.Parent.BossWalkData.GoblinKing) :: Data,
-	CursedKing = require(script.Parent.BossWalkData.CursedKing) :: Data,
-	CourtJester = require(script.Parent.BossWalkData.CourtJester) :: Data,
+-- Variant (template name) -> its module in BossWalkData. Loaded on first use: all of them together are 1.5 MB of keyframes.
+BossWalk.Modules = {
+	GoblinKing = "GoblinKing",
+	CursedKing = "CursedKing",
+	CourtJester = "CourtJester",
 	-- World 2 (Frost Peaks): the three ordinary kinds (template names SnowSlime/FrostBandit/GlacierGuard) and the bosses.
-	SnowSlime = require(script.Parent.BossWalkData.SnowSlime) :: Data,
-	FrostBandit = require(script.Parent.BossWalkData.FrostBandit) :: Data,
-	GlacierGuard = require(script.Parent.BossWalkData.GlacierGuard) :: Data,
-	AvalancheKing = require(script.Parent.BossWalkData.AvalancheKing) :: Data,
-	BlizzardShaman = require(script.Parent.BossWalkData.BlizzardShaman) :: Data,
-	IceDragon = require(script.Parent.BossWalkData.IceDragon) :: Data,
+	SnowSlime = "SnowSlime",
+	FrostBandit = "FrostBandit",
+	GlacierGuard = "GlacierGuard",
+	AvalancheKing = "AvalancheKing",
+	BlizzardShaman = "BlizzardShaman",
+	IceDragon = "IceDragon",
+	CrescentLord = "CrescentLord",
+	DrumbeatFiend = "DrumbeatFiend",
+	MountainSerpent = "MountainSerpent",
+	PorcelainMaw = "PorcelainMaw",
+	OrbWeaver = "OrbWeaver",
+	SilkRevenant = "SilkRevenant",
+	TongueFiend = "TongueFiend",
+	PalmGaze = "PalmGaze",
+	MirrorFiend = "MirrorFiend",
+	SilkCrawler = "SilkCrawler",
+	Nightwing = "Nightwing",
+	MillepedeDemon = "MillepedeDemon",
+	-- World 1 (Rift Dungeon) skinned models (Shared.EnemyAssets): Joints are Bone names, Transform in the bone's own frame.
+	Ant = "Ant",
+	Orc = "Orc",
+	Knight = "Knight",
+	ScoutAnt = "ScoutAnt",
+	Goblin = "Goblin",
+	Mage = "Mage",
+	QueenAnt = "QueenAnt",
+	HighOrc = "HighOrc",
+	HeavyKnight = "HeavyKnight",
+	HighwayHag = "HighwayHag",
+	CrimsonAcrobat = "CrimsonAcrobat",
+	VoidSeer = "VoidSeer",
+	GrinningClerk = "GrinningClerk",
+	MazeInvader = "MazeInvader",
+	BrassBrawler = "BrassBrawler",
+	LuckyCat = "LuckyCat",
+	ConeSprite = "ConeSprite",
+	SignalSkitter = "SignalSkitter",
+	FareCollector = "FareCollector",
+	SatelliteMaw = "SatelliteMaw",
+	LanternWraith = "LanternWraith",
+	-- World 4 (Cursed School) and the raid boss
+	GutterMaw = "GutterMaw",
+	SootToad = "SootToad",
+	HollowChanter = "HollowChanter",
+	SwarmWisp = "SwarmWisp",
+	Stalkling = "Stalkling",
+	PocketHex = "PocketHex",
+	MossbackGlutton = "MossbackGlutton",
+	ClayHusk = "ClayHusk",
+	PorcelainReaver = "PorcelainReaver",
+	AbyssalTide = "AbyssalTide",
+	BriarSentinel = "BriarSentinel",
+	SeamShifter = "SeamShifter",
+	HexEmperor = "HexEmperor",
+	-- raid "The Culling"
+	HighRoller = "HighRoller",
+	GrandMagistrate = "GrandMagistrate",
+	StormSovereign = "StormSovereign",
+	TokenRunner = "TokenRunner",
+	BarrierWarden = "BarrierWarden",
+	-- raids "Walls of Uruk" and "The Black Flood"
+	CedarKeeper = "CedarKeeper",
+	ScorpionGuard = "ScorpionGuard",
+	HeavenBull = "HeavenBull",
+	BlackFerryman = "BlackFerryman",
+	Ereshkigal = "Ereshkigal",
+	Gilgamesh = "Gilgamesh",
+	Ishtar = "Ishtar",
+	Enkidu = "Enkidu",
+	GilgameshDrowned = "Gilgamesh", -- the same skeleton
+	IshtarDrowned = "Ishtar",
+	Jagu = "Jagu",
+	Yotta = "Yotta",
+	Rikka = "Rikka",
+	Jino = "Jino",
+	ShadeSpear = "ShadeSpear",
+	ShadeGuard = "ShadeGuard",
+	ShadeGiant = "ShadeGiant",
+	ClaySoldier = "ClaySoldier",
+	BronzeRam = "BronzeRam",
+	DrownedGuard = "DrownedGuard",
+	RiverHulk = "RiverHulk",
+	KingAnt = "KingAntNew",
+	MageOrc = "MageOrcNew",
+	CrimsonKnight = "CrimsonKnightNew",
 }
+
+BossWalk.Data = setmetatable({}, {
+	__index = function(loaded, variant)
+		local name = BossWalk.Modules[variant]
+		local data = if name then require(script.Parent.BossWalkData[name]) else nil
+		loaded[variant] = data
+		return data
+	end,
+}) :: { [string]: Data }
 
 -- Balance studs per animation-stud on each layout (boss speed x cycle seconds of the path, from each anim spec).
 BossWalk.Factor = table.freeze({ Solo = 1.4994, Coop = 2.259, Duel = 1.708 })
 
 function BossWalk.Has(variant: string?): boolean
-	return variant ~= nil and BossWalk.Data[variant] ~= nil
+	return variant ~= nil and BossWalk.Modules[variant] ~= nil
 end
 
 function BossWalk.Stride(variant: string, arena: (number | string)?): number

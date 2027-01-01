@@ -17,7 +17,7 @@ local MpFlight = {}
 
 local MAX_FLYERS = 8 -- pooled sparkle labels alive at once (a Vault sends 6 per tick)
 local STAGGER = 0.05
-local MP_X, MP_Y = 548 / 660, 36 / 74 -- the MP text position inside the status bar art (Hud.luau BAR coordinates)
+local MP_X, MP_Y = 572 / 726, 43 / 88 -- the MP text position inside the status bar art (Hud.luau BAR coordinates)
 local FONT = Enum.Font.GothamBold
 
 local gui: ScreenGui? = nil
@@ -116,7 +116,7 @@ function MpFlight.Send(world: Vector3, opts: { [string]: any }?)
 		end
 		l.Image = if coin then FxCore.EMITTER_TEXTURES.dot else FxCore.EMITTER_TEXTURES.star
 		l.ImageColor3 = colors[(i - 1) % #colors + 1]
-		local px = if o.sizes and o.sizes[i] then o.sizes[i] else if coin then 14 else 22 -- opts.sizes: per-flyer px (R07 bonus coin)
+		local px = if o.sizes and o.sizes[i] then o.sizes[i] else if coin then 14 else 22 -- opts.sizes: per-flyer px (R02 bonus coin)
 		l.Size = UDim2.fromOffset(px, px)
 		local delay = (i - 1) * STAGGER
 		local side = if i % 2 == 0 then 1 else -1

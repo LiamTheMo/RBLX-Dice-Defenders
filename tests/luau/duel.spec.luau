@@ -1,3 +1,4 @@
+-- @release XL02 XL04 XL05
 -- 1v1 Duel rules (docs/DICE_RATING.md section 4): same waves per lane, own lives/MP/targets, the end, forfeit.
 
 local Server = game:GetService("ServerScriptService").Server
@@ -92,6 +93,38 @@ test("a seeded Duel is deterministic", function()
 		return table.concat(snapshot, ",") .. "|" .. tostring(state.phase)
 	end
 	expectEq(play(), play(), "same seed, same match")
+end)
+
+test("a Duel on any pool world plays like World 1: the world is only its map and looks", function()
+	local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
+	local pool = Worlds.DuelPool()
+	expect(
+		#pool >= 2 and table.find(pool, 1) ~= nil and table.find(pool, 2) ~= nil,
+		"worlds 1 and 2 have their own maps"
+	)
+	for _, w in pool do
+		expectEq(Worlds.LayoutOf(w), w, "pool world " .. w .. " has its own map")
+		local lock = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks).Definitions["World" .. w]
+		expect(not (lock and lock.Locked), "pool world " .. w .. " is open to everyone")
+	end
+	local function play(world)
+		local state = Match.NewDuel(1, Random.new(21), 0, Dice.Deck, Dice.Deck, world)
+		for _ = 1, 4 do
+			Match.TrySummon(state, 1)
+			Match.TrySummon(state, 2)
+		end
+		runFor(state, 40)
+		local snapshot = { state.lives, state.partner.lives, state.mp, state.kills, state.partner.kills, state.world }
+		for _, enemy in state.enemies do
+			table.insert(snapshot, enemy.id .. ":" .. math.floor(enemy.hp))
+		end
+		table.remove(snapshot, 6) -- the world itself differs by design
+		return table.concat(snapshot, ",")
+	end
+	local base = play(1)
+	for _, w in pool do
+		expectEq(play(w), base, "world " .. w .. " Duel scales like world 1")
+	end
 end)
 
 test("both lanes get the same waves", function()
@@ -441,7 +474,7 @@ end)
 test("Duel HP scales with the decks' mean power, shared by both lanes", function()
 	local commons = Match.NewDuel(1, Random.new(5), 0, Dice.Deck, Dice.Deck)
 	expectEq(commons.duelPower, 1, "starter Commons read as x1")
-	local legend = { "L01", "L02", "L03", "L04", "L05" }
+	local legend = { "L07", "XL02", "L04", "XL04", "XL05" }
 	local strong = Match.NewDuel(1, Random.new(5), 0, legend, legend)
 	expect(strong.duelPower > 50, "a Legendary mirror is far above the Commons")
 	local mixed = Match.NewDuel(1, Random.new(5), 0, Dice.Deck, legend)
@@ -453,8 +486,8 @@ test("Duel HP scales with the decks' mean power, shared by both lanes", function
 	end
 	expect(strong.queue[1].hp > commons.queue[1].hp * 50, "mobs are tougher against stronger decks")
 	expectEq(
-		Formulas.DuelPower({ "L01" }, { "L01" }),
-		math.min(Balance.Duel.PowerCap, Formulas.DiePower("L01") / Balance.Duel.PowerRef),
+		Formulas.DuelPower({ "L07" }, { "L07" }),
+		math.min(Balance.Duel.PowerCap, Formulas.DiePower("L07") / Balance.Duel.PowerRef),
 		"cap"
 	)
 end)
@@ -479,7 +512,7 @@ test("Duel repeat passes keep stepping the HP up: a later pass never restarts at
 		table.insert(ids, id)
 	end
 	table.sort(ids)
-	expect(#ids > 25, "more than one pass of Grunts spawned")
+	expect(#ids > 10, "more than one pass of Grunts spawned: " .. #ids)
 	for i = 3, #ids do
 		expect(grunts[ids[i]] >= grunts[ids[i - 2]], "grunt HP never drops across passes: " .. i)
 	end

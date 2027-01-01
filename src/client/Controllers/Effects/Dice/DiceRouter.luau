@@ -1,7 +1,7 @@
 --!strict
 -- Pure routing decisions of the generic schema-2 dice router (DiceWiring calls these; no Instances, no services).
 --   isV2        profile.schema == 2 (old dice never enter the router)
---   hitScale    (boss, heavy) of a hit: Kind "Boss" -> boss, Kind "Brute" -> heavy, C08 server Hv -> heavy (W-105)
+--   hitScale    (boss, heavy) of a hit: Kind "Boss" -> boss, Kind "Brute" -> heavy, C14 server Hv -> heavy (W-105)
 --   statusPlan  one server `*Until` stamp -> "start" (first sight) | "extend" (stamp moved later) | nil (nothing to do)
 --   handles     does a schema-2 profile draw the old cue named `cue` (old cue modules then defer)
 
@@ -19,7 +19,7 @@ end
 function DiceRouter.hitScale(kind: string?, id: string, hv: any, crit: any?): (boolean, boolean)
 	local boss = kind == "Boss"
 	local heavy = not boss
-		and (kind == "Brute" or (id == "C08" and hv ~= nil and hv ~= false) or (crit ~= nil and crit ~= false))
+		and (kind == "Brute" or (id == "C14" and hv ~= nil and hv ~= false) or (crit ~= nil and crit ~= false))
 	return boss, heavy
 end
 

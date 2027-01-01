@@ -1,7 +1,7 @@
 --!strict
 -- Persistent Hammer Lock overlays (Cursed King): one small group per locked die, driven by the board snapshot (the die's
 -- L flag), so it appears with the lock, survives a late join and disappears with the unlock or the match. A group is a
--- violet shell around the die and a wide ring on the pad (the padlock icon is DiceWiring's, the crossed bars are gone); at most 6 dice per boss, so <= 30 parts per lane (BossFxData.Budget.CursedKing.Locks). One shared loop pulses every group; an unlock
+-- violet shell around the die and a wide ring on the pad (the padlock icon is DiceWiring's, the crossed bars are gone); at most 6 dice per boss, so <= 30 parts per lane. One shared loop pulses every group; an unlock
 -- releases the group with a small shard burst. Clear() leaves nothing behind (match end, arena rebuild).
 
 local BossFxData = require(script.Parent.BossFxData)
@@ -20,8 +20,8 @@ type Group = {
 	phase: number,
 }
 
-local VIOLET = BossFxData.Palette.CursedKing.Violet
-local LIGHT = BossFxData.Palette.CursedKing.Light
+local VIOLET = BossFxData.Lock.Violet
+local LIGHT = BossFxData.Lock.Light
 -- offsets from the cell position: the die (4 studs) stands on the pad 0.6 below it, so its centre is 1.4 above and its top 3.4
 local CAGE_Y, DIE_Y, TOP_Y = -0.45, 1.4, 3.8 -- ring on the pad, die centre, shard burst height
 

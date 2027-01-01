@@ -1,13 +1,15 @@
 -- Roll reveal popup, pure logic: grid layout, per-cell stagger and the click state machine. No Roblox calls.
--- Layout(count, maxW, maxH, gap?) -> { Cols = 8, Rows, Cell, GridW, GridH, FullH, Scroll }: 8 columns, cell from the width; extra rows scroll. Stagger: Delay(count) seconds per cell (50 dice finish in about 2.5 s).
+-- Layout(count, maxW, maxH, gap?) -> { Cols, Rows, Cell, GridW, GridH, FullH, Scroll }: up to ten dice stand in rows of five that always fit the
+-- screen, more in rows of eight that scroll. Stagger: Delay(count) seconds per cell (50 dice finish in about 1.7 s).
 -- State = RollRevealLogic.new(count, now, reduced?): :Revealed(now) cells shown, :Click(now) -> "ignore" | "close" (never "skip": a roll cannot be sped up).
 
 local RollRevealLogic = {}
 
 RollRevealLogic.GAP = 12 -- desktop gap; GapFor scales it down on phones
-RollRevealLogic.COLS = 8 -- cells per row at every viewport and dice count
-RollRevealLogic.MIN_CELL = 24 -- guard only: 8 columns never get smaller than this
-RollRevealLogic.MAX_CELL = 132
+RollRevealLogic.COLS = 8 -- cells per row of a big roll
+RollRevealLogic.FEW, RollRevealLogic.FEW_COLS = 10, 5 -- up to this many dice, and their cells per row
+RollRevealLogic.MIN_CELL = 24 -- guard only: cells never get smaller than this
+RollRevealLogic.MAX_CELL = 152
 RollRevealLogic.IGNORE = 0.15 -- clicks this soon after opening are the ROLL press, not a skip
 RollRevealLogic.STEP = 0.06
 RollRevealLogic.TOTAL = 1.667
@@ -21,7 +23,7 @@ function RollRevealLogic.GapFor(viewH: number): number
 	return math.clamp(math.floor(viewH / 48), 6, RollRevealLogic.GAP)
 end
 
-local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Secret = 6 }
+local RANK = { Common = 1, Rare = 2, Epic = 3, Legendary = 4, Mythic = 5, Exclusive = 6, Secret = 7 }
 
 -- Rolled dice in descending rarity (Secret first); ties by die id, then original order. Returns a new array.
 function RollRevealLogic.Sort(results: { any }): { any }
@@ -44,7 +46,7 @@ function RollRevealLogic.Sort(results: { any }): { any }
 	return out
 end
 
--- Duplicate dice collapse into one cell with a Count: { { Id, Rarity, New, Count } } in first-seen order (a sorted list stays sorted).
+-- Duplicate dice collapse into one cell with a Count: { { Id, Rarity, New, Shiny, Count } } in first-seen order (a sorted list stays sorted).
 function RollRevealLogic.Stack(results: { any }): { any }
 	local out, at = {}, {}
 	for _, r in results do
@@ -52,20 +54,25 @@ function RollRevealLogic.Stack(results: { any }): { any }
 		if i then
 			out[i].Count += 1
 			out[i].New = out[i].New or r.New
+			out[i].Shiny = out[i].Shiny or r.Shiny
 		else
 			at[r.Id] = #out + 1
-			table.insert(out, { Id = r.Id, Rarity = r.Rarity, New = r.New, Count = 1 })
+			table.insert(out, { Id = r.Id, Rarity = r.Rarity, New = r.New, Shiny = r.Shiny, Count = 1 })
 		end
 	end
 	return out
 end
 
--- Always COLS columns: the cell is the biggest square that fits COLS across (never shrunk for more rows); a partial row is centred
--- by the grid layout, so one die is as big as one of 50. Scroll = the rows are taller than maxH (GridH is then maxH).
+-- A few dice: the cell is the biggest square of which two rows of FEW_COLS fit, so one die is as big as one of ten. More: the biggest of which COLS fit
+-- across, never shrunk for more rows (Scroll = they are taller than maxH; GridH is then maxH). The grid layout centres a partial row.
 function RollRevealLogic.Layout(count: number, maxW: number, maxH: number, gapOverride: number?)
-	local gap, cols = gapOverride or RollRevealLogic.GAP, RollRevealLogic.COLS
-	local cell = math.floor(math.min((maxW - (cols - 1) * gap) / cols, RollRevealLogic.MAX_CELL))
-	cell = math.max(cell, RollRevealLogic.MIN_CELL)
+	local gap, few = gapOverride or RollRevealLogic.GAP, count <= RollRevealLogic.FEW
+	local cols = if few then RollRevealLogic.FEW_COLS else RollRevealLogic.COLS
+	local cell = math.min((maxW - (cols - 1) * gap) / cols, RollRevealLogic.MAX_CELL)
+	if few then
+		cell = math.min(cell, (maxH - gap) / 2)
+	end
+	cell = math.max(math.floor(cell), RollRevealLogic.MIN_CELL)
 	local rows = math.ceil(math.max(count, 1) / cols)
 	local fullH = rows * cell + (rows - 1) * gap
 	local scroll = fullH > maxH

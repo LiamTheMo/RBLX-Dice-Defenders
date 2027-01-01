@@ -5,14 +5,12 @@
 --   Bronze: Epics (3), Rares (1-2), the rest Common (0-1). Silver: Legendaries (3-4), the rest Epic.
 --   Gold: Mythics (2-3), the rest Legendary: half and half.
 --   Mix = { { Rarity, Min, Max } ... } takes that many of each rarity in order; Fill is the rarity of the remaining slots.
--- SummonsPerSecond: how fast every bot spams Summon whenever it has MP and a free cell (merges and Power Ups keep the pace below).
+-- SummonsPerSecond: how fast every bot spams Summon whenever it has MP and a free cell (merges keep the pace below).
 -- Skill knobs:
 --   ReactionMin/Max   seconds between two actions (the bot acts at most once per delay)
 --   MaxPerSecond      hard cap on performed intents per rolling second (a human cannot tap faster)
 --   MergeEagerness    chance a legal merge is taken when the bot is free to choose (always taken on a crowded board)
 --   HighPipBias       chance the merge picks the highest-pip pair instead of the lowest
---   PowerUpEagerness  chance per opportunity to buy a Power Up when MP is spare (0 = never)
---   PowerUpMinDice    dice that must be on the board before the bot saves MP for Power Ups
 --   MistakeChance     chance an action turn is wasted (the bot hesitates for a double delay)
 local function rank(settings)
 	return table.freeze(settings)
@@ -63,8 +61,6 @@ return table.freeze({
 			MaxPerSecond = 1,
 			MergeEagerness = 0.35,
 			HighPipBias = 0.1,
-			PowerUpEagerness = 0,
-			PowerUpMinDice = 15,
 			MistakeChance = 0.25,
 		}),
 		rank({
@@ -77,8 +73,6 @@ return table.freeze({
 			MaxPerSecond = 2,
 			MergeEagerness = 0.7,
 			HighPipBias = 0.25,
-			PowerUpEagerness = 0.35,
-			PowerUpMinDice = 11,
 			MistakeChance = 0.1,
 		}),
 		rank({
@@ -91,8 +85,6 @@ return table.freeze({
 			MaxPerSecond = 3,
 			MergeEagerness = 0.95,
 			HighPipBias = 0.4,
-			PowerUpEagerness = 0.7,
-			PowerUpMinDice = 8,
 			MistakeChance = 0.03,
 		}),
 	}),

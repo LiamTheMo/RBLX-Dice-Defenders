@@ -1,11 +1,9 @@
 -- Quest Log widgets, all code-drawn (plan D1) with colours sampled from Assets/UI/new/quests menu/*.png. Design px under the shell's UIScale.
--- Kit.minHit = design px that make 44 real px (QuestLog sets it on every layout); controls pad their hit boxes with it.
+-- Kit.minHit = design px that make 44 real px on a PC; controls pad their hit boxes with it.
 -- Kit.card(parent, props, o) -> button, setSelected(on)   clickable strip: hover / pressed fill, gold selected rim, gamepad focus rim
--- Kit.bar(parent, props, color, textSize) -> { Frame, Set(pct, text, color?) }   progress bar (track + gradient fill + centred text)
 -- Kit.scrollbar(root, scroll, z) -> { Track, Layout(h, w, rightInset, top?) }   dark track + purple thumb, driven by the scroll
--- Kit.chip(parent, text, w, h, props) -> label chip; Kit.timer(parent, props) -> { Frame, Set(prefix, value) }; Kit.chevron(parent, props)
+-- Kit.timer(parent, props) -> { Frame, Set(prefix, value) }
 -- Kit.setIcon(inst, ref)  ref = QuestSprites key, sprite record or raw asset id; always ScaleType.Fit (native aspect, never stretched)
--- Kit.dieName(name) -> "<name> Dice"
 
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parent.Bag.Parts)
@@ -16,7 +14,14 @@ local make = UiKit.make
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 
 local Kit = {
-	minHit = 44,
+	minHit = math.ceil(44 / UiKit.PC_SCALE),
+	SectionColor = { -- a quest's category word
+		Daily = Color3.fromRGB(90, 200, 255),
+		Weekly = Color3.fromRGB(255, 170, 60),
+		Endless = Color3.fromRGB(110, 230, 170),
+		Dice = Color3.fromRGB(190, 135, 255),
+		Event = Color3.fromRGB(255, 120, 160),
+	},
 	Gold = Color3.fromRGB(255, 191, 51), -- selected rim / ready slot
 	Green = Color3.fromRGB(62, 232, 30), -- complete bar
 	Yellow = Color3.fromRGB(254, 224, 20), -- progress bar
@@ -66,10 +71,6 @@ end
 
 -- The currency colours (not equal to a rarity's): gold orange, gems violet.
 Kit.GoldCol, Kit.GemCol = Color3.fromRGB(255, 150, 20), Color3.fromRGB(150, 70, 255)
-
-function Kit.dieName(name: string): string
-	return if string.match(name, "Dice$") then name else name .. " Dice"
-end
 
 function Kit.setIcon(inst, ref)
 	local rec = if type(ref) == "table" then ref else Q[ref]
@@ -121,36 +122,8 @@ local function tint(track, fill, c: Color3)
 	track:FindFirstChildOfClass("UIStroke").Color = c:Lerp(BLACK, 0.45)
 end
 
--- Every quest-menu bar is the Bag's Copies bar amber (UPGRADE_YELLOW), whatever colour the caller passes: complete or not.
+-- Every quest-menu bar is the amber of the Bag's Copies bar.
 local BAR = Color3.fromRGB(255, 190, 20)
-
-function Kit.bar(parent, props, _color: Color3?, textSize: number)
-	local color = BAR
-	local z = props.ZIndex or parent.ZIndex + 1
-	props.ZIndex = z
-	local track, fill = Chrome.track(parent, props, color or Kit.Yellow)
-	local label = Kit.text(track, {
-		Name = "Text",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, -8, 1, 0),
-		TextSize = textSize,
-		TextTruncate = Enum.TextTruncate.None,
-		ZIndex = z + 3,
-	}, 1) -- thin text stroke, as on the Bag's Copies bar
-	local bar = { Frame = track }
-	function bar:Set(pct: number, text: string, _c: Color3?)
-		fill.Size = UDim2.fromScale(math.clamp(pct, 0, 1), 1)
-		fill.Visible = pct > 0
-		tint(track, fill, color)
-		label.Text = text
-		label.TextSize = math.min(
-			Kit.fitSize(text, math.max(10, track.Size.X.Offset - 8), textSize, 9),
-			math.max(9, track.Size.Y.Offset - 2) -- the line must fit the bar's height too
-		)
-	end
-	return bar
-end
 
 -- Thin segmented progress bar: n equal segments split by dark ticks; amber while open, green when full. bar:Set(pct, full) bar:SetSegments(n)
 function Kit.segBar(parent, props, n: number)
@@ -226,25 +199,6 @@ function Kit.scrollbar(root, scroll, z: number)
 	return api
 end
 
--- Dark label chip (OBJECTIVE, PROGRESS, REWARDS, NEXT REWARDS ...) of w x h, centred text.
-function Kit.chip(parent, text: string, w: number, h: number, props)
-	props = props or {}
-	props.Size = UDim2.fromOffset(w, h)
-	props.Radius, props.Rim = 999, 2
-	props.BackgroundColor3 = Kit.ChipFill
-	props.NoGradient = true
-	local chip = Chrome.panel(parent, props)
-	local label = Parts.text(chip, {
-		Name = "Label",
-		Text = text,
-		TextSize = Kit.fitSize(text, w - 16, math.floor(h * 0.74), 10),
-		Size = UDim2.fromScale(1, 1),
-		TextTruncate = Enum.TextTruncate.None,
-		ZIndex = chip.ZIndex + 1,
-	}, 2)
-	return chip, label
-end
-
 -- "Resets in: 12h 34m" pill: field body, stopwatch icon, the value in gold. timer:Set(prefix, value).
 function Kit.timer(parent, props)
 	local w, h = props.Size.X.Offset, props.Size.Y.Offset
@@ -290,34 +244,6 @@ function Kit.timer(parent, props)
 	return timer
 end
 
--- Down chevron (two rounded bars at +-45 degrees) centred in a box of `size` at props.Position.
-function Kit.chevron(parent, props)
-	local size = props.Size.X.Offset
-	local box = make("Frame", {
-		Name = "Chevron",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = props.Position,
-		Size = props.Size,
-		ZIndex = props.ZIndex,
-	}, parent)
-	local len, thick = size * 0.62, math.max(3, size * 0.17)
-	for i, dir in { -1, 1 } do
-		local arm = make("Frame", {
-			Name = "Arm" .. i,
-			BackgroundColor3 = WHITE,
-			BorderSizePixel = 0,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5 + dir * 0.17, 0.42),
-			Size = UDim2.fromOffset(len, thick),
-			Rotation = -dir * 45,
-			ZIndex = props.ZIndex,
-		}, box)
-		corner(arm, 999)
-	end
-	return box
-end
-
 -- White magnifier (ring + handle) in a box of props.Size at props.Position (left-centre anchored).
 function Kit.magnifier(parent, props)
 	local s = props.Size.X.Offset
@@ -353,40 +279,6 @@ function Kit.magnifier(parent, props)
 	}, box)
 	corner(handle, 999)
 	return box
-end
-
--- Thin gold rule with a diamond in the middle (detail panel separators), w wide, centred at props.Position.
-function Kit.rule(parent, props)
-	local w = props.Size.X.Offset
-	local rule = make("Frame", {
-		Name = props.Name or "Rule",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = props.Position,
-		Size = UDim2.fromOffset(w, 8),
-		ZIndex = props.ZIndex,
-	}, parent)
-	local gold = Color3.fromRGB(176, 140, 52)
-	make("Frame", {
-		Name = "Line",
-		BackgroundColor3 = gold,
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, 0, 0, 2),
-		ZIndex = props.ZIndex,
-	}, rule)
-	make("Frame", {
-		Name = "Diamond",
-		BackgroundColor3 = Color3.fromRGB(235, 190, 60),
-		BorderSizePixel = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(7, 7),
-		Rotation = 45,
-		ZIndex = props.ZIndex + 1,
-	}, rule)
-	return rule
 end
 
 return Kit

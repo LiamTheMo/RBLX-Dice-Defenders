@@ -23,7 +23,9 @@ function Loader.LoadChildren(container: Instance): { Module }
 			-- one bad file (a require error, or a helper that returns a function) must not stop every controller
 			local ok, module = pcall(require, child)
 			if ok and type(module) == "table" then
-				module._loaderName = child.Name
+				if not table.isfrozen(module) then -- writing to a frozen helper module would stop every controller
+					module._loaderName = child.Name
+				end
 				table.insert(modules, module)
 			else
 				warn(

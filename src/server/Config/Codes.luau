@@ -1,5 +1,5 @@
--- Redeem codes (docs/_archive/MVP.md). Server-only: lives under ServerScriptService and is
--- never replicated, so clients cannot read the list.
+-- Redeem codes (docs/GDD.md). Server-only: lives under ServerScriptService and is
+-- never replicated. The Codes menu gets only the Public ones (Rules/Redeem.View); a secret code stays here until someone types it.
 --
 -- To add a code, append an entry:
 --   Id        stable key saved in profiles. NEW and unique; never rename or reuse one.
@@ -8,7 +8,10 @@
 --   Gold      Gold granted once per player.
 --   Gems      optional Gems granted with it (one Rules/Rewards bundle).
 --   TraitCrystals optional Trait Crystals (the Trait Master's reroll currency) in the same bundle.
---   Items     optional { [itemId] = count } of Config/Inventory items (tablets ...) in the same bundle.
+--   RaidTokens optional Raid Tokens (the Raid Shop's currency) in the same bundle.
+--   Items     optional { [itemId] = count } of Config/Inventory items (shards ...) in the same bundle.
+--   Public    true = a ticket in the Codes menu that anyone claims with one press. Leave it out for a secret code (typed only).
+--   Best      true = the big ticket on top of the menu (one code at a time).
 --   Community true = not typeable: paid only by RedeemService.ClaimCommunity (the Rewards NPC), for group members.
 --   StartsAt  optional os.time() seconds (UTC): before it the code reads as Invalid.
 --   ExpiresAt optional os.time() seconds (UTC): from then on it reads as Expired.
@@ -18,10 +21,14 @@ local function code(fields)
 	return table.freeze(fields)
 end
 
+local RETIRED = 1798675200 -- 2026-12-31 UTC (owner): every code before the raids is over
+
 local List = table.freeze({
 	code({
 		Id = "beta",
 		Code = "BETA",
+		ExpiresAt = RETIRED,
+		Public = true,
 		Gold = 1500,
 		Gems = 1000,
 		Items = table.freeze({ TabletCommon = 10, TabletRare = 5, TabletEpic = 2, TabletLegendary = 1 }),
@@ -29,32 +36,99 @@ local List = table.freeze({
 	code({
 		Id = "release",
 		Code = "RELEASE",
+		ExpiresAt = RETIRED,
+		Public = true,
 		Gold = 2000,
 		Gems = 1500,
 		TraitCrystals = 5,
-	}), -- the Guidebook's last step
+	}),
 	code({
-		Id = "traits",
-		Code = "TRAITS",
-		Gold = 1,
-		TraitCrystals = 25,
-	}), -- a stand-in source until crystals have a real one
-	code({
-		Id = "frost",
-		Code = "FROST",
+		Id = "leveling",
+		Code = "LEVELING",
+		ExpiresAt = RETIRED,
+		Public = true,
 		Gold = 5000,
 		Gems = 3000,
 		TraitCrystals = 15,
 		Items = table.freeze({ TabletRare = 5, TabletEpic = 3, TabletLegendary = 1 }),
-	}), -- Frost Peaks launch
+	}), -- world 1 code.
+	code({
+		Id = "slayer",
+		Code = "SLAYER",
+		ExpiresAt = RETIRED,
+		Public = true,
+		Gold = 5000,
+		Gems = 5000,
+		TraitCrystals = 25,
+	}), -- world 2 code.
+	code({
+		Id = "10ccu",
+		Code = "10CCU",
+		ExpiresAt = RETIRED,
+		Public = true,
+		Gold = 15000,
+		Gems = 7500,
+		TraitCrystals = 40,
+		Items = table.freeze({ TabletLegendary = 3, TabletMythic = 2 }),
+	}), -- 10 players online: only CHRISTMAS pays more
+	code({
+		Id = "lobbyrevamp",
+		Code = "LOBBYREVAMP",
+		ExpiresAt = RETIRED,
+		Public = true,
+		Gold = 2500,
+		Gems = 5000,
+		TraitCrystals = 10,
+	}), -- the new lobby: Gems to roll with
+	code({
+		Id = "spiral",
+		Code = "SPIRAL",
+		ExpiresAt = RETIRED,
+		Public = true,
+		Gold = 5000,
+		Gems = 2500,
+		TraitCrystals = 30,
+		Items = table.freeze({ TabletLegendary = 2, TabletMythic = 1 }),
+	}), -- world 3 code.
+	code({
+		Id = "raidlaunch",
+		Code = "RAIDS",
+		Public = true,
+		Gold = 5000,
+		Gems = 2500,
+		TraitCrystals = 10,
+		RaidTokens = 50,
+	}), -- the raids: 50 tokens buy two Legendary evolution items in the Raid Shop
+	code({
+		Id = "christmas2026",
+		Code = "CHRISTMAS",
+		Public = true,
+		Best = true,
+		Gold = 25000,
+		Gems = 12500,
+		TraitCrystals = 60,
+		RaidTokens = 25,
+		Items = table.freeze({ TabletLegendary = 5, TabletMythic = 3, PotionRoll = 4 }),
+	}), -- the holiday gift: the best code, more than 10CCU
+	code({
+		Id = "odyssey2026",
+		Code = "ODYSSEY",
+		Public = true,
+		Gold = 10000,
+		Gems = 5000,
+		TraitCrystals = 30,
+		Items = table.freeze({ TabletLegendary = 3, TabletMythic = 1, PotionRoll = 2 }),
+	}), -- Legends of Uruk, and the Guidebook's last step: under half of CHRISTMAS
 	code({
 		Id = "community",
 		Code = "COMMUNITY_REWARD",
 		Gold = 1500,
 		Gems = 1000,
 		TraitCrystals = 10,
+		RaidTokens = 25,
+		Items = table.freeze({ PotionRoll = 2, TabletEpic = 10 }),
 		Community = true,
-	}), -- the Rewards NPC: Join the group, Like the game
+	}), -- the Rewards NPC: join the group, favorite the game (CommunityLogic shows the same amounts)
 })
 
 local FIELDS = {
@@ -63,6 +137,9 @@ local FIELDS = {
 	Gold = "number",
 	Gems = "number",
 	TraitCrystals = "number",
+	RaidTokens = "number",
+	Public = "boolean",
+	Best = "boolean",
 	Community = "boolean",
 	Items = "table",
 	StartsAt = "number",

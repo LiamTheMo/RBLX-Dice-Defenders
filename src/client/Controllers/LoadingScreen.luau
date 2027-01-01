@@ -1,8 +1,8 @@
--- The loading screen: a full-screen picture, "LOADING", what is loading right now ("UI 12/1352", "Models 3/120"), a yellow
--- progress bar and a SKIP button. Preload loads one stage after another and reports here; SKIP (or the end of loading)
--- removes the screen so the player is in the lobby right away, and loading carries on in the background.
--- The picture is the live lobby seen from LOBBY_VIEW (sharp at any resolution), posed like Assets/UI/new/loading menu/
--- loading screen.png; that image is only the fallback when the lobby model is not there (a Co-op / Solo match server).
+-- The loading screen: a full-screen picture, "LOADING", what is loading right now ("Lobby 40/88", "UI 12/430"), a yellow
+-- progress bar and a SKIP button. Preload loads the stages side by side and reports here; the screen goes once the profile
+-- and the essentials (lobby, main screen art) are in, or on SKIP; the camera then flies down to the player and the rest loads behind.
+-- The picture is the live lobby seen from LOBBY_VIEW (sharp at any resolution): the whole island from above. Until the lobby is in, and on a match
+-- server that has none, Sprites.Loading covers it: a picture taken from the same spot, so the change does not show.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -19,20 +19,20 @@ local UiKit = require(script.Parent.UiKit)
 local IMAGE = Sprites.Loading
 local AMBER = Color3.fromRGB(255, 190, 20) -- the Bag Copies bar colour
 
--- Camera over the water south of the island, looking north at the hub, a little above the plaza (*tune*; the lobby is
--- centred on the origin, its plaza at y ~ 18, its radius about 130).
-local LOBBY_VIEW = { Pos = Vector3.new(0, 55, -185), Look = Vector3.new(0, 18, 0), Fov = 45 }
+-- Camera high over the water south of the bridge: the whole island in one picture (*tune*; the lobby is centred on the origin,
+-- its plaza at y 16, its radius about 160).
+local LOBBY_VIEW = { Pos = Vector3.new(0, 135, -285), Look = Vector3.new(0, 18, -6), Fov = 55 }
 local DEFAULT_FOV = 70
 -- After the screen goes, the camera waits where it is until the body exists, then flies to the usual follow position
 -- behind it (*tune*): distance back and height above the character, and the flight time.
-local CAM_BACK, CAM_UP, FLY_TIME = 12, 6.5, 0.6
--- The screen covers the profile load: it goes as soon as the server has the profile in (the first real State), or after
--- MAX_WAIT seconds at the latest. Sprites and models keep loading in the background (Preload).
-local MAX_WAIT = 6
+local CAM_BACK, CAM_UP, FLY_TIME = 12, 6.5, 0.5
+-- The screen goes once the server has the profile in (the first real State) and Preload has the essentials (8 seconds at most), or
+-- after MAX_WAIT seconds when the profile is late (*tune*). The menus' art, dice icons and dice models keep loading in the background (Preload).
+local MAX_WAIT = 30
 
-local KEEP = { LoadingScreen = true, PreloadWarmup = true, TeleportingGui = true } -- gui names that stay on
+local KEEP = { LoadingScreen = true, PreloadWarmup = true, TeleportingGui = true, AfkChamber = true } -- gui names that stay on
 
--- Tells the server the screen is gone, which spawns the character. Retried: the first tries can land before the remotes exist.
+-- Tells the server the screen is gone: a run waiting on a reserved server (1v1, Solo, Co-op) starts once everyone has said so. Retried: the first tries can land before the remotes exist.
 local function sendDone()
 	task.spawn(function()
 		for _ = 1, 60 do
@@ -51,8 +51,8 @@ local function ready(snap): boolean
 end
 
 function LoadingScreen.Start()
-	if ready(NetClient.Last) then
-		sendDone() -- the profile is already in: no screen at all
+	if ready(NetClient.Last) and Preload.Ready then
+		sendDone() -- everything is already in: no screen at all
 		return
 	end
 	local gui = UiKit.make("ScreenGui", {
@@ -84,20 +84,25 @@ function LoadingScreen.Start()
 	end
 	pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.All, false)
 
-	local snapshot = NetClient.Last
-	local live = workspace:FindFirstChild("Lobby_v3") ~= nil and not (snapshot and snapshot.Phase == "Playing")
 	local bg = UiKit.make("ImageButton", { -- a button, so it swallows input behind it
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.fromRGB(20, 40, 90),
-		BackgroundTransparency = if live then 1 else 0,
 		BorderSizePixel = 0,
 		AutoButtonColor = false,
-		Image = if live then "" else IMAGE,
+		Image = IMAGE,
 		ScaleType = Enum.ScaleType.Crop,
 	}, gui)
 	local STEP = "LoadingScreenCamera"
 	local pose, fov = CFrame.lookAt(LOBBY_VIEW.Pos, LOBBY_VIEW.Look), LOBBY_VIEW.Fov -- what the camera shows this frame
-	if live then
+	local live, shown, closed = false, false, false -- live: the camera holds the lobby view; shown: the picture has faded off it
+	-- Taken as soon as the lobby exists, behind the picture: a mesh's texture is only made ready once a camera looks at it, so
+	-- without this the lobby showed grey floor and rocks for a moment.
+	local function holdCamera()
+		local snapshot = NetClient.Last
+		if live or closed or not workspace:FindFirstChild("Lobby_v3") or (snapshot and snapshot.Phase == "Playing") then
+			return
+		end
+		live = true
 		LoadingScreen.Active = true
 		RunService:BindToRenderStep(STEP, Enum.RenderPriority.Camera.Value + 1, function()
 			local camera = workspace.CurrentCamera
@@ -107,6 +112,14 @@ function LoadingScreen.Start()
 				camera.CFrame = pose
 			end
 		end)
+	end
+	local function goLive()
+		holdCamera()
+		if not live or shown then
+			return
+		end
+		shown = true
+		TweenService:Create(bg, TweenInfo.new(0.35), { BackgroundTransparency = 1, ImageTransparency = 1 }):Play()
 	end
 	local shade = UiKit.make("Frame", { -- darkens the bottom so the text reads over the picture
 		AnchorPoint = Vector2.new(0, 1),
@@ -176,19 +189,22 @@ function LoadingScreen.Start()
 			LoadingScreen.Active = false
 			local camera = workspace.CurrentCamera
 			if camera and camera.CameraType == Enum.CameraType.Scriptable then
-				camera.CameraType = Enum.CameraType.Custom
-				camera.FieldOfView = DEFAULT_FOV
+				camera.FieldOfView = DEFAULT_FOV -- before the type: CameraController answers that change with the match view during a run
 				local humanoid = Players.LocalPlayer.Character
 					and Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
 				if humanoid then
 					camera.CameraSubject = humanoid
 				end
+				camera.CameraType = Enum.CameraType.Custom
 			end
 		end
 	end
 
 	-- The camera stays on the lobby view until the character exists (no zoomed-out flash), then flies in behind it.
 	local function flyIn()
+		local function inMatch(): boolean -- the run began meanwhile: its own camera takes over at once
+			return NetClient.Last ~= nil and NetClient.Last.Phase == "Playing"
+		end
 		local deadline = os.clock() + 20
 		local root
 		repeat
@@ -197,13 +213,13 @@ function LoadingScreen.Start()
 			if not root then
 				task.wait(0.05)
 			end
-		until root or os.clock() > deadline
+		until root or inMatch() or os.clock() > deadline
 		if root then
 			task.wait(0.1) -- the server turns the body to face the island right after it spawns
 			local p, look = root.Position, root.CFrame.LookVector
 			local goal = CFrame.lookAt(p - look * CAM_BACK + Vector3.new(0, CAM_UP, 0), p + Vector3.new(0, 2, 0))
 			local from, from_fov, t = pose, fov, 0
-			while t < FLY_TIME do
+			while t < FLY_TIME and not inMatch() do
 				t += RunService.RenderStepped:Wait()
 				local a =
 					TweenService:GetValue(math.min(t / FLY_TIME, 1), Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
@@ -213,11 +229,11 @@ function LoadingScreen.Start()
 		release()
 	end
 
-	local closed = false
 	local function close()
 		if closed then
 			return
 		end
+		goLive() -- skipped early: still fly in from the lobby view
 		closed = true
 		sendDone()
 		if live then
@@ -237,14 +253,24 @@ function LoadingScreen.Start()
 		end)
 	end
 	skip.Activated:Connect(close)
-	Preload.Finished:Connect(close)
-	NetClient.State:Connect(function(snap)
-		if ready(snap) then
-			close() -- the profile is in: the player can play while the art finishes
+	local function tryClose()
+		if Preload.Ready and ready(NetClient.Last) then
+			close()
 		end
+	end
+	Preload.Essentials:Connect(tryClose)
+	task.spawn(function()
+		if not game:IsLoaded() then
+			game.Loaded:Wait()
+		end
+		holdCamera()
 	end)
+	NetClient.State:Connect(tryClose)
 	task.delay(MAX_WAIT, close)
 	Preload.Progress:Connect(function(stage: string, done: number, total: number, overall: number)
+		if stage ~= "Lobby" then
+			goLive() -- the island is loaded
+		end
 		what.Text = `{stage} {done}/{total}`
 		fill.Visible = overall > 0
 		TweenService:Create(fill, TweenInfo.new(0.15), { Size = UDim2.fromScale(math.clamp(overall, 0, 1), 1) }):Play()

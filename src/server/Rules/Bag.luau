@@ -1,18 +1,21 @@
--- The BagAction rule (docs/_archive/MVP.md "Remotes"): sell, use, lock and unlock Items (tablets included); equip and
--- unequip Cosmetics and Weapons. Pure, no yields. Each action validates fully, then makes ONE change (Sell and Use:
+-- The BagAction rule (docs/GDD.md): sell, use, lock and unlock Items (shards included); equip and
+-- unequip Cosmetics. Pure, no yields. Each action validates fully, then makes ONE change (Sell and Use:
 -- one Rewards.Apply bundle), so a rejection leaves the profile untouched. Prices and Use bundles come
 -- from Config/Inventory: the client sends only an action, an id and a quantity.
 local Dice = require(script.Parent.Parent.Config.Dice)
 local Inventory = require(script.Parent.Parent.Config.Inventory)
+local TradeRules = require(game:GetService("ReplicatedStorage").Shared.TradeRules)
 local Economy = require(script.Parent.Economy)
 local Rewards = require(script.Parent.Rewards)
 local Validate = require(script.Parent.Validate)
 
 local Bag = {}
 
+Bag.Now = os.time -- the clock a potion adds to; tests swap it
+
 Bag.MAX_QTY = 1_000_000 -- per request; the client's stepper mirrors it (BagLogic.MAX_QTY)
 
-local ACTIONS = { Sell = true, Use = true, Equip = true, Unequip = true, Tablet = true }
+local ACTIONS = { Sell = true, Use = true, Equip = true, Unequip = true, Tablet = true, Shiny = true }
 
 -- RemoteGuard validator for (action, id, qty): a known action; id a string of 0..16 bytes, "" only with
 -- Unequip (= unequip all); qty an integer in 1..MAX_QTY, and 1 unless the action is Sell, Use or Tablet.
@@ -63,29 +66,39 @@ local function sell(profile, id: string, qty: number): (boolean, string?)
 	return Rewards.Apply(profile, { Gold = gold, [kind] = { [id] = -qty } })
 end
 
--- Use bundles are counters only (Rules/Catalog labels Gold, Gems and Xp), each scaled by qty.
+-- Use bundles are counters only (Rules/Catalog labels Gold, Gems and Xp), each scaled by qty. A potion adds its time to what is left.
 local function use(profile, id: string, qty: number): (boolean, string?)
 	local kind, entry = stack(id)
 	if kind == nil then
 		return false, "UnknownItem"
-	elseif kind ~= "Items" or entry.Use == nil then
+	elseif kind ~= "Items" or (entry.Use == nil and entry.Potion == nil) then
 		return false, "NotUsable"
 	end
 	local refused = spendable(profile, kind, id, qty)
 	if refused then
 		return false, refused
 	end
-	local bundle = { Items = { [id] = -qty } }
-	for key, amount in entry.Use do
+	local bundle: any = { Items = { [id] = -qty } }
+	for key, amount in entry.Use or {} do
 		if amount * qty > Economy.MAX then
 			return false, "Overflow"
 		end
 		bundle[key] = amount * qty
 	end
-	return Rewards.Apply(profile, bundle)
+	local ok, code = Rewards.Apply(profile, bundle)
+	local potion = entry.Potion
+	if ok and potion then
+		local now, seconds = Bag.Now(), potion.Seconds * qty
+		if potion.Pauses and profile[potion.Pauses] > now then -- the weaker potion's time goes on after this one
+			profile[potion.Pauses] += seconds
+		end
+		profile[potion.Until] = math.max(profile[potion.Until], potion.After and profile[potion.After] or 0, now)
+			+ seconds
+	end
+	return ok, code
 end
 
--- Tablet: `id` is an owned die; `qty` tablets of that die's rarity each become one spare copy of it.
+-- Tablet (action; the shard item): `id` is an owned die; `qty` shards of that die's rarity each become one spare copy of it.
 local function tablet(profile, dieId: string, qty: number): (boolean, string?)
 	local die = Dice.Types[dieId]
 	if die == nil then
@@ -109,14 +122,6 @@ local function tablet(profile, dieId: string, qty: number): (boolean, string?)
 end
 
 local function equip(profile, id: string): (boolean, string?)
-	local weapon = Inventory.Weapons[id] -- weapons share Equip/Unequip; the Default one is always owned
-	if weapon then
-		if weapon.Default ~= true and profile.Weapons.Owned[id] ~= true then
-			return false, "NotOwned"
-		end
-		profile.Weapons.Equipped = id
-		return true, nil
-	end
 	local cosmetic = Inventory.Cosmetics[id]
 	if cosmetic == nil then
 		return false, "UnknownItem"
@@ -133,12 +138,6 @@ local function unequip(profile, id: string): (boolean, string?)
 		table.clear(equipped)
 		return true, nil
 	end
-	if Inventory.Weapons[id] then
-		if profile.Weapons.Equipped == id then
-			profile.Weapons.Equipped = "" -- bare hands
-		end
-		return true, nil
-	end
 	local cosmetic = Inventory.Cosmetics[id]
 	if cosmetic == nil then
 		return false, "UnknownItem"
@@ -146,6 +145,16 @@ local function unequip(profile, id: string): (boolean, string?)
 	if equipped[cosmetic.Slot] == id then
 		equipped[cosmetic.Slot] = nil
 	end
+	return true, nil
+end
+
+-- Shiny: puts the Shiny look of an owned die on or off; needs a card of it (Shared/TradeRules). `id` is the die.
+local function shiny(profile, id: string): (boolean, string?)
+	local entry = profile.Dice[id]
+	if entry == nil or TradeRules.Look(profile, id) == nil then
+		return false, "NotOwned"
+	end
+	entry.ShinyOff = if entry.ShinyOff then nil else true
 	return true, nil
 end
 
@@ -162,6 +171,8 @@ function Bag.Act(profile: any, action: string, id: string, qty: number): (boolea
 		return equip(profile, id)
 	elseif action == "Unequip" then
 		return unequip(profile, id)
+	elseif action == "Shiny" then
+		return shiny(profile, id)
 	end
 	return false, "UnknownItem"
 end

@@ -1,7 +1,7 @@
 -- Reward fly-in: icons burst out across the screen, hang a moment, then stream into the HUD icon they belong to (coins and
 -- gems into the currency pills, XP into the XP bar, a die or an item floats up and plops into the Bag button).
 --   RewardFx.Fly({
---     Groups = { { Kind = "Coin" | "Gem" | "Xp" | "Die" | "Item", Id = string?, Amount = number? (icon count is logarithmic in it), Target = GuiObject?,
+--     Groups = { { Kind = "Coin" | "Gem" | "Xp" | "Die" | "Item" | "Pass", Id = string?, Amount = number? (icon count is logarithmic in it), Target = GuiObject?,
 --                  Scatter = boolean? (one Die / Item that scatters over the screen like coins instead of floating up) } },
 --     Origin = GuiObject?,             -- where the burst starts (default: screen centre)
 --     OnCue = ((name: "Burst" | "Collect" | "Plop", kind: string, index: number) -> ())?,  -- sound hook (UiSounds.RewardCue)
@@ -17,14 +17,16 @@ local Parts = require(script.Parent.Bag.Parts)
 local QuestLogic = require(script.Parent.QuestLog.QuestLogic)
 local RewardFxLogic = require(script.Parent.RewardFxLogic)
 local ResultsSprites = require(script.Parent.Results.ResultsSprites)
+local ShopSprites = require(script.Parent.Shop.ShopSprites)
 local Sprites = require(script.Parent.Sprites)
 local UiKit = require(script.Parent.UiKit)
+local TradeRules = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("TradeRules"))
 
 local RewardFx = { Sink = nil } -- Sink: the HUD whose gold / gems / XP numbers scroll as the icons land (Expect / Arrive / Finish)
 
-local SCROLLED = { Coin = true, Gem = true, Crystal = true, Xp = true }
+local SCROLLED = { Coin = true, Gem = true, Crystal = true, RaidToken = true, Lapis = true, Xp = true }
 
-local SIZE = { Coin = 26, Gem = 28, Crystal = 30, Xp = 30, Die = 48, Item = 48 }
+local SIZE = { Coin = 26, Gem = 28, Crystal = 30, RaidToken = 28, Lapis = 28, Xp = 30, Die = 48, Item = 48, Pass = 64 }
 local MARGIN = 200 -- icons scatter inside this border from every screen edge
 
 local function shown(obj: GuiObject?): boolean
@@ -71,14 +73,21 @@ local function makeIcon(kind: string, id: string?, parent: Instance)
 		img.Image = Sprites.Gem
 	elseif kind == "Crystal" then
 		img.Image = Sprites.TraitCrystal
+	elseif kind == "RaidToken" then
+		img.Image = Sprites.RaidToken
+	elseif kind == "Lapis" then
+		img.Image = Sprites.Lapis
 	elseif kind == "Xp" then
 		img.Image = ResultsSprites.XpStar.Image
-	elseif kind == "Die" then
+	elseif kind == "Die" or TradeRules.Parse(id) then -- a trade card flies as its die
+		id = TradeRules.Parse(id) or id
 		local art, tint = QuestLogic.dieArt(id or "")
 		Parts.image(img, art)
 		if tint then
 			img.ImageColor3 = tint
 		end
+	elseif kind == "Pass" then
+		Parts.image(img, ShopSprites[tostring(id)] or Sprites.Gem)
 	else
 		Parts.image(img, BagSprites["Mat" .. tostring(id)] or Sprites.Gem)
 	end
@@ -114,6 +123,7 @@ function RewardFx.Fly(opts)
 		local rng = Random.new()
 
 		local pending = 0
+		local burstPlayed = false
 		local sink = RewardFx.Sink
 		local kinds = {}
 		local function finish()
@@ -135,7 +145,8 @@ function RewardFx.Fly(opts)
 			local single = false -- every die and item scatters over the screen like coins and gems
 			local n = if single
 				then 1
-				elseif g.Kind == "Die" or g.Kind == "Item" then 1
+				elseif g.Kind == "Die" or g.Kind == "Pass" then 1
+				elseif g.Kind == "Item" then math.clamp(g.Amount or 1, 1, 5)
 				else g.Count or RewardFxLogic.count(g.Amount)
 			local target: GuiObject? = if shown(g.Target) then g.Target else nil
 			local arrived = 0
@@ -146,12 +157,13 @@ function RewardFx.Fly(opts)
 			end
 			for i = 1, n do
 				task.delay(
-					(gi - 1) * (if g.Kind == "Die" or g.Kind == "Item" then 0.06 else 0.2) + (i - 1) * 0.04,
+					(gi - 1) * (if g.Kind == "Die" or g.Kind == "Item" then 0.05 else 0.1) + (i - 1) * 0.025,
 					function()
 						local icon = makeIcon(g.Kind, g.Id, layer)
 						local size = SIZE[g.Kind] or 44
 						icon.Position = UDim2.fromOffset(origin.X, origin.Y)
-						if i == 1 then
+						if not burstPlayed then
+							burstPlayed = true
 							cue("Burst", g.Kind, 0)
 						end
 						if single then -- float up, bob, then plop into the target
@@ -167,16 +179,16 @@ function RewardFx.Fly(opts)
 							local mx, my = math.min(MARGIN, W * 0.3), math.min(MARGIN, H * 0.3)
 							local spot = Vector2.new(rng:NextNumber(mx, W - mx), rng:NextNumber(my, H - my))
 							icon.Rotation = rng:NextNumber(-25, 25)
-							tween(icon, 0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {
+							tween(icon, 0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out, {
 								Size = UDim2.fromOffset(size, size),
 								Position = UDim2.fromOffset(spot.X, spot.Y),
 								Rotation = 0,
 							}).Completed:Wait()
-							task.wait(rng:NextNumber(0.2, 0.55))
+							task.wait(rng:NextNumber(0.04, 0.22))
 						end
 						if target and target.Parent then
 							local to = centre(target)
-							tween(icon, if single then 0.5 else 0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In, {
+							tween(icon, if single then 0.5 else 0.36, Enum.EasingStyle.Quad, Enum.EasingDirection.In, {
 								Position = UDim2.fromOffset(to.X, to.Y),
 								Size = UDim2.fromOffset(size * 0.35, size * 0.35),
 							}).Completed:Wait()

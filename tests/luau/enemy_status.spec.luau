@@ -14,18 +14,18 @@ test("nothing active when no field or all expired", function()
 	expectEq(#ES.Active({ SlowUntil = 9, Wd = 10 }, 10), 0)
 end)
 
-test("F fields merge without clearing, H clears ended weapon statuses", function()
+test("F fields merge without clearing, H clears ended ones", function()
 	local st = {}
 	ES.Apply(st, { SlowUntil = 12, PoisonUntil = 14, PoisonStacks = 3 })
 	ES.Apply(st, { Wd = 15 }, true)
-	ES.Apply(st, { Bd = 16 }, true)
+	ES.Apply(st, { Sn = 16 }, true)
 	expectEq(st.PoisonUntil, 14)
 	expectEq(st.Wd, nil)
-	expectEq(st.Bd, 16)
+	expectEq(st.Sn, 16)
 end)
 
-test("ordering, stack text and slow takes the later of dice and weapon", function()
-	local st = { SlowUntil = 12, Ws = 20, PoisonUntil = 14, PoisonStacks = 3, Wd = 15, Hx = 2 }
+test("ordering, stack text and slow takes the later of the two records", function()
+	local st = { SlowUntil = 12, Su = 20, PoisonUntil = 14, PoisonStacks = 3, Wd = 15, Hx = 2 }
 	local list = ES.Active(st, 10)
 	expectEq(ids(list), "vulnerable,poison,slow")
 	expectEq(list[1].n, 2)
@@ -35,7 +35,7 @@ test("ordering, stack text and slow takes the later of dice and weapon", functio
 end)
 
 test("hex alone has no timer; cap keeps the strongest", function()
-	local st = { Hx = 1, FrozenUntil = 11, Rt = 11, PoisonUntil = 11, BurnUntil = 11, Bd = 11 }
+	local st = { Hx = 1, FrozenUntil = 11, Rt = 11, PoisonUntil = 11, BurnUntil = 11 }
 	local list = ES.Active(st, 10, 4)
 	expectEq(ids(list), "freeze,root,vulnerable,poison")
 	expectEq(list[3].left, nil)

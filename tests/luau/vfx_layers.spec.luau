@@ -97,20 +97,20 @@ test("clipSpeed puts the clip impact event on the server hit time", function()
 end)
 
 test("screen: refused for Common and Rare, capped tint and nudge; badge text and anchor checked", function()
-	expect(Logic.validate("E01", profile("E01", { layer("a"), screen })) == nil, "Epic screen ok")
-	expect(Logic.validate("R01", profile("R01", { layer("a"), screen })) ~= nil, "Rare refused")
+	expect(Logic.validate("E04", profile("E04", { layer("a"), screen })) == nil, "Epic screen ok")
+	expect(Logic.validate("R05", profile("R05", { layer("a"), screen })) ~= nil, "Rare refused")
 	expect(Logic.validate("C01", profile("C01", { screen })) ~= nil, "Common refused")
 	local hot = table.clone(screen)
 	hot.size_studs = { 0.3, 2, 1 }
-	expect(Logic.validate("E01", profile("E01", { hot })) ~= nil, "tint over 0.25 refused")
+	expect(Logic.validate("E04", profile("E04", { hot })) ~= nil, "tint over 0.25 refused")
 	hot.size_studs = { 0.2, 4, 1 }
-	expect(Logic.validate("E01", profile("E01", { hot })) ~= nil, "nudge over 3 degrees refused")
+	expect(Logic.validate("E04", profile("E04", { hot })) ~= nil, "nudge over 3 degrees refused")
 	local long = table.clone(badge)
 	long.text = "this is far too long"
-	expect(Logic.validate("R01", profile("R01", { long })) ~= nil, "long badge text refused")
+	expect(Logic.validate("R05", profile("R05", { long })) ~= nil, "long badge text refused")
 	local odd = table.clone(decal)
 	odd.anchor = "sky"
-	expect(Logic.validate("R01", profile("R01", { odd })) ~= nil, "unknown anchor refused")
+	expect(Logic.validate("R05", profile("R05", { odd })) ~= nil, "unknown anchor refused")
 end)
 
 test("screen layers are dropped on Low and Reduced", function()
@@ -160,10 +160,10 @@ test("kind caps: more than 3 decals or 1 badge refused", function()
 		c.id = "mark" .. i
 		table.insert(d, c)
 	end
-	expect(Logic.validate("L01", profile("L01", d)) ~= nil, "4 decals refused")
+	expect(Logic.validate("L07", profile("L07", d)) ~= nil, "4 decals refused")
 	local b2 = table.clone(badge)
 	b2.id = "tag2"
-	expect(Logic.validate("L01", profile("L01", { badge, b2 })) ~= nil, "2 badges refused")
+	expect(Logic.validate("L07", profile("L07", { badge, b2 })) ~= nil, "2 badges refused")
 end)
 
 test("clip layers: clipTracks collects them, toPhase leaves them to FxAnimPlayer", function()
@@ -177,7 +177,7 @@ test("clip layers: clipTracks collects them, toPhase leaves them to FxAnimPlayer
 	local phase, skipped = Logic.toPhase(beat, "Full", false)
 	expectEq(#phase.timeline, 1, "only the free ring is a Loop layer")
 	expectEq(skipped, 0, "clip layers are not skipped layers")
-	expect(Logic.validate("R01", profile("R01", { spike, flash }, { clip = "R99_hit" })) == nil, "profile validates")
+	expect(Logic.validate("R05", profile("R05", { spike, flash }, { clip = "R99_hit" })) == nil, "profile validates")
 end)
 
 test("flight beat -> travel: core, trail and shed emitters, accepted by Layers.validateTravel", function()
@@ -225,7 +225,7 @@ end)
 test("the documented schema-2 example (every layer kind) validates and plays out on every tier", function()
 	local fullScreen = table.clone(screen) -- screens are never kept on Low, so tier "full" keeps the Low budget honest
 	fullScreen.tier = "full"
-	local P = profile("E01", {
+	local P = profile("E04", {
 		layer("hit_core", { role = "FLASH", mesh = "Fx_Star4", clip_track = "flash", anchor = "enemy" }),
 		decal,
 		badge,
@@ -265,7 +265,7 @@ test("the documented schema-2 example (every layer kind) validates and plays out
 			},
 		},
 	}
-	local err = Logic.validate("E01", P)
+	local err = Logic.validate("E04", P)
 	expect(err == nil, tostring(err))
 	for _, q in Quality.TIERS do
 		for _, entry in Logic.beatList(P) do

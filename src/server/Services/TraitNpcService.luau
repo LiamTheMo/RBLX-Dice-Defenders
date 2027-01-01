@@ -1,15 +1,76 @@
--- The Trait Master: a temporary NPC in the lobby whose proximity prompt opens the Trait Reroll menu (client: TraitNpc / Trait).
--- If the place already has a Model named "TraitNpc" (put one where you want it), that model gets the prompt and nothing is built;
--- otherwise a plain mannequin is built on the plaza beside the Merchant. Replace the mannequin with the final rig later: keep the name.
+-- The lobby's walk-up spots that open a menu: the Trait altar, the Evolution shrine, the leaderboard's reward chest (an invisible
+-- stand on each) and the Rewards NPC. The client draws their names and rings and opens the menus (TraitNpc, Lobby).
 
 local Players = game:GetService("Players")
 
-local NAME = "TraitNpc"
-local PROMPT = "TraitPrompt" -- the client styles prompts by this name (TraitNpc)
+local EvolverDefs = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("EvolverDefs"))
+
 local REWARDS_NAME = "RewardsNpc" -- the client adds its hologram (TraitNpc)
-local REWARDS_SPOT = Vector3.new(24, 0, 42) -- on the plaza between the two leaderboards, facing the plaza (-Z)
-local BOARD_NAME = "LeaderboardNpc" -- pays the closed Top Waves season (client: TraitNpc hologram, BoardRewards menu)
-local BOARD_SPOT = Vector3.new(24, 0, 26) -- 16 studs in front of the Rewards NPC so the two rings do not overlap
+local REWARDS_SPOT = Vector3.new(-29, 0, -54) -- on the plaza across from the update pedestal, facing the bridge (-Z)
+-- Lobby props that open a menu when a player walks up. Each gets an invisible stand (a Model named Name with a HumanoidRootPart,
+-- so the client finds it like the Rewards NPC). Spot = a place on the floor instead of a prop; Out = studs in front of the prop's middle; Radius = studs around it that count as "there", read by the client.
+local STANDS = {
+	{
+		Name = "TraitNpc",
+		Prop = "TraitAltar",
+		Radius = 11.5,
+		Prompt = "TraitPrompt",
+		Object = "Trait Reroll",
+		Action = "Reroll Traits",
+	},
+	{
+		Name = EvolverDefs.Name,
+		Prop = "EvoShrine",
+		Radius = 11.5,
+		Prompt = EvolverDefs.Prompt,
+		Object = "Evolver",
+		Action = "Evolve Dice",
+	},
+	-- pays the closed Top Waves season (BoardRewards menu)
+	{
+		Name = "LeaderboardNpc",
+		Prop = "RewardChest",
+		Radius = 8,
+		Prompt = "BoardPrompt",
+		Object = "Leaderboard",
+		Action = "Season Rewards",
+	},
+	{
+		Name = "GoldMarketNpc",
+		Prop = "MerchantB",
+		Out = 16,
+		Radius = 7,
+		Prompt = "GoldMarketPrompt",
+		Object = "Gold Market",
+		Action = "Shop",
+	},
+	{
+		Name = "RaidMarketNpc",
+		Spot = CFrame.lookAt(Vector3.new(127, 21.4, 25.5), Vector3.new(112, 21.4, 27)), -- on the raid terrace, looking at who arrives; the client adds the Hex Emperor
+		Radius = 7,
+		Prompt = "RaidMarketPrompt",
+		Object = "Raid Shop",
+		Action = "Shop",
+	},
+	-- The two of the Odyssey island (Lobby_v3.Odyssey, floor y 17), on either side of its great star, looking at who comes over the bridge;
+	-- the client adds King Gilga and Ashtara.
+	{
+		Name = "UrukMarketNpc",
+		Spot = CFrame.lookAt(Vector3.new(-197, 17, 13.5), Vector3.new(-176, 17, -2)),
+		Radius = 7,
+		Prompt = "UrukMarketPrompt",
+		Object = "Odyssey Shop",
+		Action = "Shop",
+	},
+	{
+		Name = "UrukRollNpc",
+		Spot = CFrame.lookAt(Vector3.new(-197, 17, -19.5), Vector3.new(-176, 17, -4)),
+		Radius = 7,
+		Prompt = "UrukRollPrompt",
+		Object = "Legends of Uruk",
+		Action = "Roll",
+	},
+}
 
 local TraitNpcService = {}
 
@@ -52,62 +113,72 @@ local function buildRig(at: CFrame, name: string): Model?
 	return rig
 end
 
-local function addPrompt(rig: Model, promptName: string?, objectText: string?, actionText: string?)
+local function addPrompt(rig: Model, promptName: string, objectText: string, actionText: string, reach: number)
 	local root = rig:FindFirstChild("HumanoidRootPart")
-	promptName = promptName or PROMPT
 	if root == nil or root:FindFirstChild(promptName) then
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = promptName
-	prompt.ObjectText = objectText or "Trait Reroll"
-	prompt.ActionText = actionText or "Reroll Traits"
+	prompt.ObjectText = objectText
+	prompt.ActionText = actionText
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 8
+	prompt.MaxActivationDistance = reach
 	prompt.RequiresLineOfSight = false
 	prompt.Style = Enum.ProximityPromptStyle.Custom -- the client draws it
 	prompt.Parent = root
 	-- the name hologram above the head is drawn by the client (TraitNpc)
 end
 
+local function addStand(map: Instance, def)
+	local spot = def.Spot
+	if spot == nil then
+		local prop = map:WaitForChild(def.Prop, 30)
+		if not (prop and prop:IsA("PVInstance")) then
+			warn("[TraitNpcService] no " .. def.Prop .. " in the lobby")
+			return
+		end
+		local pivot = prop:GetPivot() -- on the floor
+		local at = pivot.Position + pivot.LookVector * (def.Out or 0)
+		spot = CFrame.lookAt(at, at - Vector3.zAxis) -- the props face the plaza (-Z)
+	end
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Anchored, root.CanCollide, root.CanQuery, root.CanTouch = true, false, false, false
+	root.Transparency, root.Size = 1, Vector3.one
+	root.CFrame = spot + Vector3.yAxis * 3
+	root:SetAttribute("Radius", def.Radius)
+	local stand = Instance.new("Model")
+	stand.Name = def.Name
+	root.Parent = stand
+	stand.PrimaryPart = root
+	addPrompt(stand, def.Prompt, def.Object, def.Action, def.Radius)
+	stand.Parent = workspace
+end
+
 function TraitNpcService.Start()
 	task.spawn(function()
-		local rig = workspace:FindFirstChild(NAME)
-		if rig == nil then
-			if workspace:WaitForChild("Lobby_v3", 60) == nil then
-				return
-			end
-			local spot = Vector3.new(68, 0, -6.65) -- plaza beside the Merchant: the owner's circled spot
-			local hit = workspace:Raycast(spot + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0))
-			local ground = if hit then hit.Position.Y else 8.16
-			local at = CFrame.lookAt(Vector3.new(spot.X, ground + 3, spot.Z), Vector3.new(0, ground + 3, spot.Z)) -- faces the Rolling Station
-			rig = buildRig(at, NAME)
+		local lobby = workspace:WaitForChild("Lobby_v3", 60)
+		local map = lobby and lobby:WaitForChild("Map", 30)
+		if map == nil then
+			return
 		end
-		if rig and rig:IsA("Model") then
-			addPrompt(rig)
+		for _, def in STANDS do
+			task.spawn(addStand, map, def)
 		end
-		-- The Rewards NPC between the two leaderboards (placed in the place; built here only when it is missing): its prompt opens
+		-- The Rewards NPC on the plaza (placed in the place; built here only when it is missing): its prompt opens
 		-- the group / like reward menu, the client adds the hologram and ring.
 		local rewards = workspace:FindFirstChild(REWARDS_NAME)
 		if rewards == nil and workspace:FindFirstChild("Lobby_v3") then
 			local hit = workspace:Raycast(REWARDS_SPOT + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0))
-			local ground = if hit then hit.Position.Y else 8.16
+			local ground = if hit then hit.Position.Y else 16
 			local at = Vector3.new(REWARDS_SPOT.X, ground + 3, REWARDS_SPOT.Z)
 			rewards = buildRig(CFrame.lookAt(at, at - Vector3.zAxis * 10), REWARDS_NAME)
 		end
 		if rewards and rewards:IsA("Model") then
-			addPrompt(rewards, "CommunityPrompt", "Rewards", "Claim Rewards")
-		end
-		local board = workspace:FindFirstChild(BOARD_NAME)
-		if board == nil and workspace:FindFirstChild("Lobby_v3") then
-			local hit = workspace:Raycast(BOARD_SPOT + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0))
-			local at = Vector3.new(BOARD_SPOT.X, (if hit then hit.Position.Y else 8.16) + 3, BOARD_SPOT.Z)
-			board = buildRig(CFrame.lookAt(at, at - Vector3.zAxis * 10), BOARD_NAME)
-		end
-		if board and board:IsA("Model") then
-			addPrompt(board, "BoardPrompt", "Leaderboard", "Season Rewards")
+			addPrompt(rewards, "CommunityPrompt", "Rewards", "Claim Rewards", 8)
 		end
 	end)
 end

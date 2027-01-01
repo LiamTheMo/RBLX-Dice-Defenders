@@ -28,8 +28,16 @@ end
 test("the cost table: every die tops out at class 15; copies and gold per rarity match the design totals", function()
 	expectEq(DL.Max, 15, "Max")
 	expectEq(DL.MaxClass, 15, "class cap")
-	local wantCopies = { Common = 456, Rare = 145, Epic = 53, Legendary = 19, Mythic = 6, Secret = 4 }
-	local wantGold = { Common = 62090, Rare = 62075, Epic = 62000, Legendary = 61700, Mythic = 60500, Secret = 56000 }
+	local wantCopies = { Common = 1362, Rare = 431, Epic = 155, Legendary = 36, Mythic = 10, Exclusive = 8, Secret = 6 }
+	local wantGold = {
+		Common = 62090,
+		Rare = 62075,
+		Epic = 62000,
+		Legendary = 61700,
+		Mythic = 60500,
+		Exclusive = 59000,
+		Secret = 56000,
+	}
 	for rarity, offset in DL.Offset do
 		expectEq(Progression.MaxLevel(rarity), 15 - offset, rarity .. " level cap")
 		expectEq(#DL.CopiesBy[rarity], Progression.MaxLevel(rarity) - 1, rarity .. " one cost per level-up")
@@ -89,8 +97,8 @@ test("UnknownDie, NotOwned, MaxLevel leave the profile deep-equal", function()
 		refused(p, id, "UnknownDie", "id " .. tostring(id))
 	end
 	refused(p, nil, "UnknownDie", "nil id")
-	refused(p, "R01", "NotOwned", "unowned R01")
-	refused(p, "M01", "NotOwned", "M01 never owned")
+	refused(p, "R05", "NotOwned", "unowned R05")
+	refused(p, "M04", "NotOwned", "M04 never owned")
 	refused(profile(DL.Max, 99), "C01", "MaxLevel", "at the cap with 99 copies")
 end)
 
@@ -131,7 +139,7 @@ end)
 
 test("CritBonus sums every owned die; junk entries count for nothing", function()
 	local p = ProfileSchema.Default()
-	p.Dice = { C01 = { Level = 4, Copies = 0 }, R01 = { Level = 3, Copies = 0 }, Z99 = { Level = 9, Copies = 0 } }
+	p.Dice = { C01 = { Level = 4, Copies = 0 }, R05 = { Level = 3, Copies = 0 }, Z99 = { Level = 9, Copies = 0 } }
 	local want = Progression.CritOf("Common", 4) + Progression.CritOf("Rare", 3)
 	expectEq(Upgrade.CritBonus(p), want, "Common Lv4 + Rare Lv3, unknown die ignored")
 	p.Dice.C01.Level = NAN

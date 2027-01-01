@@ -1,12 +1,12 @@
 --!strict
--- Pure (Roblox-free) rules behind the Legendary dice effects L07..L11 (Sunder, Overgrowth, Nexus, Prism, Vault):
+-- Pure (Roblox-free) rules behind the Legendary dice effects XL07..XL11 (Sunder, Overgrowth, Nexus, Prism, Vault):
 -- timelines anchored to server times, counters, vine density, web strands and ripple, Prism phases, caps.
 -- LegendaryFx draws them; everything here is client-only garnish and is tested headless (legendaryfx.spec).
 
 local Logic = {}
 
--- Sunder (L07) ---------------------------------------------------------------------------------------------
--- All times are offsets from the server impact time Ti of the hit that carries the proc (rulings L07).
+-- Sunder (XL07) ---------------------------------------------------------------------------------------------
+-- All times are offsets from the server impact time Ti of the hit that carries the proc (rulings XL07).
 Logic.SUNDER = table.freeze({ every = 5, windup = 0.30, crack = 0.10, drain = 0.40, reset = 0.15 })
 Logic.SUNDER_DRAIN_AT = 0.10 -- drain starts as the crack finishes: Ti + 0.10 .. Ti + 0.50
 Logic.SUNDER_RESET_AT = 0.50 -- counter reset: Ti + 0.50 .. Ti + 0.65
@@ -47,7 +47,7 @@ function Logic.chunkFraction(chunk: number?, maxHp: number): number
 	return math.clamp(chunk / maxHp, 0, 1)
 end
 
--- Overgrowth (L08) -----------------------------------------------------------------------------------------
+-- Overgrowth (XL08) -----------------------------------------------------------------------------------------
 Logic.GROWTH_MAX = 2 -- growth.max: damage multiplier tops out at 1 + 2 = 3 (the F record's Gw)
 Logic.GROWTH_PER_WAVE = 0.02
 Logic.VINE_LEAVES = 12
@@ -58,12 +58,7 @@ function Logic.growthFraction(gw: number): number
 	return math.clamp((gw - 1) / Logic.GROWTH_MAX, 0, 1)
 end
 
--- Same fraction before any shot told us Gw: from the wave number (waves cleared = wave - 1).
-function Logic.growthFromWave(wave: number): number
-	return math.clamp(math.max(0, wave - 1) * Logic.GROWTH_PER_WAVE / Logic.GROWTH_MAX, 0, 1)
-end
-
--- Ease-out vine density (rulings L08): waves 50 / 100 are unreachable in practice, so the early waves already show.
+-- Ease-out vine density (rulings XL08): waves 50 / 100 are unreachable in practice, so the early waves already show.
 function Logic.vineDensity(g: number): number
 	local u = 1 - math.clamp(g, 0, 1)
 	return 1 - u * u
@@ -74,16 +69,6 @@ function Logic.vineLeaves(density: number, low: boolean): number
 	return math.clamp(math.floor(density * total + 0.5), 0, total)
 end
 
--- Presentation stage 1..3 (the sheet's wave 0 / 50 / 100 looks) for a density.
-function Logic.vineStage(density: number): number
-	if density >= 0.75 then
-		return 3
-	elseif density >= 0.25 then
-		return 2
-	end
-	return 1
-end
-
 function Logic.growthTag(gw: number?): string
 	if gw ~= nil and gw >= 1 + Logic.GROWTH_MAX - 1e-6 then
 		return "MAX"
@@ -91,7 +76,7 @@ function Logic.growthTag(gw: number?): string
 	return "+2%"
 end
 
--- Nexus (L09) -----------------------------------------------------------------------------------------------
+-- Nexus (XL09) -----------------------------------------------------------------------------------------------
 Logic.WEB = table.freeze({ form = 0.30, ripple = 0.15, relink = 0.25, fade = 0.25, expires = 5, maxStrands = 6 })
 Logic.STRAND_WIDTH = 0.30 -- 0.12 / 0.06 were ~2 px at body centre
 Logic.STRAND_WIDTH_BRUTE = 0.15
@@ -139,26 +124,12 @@ function Logic.rippleEnd(strandCount: number, ti: number): number
 	return ti + Logic.WEB.ripple * strandCount
 end
 
--- Prism (L10) -----------------------------------------------------------------------------------------------
+-- Prism (XL10) -----------------------------------------------------------------------------------------------
 Logic.PRISM = table.freeze({ charge = 0.40, fan = 0.15, flash = 0.30, lock = 10 })
 
 -- The Pq marker carries the re-fire time; the charge started 0.55 s before it.
 function Logic.prismStart(refireAt: number): number
 	return refireAt - Logic.PRISM.charge - Logic.PRISM.fan
-end
-
--- "charge" / "fan" with progress 0..1, or nil outside the sequence.
-function Logic.prismPhase(now: number, refireAt: number): (string?, number)
-	local t0 = Logic.prismStart(refireAt)
-	local t1 = t0 + Logic.PRISM.charge
-	if now < t0 then
-		return nil, 0
-	elseif now < t1 then
-		return "charge", (now - t0) / Logic.PRISM.charge
-	elseif now < refireAt then
-		return "fan", (now - t1) / Logic.PRISM.fan
-	end
-	return nil, 0
 end
 
 -- Orthogonal neighbours of a cell on the 5x3 board, same order as the server's Board.Neighbours.
@@ -203,7 +174,7 @@ function Logic.lockFraction(now: number, untilT: number): number
 	return math.clamp((untilT - now) / Logic.PRISM.lock, 0, 1)
 end
 
--- Vault (L11) -----------------------------------------------------------------------------------------------
+-- Vault (XL11) -----------------------------------------------------------------------------------------------
 Logic.VAULT = table.freeze({ flight = 0.5, tag = 0.6, pulse = 0.3, sparkles = 6, sparklesLow = 3 })
 
 function Logic.sparkleCount(low: boolean): number

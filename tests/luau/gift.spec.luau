@@ -36,12 +36,12 @@ test("Shape accepts every kind within its cap and rejects the rest", function()
 	expect(Gift.Shape("Gems", "", Config.Caps.Gems), "gems at cap")
 	expect(Gift.Shape("Gold", "", Config.Caps.Gold), "gold at cap")
 	expect(Gift.Shape("Items", "TabletCommon", Config.Caps.Items), "item")
-	expect(Gift.Shape("Dice", "R01", Config.Caps.Dice), "die")
+	expect(Gift.Shape("Dice", "R05", Config.Caps.Dice), "die")
 	local bad = {
 		{ "Gems", "", Config.Caps.Gems + 1 },
 		{ "Gold", "", Config.Caps.Gold + 1 },
 		{ "Items", "TabletCommon", Config.Caps.Items + 1 },
-		{ "Dice", "R01", Config.Caps.Dice + 1 },
+		{ "Dice", "R05", Config.Caps.Dice + 1 },
 		{ "Gems", "", 0 },
 		{ "Gems", "", -5 },
 		{ "Gems", "", 1.5 },
@@ -68,11 +68,11 @@ end)
 
 test("Create stores a server-made gift with the validated bundle and TTL", function()
 	local e = env()
-	local ok, id = Gift.Create(e.ctx, "Dice", "R01", 2)
+	local ok, id = Gift.Create(e.ctx, "Dice", "R05", 2)
 	expect(ok and Gift.IsId(id), "created")
 	local got, record = e.board:Get(id)
 	expect(got and Gift.IsRecord(record), "stored record valid")
-	expectEq(record.Bundle.Dice.R01, 2, "bundle")
+	expectEq(record.Bundle.Dice.R05, 2, "bundle")
 	expectEq(record.ExpiresAt, T + Config.GiftWindowSeconds, "expiry")
 	e.t += Config.StoreTtlSeconds + 1
 	local _, gone = e.board:Get(id)
@@ -158,7 +158,11 @@ end)
 test("Describe and CleanId", function()
 	expectEq(Gift.Describe({ Gems = 500 }), "Gift: 500 Gems", "gems")
 	expectEq(Gift.Describe({ TraitCrystals = 5 }), "Gift: 5 Trait Crystals", "crystals")
-	expect(Gift.Bundle("TraitCrystals", "", 5) ~= nil and Admin.Shape("Give", 123, "TraitCrystals", "", 5), "bundle and per-player")
+	expectEq(Gift.Describe({ Dice = { S12 = 2 } }), "Gift: 2 Tiamat die", "a die by name")
+	expect(
+		Gift.Bundle("TraitCrystals", "", 5) ~= nil and Admin.Shape("Give", 123, "TraitCrystals", "", 5),
+		"bundle and per-player"
+	)
 	expectEq(Gift.CleanId("{ABCDEF12-3456-7890-ABCD-EF1234567890}"), "ABCDEF1234567890", "stripped to 16")
 	expect(Gift.CleanId("--") == nil and Gift.CleanId(5) == nil, "unusable ids")
 end)
@@ -172,6 +176,14 @@ test("Admin Reset preserves Gifts", function()
 	expectEq(p.Gold, 0, "progress reset")
 end)
 
+test("Admin Evolution action: one amount of every evolution material", function()
+	local p = ProfileSchema.Default()
+	expect(Admin.Shape("Evolution", 123, "Items", "EVOLUTION", 5), "every evolution material")
+	expect(not Admin.Shape("Evolution", 123, "Items", "EVOLUTION", 0), "a whole amount")
+	expect(Admin.Apply(p, "Evolution", "Items", "EVOLUTION", 5), "give all materials")
+	expect(p.Items.EssenceViolet == 5 and p.Items.RelicS04 == 5, "essence and die items")
+end)
+
 test("Admin pass grants: shape, give/take, survive Reset and a save round trip", function()
 	expect(Admin.Shape("Give", 123, "Passes", "Vip", 1), "valid grant")
 	expect(not Admin.Shape("Give", 123, "Passes", "Nope", 1), "unknown pass")
@@ -183,6 +195,18 @@ test("Admin pass grants: shape, give/take, survive Reset and a save round trip",
 	expect(p.GrantedPasses.Vip, "kept by reset")
 	expect(Admin.Apply(p, "Take", "Passes", "Vip", 1), "take")
 	expect(p.GrantedPasses.Vip == nil, "removed")
+end)
+
+test("the admin panel can gift every game pass", function()
+	local Controllers = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers
+	local listed = {}
+	for _, e in require(Controllers.Shop.ShopLogic).passes() do
+		expect(Admin.Shape("Give", 123, "Passes", e.Key, 1), e.Key .. " is accepted by the server")
+		listed[e.Key] = true
+	end
+	for key in require(Server.Config.Passes) do
+		expect(listed[key], key .. " can be gifted")
+	end
 end)
 
 test("schema v17: Gifts cleaned, v16 profile starts empty, stray values dropped", function()
@@ -211,4 +235,31 @@ test("RemoteGuard spec for AdminGift", function()
 	expect(spec.check("Gems", "", 5, nil) ~= true, "scope must be a boolean")
 	expect(spec.check("Gems", "", NAN, false) ~= true, "NaN")
 	expect(require(Server.Config.Balance).Remotes.AdminGift ~= nil, "rate limited")
+end)
+
+test("Admin Stages, Level, Evo and Trait edit the profile and survive a save", function()
+	local p = ProfileSchema.Default()
+	p.Onboarded, p.RunsPlayed = true, 5
+	for _, a in
+		{
+			{ "Stages", "All", "STAGES", 0 },
+			{ "FirstRun", "All", "FIRSTRUN", 0 },
+			{ "Level", "Dice", "C01", 5 },
+			{ "Trait", "Echo", "C01", 0 },
+			{ "Give", "Dice", "S01", 1 },
+			{ "Evo", "Dice", "S01", 2 },
+		}
+	do
+		expect(Admin.Shape(a[1], 123, a[2], a[3], a[4]), a[1] .. " shape")
+		expect(Admin.Apply(p, table.unpack(a)), a[1] .. " applied")
+	end
+	local back = ProfileSchema.Migrate(p)
+	expectEq(back.Onboarded, false, "first-run steps are due again")
+	expect(back.StagesCleared.W1S6 and back.StagesCleared.W1R1, "stages and Ranger levels cleared")
+	expectEq(back.Dice.C01.Level, 5, "level")
+	expectEq(back.Dice.C01.Trait, "Echo", "trait")
+	expectEq(back.Dice.S01.Evo, 2, "evolution stage")
+	expect(Admin.Apply(p, "Trait", "", "C01", 0) and p.Dice.C01.Trait == nil, "trait removed")
+	local ok, code = Admin.Apply(p, "Level", "Dice", "S04", 2)
+	expect(not ok and code == "NotOwned", "a die they do not own")
 end)

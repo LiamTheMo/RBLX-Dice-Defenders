@@ -1,10 +1,10 @@
 local Dice = require(script.Parent.Parent.Parent.Config.Dice)
 
--- New Rare dice rules: R06 Hex (stacking damage mark), R07 Tithe (extra MP for the kills it lands). Hooks are documented in
+-- New Rare dice rules: R01 Hex (stacking damage mark), R02 Tithe (extra MP for the kills it lands). Hooks are documented in
 -- Rules/NewDice. State lives on the enemy (hexStacks, lastHit), so selling or merging a die mid-effect strands nothing.
 -- Per-shot F record field (client info only): Hx = 1..3 (Hex stacks on the target after this hit; the existing Kill record
--- clears the marks), FrozenUntil = R01 froze the target (same clock as SlowUntil, never a Boss), PoisonStacks = the
--- die's poison stacks on the target (R04). Kill record fields: Tt = extra MP paid, Ts = the paying seat, Tc = the paying die's cell.
+-- clears the marks), FrozenUntil = R05 froze the target (same clock as SlowUntil, never a Boss), PoisonStacks = the
+-- die's poison stacks on the target (R06). Kill record fields: Tt = extra MP paid, Ts = the paying seat, Tc = the paying die's cell.
 
 local Rares = {}
 
@@ -16,7 +16,7 @@ function Rares.Amount(_env, _state, _die, _ab, target, amount: number, _extra)
 	if not stacks then
 		return amount
 	end
-	local mark = Dice.Types.R06.mark
+	local mark = Dice.Types.R01.mark
 	local step = mark.perStack * (if target.kind == "Boss" then mark.bossMul else 1)
 	return math.max(1, math.floor(amount * (1 + stacks * step) + 1e-9))
 end

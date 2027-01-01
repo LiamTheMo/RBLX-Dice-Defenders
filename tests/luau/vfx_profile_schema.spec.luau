@@ -31,7 +31,7 @@ end
 local function profile()
 	return {
 		schema = 2,
-		id = "R01",
+		id = "R05",
 		name = "Frost",
 		palette = { hot = "#E6FDFF", mid = "#7FEFFF", cool = "#2A6FB0" },
 		beats = {
@@ -65,12 +65,12 @@ end
 local function mutate(fn)
 	local p = profile()
 	fn(p)
-	return Schema.validate("R01", p)
+	return Schema.validate("R05", p)
 end
 
 test("a full example profile validates", function()
-	expect(Schema.validate("R01", profile()) == nil, tostring(Schema.validate("R01", profile())))
-	expect(Dice.validate("R01", profile() :: any) == nil, "Dice.validate dispatches schema 2 and passes")
+	expect(Schema.validate("R05", profile()) == nil, tostring(Schema.validate("R05", profile())))
+	expect(Dice.validate("R05", profile() :: any) == nil, "Dice.validate dispatches schema 2 and passes")
 end)
 
 test("header fields", function()
@@ -78,7 +78,7 @@ test("header fields", function()
 		p.schema = 1
 	end) ~= nil, "schema")
 	expect(mutate(function(p)
-		p.id = "R02"
+		p.id = "XR02"
 	end) ~= nil, "id mismatch")
 	expect(mutate(function(p)
 		p.name = ""
@@ -170,9 +170,9 @@ test("every role has a kind it may use, new kinds are in the vocabulary", functi
 	do
 		expect(Schema.ROLES[r], "role " .. r)
 	end
-	local ok = Schema.validate("R01", {
+	local ok = Schema.validate("R05", {
 		schema = 2,
-		id = "R01",
+		id = "R05",
 		name = "X",
 		palette = { hot = "#FFFFFF", mid = "#FFFFFF", cool = "#FFFFFF" },
 		beats = {
@@ -210,9 +210,9 @@ test("resolveBeat maps Dice.Play phases to beats", function()
 end)
 
 test("Dice.Play keeps the old flight for a schema-2 profile (travel not adapted yet)", function()
-	local saved = Dice.profiles.R01
-	Dice.profiles.R01 = profile() :: any
-	local handled = Dice.Play("R01", "travel", {})
-	Dice.profiles.R01 = saved
+	local saved = Dice.profiles.R05
+	Dice.profiles.R05 = profile() :: any
+	local handled = Dice.Play("R05", "travel", {})
+	Dice.profiles.R05 = saved
 	expect(handled == false, "travel falls through")
 end)

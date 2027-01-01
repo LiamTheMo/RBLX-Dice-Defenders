@@ -1,6 +1,8 @@
--- Daily login calendar (docs/_archive/MVP.md, claim id "LOGIN"). Days[n] is paid on the
--- n-th consecutive UTC day; a missed day or the day after Day 7 pays Day 1 again.
--- Rewards are Rules/Rewards bundles *tune*; `potions` adds seconds of Roll / Tablet Potion time (Rules/Claims).
+-- Daily login calendar (docs/GDD.md, claim id "LOGIN"): one claim every Daily.Every seconds pays the next day of the calendar. A missed day
+-- only waits (nothing is lost), and after Day 7 comes Day 1 again. Day 7 is the week's big prize.
+-- Day 1 pays 1,000 Gems and 1,500 Gold; every later day 100 Gems and 250 Gold more than the one before it (Day 7: Gems only).
+-- Trait Crystals stay small before Day 7. At most three rewards besides the best one on Days 1-6: that is what a card of the menu holds.
+-- Rewards are Rules/Rewards bundles *tune*; `potions` = seconds of Roll Potion, paid as items of 1800 s each (Rules/Claims).
 -- `random` = { [rarity] = n }: dice of that rarity drawn at claim time (Rules/Claims), shown as a "random die" line.
 local function day(n: number, reward, potions, random)
 	return table.freeze({
@@ -12,13 +14,14 @@ local function day(n: number, reward, potions, random)
 end
 
 return table.freeze({
+	Every = 20 * 3600, -- seconds from a claim until the next day opens (*tune*): under a day, so the same evening hour always works
 	Days = table.freeze({
-		day(1, { Gold = 500, Gems = 200, TraitCrystals = 1 }), -- a Gem roll
-		day(2, { Gold = 1000, Gems = 250, TraitCrystals = 1, Items = table.freeze({ TabletCommon = 5 }) }),
-		day(3, { Gold = 1500, Gems = 300, TraitCrystals = 3, Items = table.freeze({ TabletRare = 3 }) }),
-		day(4, { Gold = 2000, Gems = 500, TraitCrystals = 3, Items = table.freeze({ TabletEpic = 2 }) }),
-		day(5, { Gold = 2500, Gems = 750, TraitCrystals = 5, Items = table.freeze({ TabletLegendary = 1 }) }),
-		day(6, { Gold = 3000, Gems = 1000, TraitCrystals = 5, Items = table.freeze({ TabletMythic = 1 }) }),
-		day(7, { Gems = 2000, TraitCrystals = 10 }, { RollPotion = 1800, TabletPotion = 1800 }, { Mythic = 1 }),
+		day(1, { Gold = 1500, Gems = 1000 }), -- ten Gem rolls
+		day(2, { Gold = 1750, Gems = 1100, TraitCrystals = 1 }, nil, { Legendary = 1 }), -- the reason to come back a first time
+		day(3, { Gold = 2000, Gems = 1200, TraitCrystals = 2 }, nil, { Legendary = 1 }),
+		day(4, { Gold = 2250, Gems = 1300, TraitCrystals = 3 }, nil, { Legendary = 1 }),
+		day(5, { Gold = 2500, Gems = 1400, TraitCrystals = 4, Items = table.freeze({ TabletLegendary = 1 }) }),
+		day(6, { Gold = 2750, Gems = 1500, TraitCrystals = 5, Items = table.freeze({ TabletMythic = 1 }) }),
+		day(7, { Gems = 3000, TraitCrystals = 50 }, { RollPotion = 3600 }, { Mythic = 1 }),
 	}),
 })

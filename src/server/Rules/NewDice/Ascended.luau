@@ -7,8 +7,8 @@ local Economy = require(script.Parent.Parent.Economy)
 local Formulas = require(script.Parent.Parent.Formulas)
 local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
 
--- L03 Meridian, L04 Pillar, L05 Mosaic, L06 Pantheon (board-fill / variety bonuses, Amount hook) and M03 Gavel, M04 Harlequin,
--- M05 Marauder (a merge made one, Merge hook: a hit on the opponent in Duel, a boon for the owner in Solo / Co-op). Hooks are
+-- L04 Meridian, XL04 Pillar, XL05 Mosaic, XL06 Pantheon (board-fill / variety bonuses, Amount hook) and XM03 Gavel, XM04 Harlequin,
+-- XM05 Marauder (a merge made one, Merge hook: a hit on the opponent in Duel, a boon for the owner in Solo / Co-op). Hooks are
 -- documented in Rules/NewDice. Bonuses are read off the board at shot time, so selling or merging a die ends them; the only
 -- state kept is on the seat (seat.gavelMerges) and on a die (die.lockedUntil, read by Match).
 -- Marker records (Id = 0, Damage = 0, Type = die id, Cell/Seat of the die) for the client:
@@ -20,6 +20,7 @@ local Ascended = {}
 
 local COLS = Layout.COLS
 local ROWS = Balance.BoardCells // COLS
+local GAVEL_COOP = { speed = 0.075, bonus = 0.15 } -- the retired Oath Chain's per-merge boon (no die has `gavel` now: gavelSteps stays 0)
 local LANE_GAP = 0.35 -- seconds between raiders entering the lane
 
 local function viewOfType(seat, typeId: string)
@@ -165,7 +166,7 @@ function Ascended.Speed(die, now: number, seat, cell: number): number
 		return 0
 	end
 	local _, speed = boardMul(seat, cell, nil, 0)
-	return speed + gavelSteps(seat) * Dice.Types.M03.gavel.coopSpeed
+	return speed + gavelSteps(seat) * GAVEL_COOP.speed
 end
 
 function Ascended.Amount(_env, state, die, _ab, target, amount: number, extra)
@@ -174,7 +175,7 @@ function Ascended.Amount(_env, state, die, _ab, target, amount: number, extra)
 	end
 	local seat, cell = owner(state, die)
 	local mul = boardMul(seat, cell, target, state.wavesCompleted or 0)
-	mul += gavelSteps(seat) * Dice.Types.M03.gavel.coopBonus
+	mul += gavelSteps(seat) * GAVEL_COOP.bonus
 	if mul == 1 then
 		return amount
 	end
@@ -183,17 +184,6 @@ function Ascended.Amount(_env, state, die, _ab, target, amount: number, extra)
 end
 
 -- Merge ---------------------------------------------------------------------------------------
-
-local function pick(rng, list: { number }, n: number): { number }
-	local pool, picked = table.clone(list), {}
-	for _ = 1, math.min(n, #pool) do
-		local at = rng:NextInteger(1, #pool)
-		table.insert(picked, pool[at])
-		pool[at] = pool[#pool]
-		pool[#pool] = nil
-	end
-	return picked
-end
 
 -- `typeId` is the type of the two dice that were merged (the die the merge made is random): merging two Gavels is what fires Gavel.
 function Ascended.Merge(state, index: number, cell: number, now: number, typeId: string)
@@ -220,7 +210,7 @@ function Ascended.Merge(state, index: number, cell: number, now: number, typeId:
 					table.insert(free, at)
 				end
 			end
-			local cells = pick(state.rng, free, g.locks)
+			local cells = Board.Pick(state.rng, free, g.locks)
 			for _, at in cells do
 				opp.board[at].lockedUntil = now + g.lockFor
 			end
@@ -262,7 +252,7 @@ function Ascended.Merge(state, index: number, cell: number, now: number, typeId:
 				return a < b
 			end)
 		else
-			list = pick(state.rng, list, h.dice) -- random dice, each lifted by 1 or 2 pips
+			list = Board.Pick(state.rng, list, h.dice) -- random dice, each lifted by 1 or 2 pips
 		end
 		for i = 1, math.min(h.dice, #list) do
 			local d = board[list[i]]

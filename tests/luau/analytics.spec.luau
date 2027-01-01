@@ -10,7 +10,7 @@ local calls
 local function fake(throwing)
 	calls = {}
 	local b = {}
-	for _, method in { "LogEconomyEvent", "LogOnboardingFunnelStepEvent", "LogFunnelStepEvent", "LogCustomEvent" } do
+	for _, method in { "LogEconomyEvent", "LogFunnelStepEvent", "LogCustomEvent" } do
 		b[method] = function(_, player, ...)
 			if throwing then
 				error("boom")
@@ -25,31 +25,102 @@ local function fake(throwing)
 end
 local player = { UserId = 7 }
 
-test("onboarding follows the new guide and emits named milestones once", function()
-	fake()
-	local order = { Analytics.Onboard.Joined, Analytics.Onboard.DailyClaimed, Analytics.Onboard.FirstRoll, Analytics.Onboard.DeckReady, Analytics.Onboard.RunStarted, Analytics.Onboard.FirstSummon, Analytics.Onboard.FirstMerge, Analytics.Onboard.RunFinished }
-	for i, step in order do
-		expectEq(step, i, "step order")
-		expect(Analytics.Onboarding(player, step), "milestone sent")
-		expectEq(calls[i].args[1], i, "reported index")
+test("each Guidebook chapter has its own funnel in the current order (a new order needs a new funnel name)", function()
+	local config = require(Server.Config.Quests)
+	local seen = 0
+	for funnel, ids in
+		{
+			GuidebookV6 = { "G3", "G18", "G2", "S1", "G11", "G19", "G5", "G6", "G9", "GF" },
+			Guidebook2V2 = { "G12", "G13", "G14", "G15", "G16", "G17", "G8", "G10", "GF2" },
+		}
+	do
+		for i, id in ids do
+			local name, step = Analytics.GuidebookStep(config.List, id)
+			expectEq(name, funnel, "funnel of " .. id)
+			expectEq(step, i, "step for " .. id)
+			seen += 1
+		end
 	end
-	expect(not Analytics.Onboarding(player, Analytics.Onboard.DeckReady), "duplicate suppressed")
+	for _, quest in config.List do
+		seen -= if quest.Guide or quest.GuideFinal then 1 else 0
+	end
+	expectEq(seen, 0, "every guide step is in a funnel")
+	expectEq((Analytics.GuidebookStep(config.List, "DA3")), nil, "a daily quest is in none")
 end)
 
-test("guide funnels use the current order and skip unavailable traits", function()
-	local config = require(Server.Config.Quests)
-	local ids = { "G2", "S1", "G11", "G3", "G5", "G6", "G9", "G10", "GF" }
-	for i, id in ids do
-		local name, step = Analytics.GuidebookStep(config.List, id, "G8", false)
-		expectEq(name, "GuidebookV3", "closed trait funnel")
-		expectEq(step, i, "step for " .. id)
+-- The steps sent of one funnel, in order.
+local function sent(funnel: string): { string }
+	local names = {}
+	for _, call in calls do
+		if call.args[1] == funnel then
+			table.insert(names, call.args[4])
+			expectEq(call.args[3], #names, "step numbers in order")
+		end
 	end
-	local _, skipped = Analytics.GuidebookStep(config.List, "G8", "G8", false)
-	expectEq(skipped, nil, "locked trait is omitted")
-	local name, step = Analytics.GuidebookStep(config.List, "G8", "G8", true)
-	expect(name == "GuidebookV3Traits" and step == 7, "open trait has a separate funnel")
-	local _, last = Analytics.GuidebookStep(config.List, "GF", "G8", true)
-	expectEq(last, 10, "completion follows all nine steps")
+	return names
+end
+
+test("the new-player funnels: in order, each step once over many sessions, never an older player, no Duel", function()
+	fake()
+	local loaded = nil
+	local p = { UserId = 9 }
+	function p:GetAttribute()
+		return loaded
+	end
+	local profile = {
+		Funnels = {},
+		RunsPlayed = 0,
+		Lent = "",
+		Login = { Streak = 0 },
+		Stats = { Merges = 0, Summons = 0, Rolls = 0 },
+		StagesCleared = {},
+	}
+	Analytics.Progress(p, profile)
+	expectEq(#calls, 1, "Joined only: the loading screen is still up")
+	loaded = true
+	Analytics.Progress(
+		p,
+		profile,
+		{ mode = "Duel", wave = 9, phase = "Playing" },
+		{ summons = 5, merges = 2, bossKills = 1, pressed = true }
+	)
+	expectEq(table.concat(sent("OnboardingV2"), ","), "Joined,Game Loaded", "a Duel is no run")
+	profile.Stats.Rolls = 5
+	Analytics.Progress(p, profile)
+	local match, seat = { mode = "Solo", wave = 5, phase = "Playing" }, { summons = 1, bossKills = 0 }
+	profile.Lent = "L08"
+	Analytics.Progress(p, profile, match, seat)
+	expectEq(sent("OnboardingV2")[4], "First Summon")
+	expectEq(#sent("OnboardingV2"), 4, "stops at the merge though wave 5 is there")
+	expectEq(table.concat(sent("FirstRollV1"), ","), "Game Loaded,Rolled Before Playing,First Run Started")
+	seat.merges, seat.bossKills = 1, 1
+	Analytics.Progress(p, profile, match, seat)
+	expectEq(#sent("FirstBossV1"), 1, "beaten, but the star was never pressed")
+	seat.pressed = true
+	Analytics.Progress(p, profile, match, seat)
+	Analytics.Progress(p, profile, match, seat)
+	expectEq(#sent("FirstBossV1"), 3, "pressed and beaten")
+	expectEq(#sent("OnboardingV2"), 6, "each step once")
+	profile.RunsPlayed, profile.Stats.Merges, profile.StagesCleared.W1S1 = 1, 1, true
+	match.phase = "Ended"
+	Analytics.Progress(p, profile, match, seat)
+	expectEq(#sent("OnboardingV2"), 8, "the finished run is not the second run")
+	Analytics.Progress(p, profile, { mode = "Coop", wave = 0, phase = "Playing" }, { summons = 0, bossKills = 0 })
+	expectEq(sent("OnboardingV2")[9], "Second Run Started")
+	profile.Login.Streak = 1
+	Analytics.Progress(p, profile)
+	profile.Login.Streak, profile.Lent = 2, ""
+	Analytics.Progress(p, profile)
+	expectEq(table.concat(sent("ComeBackV1"), ","), "Die Borrowed,Day 1 Claimed,Day 2 Claimed")
+	local n = #calls
+	Analytics.Progress(p, { StagesCleared = { W1S1 = true } })
+	Analytics.Progress(p, nil)
+	expectEq(#calls, n, "older players and a missing profile send nothing")
+	local funnels = 2 -- the two Guidebook chapters
+	for _ in Analytics.Steps do
+		funnels += 1
+	end
+	expect(funnels <= 10, "Roblox shows ten funnels")
 end)
 
 test("Source and Sink: enums, positive amount, ending balance, sku and fields", function()
@@ -89,7 +160,7 @@ test("Settle: a mixed change is one event per moved balance with the profile's b
 	p.Items.TabletCommon = 3
 	p.Items.GoldPouch = 1
 	local sent = Analytics.Settle(player, p, before, Analytics.Reason.ShopBuy, { sku = "TabCommon10" })
-	expectEq(sent, 3, "gems sink, tablets source, consumables source")
+	expectEq(sent, 3, "gems sink, shards source, consumables source")
 	local byCurrency = {}
 	for _, c in calls do
 		byCurrency[c.args[2]] = c.args
@@ -98,7 +169,7 @@ test("Settle: a mixed change is one event per moved balance with the profile's b
 	expectEq(byCurrency.Gems[3], 100, "amount positive")
 	expectEq(byCurrency.Gems[4], 900, "balance after")
 	expectEq(byCurrency.Gems[6], "TabCommon10", "sku override")
-	expectEq(byCurrency.Tablets[4], 3, "tablet group balance")
+	expectEq(byCurrency.Tablets[4], 3, "shard group balance")
 	expectEq(byCurrency.Tablets[7].CustomField03, "TabletCommon", "item id in field 3")
 	expectEq(byCurrency.Consumables[7].CustomField03, "GoldPouch", "consumable id")
 	expectEq(byCurrency.Gems[7], nil, "currency rows have no field 3")
@@ -154,7 +225,7 @@ end)
 
 test("Global bucket: server-wide budget of 120 + 20 per player, drops counted", function()
 	local b = {}
-	for _, method in { "LogEconomyEvent", "LogOnboardingFunnelStepEvent", "LogCustomEvent" } do
+	for _, method in { "LogEconomyEvent", "LogCustomEvent" } do
 		b[method] = function() end
 	end
 	now = 0
@@ -184,6 +255,9 @@ test("Custom: value default, NaN refused", function()
 	expectEq(calls[1].args[3].CustomField02, "Lost", "field")
 	expectEq(calls[2].args[2], 1, "default value")
 	expect(not Analytics.Custom(player, "X", 0 / 0), "NaN refused")
+	for runs, name in { "Run 1", "Run 2", "Run 3-5", "Run 3-5", "Run 3-5", "Run 6+" } do
+		expectEq(Analytics.RunBucket(runs), name, "which run")
+	end
 end)
 
 test("Rate limit: burst then refill; another player is independent", function()
@@ -221,6 +295,20 @@ test("A throwing backend never propagates and pauses after repeated failures", f
 	expect(pcall(Analytics.Source, player, "Gems", 1, 1, Analytics.Reason.RunPayout), "missing service: no throw")
 end)
 
+test("Settle: Trait Crystals gained and spent are logged", function()
+	fake()
+	local p = ProfileSchema.Default()
+	p.TraitCrystals = 5
+	local before = Analytics.Snap(p)
+	p.TraitCrystals = 2
+	Analytics.Settle(player, p, before, Analytics.Reason.DieUpgrade)
+	local last = calls[#calls].args
+	expectEq(last[1], Enum.AnalyticsEconomyFlowType.Sink, "reroll is a sink")
+	expectEq(last[2], "TraitCrystals", "currency")
+	expectEq(last[3], 3, "amount")
+	expectEq(last[4], 2, "balance after")
+end)
+
 test("Canonical tables stay within Roblox limits", function()
 	local n = 0
 	for _ in Analytics.Currency do
@@ -228,8 +316,4 @@ test("Canonical tables stay within Roblox limits", function()
 	end
 	expect(n <= 10, "at most 10 currencies")
 	expect(Analytics.Funnels == nil, "funnels are called by name, there is no registry to outgrow")
-	expect(
-		#Analytics.Onboard == 0 and Analytics.Onboard.RunFinished == 8,
-		"onboarding steps are named constants"
-	)
 end)

@@ -2,9 +2,6 @@
 -- and every limit. Two clicks send.
 local NetClient = require(script.Parent.Parent.NetClient)
 
-local KINDS = { "Gems", "Gold", "TraitCrystals", "Items", "Dice" }
-local LABELS = { TraitCrystals = "Crystals" }
-local BY_ID = { Items = true, Dice = true }
 local CONFIRM_SECONDS = 6
 local SEND = { [false] = "SEND TO ALL SERVERS", [true] = "SEND TO THIS SERVER" } -- keyed by thisServerOnly
 local MESSAGES = {
@@ -24,19 +21,21 @@ local GiftSection = {}
 function GiftSection.Build(parent, order, ui)
 	local button, C = ui.button, ui.C
 	local box = ui.card(parent, order, "Gift to everyone")
-	local kindRow = ui.row(box, 38, 2)
-	local selected = {}
-	local itemRow = ui.row(box, 40, 3)
-	local item = ui.field(itemRow, "Item or die ID", UDim2.fromScale(1, 1))
-	local numRow = ui.row(box, 40, 4)
-	local quantity = ui.field(numRow, "Quantity", UDim2.fromScale(1, 1), "100")
+	local tabRow = ui.make("Frame", box, {
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = 1,
+		BackgroundTransparency = 1,
+	})
+	local fill, mark = ui.cells(box, 2, 208)
+	local read, quantity = ui.amount(box, 4, "100")
 	local scopeRow = ui.row(box, 38, 5)
 	local scopeBtn = button(scopeRow, "", UDim2.fromScale(1, 1))
 	local sendRow = ui.row(box, 42, 6)
 	local send = button(sendRow, SEND[false], UDim2.fromScale(1, 1), C.DANGER)
 	local status = ui.note(box, "", 7)
 
-	local kind, armed, busy, here = "Gems", 0, false, false -- armed = token of the pending confirm
+	local gift, armed, busy, here = nil, 0, false, false -- armed = token of the pending confirm
 	local function feedback(text, bad)
 		ui.say(status, text, bad)
 	end
@@ -44,21 +43,27 @@ function GiftSection.Build(parent, order, ui)
 		armed += 1
 		send.Text = SEND[here]
 	end
-	local function pick(k)
-		kind = k
-		itemRow.Visible = BY_ID[k] == true
-		for key, control in selected do
-			control.BackgroundColor3 = if key == k then C.ACCENT else C.SURFACE
-		end
+	local pick = ui.chips(tabRow, 1, {
+		{ "Currency", "Currency" },
+		{ "Evolution", "Evolution" },
+		{ "Items", "Items" },
+		{ "Dice", "Dice" },
+	}, function(group)
+		gift = nil
 		disarm()
-	end
-	for _, k in KINDS do
-		selected[k] = button(kindRow, LABELS[k] or k, UDim2.new(0.2, -5, 1, 0))
-		selected[k].Activated:Connect(function()
-			pick(k)
+		local list = {}
+		for _, e in if group == "Currency" then ui.Currency else ui.catalog(group) or {} do
+			if e.Kind ~= "Xp" then -- gifts have no XP
+				table.insert(list, e)
+			end
+		end
+		fill(list, function(e)
+			gift = e
+			mark(e.Key)
+			disarm()
+			feedback("Gift: " .. e.Name)
 		end)
-	end
-	pick(kind)
+	end)
 	local function paintScope()
 		scopeBtn.Text = if here then "Scope: this server only" else "Scope: every server"
 		scopeBtn.BackgroundColor3 = if here then C.ACCENT else C.SURFACE
@@ -69,34 +74,23 @@ function GiftSection.Build(parent, order, ui)
 		paintScope()
 	end)
 	paintScope()
-	for _, f in { item, quantity } do
-		f:GetPropertyChangedSignal("Text"):Connect(disarm)
-	end
-
-	local function read()
-		local q = tonumber(quantity.Text:match("^%s*(%d+)%s*$") or "")
-		local id = if BY_ID[kind] then item.Text:match("^%s*(.-)%s*$") else ""
-		if not q or q < 1 or (BY_ID[kind] and #id == 0) then
-			return nil
-		end
-		return kind, id, q
-	end
+	quantity:GetPropertyChangedSignal("Text"):Connect(disarm)
 
 	send.Activated:Connect(function()
 		if busy then
 			return
 		end
-		local k, id, q = read()
-		if not k then
-			feedback("Enter a whole quantity" .. (if BY_ID[kind] then " and an ID." else "."), true)
+		local q = read()
+		if not (gift and q) then
+			feedback(if gift then "Enter a whole quantity." else "Tap what to send first.", true)
 			return
 		end
 		if send.Text == SEND[here] then
 			armed += 1
 			local token = armed
-			send.Text = ("CONFIRM: send %s %s to %s?"):format(
+			send.Text = ("CONFIRM: send %d %s to %s?"):format(
 				q,
-				if BY_ID[k] then id else LABELS[k] or k,
+				gift.Name,
 				if here then "this server" else "every server"
 			)
 			feedback("Press again within " .. CONFIRM_SECONDS .. " seconds to send.")
@@ -111,13 +105,14 @@ function GiftSection.Build(parent, order, ui)
 		disarm()
 		busy = true
 		feedback("Sending…")
-		local ok, code = NetClient.Request("AdminGift", k, id, q, here)
+		local sent = gift
+		local ok, code = NetClient.Request("AdminGift", sent.Kind, sent.Id, q, here)
 		busy = false
 		if ok then
 			feedback(
 				("Sent: %d %s. %s"):format(
 					q,
-					if BY_ID[k] then id else LABELS[k] or k,
+					sent.Name,
 					if here then "Paid to this server's players." else "Claimable for 60 seconds."
 				)
 			)
@@ -125,7 +120,9 @@ function GiftSection.Build(parent, order, ui)
 			feedback(MESSAGES[code] or ("Request returned " .. tostring(code) .. "."), true)
 		end
 	end)
-	return box
+	return function()
+		pick("Currency")
+	end
 end
 
 return GiftSection

@@ -1,85 +1,147 @@
 # Dice catalog
 
-The source of truth is `src/server/Config/Dice.luau`. Display names, colours and rarities for the client are in `src/shared/Display.luau`. Dice ids are stable and shared by art, config and saved profiles.
+92 dice (77 generated 2026-12-26, the 14 of the Uruk event added 2026-12-28, Tiamat 2026-12-30) from `src/server/Config/Dice.luau` (numbers) and `src/shared/Movesets/*` (abilities and their one-line texts, built by `Shared/PipText`). Those files are the source of truth. The tables show level-1 numbers; the evolution rows (EVO 1, EVO 2) are on once the die is evolved.
 
-**Roster:** 11 Common, 7 Rare, 7 Epic, 7 Legendary, 2 Mythic (Astral, Eclipse) and 2 Secret (Wyvern, Doomsday), 36 dice (the 19 earlier dice plus the 17 ND dice below). The starter deck is C01 to C05.
+Every die was renamed on 2026-12-25 and once more on 2026-12-26 (names further from the anime ones). Only the shown name changed: ids (`C01`), saves, teams, traits and copies are untouched. Older docs use the old names.
 
 ## Rules in code
 
-- A loadout holds up to five distinct dice; a match needs five equipped dice per player and summons from them with equal probability.
-- Attacks per second = `rate x pip` (pips 1 to 7, `Balance.PipRate`). Damage per hit has no pip term. Each pip is its own shooter; `Balance.MaxAttacksPerTick` (8) bounds attacks per die per simulation step.
-- Hit damage = `max(1, floor(base x perks x Power Up multiplier))` plus any flat proc. Power Up: tier 1 to 5, +10% of base per tier, costs 100 / 200 / 400 / 700 MP, match only.
-- Perks in code: `vsKind` (damage multiplier against one enemy kind), `vsArmored` (against armored enemies; only Brutes are armored), `shots`, `procEvery` and `procFlat` (every Nth hit of a die instance adds flat damage), `slow` and `slowDuration`, `aura` and `singularity`.
-- Merge: same type, same pip 1 to 6, new type re-rolled from the deck.
-- Die levels cost copies and Gold, add account crit damage and raise hit damage up to x6 at the top level; see GDD.md.
-- Per-pip DPS (base x shots x rate) is about 300 Common, 800 Rare, 3300 Epic, 23000 Legendary (Mythic and Secret higher). With the abilities below, the retired balance simulator put full-rarity decks at about wave 19-24 (Common), 25-38 (Rare), 38-49 (Epic) and 77-79 (Legendary, careful play). Reasoning and the full derivation: [DICE_REBALANCE_PROPOSAL.md](DICE_REBALANCE_PROPOSAL.md).
-- Abilities live in `src/server/Rules/Abilities.luau` and are data-driven from `Config/Dice` (field list at the top of that file). Guardrails: slow cap 60% (bosses 50%), bosses never freeze or rewind, one enemy rewinds at most 3 times, procs never trigger procs.
+- A loadout holds five distinct dice (`Deck.SIZE`); summons pick from them with equal probability.
+- Attacks per second = `rate x pip` (`Balance.PipRate`). Damage per hit also grows with pips (`Balance.PipDamage`: 1, 1.1, 1.6, 2.5, 4, 6.7, 11.5).
+- Hit damage = `max(1, floor(base x perks x class multiplier))` plus any flat proc (`Formulas.HitDamage`, `Match.ClassMul`). The class multiplier is x1 at level 1 and x6 at the top level, times the die's trait.
+- Every shot crits on 3% (`Balance.Crit`) for 2x plus the account crit damage from die levels.
+- Merge: same type and same pip, 1 to 6; the new type is re-rolled from the deck, and in Solo and Co-op never comes from a lower rarity than the merged dice. Every die also has a merge ability (the MERGE row), used with the pips the two dice had.
+- Slots of a die: HIT (base attack), PASSIVE (from pip 1, works by itself) or SKILL (the same slot when the player presses it), MERGE, ULT (from pip 3, one tier earlier per evolution), BOND (while the named die is on the board), EVO 1, EVO 2.
+- Co-op Duo Merge: both players merge within 8 s (`Balance.DuoMerge`); it hits every enemy for a share of its health, every 10 s at most.
+- Guardrails (`Rules/Abilities.luau`): slow cap 60% (bosses 50%), bosses never freeze or rewind, procs never trigger procs.
+- Duel plays every die at level 1 with no trait and no crit bonus (`Match.NewDuel`).
+- `Dice.Pending` holds 22 unreleased older designs. They cannot be rolled, owned or summoned.
 
-## Common
+## Common (22)
 
-| ID | Name | Base | Attacks/s | DPS/pip | Perk |
-|---|---|---:|---:|---:|---|
-| C01 | Pebble | 300 | 1.00 | 300 | +5% damage against Grunts |
-| C02 | Needle | 170 | 1.75 | 298 + 44 | Every 6th hit of that die adds 150 flat damage |
-| C03 | Hammer | 570 | 0.55 | 314 | +12% against armored enemies |
-| C04 | Twinshot | 130 per shot | 0.95 | 247 | Two shots: one at the front enemy, one at a random living enemy (may be the same) |
-| C05 | Longshot | 420 | 0.72 | 302 | Sniper: always aims at the highest-HP enemy |
-| C06 | Chill | 270 | 1.00 | 270 | Hits slow the enemy by 15% for 1.5 s; repeats refresh |
-| C07 | Spark | 230 | 1.15 | 265 + 27 | Every 4th attack chains to 1 more enemy for 60% of the hit |
+| Id | Name | Old name | Base | Shots | Attacks/s | DPS per pip | AOE | Abilities |
+|---|---|---|---:|---:|---:|---:|---|---|
+| C01 | Jouha | Manacite | 150 | 1 | 1.00 | 150 | yes | **HIT** Mana bolts deal 100% damage.<br>**PASSIVE** Every 5th hit explodes: 150% area damage.<br>**MERGE** Mana Burst: Hits all enemies: 300% damage per pip. |
+| C02 | E-Rank Jino | Flurry | 85 | 1 | 1.75 | 149 | yes | **HIT** Attacks 75% faster than normal dice.<br>**PASSIVE** Every 6th stab deals +100% damage.<br>**MERGE** Dagger Rush: Slashes 6 random enemies: 450% damage per pip. |
+| C03 | Tonkuma | Mauler | 285 | 1 | 0.55 | 157 | yes | **HIT** Heavy punches: +90% damage, 45% slower.<br>**SKILL** Smashes 3 front enemies: 400% damage, 1.5s stun.<br>**MERGE** Earthquake: Shakes all enemies: 120% damage per pip, 1.2s stun. |
+| C04 | Kesako | Venomfang | 65 | 2 | 0.95 | 124 | yes | **HIT** Hits 2 enemies for 100% damage each.<br>**PASSIVE** Second hit bleeds: 30% damage/s for 4s.<br>**MERGE** Venom Cloud: Poisons all enemies: 70% damage/s per pip for 5s. |
+| C05 | Tai-Gyo | Deadeye | 210 | 1 | 0.72 | 151 | yes | **HIT** Shoots the toughest enemy for 100% damage.<br>**PASSIVE** Every 3rd arrow also pierces 3 enemies: 80% damage.<br>**MERGE** Giant Arrow: Hits the toughest enemy: 1600% damage per pip. |
+| C06 | Giryo | Ripple | 135 | 1 | 1.00 | 135 | yes | **HIT** Water hits slow enemies by 15% for 1.5s.<br>**PASSIVE** Every 4th hit splashes 3 more enemies: 80% damage.<br>**MERGE** Tidal Wave: Pushes all enemies back 10%: 150% damage per pip. |
+| C07 | Zanitzu | Voltnap | 115 | 1 | 1.15 | 132 | yes | **HIT** Lightning strikes 15% faster than normal dice.<br>**PASSIVE** Every 4th hit chains to 2 more enemies: 70% damage.<br>**MERGE** Thunderclap: Chains through 5 enemies: 350% damage per pip, 1s stun. |
+| C08 | Inasuki | Feral | 75 | 2 | 1.00 | 150 | yes | **HIT** Slashes 2 different enemies for 100% damage.<br>**PASSIVE** Every 6th attack slashes the front enemy: 300% damage.<br>**MERGE** Boar Rush: Rams 4 front enemies: 600% damage per pip, 4s bleed. |
+| C09 | Kesugo | Corvid | 150 | 1 | 1.00 | 150 | yes | **HIT** Pecks the front enemy for 100% damage.<br>**PASSIVE** Every 6s: toughest enemy takes +20% damage for 6s.<br>**MERGE** Crow Flock: Crows peck 5 random enemies: 450% damage per pip. |
+| C10 | Matsury | Ribbonlash | 110 | 1 | 1.00 | 110 | yes | **HIT** Whips 2 enemies: 100%, then 40% damage.<br>**PASSIVE** Every 3rd whip hits 3 more enemies: 50% damage.<br>**MERGE** Love Power: All dice: +25% damage for 3s per pip. |
+| C11 | Turbo Gram | Hustle | 150 | 1 | 1.00 | 150 | yes | **HIT** Each hit: +6% attack speed, stacks 5 times.<br>**PASSIVE** Every 7th hit dashes through 3 enemies: 80% damage.<br>**MERGE** Turbo Mode: All dice: +30% attack speed for 3s per pip. |
+| C12 | Mamu | Telekin | 150 | 1 | 1.00 | 150 | yes | **HIT** Psychic slaps deal 100% damage.<br>**PASSIVE** Every 5th hit pushes the enemy back 5%.<br>**MERGE** Psychic Throw: Throws 3 front enemies back 20%: 400% damage per pip. |
+| C13 | Saika | Paper Tag | 130 | 1 | 1.00 | 130 | yes | **HIT** Paper charms deal 100% damage.<br>**PASSIVE** Hit enemies take +10% damage for 3s.<br>**MERGE** Charm Storm: All enemies take +30% damage for 5s. |
+| C14 | Turbo Niko | Lucky Cat | 273 | 1 | 0.55 | 150 |  | **HIT** Hits 45% slower, +60% damage to bosses.<br>**PASSIVE** 30% chance to refund 50% of a summon.<br>**MERGE** Lucky Paw: Gives 1 free summon. |
+| C15 | Kindo | Shapeling | 150 | 1 | 1.00 | 150 |  | **HIT** Lucky hits: 40% to 260% damage.<br>**PASSIVE** Every 7th hit strikes 7 times: 50% damage each.<br>**MERGE** Copycat: Copies its strongest neighbour, +30% damage for 8s. |
+| C16 | Yajo | Echo Fist | 120 | 1 | 1.00 | 120 |  | **HIT** Every punch hits again for 35% damage.<br>**PASSIVE** Every 8th hit lands 5 extra punches: 60% each.<br>**MERGE** Divergent Fist: Crushes the 2 front enemies: 900% damage per pip. |
+| C17 | Inamaky | Hushword | 115 | 1 | 1.00 | 115 | yes | **HIT** Shouts: 100% damage, 25% to nearby enemies.<br>**PASSIVE** Every 8s: stuns the front enemy 1.5s, 150% damage.<br>**MERGE** Don't Move!: Stuns all enemies for 1.6s: 100% damage per pip. |
+| C18 | Mekki | Glaive | 110 | 1 | 1.00 | 110 | yes | **HIT** Spears 3 enemies in a row: 100% down to 15%.<br>**PASSIVE** Every 8th hit spins: 140% damage to nearby enemies.<br>**MERGE** Spear Throw: Spear flies through 6 enemies: 450% damage per pip. |
+| C19 | Shakko | Mender | 120 | 1 | 1.00 | 120 |  | **HIT** Hits 20% weaker, but helps other dice.<br>**PASSIVE** Every 8s: nearby dice +25% attack speed for 6s.<br>**MERGE** Healing Touch: A random die gains +1 pip. Co-op: your friend's! |
+| C20 | Nabaru | Poppet | 150 | 1 | 1.00 | 150 | yes | **HIT** Nails deal 100% damage.<br>**PASSIVE** Every 4th hit hammers for +200% damage.<br>**MERGE** Nail Storm: Nails all enemies 2 times: 150% damage per pip. |
+| C21 | Clay Scribe | event | 150 | 1 | 1.00 | 150 | yes | **HIT** Clay seals deal 100% damage.<br>**PASSIVE** Every 5th hit marks an enemy: +20% damage taken, 3s.<br>**MERGE** Fresh Clay: Bricks fall on all enemies: 260% damage per pip. |
+| C22 | Reed Boatman | event | 150 | 1 | 1.00 | 150 | yes | **HIT** Reed spears deal 100% damage.<br>**PASSIVE** Every 5th hit: a wave hits 3 enemies, 20% slower.<br>**MERGE** High Tide: River hits all enemies: 220% per pip, 30% slower. |
 
-## Rare, Epic, Legendary, Mythic, Secret
+## Rare (18)
 
-| ID | Name | Rarity | Base | Attacks/s | DPS/pip | Ability |
-|---|---|---|---:|---:|---:|---|
-| R01 | Frost | Rare | 750 | 1.00 | 750 | 20% per hit: slow 25% for 2.5 s. Every 8th hit freezes a non-boss for 0.6 s |
-| R02 | Arc | Rare | 750 | 0.90 | 675 | Every hit strikes the front enemy for 90% of its damage, the enemy behind it for 40% and a third for 20% |
-| R03 | Volley | Rare | 225 x 3 | 1.15 | 776 | Three bolts per attack, each at a different enemy when possible |
-| R04 | Venom | Rare | 675 | 0.85 | 574 | Hits stack poison (90/s for 4 s, up to 4 stacks per die); a poisoned enemy that dies passes it to the nearest enemy |
-| R05 | Beacon | Rare | 855 | 0.85 | 727 | Aura: +6% attack speed to the four orthogonal neighbours, +1% per extra pip and per Power Up tier above 1; capped at +30% (`Balance.AuraCap`) |
-| E01 | Emberstorm | Epic | 4200 | 0.75 | 3150 | Hits burn (400/s for 3 s). Every 6 s all burning enemies take their remaining burn at once and ignite enemies within 10 studs |
-| E02 | Mirror | Epic | 3300 | 1.00 | 3300 | On summon or merge copies the highest pip count on the board (never fewer pips than it has) |
-| E03 | Gravity | Epic | 4900 | 0.70 | 3430 | Every 7 s pulls up to 5 non-boss enemies back 12% of the lane; bosses are slowed 35% for 1.5 s |
-| L01 | Chrono | Legendary | 27500 | 0.85 | 23375 | Every 10 s a Time Rift on the lead enemy slows enemies within 18 studs 60% for 4 s (bosses 30%); every 3rd rift also rewinds non-bosses 15% of the lane (max 3 per enemy) |
-| L02 | Forge | Legendary | 31200 | 0.75 | 23400 | A merge next to Forge keeps the merged type (no re-roll); every 4th such merge adds a free pip-1 die (one per 5 s) |
-| M01 | Astral | Mythic | 34900 | 0.80 | 27920 (x5.5 expected with Singularity) | Singularity: with exactly one Astral on the board it deals 5x damage, and 10% of its hits deal 10x (plus the account crit bonus from die levels) |
-| S01 | Wyvern | Secret | 40500 | 0.80 | 32400 | Shots pierce the next 3 enemies behind the target at full damage. Every 12 s Wyrmfire burns the whole lane for 6 s at 0.4% max HP per second (bosses 0.1%) |
+| Id | Name | Old name | Base | Shots | Attacks/s | DPS per pip | AOE | Abilities |
+|---|---|---|---:|---:|---:|---:|---|---|
+| R01 | Go Gunho | Verdict | 500 | 1 | 1.00 | 500 |  | **HIT** Each hit: enemy takes +8% damage, stacks 3 times.<br>**PASSIVE** Finishes enemies below 10% health.<br>**MERGE** Judgement: Hits the toughest enemy: 1700% damage per pip. |
+| R02 | Yoo Janhu | Bounty | 500 | 1 | 1.00 | 500 |  | **HIT** Its kills pay +25% MP.<br>**PASSIVE** Pays 50% of a summon every wave.<br>**MERGE** Payday: Pays 100% of your next summon. |
+| R03 | Mini Borru | Swarmer | 500 | 1 | 1.00 | 500 | yes | **HIT** Every 3rd bite jumps to 1 more enemy: 60% damage.<br>**PASSIVE** Every 8s: ants bite 6 random enemies, 140% damage.<br>**MERGE** Hatch: Adds 1 free ant to your board. |
+| R04 | Carberos | Gate Hound | 185 | 3 | 1.15 | 638 | yes | **HIT** Bites 3 different enemies for 100% damage.<br>**PASSIVE** Every 3rd attack bleeds 3 enemies: 40% damage/s.<br>**MERGE** Hell Bite: Bites 3 front enemies: 800% damage per pip. |
+| R05 | Maichiru | Haze | 620 | 1 | 1.00 | 620 | yes | **HIT** 20% chance to slow enemies by 25%.<br>**PASSIVE** Every 6th hit freezes the enemy for 1s.<br>**MERGE** Mist Prison: Freezes all enemies for 2s: 100% damage per pip. |
+| R06 | Shanobo | Papilio | 560 | 1 | 0.85 | 476 | yes | **HIT** Hits poison: 13% damage/s, stacks 4 times.<br>**PASSIVE** Kills explode: 150% damage to nearby enemies.<br>**MERGE** Butterfly Venom: Poisons all enemies: 60% damage/s per pip for 6s. |
+| R07 | Tengar | Taiko | 710 | 1 | 0.85 | 604 | yes | **HIT** Bombs: 100% damage, 35% to nearby enemies.<br>**PASSIVE** Every 4th bomb: 100% area damage, 0.5s stun.<br>**MERGE** Flashy Finish: Blasts all enemies 3 times: 110% damage per pip. |
+| R08 | Nazuka | Bamboo | 500 | 1 | 1.00 | 500 | yes | **HIT** Claws slow the enemy by 10% for 1.5s.<br>**PASSIVE** Every 4th hit burns nearby enemies: 40% damage/s for 4s.<br>**MERGE** Blood Fire: Burns all enemies: 60% damage/s per pip for 5s. |
+| R09 | Eiru | Silkflip | 500 | 1 | 1.00 | 500 | yes | **HIT** Kicks: 100% damage, 60% to a second enemy.<br>**PASSIVE** Every 4th attack kicks 3 more enemies: 90% damage.<br>**MERGE** Silk Dance: Kicks 7 random enemies: 360% damage per pip. |
+| R10 | Jejo | Maleye | 500 | 1 | 1.00 | 500 | yes | **HIT** Each hit: enemy takes +8% damage, stacks 3 times.<br>**PASSIVE** Every 6th hit blasts nearby enemies: 150% damage.<br>**MERGE** Evil Eye: Toughest enemy loses 10% health per pip. |
+| R11 | Ren Sawa | Bassline | 500 | 1 | 1.00 | 500 | yes | **HIT** Notes deal 100% damage.<br>**PASSIVE** Every 4th note: 100% area damage, 30% slow.<br>**MERGE** Encore: Hits all enemies: 200% damage per pip, 50% slow. |
+| R12 | Zuumo | Brolly | 500 | 1 | 1.00 | 500 | yes | **HIT** Umbrella hits 2 enemies: 100%, then 55% damage.<br>**PASSIVE** Every 4th throw skewers 3 more enemies: 100% damage.<br>**MERGE** Umbrella Rain: Stabs 5 front enemies: 500% damage per pip. |
+| R13 | Chazo | Hemobow | 280 | 1 | 1.00 | 280 | yes | **HIT** Beam pierces 4 enemies: 100%, then 40% damage.<br>**PASSIVE** Every 8th hit fires a giant beam: +400% damage.<br>**MERGE** Blood Comet: All enemies bleed: 70% damage/s per pip for 5s. |
+| R14 | Ijachy | Duskveil | 250 | 1 | 1.00 | 250 | yes | **HIT** Every 3s, a curtain: 50% damage/s, 15% slow.<br>**PASSIVE** Every 10s: all enemies take +20% damage for 5s.<br>**MERGE** Nightfall: Giant curtain: 100% damage/s per pip, 30% slow. |
+| R15 | Tadoh | Clapswap | 340 | 1 | 1.00 | 340 | yes | **HIT** Claps: 100% damage, 70% to a second enemy.<br>**PASSIVE** Every 6th clap hits 3 more enemies: 150% damage.<br>**MERGE** Boogie Woogie: Swaps places: nearby dice +50% damage, 4s per pip. |
+| R16 | Mei Mou | Vowcoin | 700 | 1 | 0.80 | 560 |  | **HIT** Heavy coins: +40% damage, 20% slower.<br>**PASSIVE** Every 8s: 2 coins hit the toughest enemy, 200% each.<br>**MERGE** Big Spender: All dice: +35% damage for 3s per pip. |
+| R17 | Temple Lion | event | 560 | 1 | 1.00 | 560 | yes | **HIT** Bronze claws deal 100% damage.<br>**PASSIVE** Every 8s: roar stuns 3 front enemies 1s, 120% damage.<br>**MERGE** The Pride: Lions maul 4 front enemies: 500% damage per pip. |
+| R18 | Scorpion Man | event | 580 | 1 | 1.00 | 580 | yes | **HIT** Bronze arrows deal 100% damage.<br>**PASSIVE** Every 4th hit poisons: 40% damage/s for 4s.<br>**MERGE** Sandstorm: Sand hits all enemies: 240% per pip, 4s poison. |
 
-The Roll menu features Chrono, Astral and Forge. Standard roll odds are in BALANCING.md (Astral 0.1%, Wyvern 0.01%, before pity).
+## Epic (14)
 
-Retired ids: profile v12 retired ten earlier dice and moved saved copies, levels and mastery to same-rarity replacements; v13 moved Mirror to E02 and Gravity to E03. Saves follow the die, not the number.
+| Id | Name | Old name | Base | Shots | Attacks/s | DPS per pip | AOE | Abilities |
+|---|---|---|---:|---:|---:|---:|---|---|
+| E01 | Balion | Umbra | 3100 | 1 | 1.00 | 3100 |  | **HIT** Copies your highest die's pips, minus 2.<br>**PASSIVE** 30% chance to hit again for 100% damage.<br>**MERGE** Shadow Soldier: Shadow of your best die: 100% damage this wave. |
+| E02 | Arkitex | Effigy | 3700 | 1 | 0.75 | 2775 | yes | **HIT** Stone bolts: +32% damage, 25% slower.<br>**PASSIVE** Every 6s: freezes the front enemy 1.5s, 200% damage.<br>**MERGE** Kneel!: Crushes all enemies: 260% damage per pip, 1s stun. |
+| E03 | Berukka | Rimelord | 2800 | 1 | 1.00 | 2800 | yes | **HIT** Ice arrows slow enemies by 20% for 1.5s.<br>**PASSIVE** Every 5th arrow bounces to 4 enemies: 100% damage.<br>**MERGE** Deep Winter: Freezes all enemies for 2s: 150% damage per pip. |
+| E04 | Rangoko | Ardent | 3950 | 1 | 0.75 | 2963 | yes | **HIT** Hits burn enemies: 9% damage/s for 3s.<br>**PASSIVE** Every 6s: burns explode for 100% of what's left.<br>**MERGE** Flame Tiger: Blasts all enemies: 240% damage per pip, 4s burn. |
+| E05 | Gyamai | Penance | 2800 | 1 | 1.00 | 2800 | yes | **HIT** Flail hits 2 enemies: 100%, then 30% damage.<br>**PASSIVE** Every 8s: cracked ground deals 80% damage/s for 4s.<br>**MERGE** Stone Crusher: Crushes the 3 front enemies: 800% damage per pip. |
+| E06 | Sonemo | Scargale | 1000 | 3 | 1.00 | 3000 | yes | **HIT** Slashes 3 enemies for 100% damage each.<br>**PASSIVE** Every 3rd attack slices the toughest enemy: 400% damage.<br>**MERGE** Hurricane: Slashes 9 random enemies: 700% damage per pip. |
+| E07 | Ayosei | Grasp | 4600 | 1 | 0.70 | 3220 | yes | **HIT** Psychic blasts: +64% damage, 30% slower.<br>**PASSIVE** Every 7s, pulls 5 enemies back 12%.<br>**MERGE** Mind Blast: Throws all enemies back 15%: 160% damage per pip. |
+| E08 | Beetavin | Dissonance | 2800 | 1 | 1.00 | 2800 | yes | **HIT** Notes deal 100% damage.<br>**PASSIVE** Every 6th note: ghosts hit 6 random enemies, 70% damage.<br>**MERGE** Symphony: All dice: +40% attack speed for 3s per pip. |
+| E09 | Mr. Shrumpy | Snapfist | 7280 | 1 | 0.40 | 2912 | yes | **HIT** Giant punches: +160% damage, 60% slower.<br>**PASSIVE** Every 3rd punch: 100% area damage, 1s stun.<br>**MERGE** One Big Punch: Hits the toughest enemy: 900% damage per pip. |
+| E10 | Magumo | Shadowpack | 2600 | 1 | 1.00 | 2600 | yes | **HIT** Each bite: +6% attack speed, stacks 5 times.<br>**PASSIVE** Every 8s: thunder stuns 3 enemies 1s, 250% damage.<br>**MERGE** Pack Hunt: Bites the 6 weakest enemies: 500% damage per pip. |
+| E11 | Mohido | Soulmold | 2800 | 1 | 1.00 | 2800 | yes | **HIT** Cursed hands deal 100% damage.<br>**PASSIVE** Every 4th hit removes 5% of enemy health.<br>**MERGE** Soul Shift: All enemies lose 5% health per pip. |
+| E12 | Itodory | Black Spark | 2000 | 1 | 1.00 | 2000 | yes | **HIT** Cursed punches deal 100% damage.<br>**PASSIVE** 20% chance of a Black Flash: +200% damage.<br>**MERGE** Black Flash: Black Flash hits 4 front enemies: 700% damage per pip. |
+| E13 | Cedar Cutter | event | 3000 | 1 | 1.00 | 3000 | yes | **HIT** Axe throws deal 100% damage.<br>**PASSIVE** Every 5th hit: a cedar falls on 4 enemies, 130%.<br>**MERGE** The Clearing: Cedars crush all enemies: 300% per pip, 1s stun. |
+| E14 | Storm Bird | event | 3100 | 1 | 1.00 | 3100 | yes | **HIT** Storm feathers deal 100% damage.<br>**PASSIVE** Every 6th hit: lightning strikes 4 random enemies, 110%.<br>**MERGE** Stolen Storm: 8 lightning strikes: 300% damage each per pip. |
 
-## ND dice (C08-C11, R06-R07, E11-E14, L07-L11, M02, S02)
+## Legendary (15)
 
-Released in `Config/Dice.luau` (`RELEASED` block), rule code in `src/server/Rules/NewDice/`, models in `Shared/DiceAssets.luau`. Base is level-1 hit damage from config (earlier tables above list pre-rebalance numbers). C09 is named Wager in game and Dicecoin as an asset (`Display.Dice` Name vs the model/ModelData key).
+| Id | Name | Old name | Base | Shots | Attacks/s | DPS per pip | AOE | Abilities |
+|---|---|---|---:|---:|---:|---:|---|---|
+| L01 | Borru | Carapax | 16000 | 1 | 1.00 | 16000 | yes | **HIT** Bites the toughest enemy for 100% damage.<br>**PASSIVE** Every 5th attack dives: +200% damage, 1s stun.<br>**MERGE** Feeding Frenzy: Bites 8 random enemies: 400% damage per pip.<br>**ULT** Devours the toughest enemy: 2200% damage.<br>**EVO 1** Every 2nd hit slashes 3 more enemies: 90% damage. |
+| L02 | Kargolan | Warchant | 15000 | 1 | 1.00 | 15000 | yes | **HIT** Fireballs: 100% damage, 35% to nearby enemies.<br>**PASSIVE** Every 6th hit pulls enemies in and explodes: 150% damage.<br>**MERGE** War Song: All dice: +40% damage for 3s per pip.<br>**ULT** Meteors hit all enemies: 600% damage, 40% slow.<br>**EVO 1** Every 8s: burns all enemies, 60% damage/s for 5s. |
+| L03 | Kakushido | Lunaris | 16000 | 1 | 1.00 | 16000 | yes | **HIT** Moon slashes hit 3 enemies: 100%, then 25%.<br>**PASSIVE** Every 4th attack slashes 4 random enemies: 60% damage.<br>**MERGE** Moonfall: Slashes 6 front enemies: 500% damage per pip.<br>**ULT** Blood moon slashes all enemies: 600% damage.<br>**EVO 1** Every 6s: all enemies bleed, 160% damage/s for 5s. |
+| L04 | Anmo | Dream Rail | 16000 | 1 | 1.00 | 16000 | yes | **HIT** Dream hits deal 100% damage.<br>**PASSIVE** Full row? Its dice deal +40% damage.<br>**MERGE** Sweet Dreams: All enemies sleep for 2s: 200% damage per pip.<br>**ULT** Train hits all enemies: 600% damage, pushes back 10%.<br>**EVO 1** Every 6s: the train hits all enemies, 200% damage. |
+| L05 | Vemora | Gigabot | 16000 | 1 | 1.00 | 16000 | yes | **HIT** Stomps: 100% damage, 30% to nearby enemies.<br>**PASSIVE** Every 5th stomp shakes all enemies: 60% damage.<br>**MERGE** Mega Stomp: Flattens 5 front enemies: 500% damage per pip, 1.5s stun.<br>**ULT** Smashes all enemies: 500% damage, 1.5s stun.<br>**EVO 1** Each hit fires 3 missiles: 60% damage each. |
+| L06 | Raikashi | Phantom | 17000 | 1 | 1.00 | 17000 | yes | **HIT** Every shot hits again for 40% damage.<br>**PASSIVE** Every 4th shot: her ghost hits for 250% damage.<br>**MERGE** Haunting: Ghosts hit the 5 toughest enemies: 600% damage per pip.<br>**ULT** Goes wild: +100% damage, +50% speed for 8s.<br>**EVO 1** Each hit: ghost hits the toughest enemy, 90% damage. |
+| L07 | Kanjako | Sealcube | 22500 | 1 | 0.85 | 19125 | yes | **HIT** Cursed blasts deal 100% damage.<br>**PASSIVE** Every 10s: a barrier slows nearby enemies 60% for 4s.<br>**MERGE** Prison Realm: Freezes all enemies for 2.5s: 150% damage per pip.<br>**ULT** Freezes all enemies 2.5s. All dice: +50% attack speed.<br>**EVO 1** Every 7s: freezes all enemies 1s, 220% damage. |
+| L08 | Mahuragu | Arbiter | 22000 | 1 | 0.75 | 16500 | yes | **HIT** Each hit: +1.2% damage, stacks 50 times.<br>**PASSIVE** Every 6th hit: the wheel turns, +400% damage.<br>**MERGE** Adaptation: Slashes all enemies: 280% damage per pip.<br>**ULT** World-cutting slash: 2000% damage to the toughest enemy.<br>**EVO 1** Every 3rd hit blasts nearby enemies: 160% damage. |
+| L09 | Hagurama | Gavel | 21000 | 1 | 0.90 | 18900 | yes | **HIT** Gavel hits deal 100% damage.<br>**PASSIVE** Every 5th hit: Guilty! 1s stun, +20% damage taken.<br>**MERGE** Death Sentence: 200% damage per pip, finishes enemies below 20% health.<br>**ULT** Death penalty: 2000% damage to the toughest enemy.<br>**BOND** With Tsakuma: all dice deal +40% damage.<br>**EVO 1** Every 6s: stuns all enemies 1s, 220% damage. |
+| L10 | Tsakuma | Massfall | 22000 | 1 | 0.85 | 18700 | yes | **HIT** Stars: 100% damage, 35% to nearby enemies.<br>**PASSIVE** Every 5th star smashes the toughest enemy: 250% damage.<br>**MERGE** Star Rage: Star bounces through 6 enemies: 400% damage per pip.<br>**ULT** Black hole crushes all enemies: 600% damage.<br>**BOND** With Hagurama: all dice deal +40% damage.<br>**EVO 1** Every 7s: black hole, 140% damage/s and 35% slow. |
+| L11 | Neoyo | Framelock | 18000 | 1 | 1.20 | 21600 | yes | **HIT** Strikes 20% faster than normal dice.<br>**PASSIVE** Every 6th hit freezes the enemy 0.8s, +150% damage.<br>**MERGE** Fast Forward: All dice: +45% attack speed for 3s per pip.<br>**ULT** Time stops: all enemies freeze 2s, 500% damage.<br>**EVO 1** Each strike hits again for 70% damage. |
+| L12 | Mechumaro | Marionette | 20000 | 1 | 1.00 | 20000 | yes | **HIT** Palm cannon deals 100% damage.<br>**PASSIVE** Every 8th shot: a laser hits all enemies, 120% damage.<br>**MERGE** Puppet Strings: All enemies: 40% slower, +30% damage taken for 5s.<br>**ULT** Giant robot blasts all enemies: 600% damage, 1s stun.<br>**BOND** With Dogan: all dice deal +40% damage.<br>**EVO 1** Every 3s: a spare robot hits all enemies, 90%. |
+| L13 | Dogan | Reefmaw | 19000 | 1 | 1.10 | 20900 | yes | **HIT** Fish bite 10% faster than normal dice.<br>**PASSIVE** Every 4th hit: fish bite 4 random enemies, 80% damage.<br>**MERGE** Big Wave: Pushes all enemies back 10%: 220% damage per pip.<br>**ULT** 500% damage to all, eats enemies below 20% health.<br>**BOND** With Mechumaro: all dice deal +40% damage.<br>**EVO 1** Every 7s: floods the lane, 160% damage/s, 30% slow. |
+| L14 | Humbaba | event | 18000 | 1 | 1.00 | 18000 | yes | **HIT** Root lashes deal 100% damage.<br>**PASSIVE** Every 7th hit: 4 enemies stunned 1s, 140% damage.<br>**MERGE** Seven Terrors: 7 terrors strike: 300% damage each per pip.<br>**ULT** Forest swallows all enemies: 600% damage, 40% slower.<br>**BOND** With Lamassu: all dice deal +40% damage.<br>**EVO 1** Every 5s: roots hit all enemies, 150% damage. |
+| L15 | Lamassu | event | 17000 | 1 | 1.00 | 17000 | yes | **HIT** Stone hooves deal 100% damage.<br>**PASSIVE** Every 10s: all dice +25% damage for 5s.<br>**MERGE** Winged Gate: All enemies: 240% damage per pip, 1.5s stun.<br>**ULT** Guardian lands: 500% to all, dice +50% damage.<br>**BOND** With Humbaba: all dice attack 20% faster.<br>**EVO 1** Every 4th hit: a stomp hits 5 front enemies, 160%. |
 
-| ID | Name | Rarity | Base | Attacks/s | Ability |
-|---|---|---|---:|---:|---|
-| C08 | Anvil | Common | 273 | 0.55 | 60% more damage to Brutes and Bosses |
-| C09 | Wager | Common | 150 | 1.00 | Every hit rolls 40% to 260% of its damage (skewed low, mean 100%) |
-| C10 | Shackle | Common | 130 | 1.00 | Small chance to root a normal enemy 1.5 s, once per enemy |
-| C11 | Blast | Common | 145 | 1.00 | Hits splash enemies within 8 studs for 50% |
-| R06 | Hex | Rare | 500 | 1.00 | Marks: +8% damage from every die per stack, 3 stacks (bosses half) |
-| R07 | Tithe | Rare | 500 | 1.00 | Enemies it kills pay 25% more MP |
-| E11 | Reaper | Epic | 2800 | 1.00 | Every 4th hit deals 3% of current health (a quarter on bosses) |
-| E12 | Tether | Epic | 2900 | 1.00 | Marks 3 enemies, damage to one is shared 30% with the others |
-| E13 | Mint | Epic | 2900 | 1.00 | Pays MP on a timer, at most 3 Mints per board |
-| E14 | Surge | Epic | 2700 | 1.00 | Every 8 s a random die gets +50% attack speed for 6 s |
-| L07 | Sunder | Legendary | 16000 | 1.00 | Every 5th hit deals 2% of current health (0.5% on bosses) |
-| L08 | Overgrowth | Legendary | 13000 | 1.00 | +2% damage per wave cleared this match, up to +200% |
-| L09 | Nexus | Legendary | 17000 | 1.00 | Links up to 6 enemies, shares 15% of its damage (bosses never linked, Brutes half) |
-| L10 | Prism | Legendary | 16000 | 1.00 | Every 12 s re-triggers adjacent dice's timer abilities (Eclipse at most once per 10 s) |
-| L11 | Vault | Legendary | 16000 | 1.00 | +5% on MP earned, Power Up costs 15% less |
-| M02 | Eclipse | Mythic | 8500 | 1.00 | Every 15 s, for 5 s, all enemies take +50% damage (+25% bosses) |
-| S02 | Doomsday | Secret | 19000 | 1.00 | Every 30 s deals 10% of current health to every enemy (2.5% on bosses) |
+## Mythic (11)
 
-Roll odds stay per rarity (Roll.luau); inside a rarity every released die has equal weight, so the new dice dilute their siblings (a Common is now 1 in 11, Rare 1 in 7, Epic 1 in 7, Legendary 1 in 7, Mythic 1 in 2, Secret 1 in 2). Only Chrono, Astral and Forge are featured. Bag lists owned dice only; no icon art yet for the 17, so tiles use the roll glyph tinted with the Display colour (see `Assets/Models/Dice/reference/v1.00 Release/new/dice icons/README.md`).
+| Id | Name | Old name | Base | Shots | Attacks/s | DPS per pip | AOE | Abilities |
+|---|---|---|---:|---:|---:|---:|---|---|
+| M01 | Komysh | Dreadwing | 28000 | 1 | 1.00 | 28000 | yes | **HIT** Fire hits 3 enemies: 100%, then 50% damage.<br>**PASSIVE** Every 6th hit: all enemies take +30% damage for 5s.<br>**MERGE** Dragon Breath: Blasts all enemies: 240% damage per pip, 4s burn.<br>**ULT** Roar freezes all enemies 1.5s: 700% damage.<br>**EVO 1** Every 7s: scorches all enemies, 250% damage.<br>**EVO 2** Every 5s: bigger blast on all enemies, 350% damage. |
+| M02 | Tenjiru | Solstice | 30000 | 1 | 1.00 | 30000 | yes | **HIT** Sun slash hits 3 enemies: 100%, then 30%.<br>**PASSIVE** Every 8th attack slashes all enemies: 120% damage.<br>**MERGE** Sun Dance: Slashes 6 front enemies: 550% damage per pip.<br>**ULT** Sunrise: 600% damage and 1.5s stun to all enemies.<br>**EVO 1** Every 4th attack also hits all enemies: 90% damage.<br>**EVO 2** 60% chance to hit again for 100% damage. |
+| M03 | Okoron | Hellrush | 26000 | 1 | 1.00 | 26000 | yes | **HIT** Each hit: +5% attack speed, stacks 12 times.<br>**PASSIVE** Every 12th hit charges through all enemies: 150% damage.<br>**MERGE** Full Throttle: Rams 7 random enemies: 480% damage per pip.<br>**ULT** Turbo: +80% attack speed for 8s.<br>**EVO 1** Each hit also claws 2 more enemies: 40% damage.<br>**EVO 2** Each hit strikes again for 50% damage. |
+| M04 | Gajou | Twin Void | 26000 | 1 | 0.80 | 20800 | yes | **HIT** Only one on your board? 10x damage!<br>**PASSIVE** Every 4th hit: Hollow Purple, 250% area damage.<br>**MERGE** Infinity: Stops all enemies for 2s: 1200% damage per pip.<br>**ULT** Infinite Void: 5000% damage to all, 2s stun.<br>**EVO 1** Every 8th hit opens a void: 150% damage/s for 5s.<br>**EVO 2** Every 2nd hit: Red deals +200% damage. |
+| M05 | Hasoko | Joker | 24000 | 1 | 1.00 | 24000 | yes | **HIT** Razor cards deal 100% damage.<br>**PASSIVE** Every 5th card deals +250% damage.<br>**MERGE** Joker: Drag onto a same-pip die to copy it.<br>**ULT** Card storm hits all enemies: 700% damage.<br>**EVO 1** Each hit throws 3 more cards: 35% damage each.<br>**EVO 2** 50% chance to hit again for 100% damage. |
+| M06 | Honamy | Growth | 24000 | 1 | 1.00 | 24000 | yes | **HIT** Roots deal 100% damage.<br>**PASSIVE** Every 30s: +1 pip, becomes a random die.<br>**MERGE** Flower Field: Roots stab all enemies: 300% damage per pip.<br>**ULT** Giant flower blasts all enemies: 700% damage.<br>**EVO 1** Grows every 23s. Every 4th hit: 200% area damage.<br>**EVO 2** Grows every 17s. Every 8s: 350% damage to all. |
+| M07 | Tajii | Nullblade | 30000 | 1 | 1.00 | 30000 | yes | **HIT** Hits the toughest enemy, +40% damage to bosses.<br>**PASSIVE** Every 4th hit deals +300% damage.<br>**MERGE** Heaven Spear: Pierces the 3 toughest enemies: 1000% damage per pip.<br>**ULT** Gigantic hit: 2600% damage to the toughest enemy.<br>**BOND** With Yotta: +80% damage, +40% attack speed.<br>**EVO 1** Hits remove 4% of enemy health.<br>**EVO 2** Every 3rd hit cuts 3 enemies: 200% damage. |
+| M08 | Gatoh | Maelstrom | 27000 | 1 | 1.00 | 27000 | yes | **HIT** Each kill: +3% damage, stacks 20 times.<br>**PASSIVE** Every 5th hit: spirits bite 4 enemies, 90% damage.<br>**MERGE** Spirit Flood: Hits all enemies: 260% damage per pip, 40% slow.<br>**ULT** Uzumaki blasts all enemies: 800% damage.<br>**EVO 1** Every 2nd hit: 3 more spirits bite, 80% damage.<br>**EVO 2** Every 6s: spirit storm, 200% damage/s, 40% slow. |
+| M09 | Nonamin | Sevensplit | 28000 | 1 | 1.05 | 29400 | yes | **HIT** Blunt blade deals 100% damage.<br>**PASSIVE** Every 7th hit: 700% damage to the toughest enemy.<br>**MERGE** Overtime: All dice: +50% damage for 3s per pip.<br>**ULT** Gigantic cut: 2600% damage to the toughest enemy.<br>**BOND** With Jagu: all dice deal +60% damage.<br>**EVO 1** Every 7s: stuns all enemies 1s, 220% damage.<br>**EVO 2** Every 7th hit: 500% damage, removes 20% health. |
+| M10 | Gugalanna | event | 28000 | 1 | 1.00 | 28000 | yes | **HIT** Horns of fire deal 100% damage.<br>**PASSIVE** Every 6th hit: charges through 5 front enemies, 200%.<br>**MERGE** Heaven's Bull: Tramples all enemies: 300% damage per pip, 1s stun.<br>**ULT** Earth splits open: 900% damage to all enemies.<br>**BOND** With Shamash: all dice deal +50% damage.<br>**EVO 1** Every 6s: burns all enemies, 50% damage/s for 4s.<br>**EVO 2** Every 9s: stomp hits all enemies for 500% damage. |
+| M11 | Shamash | event | 27000 | 1 | 1.00 | 27000 | yes | **HIT** Sun rays burn: 25% damage/s for 4s.<br>**PASSIVE** Every 8th hit: 600% damage to the toughest enemy.<br>**MERGE** Judge's Dawn: All enemies: 240% per pip, +30% damage taken for 5s.<br>**ULT** Noon burns all enemies: 700% damage, 6s burn.<br>**BOND** With Gugalanna: all dice attack 25% faster.<br>**EVO 1** Every 7s: light hits all enemies for 240% damage.<br>**EVO 2** Every 10s: all dice +50% damage for 5s. |
 
-## Asset deliverables
+## Exclusive (1)
 
-Each die needs UI art, a 3D breakdown sheet and a model; see [ART_PIPELINE.md](ART_PIPELINE.md). In code, per-rarity model data is in `src/client/Controllers/Dice/*ModelData.luau`.
+Between a Mythic and a Secret. Only the last level of a season's pass gives one ([EVENT_URUK.md](EVENT_URUK.md) section 9).
 
-## Classes (die upgrades)
+| Id | Name | Old name | Base | Shots | Attacks/s | DPS per pip | AOE | Abilities |
+|---|---|---|---:|---:|---:|---:|---|---|
+| S12 | Tiamat | event | 34000 | 1 | 1.00 | 34000 | yes | **HIT** Golden fangs deal 100% damage.<br>**PASSIVE** Every 7s: wave throws back 5 enemies, 180% damage.<br>**MERGE** Mother of Dragons: 4 dragons: 260% per pip, dice +30% damage for 4s.<br>**ULT** The first sea: 750% to all enemies, throws them back.<br>**BOND** With Humbaba: all dice deal +60% damage.<br>**EVO 1** Every 4th hit: 3 sea serpents strike, 130% damage each.<br>**EVO 2** Every 9s: 480% to all enemies, drags them together. |
 
-Every die levels up to class 15: class = level + the rarity's offset (Common 0, Rare 2, Epic 4, Legendary 6, Mythic 8, Secret 10), so a rarer die starts at a higher class with fewer levels (Common 15, Rare 13, Epic 11, Legendary 9, Mythic 7, Secret 5). `Config/Progression` holds the copies per step per rarity (totals 456 / 145 / 53 / 19 / 6 / 4) and the gold per class (totals 62,090 / 62,075 / 62,000 / 61,700 / 60,500 / 56,000). Hit damage grows evenly to x6 (+500%) at the top level (`Progression.DamageMul`). Each die's ability numbers also grow with class (`Config/DiceClasses`, from the owner's class table). Mirror only gains the damage; Astral only the damage and the account crit damage. A match plays each die at its owner's level.
+## Secret (11)
 
-Account crit: every die crits on 3% of shots (`Balance.Crit`) for 2x plus the crit damage earned from die levels; a lone Astral keeps its own 10% chance and 10x.
+| Id | Name | Old name | Base | Shots | Attacks/s | DPS per pip | AOE | Abilities |
+|---|---|---|---:|---:|---:|---:|---|---|
+| S01 | Sarpon | Abductor | 48000 | 1 | 0.80 | 38400 | yes | **HIT** Beam deals 100% damage, pulls enemies back 5%.<br>**PASSIVE** Every 8th hit throws an enemy back 30%, +300% damage.<br>**MERGE** Abduction: Drags all enemies back 15%: 240% damage per pip.<br>**ULT** Mothership: all enemies freeze 2.5s, 700% damage.<br>**EVO 1** Each hit: 2 small UFOs shoot too, 50% damage.<br>**EVO 2** Each hit also hits all enemies for 25%. |
+| S02 | Sokuno | Ruinshrine | 38000 | 1 | 1.00 | 38000 | yes | **HIT** Cuts 3 enemies: 100%, then 40%. They bleed.<br>**PASSIVE** Every 4th hit cuts 8% of enemy health.<br>**MERGE** Fire Arrow: Explodes on the 4 toughest enemies: 900% damage per pip.<br>**ULT** Shrine slashes all: 500% damage, then 80%/s for 6s.<br>**EVO 1** Each hit cuts 4 more enemies: 50% damage.<br>**EVO 2** Every 6s: slashes all enemies, 600% damage. |
+| S03 | Monarch Jino | Revenant | 45000 | 1 | 1.00 | 45000 | yes | **HIT** Shadow bolts deal 100% damage.<br>**PASSIVE** Every 10th hit: all enemies lose 10% health.<br>**MERGE** Shadow Army: Shadows strike all enemies: 340% damage per pip.<br>**ULT** Arise! 600% damage, fallen enemies fight for 11s.<br>**BOND** With Agrys: +60% damage, +30% attack speed.<br>**EVO 1** Every 6s: 900% to the toughest, 150% to all.<br>**EVO 2** Every 3rd bolt bounces to 4 enemies: 180% damage. |
+| S04 | Agrys | Sanguine | 45000 | 1 | 1.00 | 45000 | yes | **HIT** Cuts 3 enemies: 100%, then 40% damage.<br>**PASSIVE** Every 6th hit: sword bounces to 4 enemies, 140% damage.<br>**MERGE** Sword Storm: Swords hit 8 random enemies: 500% damage per pip.<br>**ULT** Slashes the toughest enemy: 2200% damage, +50% per kill.<br>**BOND** With Monarch Jino: +60% damage, +30% attack speed.<br>**EVO 1** Every 4th hit: 4 swords strike, 110% damage each.<br>**EVO 2** Each slash hits again for 80% damage. |
+| S05 | Yotta | Soulbound | 46000 | 1 | 1.00 | 46000 | yes | **HIT** Sworn blade deals 100% damage.<br>**PASSIVE** Every 4th hit: Rikka claws the toughest, 300% damage.<br>**MERGE** Pure Love: Love beam hits all enemies: 360% damage per pip.<br>**ULT** Rikka arrives: all dice +80% damage for 10s.<br>**BOND** With Tajii: +80% damage, +40% attack speed.<br>**EVO 1** Every 3rd hit: 4 blades strike, 90% damage each.<br>**EVO 2** Every 8s: 500% to all enemies, +25% damage taken. |
+| S06 | Jagu | Caldera | 44000 | 1 | 1.00 | 44000 | yes | **HIT** Lava burns enemies: 30% damage/s for 5s.<br>**PASSIVE** Every 5th hit: lava pool, 70% damage/s for 4s.<br>**MERGE** Volcano: Erupts under all enemies: 260% damage per pip, 5s burn.<br>**ULT** Giant meteor hits all enemies: 800% damage, 6s burn.<br>**BOND** With Nonamin: all dice deal +60% damage.<br>**EVO 1** Every 7s: erupts on all enemies, 250% damage.<br>**EVO 2** Every 9s: 600% to all enemies, +25% damage taken. |
+| S07 | True Mohido | Patchwork | 42000 | 1 | 1.00 | 42000 | yes | **HIT** Stitched fists deal 100% damage.<br>**PASSIVE** Every 4th hit stuns 3 random enemies 1s, 110% damage.<br>**MERGE** Sew: Absorbs any other same-pip die: its powers, +25% damage.<br>**ULT** Soul blast: 700% to all enemies, +25% damage taken.<br>**EVO 1** Holds 3 dice. Every 3rd hit: 4 needles, 90% damage.<br>**EVO 2** Holds 4 dice. Every 7s: 400% damage to all. |
+| S08 | King Gilga | event | 46000 | 1 | 1.00 | 46000 | yes | **HIT** Golden blades deal 100% damage.<br>**PASSIVE** Every 6th hit chains enemies: 90% damage/s, 4s.<br>**MERGE** Open Treasury: Treasures rain on all: 320% damage per pip, 1.5s stun.<br>**ULT** Red storm splits all enemies: 900% damage, 2s stun.<br>**BOND** With Enkiru: all dice deal +70% damage.<br>**EVO 1** Every 4th hit: royal weapons hit 5 front enemies, 200%.<br>**EVO 2** Every 9s crown falls: 600% to all, +25% damage taken. |
+| S09 | Ashtara | event | 45000 | 1 | 1.00 | 45000 | yes | **HIT** Dawn shards deal 100% damage.<br>**PASSIVE** Every 4th hit cuts 3 enemies: +6% speed, 7 stacks.<br>**MERGE** Seven Veils: 7 veils cut enemies: 400% damage each per pip.<br>**ULT** Morning star falls: 800% to all, dice +60% damage.<br>**BOND** With Ereshka: all dice deal +70% damage.<br>**EVO 1** Every 6s: dawn hits all enemies for 260% damage.<br>**EVO 2** Every 8th hit: 8 stars strike, 200% damage each. |
+| S10 | Enkiru | event | 46000 | 1 | 1.00 | 46000 | yes | **HIT** Clay fists deal 100% damage.<br>**PASSIVE** Every 5th hit: 4 clay beasts strike, 120% damage each.<br>**MERGE** The Wild Run: Herd tramples all enemies: 340% per pip, 40% slower.<br>**ULT** A clay mountain wakes: 1100% damage to all enemies.<br>**BOND** With King Gilga: all dice attack 35% faster.<br>**EVO 1** Every 7s: horns hit all enemies for 280% damage.<br>**EVO 2** Every 9s: 550% to all enemies, 1s stun. |
+| S11 | Ereshka | event | 45000 | 1 | 1.00 | 45000 | yes | **HIT** Ash feathers deal 100% damage.<br>**PASSIVE** Every 8s: a gate holds 5 enemies 1.5s, 200% damage.<br>**MERGE** The Toll: All enemies: 280% per pip, +35% damage taken.<br>**ULT** Seven gates close: 800% to all enemies, 2s stun.<br>**BOND** With Ashtara: all dice attack 35% faster.<br>**EVO 1** Every 3rd hit: 4 owls strike, 90% damage each.<br>**EVO 2** Every 8s: 500% to all, removes 6% health. |

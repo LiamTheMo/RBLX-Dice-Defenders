@@ -1,7 +1,7 @@
--- Teams popup: five saved loadouts. Each row shows its dice with SAVE (store the equipped loadout there) and LOAD (equip it).
+-- Teams: five saved loadouts. Each row shows its dice with SAVE (store the equipped loadout there) and LOAD (equip it).
 -- Pure view: the Bag sends TeamAction and the rows redraw from the next Meta.
--- TeamsPopup.new(parent, z) -> popup :Set(meta) :OnAction(cb(action: "Save"|"Load", slot)) :Show() :Hide() :IsOpen()
--- parent is the Bag window (design px); the popup dims everything under it and a click outside closes it.
+-- TeamsPopup.new(shell) -> :Set(meta) :OnAction(cb(action: "Save"|"Load", slot)) :Show() :Hide() :IsOpen()
+-- Its own window (Shell:Sub): it replaces the Bag window while open.
 
 local Sprites = require(script.Parent.Parent.Sprites)
 local UiKit = require(script.Parent.Parent.UiKit)
@@ -11,8 +11,9 @@ local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Share
 
 local make = UiKit.make
 local SIZE = 5
-local PANEL_W, HEAD_H, ROW_H, ROW_GAP, PAD = 660, 64, 62, 8, 20
-local ICON, ICON_GAP, ICONS_X = 50, 6, 124
+local W, H, ROW_H, ROW_GAP = 1068, 582, 100, 10
+local ICON, ICON_GAP, ICONS_X = 76, 14, 200
+local Z = 22 -- the shell's Content slot
 local GOLD = Color3.fromRGB(252, 205, 10)
 local SOFT = Color3.fromRGB(150, 150, 160)
 
@@ -37,84 +38,28 @@ local function sameDeck(a, b): boolean
 	return true
 end
 
-function TeamsPopup.new(parent: GuiObject, z: number)
+function TeamsPopup.new(shell)
 	local self = setmetatable({}, TeamsPopup)
-	self._rows, self._onAction, self._open = {}, nil, false
-
-	local backdrop = make("TextButton", {
-		Name = "TeamsBackdrop",
-		Text = "",
-		AutoButtonColor = false,
-		Active = true,
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.45,
-		BorderSizePixel = 0,
-		Size = UDim2.fromScale(1, 1),
-		Visible = false,
-		ZIndex = z,
-	}, parent)
-	backdrop.Activated:Connect(function()
-		self:Hide()
-	end)
-	self._backdrop = backdrop
-
-	local panelH = HEAD_H + SIZE * ROW_H + (SIZE - 1) * ROW_GAP + PAD
-	local panel = Chrome.panel(backdrop, {
-		Name = "Panel",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(PANEL_W, panelH),
-		ZIndex = z + 1,
-		Radius = 18,
-	})
-	local sink = make("TextButton", { -- a click on the panel itself must not reach the backdrop
-		Name = "Sink",
-		Text = "",
-		AutoButtonColor = false,
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = z + 1,
-	}, panel)
-	sink.Active = true
-
-	local title = Parts.text(panel, {
-		Name = "Title",
-		Text = "TEAMS",
-		TextSize = 36,
-		Size = UDim2.new(1, 0, 0, 50),
-		Position = UDim2.fromOffset(0, 8),
-		ZIndex = z + 3,
-	}, 3)
-	title.TextXAlignment = Enum.TextXAlignment.Center
-	local close = Parts.button(panel, {
-		Name = "Close",
-		Style = "Red",
-		Label = "X",
-		TextSize = 26,
-		Size = UDim2.fromOffset(52, 42),
-	})
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -14, 0, 11)
-	close.ZIndex = z + 4
-	close.Label.ZIndex = z + 5
-	close.Activated:Connect(function()
-		self:Hide()
-	end)
+	self._rows, self._onAction = {}, nil
+	self._window = shell:Sub("Teams", "Teams")
+	local panel = self._window.Slots.Content
+	local z = Z
+	local top = (H - (SIZE * ROW_H + (SIZE - 1) * ROW_GAP)) / 2
 
 	for i = 1, SIZE do
 		local strip = Chrome.strip(panel, {
 			Name = "Team" .. i,
-			Position = UDim2.fromOffset(PAD, HEAD_H + (i - 1) * (ROW_H + ROW_GAP)),
-			Size = UDim2.fromOffset(PANEL_W - 2 * PAD, ROW_H),
+			Position = UDim2.fromOffset(0, top + (i - 1) * (ROW_H + ROW_GAP)),
+			Size = UDim2.fromOffset(W, ROW_H),
 			ZIndex = z + 3,
 		})
 		local label = Parts.text(strip, {
 			Name = "Label",
 			Text = "TEAM " .. i,
-			TextSize = 24,
+			TextSize = 34,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Position = UDim2.fromOffset(16, 0),
-			Size = UDim2.fromOffset(100, ROW_H),
+			Position = UDim2.fromOffset(24, 0),
+			Size = UDim2.fromOffset(160, ROW_H),
 			ZIndex = z + 4,
 		}, 2)
 		local icons = {}
@@ -133,7 +78,7 @@ function TeamsPopup.new(parent: GuiObject, z: number)
 		local empty = Parts.text(strip, {
 			Name = "Empty",
 			Text = "Empty",
-			TextSize = 22,
+			TextSize = 28,
 			TextColor3 = SOFT,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Position = UDim2.fromOffset(ICONS_X, 0),
@@ -145,8 +90,8 @@ function TeamsPopup.new(parent: GuiObject, z: number)
 				Name = name,
 				Style = style,
 				Label = text,
-				TextSize = 22,
-				Size = UDim2.fromOffset(96, 42),
+				TextSize = 28,
+				Size = UDim2.fromOffset(150, 60),
 			})
 			btn.AnchorPoint = Vector2.new(1, 0.5)
 			btn.Position = UDim2.new(1, -rightInset, 0.5, 0)
@@ -159,8 +104,8 @@ function TeamsPopup.new(parent: GuiObject, z: number)
 			end)
 			return btn
 		end
-		local load = actionButton("Load", "LOAD", "Green", 14)
-		local save = actionButton("Save", "SAVE", "Grey", 14 + 96 + 8)
+		local load = actionButton("Load", "LOAD", "Green", 20)
+		local save = actionButton("Save", "SAVE", "Grey", 20 + 150 + 12)
 		self._rows[i] = {
 			Strip = strip,
 			Stroke = strip:FindFirstChildOfClass("UIStroke"),
@@ -206,21 +151,19 @@ function TeamsPopup:OnAction(cb)
 end
 
 function TeamsPopup:Show()
-	self._open = true
-	self._backdrop.Visible = true
+	self._window:Open()
 end
 
 function TeamsPopup:Hide()
-	self._open = false
-	self._backdrop.Visible = false
+	self._window:Close()
 end
 
 function TeamsPopup:IsOpen(): boolean
-	return self._open
+	return self._window:IsOpen()
 end
 
 function TeamsPopup:Destroy()
-	self._backdrop:Destroy()
+	self._window:Destroy()
 end
 
 return TeamsPopup

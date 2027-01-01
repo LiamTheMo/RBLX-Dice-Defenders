@@ -17,12 +17,25 @@ function Vector3.new(x, y, z)
 	return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, Vector3Meta)
 end
 Vector3.zero = Vector3.new(0, 0, 0)
+local realTypeof = typeof
+typeof = function(x) -- the CLI has no Roblox datatypes: name the Vector3 stub
+	local mt = getmetatable(x)
+	return if mt == Vector3Meta
+		then "Vector3"
+		elseif type(mt) == "table" and mt.IsColor3 then "Color3"
+		else realTypeof(x)
+end
 Vector2 = Vector2
 	or { -- plain {X, Y}: the E11 profile builds Vector2 spreads at load
 		new = function(x, y)
 			return { X = x or 0, Y = y or 0 }
 		end,
 	}
+Rect = Rect or { -- the sprite tables only store it
+	new = function(...)
+		return { ... }
+	end,
+}
 Vector3Meta.__add = function(a, b)
 	return Vector3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
 end
@@ -47,6 +60,7 @@ end
 
 local Color3Meta = {}
 Color3Meta.__index = Color3Meta
+Color3Meta.IsColor3 = true
 Color3 = {}
 function Color3.new(r, g, b)
 	return setmetatable({ R = r or 0, G = g or 0, B = b or 0 }, Color3Meta)
@@ -123,6 +137,9 @@ local function makeNode(path)
 				table.remove(parent)
 				return makeNode(parent)
 			end
+			if name == "GetAttribute" then -- no attribute is ever set here
+				return function() end
+			end
 			if name == "WaitForChild" then -- node:WaitForChild("X") is node.X
 				return function(node, childName)
 					return node[childName]
@@ -135,8 +152,34 @@ local function makeNode(path)
 	})
 end
 
-function __defineModule(path, loader)
+function __defineModule(path, loader) -- a spec's own fake module
 	loaders[table.concat(path, "/")] = { path = path, loader = loader }
+end
+
+getfenv() -- turns off builtin fast calls, so modules compiled below see a spec's fake `typeof`, `math` ...
+
+-- Module source text, compiled on its first require: most specs need a few of the ~700 modules.
+function __defineSource(path, source)
+	local key = table.concat(path, "/")
+	loaders[key] = {
+		path = path,
+		source = source,
+		loader = function(node)
+			return assert(loadstring(source, "=" .. key))(node)
+		end,
+	}
+end
+
+function __checkSyntax()
+	local bad = 0
+	for key, entry in loaders do
+		local chunk, message = loadstring(entry.source, "=" .. key)
+		if chunk == nil then
+			bad += 1
+			print("SYNTAX ERROR " .. tostring(message))
+		end
+	end
+	print(if bad == 0 then "SYNTAX OK" else bad .. " modules do not compile")
 end
 
 local builtinRequire = require

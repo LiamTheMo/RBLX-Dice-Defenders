@@ -120,7 +120,7 @@ test("rarity caps: live particles at the cap pass, one over is refused", functio
 	local function at(id, live)
 		return Logic.validate(id, profile(id, { emitter("e", live, 0, 0.5, { tier = "low" }) }))
 	end
-	local caps = { C01 = 30, R01 = 60, E01 = 100, L01 = 150, M01 = 150, S01 = 150 }
+	local caps = { C01 = 30, R05 = 60, E04 = 100, L07 = 150, M04 = 150, XS01 = 150 }
 	for id, cap in caps do
 		if cap <= FxCore.MAX_BURST then
 			expect(at(id, cap) == nil, id .. " at cap: " .. tostring(at(id, cap)))
@@ -128,10 +128,10 @@ test("rarity caps: live particles at the cap pass, one over is refused", functio
 		end
 	end
 	-- caps above one burst come from rate * lifetime: 100/s * 1 s = 100 live
-	local big = profile("E01", { emitter("e", 0, 100, 1, { tier = "low" }) })
-	expect(Logic.validate("E01", big) == nil, "E at its 100 cap")
-	big = profile("E01", { emitter("e", 1, 100, 1, { tier = "low" }) })
-	expect(Logic.validate("E01", big) ~= nil, "E 101 refused")
+	local big = profile("E04", { emitter("e", 0, 100, 1, { tier = "low" }) })
+	expect(Logic.validate("E04", big) == nil, "E at its 100 cap")
+	big = profile("E04", { emitter("e", 1, 100, 1, { tier = "low" }) })
+	expect(Logic.validate("E04", big) ~= nil, "E 101 refused")
 end)
 
 test("layer caps by rarity and the Low 2-strongest rule", function()
@@ -144,15 +144,15 @@ test("layer caps by rarity and the Low 2-strongest rule", function()
 	end
 	expect(Logic.validate("C01", profile("C01", n(3))) == nil, "Common 3 layers")
 	expect(Logic.validate("C01", profile("C01", n(4))) ~= nil, "Common 4 refused")
-	expect(Logic.validate("R01", profile("R01", n(4))) == nil, "Rare 4")
-	expect(Logic.validate("R01", profile("R01", n(5))) ~= nil, "Rare 5 refused")
-	expect(Logic.validate("E01", profile("E01", n(5))) == nil, "Epic 5")
-	expect(Logic.validate("L01", profile("L01", n(6))) == nil, "Legendary 6")
-	expect(Logic.validate("L01", profile("L01", n(7))) ~= nil, "Legendary 7 refused")
-	expect(Logic.validate("R01", profile("R01", n(3, "low"))) ~= nil, "3 non-flash layers kept on Low refused")
+	expect(Logic.validate("R05", profile("R05", n(4))) == nil, "Rare 4")
+	expect(Logic.validate("R05", profile("R05", n(5))) ~= nil, "Rare 5 refused")
+	expect(Logic.validate("E04", profile("E04", n(5))) == nil, "Epic 5")
+	expect(Logic.validate("L07", profile("L07", n(6))) == nil, "Legendary 6")
+	expect(Logic.validate("L07", profile("L07", n(7))) ~= nil, "Legendary 7 refused")
+	expect(Logic.validate("R05", profile("R05", n(3, "low"))) ~= nil, "3 non-flash layers kept on Low refused")
 	local layers = n(2, "low")
 	table.insert(layers, mesh("flash", { role = "FLASH", tier = "low" }))
-	expect(Logic.validate("R01", profile("R01", layers)) == nil, "2 + flash kept on Low ok")
+	expect(Logic.validate("R05", profile("R05", layers)) == nil, "2 + flash kept on Low ok")
 end)
 
 test("pooled-kind caps and key existence", function()
@@ -163,9 +163,9 @@ test("pooled-kind caps and key existence", function()
 		end
 		return layers
 	end
-	expect(Logic.validate("L01", profile("L01", many("badge", "BADGE", 2))) ~= nil, "2 badges refused")
-	expect(Logic.validate("L01", profile("L01", many("badge", "BADGE", 1))) == nil, "1 badge ok")
-	expect(Logic.validate("L01", profile("L01", many("screen", "SCREEN", 2))) ~= nil, "2 screens refused")
+	expect(Logic.validate("L07", profile("L07", many("badge", "BADGE", 2))) ~= nil, "2 badges refused")
+	expect(Logic.validate("L07", profile("L07", many("badge", "BADGE", 1))) == nil, "1 badge ok")
+	expect(Logic.validate("L07", profile("L07", many("screen", "SCREEN", 2))) ~= nil, "2 screens refused")
 	local function texts(count)
 		local layers = many("text", "BADGE", count)
 		for _, l in layers do
@@ -173,20 +173,20 @@ test("pooled-kind caps and key existence", function()
 		end
 		return layers
 	end
-	expect(Logic.validate("L01", profile("L01", texts(2))) == nil, "2 text labels ok")
-	expect(Logic.validate("L01", profile("L01", texts(3))) ~= nil, "3 text labels refused")
+	expect(Logic.validate("L07", profile("L07", texts(2))) == nil, "2 text labels ok")
+	expect(Logic.validate("L07", profile("L07", texts(3))) ~= nil, "3 text labels refused")
 	expect(Logic.estimate({ dur_ms = 1, layers = texts(2) }, "Full").labels == 2, "labels counted")
 	local long = texts(1)
 	long[1].text = "way too long label"
-	expect(Logic.validate("L01", profile("L01", long)) ~= nil, "text over 12 characters refused")
+	expect(Logic.validate("L07", profile("L07", long)) ~= nil, "text over 12 characters refused")
 	local phase = Logic.toPhase({ dur_ms = 1, layers = texts(1) }, "Full", false)
 	expect(phase.layers.k1.kind == "label" and phase.layers.k1.text == "x2", "text maps to the label layer")
-	expect(Logic.validate("L01", profile("L01", many("decal", "DECAL", 4))) ~= nil, "4 decals refused")
+	expect(Logic.validate("L07", profile("L07", many("decal", "DECAL", 4))) ~= nil, "4 decals refused")
 	expect(
-		Logic.validate("R01", profile("R01", { emitter("e", 5, 0, 0.5, { texture = "nope" }) })) ~= nil,
+		Logic.validate("R05", profile("R05", { emitter("e", 5, 0, 0.5, { texture = "nope" }) })) ~= nil,
 		"unknown texture"
 	)
-	expect(Logic.validate("R01", profile("R01", { mesh("m", { mesh = "Fx_Nope" }) })) ~= nil, "unknown mesh")
+	expect(Logic.validate("R05", profile("R05", { mesh("m", { mesh = "Fx_Nope" }) })) ~= nil, "unknown mesh")
 end)
 
 test("toPhase: schema-2 beat becomes a Loop phase that Loop.validate accepts", function()

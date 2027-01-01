@@ -1,29 +1,46 @@
--- Roll menu controller: one Shell (banner, close, STANDARD / EVENT tabs) hosting the Roll View.
--- Roll.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open() :Close() :Toggle() :IsOpen() :Destroy()
+-- Roll menu controller: one Shell hosting the Roll View, for one pool: "Standard" (the lobby's rolling station) or "Event" (Ashtara on the
+-- Odyssey island; Lobby.OpenEvent keeps it shut while the event is closed).
+-- Roll.new(parent, { name, pool, hud = LobbyHud, toast = (string) -> () }) -> :Open() :Close() :Toggle() :IsOpen() :Destroy()
 -- Renders the server's numbers only: odds, prices, pity max from Catalog.Roll, Gems / pity count /
--- RollAllowed from Meta. ROLL 1 / ROLL 10 send Roll(pool, count); ROLL MAX only above 10 affordable rolls; the draw arrives as RollResult (the
--- reveal popup, plus a toast; the featured-dice panel never changes with a roll). Not allowed (paid random items policy): buttons off and
--- "Not available in your region". The EVENT tab shows "No event right now"; no rotation timer exists (plan A8), so none is drawn and the tab row has no gap for one.
+-- RollAllowed from Meta. ROLL 1 and the big button (ten, or with the Roll Max setting as many as the Gems cover) send Roll(pool, count); AUTO ROLL
+-- is a switch (its pass) that makes a press repeat itself; the draw arrives as RollResult (the reveal popup, plus a toast; the featured dice never change with a roll). Not allowed (paid random items policy): buttons off and
+-- "Not available in your region". The Event pool has its own currency and pity, and no rotation timer.
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
-local MarketplaceService = game:GetService("MarketplaceService")
-local Players = game:GetService("Players")
 
+local DiceFx = require(script.Parent.Parent.Effects.Dice)
 local NetClient = require(script.Parent.Parent.NetClient)
+local RaidDropShow = require(script.Parent.Parent.Play.RaidDropShow)
+local OddsPopup = require(script.Parent.OddsPopup)
 local RollFlow = require(script.Parent.RollFlow)
+local EventRoll = require(script.Parent.Cutscene.EventRoll)
 local RollCutscene = require(script.Parent.Cutscene.RollCutscene)
-local RollCutsceneSounds = require(script.Parent.Cutscene.RollCutsceneSounds)
 local RollLogic = require(script.Parent.RollLogic)
-local RollMusicDuck = require(script.Parent.Cutscene.RollMusicDuck)
 local RollRevealView = require(script.Parent.RollRevealView)
+local RollSettings = require(script.Parent.RollSettings)
+local RollSprites = require(script.Parent.RollSprites)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
+local Purchase = require(script.Parent.Parent.Shop.Purchase)
 local Shell = require(script.Parent.Parent.Bag.Shell)
+local ShopLogic = require(script.Parent.Parent.Shop.ShopLogic)
 local View = require(script.Parent.View)
 
-local ACTION = "RollClose"
-local POOLS = { "Standard", "Event" }
-local POOL = "Standard" -- the Catalog pool the STANDARD tab shows and rolls
+local BOOSTS = { "RollPot1", "SuperPot1", ShopLogic.VIP_ID, ShopLogic.AUTO_ID }
+local LOOK = {
+	Standard = {
+		Title = "ROLL",
+		Back = RollSprites.Back.Image,
+		Spots = { { X = 138, Y = 226, Edge = 114 }, { X = 336, Y = 212, Edge = 150 }, { X = 528, Y = 226, Edge = 114 } }, -- the Secret stands fourth
+		Tiles = { "Gems1200", "Gems3500", "Gems8000", "Gems16000", table.unpack(BOOSTS) },
+	},
+	Event = { -- Ashtara dances behind them
+		Title = "LEGENDS OF URUK",
+		Back = RollSprites.BackEvent.Image,
+		Spots = { { X = 112, Y = 240, Edge = 112 }, { X = 336, Y = 234, Edge = 140 }, { X = 560, Y = 240, Edge = 112 } },
+		Tiles = { "Lapis200", "Lapis500", "Lapis1200", "Lapis3000", table.unpack(BOOSTS) },
+	},
+}
 local REPLIES = RollFlow.REPLIES
 local PRESS_COOLDOWN = 0.1 -- UX throttle only (10 presses per second)
 
@@ -38,74 +55,86 @@ function Roll.new(parent, deps)
 		fit = function()
 			return hud:GetBagInsets()
 		end,
-		name = "Roll",
+		name = deps.name,
 		free = true,
-		banner = { text = "ROLL" },
+		banner = { text = LOOK[deps.pool].Title },
 	})
-	shell:SetTabs({ { Id = "Standard", Label = "STANDARD" }, { Id = "Event", Label = "EVENT" } })
-	local view = View.new(shell.Slots.Content)
+	local view = View.new(shell.Slots.Content, LOOK[deps.pool])
+	local odds = OddsPopup.new(shell)
+
+	local POOL = deps.pool -- its Catalog pool
+	local Cut: any = if POOL == "Event" then EventRoll else RollCutscene -- Ashtara has her own
+	local ACTION = deps.name .. "Close"
+	local function currency(
+		pool: any
+	): string -- the Meta key the pool is paid with ("Gems", "Lapis"); it is also its name
+		return pool and pool.Currency or "Gems"
+	end
 
 	local shown -- the Catalog / Meta fields the last render drew
 	local function discount() -- the server's VIP roll discount percent (0 when none)
 		local meta = NetClient.LastMeta
 		return if meta and type(meta.RollDiscountPct) == "number" then meta.RollDiscountPct else 0
 	end
-	local function vipOffer() -- the VIP pass for sale { PassId, Robux, Pct }, or nil (owned / not created)
-		local meta = NetClient.LastMeta
-		local o = meta and meta.VipOffer
-		return if type(o) == "table" and type(o.PassId) == "number" and type(o.Robux) == "number" then o else nil
-	end
-	local function maxCap() -- most rolls one ROLL MAX buys (server Catalog)
+	local function maxCap() -- most rolls the big button buys: ten, or the server's cap with Roll Max on
+		if not SettingsLogic.get("rollMax") then
+			return RollLogic.BIG
+		end
 		local catalog = NetClient.LastCatalog
 		local roll = type(catalog) == "table" and catalog.Roll
 		return if type(roll) == "table" and type(roll.MaxCount) == "number" then roll.MaxCount else 50
 	end
-	-- Auto Roll (always without the cutscene) starts by holding a roll button for a second and needs the pass.
+	-- AUTO ROLL needs its pass. Skip Roll Animation decides whether it plays the cutscene.
 	local function owns(): boolean
 		local meta = NetClient.LastMeta
 		return meta ~= nil and meta.AutoRollOwned == true
 	end
-	local autoOn = false -- the Auto Roll loop runs until a tap on the popup, a plain roll press, a refusal or a closed menu
+	local autoOn = false -- the AUTO ROLL switch: while it is on, a roll press repeats itself until a tap on the popup, a refusal or a closed menu
+	local turn = 0 -- counts the rolls: a repeat that was waiting gives way to a roll pressed by hand
 	local function autoActive(): boolean
 		return owns() and autoOn
 	end
-	local function autoState() -- { Owned, On, Robux } for the AUTO bar, or nil (no pass to sell or own)
-		local meta = NetClient.LastMeta
-		if meta and meta.AutoRollOwned == true then
-			return {
-				Owned = true,
-			}
-		end
-		local o = meta and meta.AutoRollOffer
-		return if type(o) == "table" and type(o.PassId) == "number"
-			then { Owned = false, Robux = o.Robux, PassId = o.PassId }
-			else nil
+	local function luck() -- the Roll Potion's boost while it runs
+		return RollLogic.luck(NetClient.LastCatalog, NetClient.LastMeta, os.time())
 	end
-	-- (pool, gems, allowed, pity count, key of those) from the latest Catalog and Meta
+	local function shop() -- what the shop tiles read
+		return ShopLogic.data(NetClient.LastCatalog, NetClient.LastMeta, NetClient.Last)
+	end
+	-- (pool, gems, allowed, pity bars, key of those) from the latest Catalog and Meta
 	local function inputs()
 		local pool = RollLogic.pool(NetClient.LastCatalog, POOL)
 		local meta = NetClient.LastMeta
-		local gems = if meta and type(meta.Gems) == "number" then meta.Gems else nil
+		local gems = if meta and type(meta[currency(pool)]) == "number" then meta[currency(pool)] else nil
 		local allowed = meta ~= nil and meta.RollAllowed == true
-		local pity = RollLogic.pityCount(meta, POOL)
+		local pity = if pool then RollLogic.pityBars(pool, meta) else {}
+		local counts = ""
+		for _, bar in pity do
+			counts ..= bar.Count .. ","
+		end
 		return pool,
 			gems,
 			allowed,
 			pity,
-			`{pool ~= nil}|{pool and table.concat(pool.Featured, ",")}|{gems}|{allowed}|{pity}|{discount()}|{vipOffer() ~= nil}`
+			`{pool ~= nil}|{pool and table.concat(pool.Featured, ",")}|{gems}|{allowed}|{counts}|{discount()}|{maxCap()}|{(
+				luck() or {}
+			).Mul}|{ShopLogic.key(shop())}`
 	end
 	local function render()
 		local pool, gems, allowed, pity, key = inputs()
 		shown = key
-		local catalog = NetClient.LastCatalog
-		view:SetBannerPeriod(catalog and catalog.Roll and catalog.Roll.FeaturedPeriod)
-		view:SetFeatured(RollLogic.featured(pool))
-		view:SetOdds(RollLogic.oddsRows(pool))
-		view:SetPity(if pool then { Count = pity, Max = pool.Pity.Max, Rarity = pool.Pity.Rarity } else nil)
-		view:SetButtons(RollLogic.buttons(pool, gems, allowed, discount(), maxCap()))
-		local offer = vipOffer()
-		view:SetVip(if offer and allowed then { Pct = offer.Pct, Robux = offer.Robux } else nil)
-		view:SetNotice(if not allowed then "region" else nil) -- region lock shows in the chip; too few gems still shows the price (the click toasts why)
+		local catalog, meta = NetClient.LastCatalog, NetClient.LastMeta
+		local autoOffer = if meta then meta.AutoRollOffer else nil
+		view:Render({
+			Featured = RollLogic.featured(pool, luck()),
+			Period = if POOL == "Standard" and catalog and catalog.Roll then catalog.Roll.FeaturedPeriod else nil, -- the event's three stay
+			Secret = POOL == "Standard" and pool ~= nil, -- the event's Secret is a featured one
+			Pity = pity,
+			Buttons = RollLogic.buttons(pool, gems, allowed, discount(), maxCap()),
+			Currency = currency(pool),
+			Tiles = RollLogic.tiles(shop(), pool, LOOK[POOL].Tiles, discount()),
+			Auto = { On = autoActive(), Price = if autoOffer and not owns() then autoOffer.Robux else nil },
+			Region = not allowed,
+		})
 	end
 
 	-- ROLL 1 / ROLL 10: RollFlow gates (one request, 0.6 s spin, 10 s timeout); the server checks everything again.
@@ -115,14 +144,12 @@ function Roll.new(parent, deps)
 	local wake -- the pending flow tick
 	local apply
 	local refused = false -- the last press failed for a real reason (not loaded, region, gems), not because a roll was still settling
-	local press -- (count, isMax) -> started?; ROLL 1 / 10 / MAX and the Auto Roll loop (declared before apply, which calls it)
+	local press -- (count, isMax) -> started?; both roll buttons and the Auto Roll loop (declared before apply, which calls it)
 	local function endCut() -- every exit path of a cutscene (done, abort, error, timeout, stale, no station)
-		RollMusicDuck.Restore()
-		RollCutscene.Abort() -- also fades the score out
+		Cut.Abort() -- also fades the score out
 	end
 	local function startCut()
-		RollMusicDuck.Duck()
-		RollCutscene.Start({
+		Cut.Start({
 			reduced = SettingsLogic.get("reducedMotion") == true,
 			hideUi = function(hidden)
 				local scaled = shell.Bag:FindFirstChild("Scaled")
@@ -132,13 +159,7 @@ function Roll.new(parent, deps)
 				hud.Hud.Visible = not hidden
 			end,
 			onDone = function()
-				RollMusicDuck.Restore()
 				apply(flow:Done(os.clock())) -- nil unless the flow is still Playing
-			end,
-			onCue = function(name, pitch, volume)
-				if name ~= "Duck" and name ~= "Unduck" then
-					RollCutsceneSounds.Play(name, pitch, volume)
-				end
 			end,
 		})
 	end
@@ -158,7 +179,11 @@ function Roll.new(parent, deps)
 	function apply(a)
 		if a then
 			if a.toast then
-				deps.toast(a.toast)
+				deps.toast(
+					if a.toast == REPLIES.Insufficient
+						then `Not enough {currency(RollLogic.pool(NetClient.LastCatalog, POOL))}`
+						else a.toast
+				)
 			end
 			if a.late then -- paid for after the flow moved on: always toast, show it only in an open, idle menu
 				deps.toast(RollLogic.resultToast(a.late.Results))
@@ -166,8 +191,9 @@ function Roll.new(parent, deps)
 					render()
 				end
 			elseif a.show == "playing" then
-				if RollCutscene.IsActive() then
-					local rem = RollCutscene.Known(a.result)
+				if Cut.IsActive() then
+					RaidDropShow.Warm(a.result.Results)
+					local rem = Cut.Known(a.result)
 					apply(flow:Deadline(os.clock() + rem + 2))
 				else -- the director ended before the result: show it at once
 					endCut()
@@ -178,34 +204,41 @@ function Roll.new(parent, deps)
 				if a.cut then
 					startCut()
 				end
-				view:SetRolling({
-					Count = pressed,
-					Max = pressedMax,
-				})
+				view:SetRolling({ Max = pressedMax })
 			elseif a.show == "reveal" then
 				if a.abort then
 					endCut() -- watchdog
 				end
+				local results = a.result.Results
+				local skip = SettingsLogic.get("skipRollAnimation")
+				RaidDropShow.Rolled(results, skip, endCut) -- yields
+				if not shell:IsOpen() then -- the menu closed behind the film
+					deps.toast(RollLogic.resultToast(results))
+					return
+				end
 				view:SetRolling(nil) -- the reveal popup is the feedback: no "+N dice" toast over it
 				render()
-				local results = a.result.Results
 				local auto = autoActive()
-				local keep = auto -- Auto Roll: the popup stays, its cells are wiped and refilled
+				local keep = auto and skip -- skipping: the popup stays, its cells are wiped and refilled; else it closes for the cutscene
 				RollRevealView.Show(shell.Bag, results, {
 					reduced = SettingsLogic.get("reducedMotion") == true,
 					auto = auto,
 					keep = keep,
-					onStop = function() -- a tap on the kept popup pauses the loop (the next roll button press resumes it)
+					onStop = function() -- a tap on the popup ends the loop
 						autoOn = false
+						render() -- the button says OFF
 					end,
 					onClose = function(kept) -- every rolled die scatters over the screen and floats into the Bag
 						if auto then -- roll again; a refusal (gems, region, closed menu) ends the loop and closes a kept popup
+							local mine = turn
 							local function again(tries: number) -- waits out a flow or cooldown that is still settling; only a real refusal ends it
-								if not autoActive() or not shell:IsOpen() then
+								if turn ~= mine then
+									return
+								elseif not autoActive() or not shell:IsOpen() then
 									if kept then
 										RollRevealView.Close()
 									end
-								elseif not flow:IsIdle() or cooling then
+								elseif not flow:IsIdle() or cooling or Cut.IsActive() then -- a cutscene still fading back in ends first
 									if tries > 0 then
 										task.delay(0.1, again, tries - 1)
 									elseif kept then
@@ -213,8 +246,7 @@ function Roll.new(parent, deps)
 									end
 								elseif not press(pressed, pressedMax) then
 									if refused then
-										autoOn = false -- not enough gems / region: the loop ends
-										RollRevealView.Close()
+										RollRevealView.Close() -- not enough gems / region: the loop ends, the switch stays
 									elseif tries > 0 then
 										task.delay(0.1, again, tries - 1) -- a press that was only blocked for the moment: try again
 									end
@@ -252,8 +284,8 @@ function Roll.new(parent, deps)
 		end
 		local meta = NetClient.LastMeta
 		local pool = RollLogic.pool(NetClient.LastCatalog, POOL)
-		if isMax and meta and pool then -- ROLL MAX: every roll the Gems cover right now (the server re-prices it)
-			count = RollLogic.maxCount(pool, meta.Gems, discount(), maxCap())
+		if isMax and meta and pool then -- the big button: what the Gems cover right now (the server re-prices it)
+			count = RollLogic.maxCount(pool, meta[currency(pool)] or 0, discount(), maxCap())
 		end
 		refused = true -- every refusal from here on is a real one
 		if meta == nil or pool == nil then
@@ -262,11 +294,11 @@ function Roll.new(parent, deps)
 		elseif meta.RollAllowed ~= true then
 			deps.toast(REPLIES.Restricted)
 			return false
-		elseif isMax and not RollLogic.maxUsable(count) then -- ROLL MAX needs gems for more than MAX_MIN rolls
-			deps.toast(`Need gems for {RollLogic.MAX_MIN + 1}+ rolls`)
+		elseif isMax and not RollLogic.maxUsable(count) then
+			deps.toast(`Need {currency(pool)} for {RollLogic.MAX_MIN + 1}+ rolls`)
 			return false
-		elseif not RollLogic.canAfford(meta.Gems, RollLogic.price(pool, count, discount())) then
-			deps.toast(REPLIES.Insufficient)
+		elseif not RollLogic.canAfford(meta[currency(pool)], RollLogic.price(pool, count, discount())) then
+			deps.toast(`Not enough {currency(pool)}`)
 			return false
 		end
 		refused = false
@@ -274,9 +306,11 @@ function Roll.new(parent, deps)
 		task.delay(PRESS_COOLDOWN, function()
 			cooling = false
 		end)
+		turn += 1
 		pressed, pressedMax = count, isMax == true
-		local cut = not autoActive() and RollCutscene.Available(NetClient.Last and NetClient.Last.Phase or nil)
-		local a = flow:Press(os.clock(), SettingsLogic.get("reducedMotion") == true or autoActive(), cut)
+		local instant = SettingsLogic.get("skipRollAnimation")
+		local cut = not instant and Cut.Available(NetClient.Last and NetClient.Last.Phase or nil)
+		local a = flow:Press(os.clock(), instant or SettingsLogic.get("reducedMotion") == true, cut)
 		apply(a)
 		task.spawn(function()
 			local ok, code
@@ -285,40 +319,38 @@ function Roll.new(parent, deps)
 		end)
 		return true
 	end
-	view:OnRoll(function(count, isMax) -- a plain press rolls once and ends any Auto Roll
-		autoOn = false
-		return press(count, isMax)
+	view:OnRoll(press) -- once, or again and again while AUTO ROLL is on
+	view:OnAuto(function() -- only the switch: it never rolls by itself
+		if not owns() then
+			Purchase.Press(ShopLogic.AUTO_ID, deps.toast)
+			return
+		end
+		autoOn = not autoOn
+		render()
 	end)
-	view:OnHold(function(count, isMax) -- holding a roll button for a second starts Auto Roll with that button
-		local a = autoState()
-		if a and a.Owned then
-			autoOn = true
-			if not press(count, isMax) then
-				autoOn = false
-			end
-		elseif a then -- the server learns of the purchase from PromptGamePassPurchaseFinished and pushes AutoRollOwned
-			pcall(MarketplaceService.PromptGamePassPurchase, MarketplaceService, Players.LocalPlayer, a.PassId)
+	view:OnOdds(function()
+		local pool, boost = RollLogic.pool(NetClient.LastCatalog, POOL), luck()
+		if pool then
+			odds:Open({
+				Groups = RollLogic.diceOdds(pool, boost),
+				Featured = RollLogic.featured(pool, boost),
+				Pity = pool.Pity,
+				Luck = boost and boost.Mul,
+				ShinyPct = NetClient.LastCatalog.Roll.ShinyPct,
+			})
 		end
 	end)
-	view:OnVip(function()
-		local offer = vipOffer()
-		if offer then -- the server learns of the purchase from PromptGamePassPurchaseFinished and pushes the discount
-			pcall(MarketplaceService.PromptGamePassPurchase, MarketplaceService, Players.LocalPlayer, offer.PassId)
+	view:OnGear(function()
+		RollSettings.Show(shell.Slots.Content)
+	end)
+	view:OnBuy(function(id)
+		Purchase.Press(id, deps.toast)
+	end)
+	local function refresh()
+		if shell:IsOpen() and flow:IsIdle() and select(5, inputs()) ~= shown then -- only on a visible change, never mid-roll (settle renders)
+			render()
 		end
-	end)
-	view:OnInfo(function()
-		local pool = RollLogic.pool(NetClient.LastCatalog, POOL)
-		deps.toast(
-			if pool
-				then `Base odds per roll; pity gives a {pool.Pity.Rarity} die by roll {pool.Pity.Max}`
-				else REPLIES.NotLoaded
-		)
-	end)
-	shell:OnTab(function(i)
-		view:SetPool(POOLS[i])
-	end)
-	shell:SetTab(1)
-
+	end
 	table.insert(
 		conns,
 		NetClient.State:Connect(function(snap)
@@ -327,16 +359,32 @@ function Roll.new(parent, deps)
 			end
 			if snap.Phase ~= "Lobby" and snap.Phase ~= "Ended" then
 				shell:Close()
+			else
+				refresh()
 			end
 		end)
 	)
-	local function refresh()
-		if shell:IsOpen() and flow:IsIdle() and select(5, inputs()) ~= shown then -- only on a visible change, never mid-roll (settle renders)
-			render()
+	if POOL == "Event" then
+		local function warm(snap) -- as soon as this player may roll there
+			if snap and snap.FeatureAccess and snap.FeatureAccess.EventUruk == true then
+				Cut.Warm()
+			end
 		end
+		warm(NetClient.Last)
+		table.insert(conns, NetClient.State:Connect(warm))
 	end
+	table.insert(conns, { Disconnect = SettingsLogic.onChanged(refresh) }) -- Roll Max
 	table.insert(conns, NetClient.Meta:Connect(refresh))
 	table.insert(conns, NetClient.Catalog:Connect(refresh))
+	local function warmFeatured()
+		for _, die in RollLogic.featured(RollLogic.pool(NetClient.LastCatalog, POOL)) do
+			DiceFx.WarmIdle(die.Id)
+		end
+	end
+	if POOL == "Standard" then
+		warmFeatured()
+		table.insert(conns, NetClient.Catalog:Connect(warmFeatured))
+	end
 	table.insert(
 		conns,
 		NetClient.RollResult:Connect(function(r)
@@ -358,6 +406,7 @@ function Roll.new(parent, deps)
 		endCut()
 		view:SetRolling(nil)
 		RollRevealView.Close()
+		RollSettings.Close(shell.Slots.Content)
 		if closed and closed.late then -- paid for but closed before the reveal: still tell the player
 			deps.toast(RollLogic.resultToast(closed.late.Results))
 		end

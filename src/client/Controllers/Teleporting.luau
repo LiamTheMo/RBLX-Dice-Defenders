@@ -36,7 +36,7 @@ function Teleporting.Start()
 		Position = UDim2.fromScale(0.5, 0.56),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Size = UDim2.fromScale(0.7, 0.06),
-		Text = "Setting up your match. Stay on this screen!",
+		Text = "This takes a few seconds. Stay on this screen!",
 		TextColor3 = Color3.fromRGB(190, 185, 225),
 	}, bg, 24)
 	TeleportService:SetTeleportGui(gui)

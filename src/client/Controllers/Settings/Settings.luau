@@ -1,6 +1,5 @@
--- Settings menu controller: one Shell (title, close, AUDIO / GAMEPLAY / GRAPHICS / MISC tabs as in the mockups)
--- hosting the Settings View, wired to the SettingsLogic store: control input, the coming-soon toast, close at match start, and the
--- consumers (Shadows, Show FPS here; UI Scale in the Shell). Saved in the profile: the first Meta loads the
+-- Settings menu controller: one Shell (title, close, a tab per SettingsLogic.TABS) hosting the Settings View, wired to the
+-- SettingsLogic store: control input, close at match start, and three consumers (Shadows, Show FPS & Ping, Mute In Background). Saved in the profile: the first Meta loads the
 -- values, and later changes go to the server as one SaveSettings patch 2 s after the last change or at once on close.
 -- Settings.new(parent, { hud = LobbyHud, toast = (string) -> () }) -> :Open(tab?) :Close() :Toggle(tab?) :IsOpen() :Destroy(); tab = a tab id or index.
 
@@ -21,7 +20,7 @@ local ACTION = "SettingsClose"
 local STEP = "SettingsSliderStep"
 local SLOP = 10 -- real px a touch must move before it is a drag (sideways) or a list scroll (up / down)
 local SAVE_DELAY = 2 -- seconds after the last change before the SaveSettings patch goes (also the retry delay)
-local TAB_ORDER = { "AUDIO", "GAMEPLAY", "GRAPHICS", "MISC" } -- shell tab order (the mockups'); SettingsLogic.TABS keeps the registry order
+local TABS = SettingsLogic.TABS
 local Settings = {}
 Settings.__index = Settings
 
@@ -35,16 +34,34 @@ function Settings.new(parent, deps)
 		end,
 		name = "Settings",
 		free = true,
+		wideTabs = true,
 		banner = { text = "SETTINGS" },
 	})
 	local tabs = {}
-	for i, id in TAB_ORDER do
-		tabs[i] = { Id = id, Label = id }
+	for i, id in TABS do
+		tabs[i] = { Id = id, Label = string.sub(id, 1, 1) .. string.lower(string.sub(id, 2)) }
 	end
 	shell:SetTabs(tabs)
-	local view = View.new(shell.Slots.Content, {})
+	local view = View.new(shell.Slots.Content)
 
 	-- Consumers: applied now and on every change.
+	local focused = true
+	local loading = false -- values changed by the load or the mute are not the player's: they are never saved back
+	local function applyMute()
+		local was = loading
+		loading = true
+		SettingsLogic.mute(not focused and SettingsLogic.get("muteInBackground"))
+		loading = was
+	end
+	for event, state in { WindowFocused = true, WindowFocusReleased = false } do
+		table.insert(
+			conns,
+			UserInputService[event]:Connect(function()
+				focused = state
+				applyMute()
+			end)
+		)
+	end
 	local fps -- created on first use, when PlayerGui surely exists
 	local function apply(id: string, value: any)
 		if id == "shadows" then
@@ -52,6 +69,8 @@ function Settings.new(parent, deps)
 		elseif id == "showFps" and (value or fps) then
 			fps = fps or Fps.new(Players.LocalPlayer:WaitForChild("PlayerGui"))
 			fps:SetVisible(value)
+		elseif id == "muteInBackground" then
+			applyMute()
 		end
 	end
 	apply("shadows", SettingsLogic.get("shadows"))
@@ -59,7 +78,8 @@ function Settings.new(parent, deps)
 
 	-- Saving. Player changes collect in `dirty` (id -> value) and go out as one patch once the saved values have loaded;
 	-- a send NetClient refuses locally (throttle, in flight, no remote yet) is merged back under newer values and retried.
-	local dirty, loaded, loading, destroyed = {}, false, false, false
+	local dirty, loaded, destroyed = {}, false, false
+	local restoreSel -- the row to select again (gamepad) after the View rebuilds
 	local timer: thread? -- the pending delayed save; a newer saveLater or any saveNow cancels it
 	local saveNow
 	local function stopTimer()
@@ -119,30 +139,31 @@ function Settings.new(parent, deps)
 				dirty[id] = value
 				saveLater()
 			end
+			if SettingsLogic.locked(id) then
+				value = SettingsLogic.get(id)
+			end
 			apply(id, value)
 			view:SetValue(id, value)
+			if id == "performanceMode" then -- the cards it controls dim or come back
+				restoreSel = if GuiService.SelectedObject then id else nil
+				view:Rebuild()
+			end
 		end),
 	})
 	table.insert(conns, NetClient.Meta:Connect(load))
 	load(NetClient.LastMeta)
 
-	-- Input. A user change of a def nothing reads yet says so once per session.
-	local told = {}
-	local function user(id: string, change: () -> ())
-		local before = SettingsLogic.get(id)
-		change()
-		local def = SettingsLogic.byId[id]
-		if
-			def.noEffectYet
-			and not told[id]
-			and (SettingsLogic.get(id) ~= before or (def.options and #def.options < 2))
-		then
-			told[id] = true
-			deps.toast(def.name .. ": coming soon")
+	-- Input.
+	local toldScale = false
+	local function change(id: string, value: any)
+		if SettingsLogic.locked(id) then
+			deps.toast("Turn off Performance Mode first")
+		else
+			SettingsLogic.set(id, value)
 		end
 	end
 	-- A slider press: { id, fraction(screenX), input, value, x, y, list, canvas } while undecided (a touch not yet decided) or dragging.
-	local drag, undecided, held, restoreSel = nil, nil, nil, nil
+	local drag, undecided, held = nil, nil, nil
 	local function release()
 		if held then
 			if held.Parent then
@@ -160,15 +181,13 @@ function Settings.new(parent, deps)
 		if d.id == "uiScale" then
 			view:SetValue(d.id, v) -- preview only: the store (and the window scale) changes on release
 		else
-			user(d.id, function()
-				SettingsLogic.set(d.id, v)
-			end)
+			SettingsLogic.set(d.id, v)
 		end
 	end
-	local function phoneScaleNote() -- phones keep the touch-size floor, so UI Scale only changes desktop
-		if not told.uiScale and UiKit.screenSize(parent).Y < UiKit.PHONE_H then
-			told.uiScale = true
-			deps.toast("UI Scale: desktop only")
+	local function phoneScaleNote() -- phones keep the touch-size floor, so UI Size only changes desktop
+		if not toldScale and UiKit.screenSize(parent).Y < UiKit.PHONE_H then
+			toldScale = true
+			deps.toast("UI Size only changes big screens")
 		end
 	end
 	local function commit(d)
@@ -256,9 +275,7 @@ function Settings.new(parent, deps)
 	local buildConns = {}
 	local function nudge(id: string, dir: number) -- gamepad step of the selected slider
 		local before = SettingsLogic.get(id)
-		user(id, function()
-			SettingsLogic.set(id, before + dir * (SettingsLogic.byId[id].step or 1))
-		end)
+		SettingsLogic.set(id, before + dir * (SettingsLogic.byId[id].step or 1))
 		if id == "uiScale" and SettingsLogic.get(id) ~= before then
 			phoneScaleNote()
 			restoreSel = id -- the window rescales and the View rebuilds: take the selection back afterwards
@@ -309,16 +326,12 @@ function Settings.new(parent, deps)
 			local def = SettingsLogic.byId[id]
 			if def.kind == "toggle" then
 				on(r.Hit.Activated, function()
-					user(id, function()
-						SettingsLogic.set(id, not SettingsLogic.get(id))
-					end)
+					change(id, not SettingsLogic.get(id))
 				end)
 			elseif def.kind == "select" then
-				for dir, hit in { [-1] = r.Left, [1] = r.Right } do
-					on(hit.Activated, function()
-						user(id, function()
-							SettingsLogic.cycle(id, dir)
-						end)
+				for option, button in r.Options do
+					on(button.Activated, function()
+						change(id, option)
 					end)
 				end
 			else
@@ -348,11 +361,8 @@ function Settings.new(parent, deps)
 			end
 		end
 		on(view.ResetButton.Activated, function()
-			local tab = TAB_ORDER[shell:GetTab()]
-			if tab then
-				cancel()
-				SettingsLogic.resetTab(tab)
-			end
+			cancel()
+			SettingsLogic.resetTab(TABS[shell:GetTab()])
 		end)
 		if restoreSel and rows[restoreSel] then
 			GuiService.SelectedObject = rows[restoreSel].Hit
@@ -361,23 +371,10 @@ function Settings.new(parent, deps)
 	end)
 	shell:OnTab(function(i)
 		cancel()
-		view:SetTab(TAB_ORDER[i])
+		view:SetTab(TABS[i])
 	end)
-	table.insert(
-		conns,
-		NetClient.State:Connect(function(snap)
-			if shell:IsOpen() and snap.Phase ~= "Lobby" and snap.Phase ~= "Ended" then
-				shell:Close() -- a match started
-			end
-		end)
-	)
+	shell:AutoClose(conns)
 
-	table.insert(
-		conns,
-		GuiService.MenuOpened:Connect(function()
-			shell:Close()
-		end)
-	)
 	shell:OnClose(function()
 		cancel()
 		unbindStep()
@@ -389,6 +386,7 @@ function Settings.new(parent, deps)
 	local opened = false
 	self.Shell, self.View, self._conns = shell, view, conns
 	self._teardown = function()
+		SettingsLogic.mute(false)
 		destroyed = true
 		saveNow() -- last chance for unsent changes; no retry after this
 		cancel()
@@ -402,10 +400,10 @@ function Settings.new(parent, deps)
 		end
 	end
 	self._open = function(tab)
-		local index = if type(tab) == "string" then table.find(TAB_ORDER, tab) else tab
+		local index = if type(tab) == "string" then table.find(TABS, tab) else tab
 		if not opened then
 			opened = true
-			shell:SetTab(index or 1) -- AUDIO on first open (the first tab)
+			shell:SetTab(index or 1) -- the first tab on first open
 		elseif index then
 			shell:SetTab(index)
 		end

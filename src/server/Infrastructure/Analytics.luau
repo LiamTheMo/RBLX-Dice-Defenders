@@ -19,36 +19,40 @@ Analytics.Currency = table.freeze({
 	Xp = "Xp",
 	DR = "DR", -- Dice Rating (Profile.Rating.DR)
 	Tablets = "Tablets", -- every TabletX item; CustomField01 = item id
-	Consumables = "Consumables", -- GoldPouch and any other non-tablet item; CustomField01 = item id
+	Consumables = "Consumables", -- GoldPouch and any other non-shard item; CustomField01 = item id
 	DiceCopies = "DiceCopies", -- sum of (1 + Copies) over owned dice: rolls gain it, level-ups spend it
+	RaidTokens = "RaidTokens", -- Profile.RaidTokens: raid clears gain it, a raid evolution spends it
+	Lapis = "Lapis", -- Profile.Lapis: event mode clears gain it, the event banner spends it (the tenth and last currency Roblox allows)
+	TraitCrystals = "TraitCrystals", -- Profile.TraitCrystals: run drops and shop gain it, the Trait Reroll spends it
 })
 
 -- transactionType values (the names of Enum.AnalyticsEconomyTransactionType).
 Analytics.Tx = table.freeze({
 	IAP = "IAP",
 	TimedReward = "TimedReward",
-	Onboarding = "Onboarding",
 	Shop = "Shop",
 	Gameplay = "Gameplay",
-	ContextualPurchase = "ContextualPurchase",
 })
 
 -- Why a balance moved. The reason is the itemSku of Settle events (stable, few values); detail goes in custom fields.
 -- Value = default transactionType.
 local REASONS = {
-	RunPayout = "Gameplay", -- Quests.SettleRun: Gold, Gems, Xp and random tablet drops
+	RunPayout = "Gameplay", -- Quests.SettleRun: Gold, Gems, Xp and random shard drops
 	DuelPayout = "Gameplay", -- DuelSettle.Run: DR delta, Gold, Xp, Gems
 	QuestClaim = "Gameplay", -- Claims: daily/weekly quest, achievement, mastery
 	MilestoneClaim = "Gameplay", -- Claims: play milestones
+	AfkReward = "TimedReward", -- Services/AwayService: the AFK chamber's payments
 	LoginClaim = "TimedReward", -- Claims: daily login streak reward
 	CodeRedeem = "Gameplay", -- Rules/Redeem promo code
 	RollBuy = "Shop", -- Rules/Roll.Buy: Gems -> dice
 	DieUpgrade = "Gameplay", -- Rules/Upgrade.Die: Gold + copies -> level
+	TraitReroll = "Gameplay", -- Rules/Traits.Reroll: a Trait Crystal -> a new trait
 	BagSell = "Shop", -- Bag Sell: items -> Gold
 	BagUse = "Gameplay", -- Bag Use: item -> bundle (pouch, tome)
-	BagTablet = "Gameplay", -- Bag Tablet: tablet -> die copies
+	BagTablet = "Gameplay", -- BagAction "Tablet": shard -> die copies
 	ShopBuy = "Shop", -- Rules/Shop.Buy with Gold or Gems (itemSku = offerId)
 	ShopIAP = "IAP", -- Robux receipt (itemSku = offerId)
+	RevampRefund = "Gameplay", -- Rules/Refund: the one-time revamp refund (Gems + Gold, dice reset to the starters)
 	GlobalGift = "TimedReward", -- Rules/Gift: an admin gift for every player (itemSku = GlobalGift, field = gift id)
 }
 Analytics.Reason = table.freeze((function()
@@ -299,14 +303,15 @@ function Analytics.Sink(
 	return economy(player, "Sink", currency, amount, endingBalance, reason, opts)
 end
 
--- The tracked balances of a profile, taken BEFORE a rule runs: { Gold, Gems, Xp, DR, DiceCopies, Items = {[id]=n} }.
+-- The tracked balances of a profile, taken BEFORE a rule runs: { Gold, Gems, Xp, DR, DiceCopies, TraitCrystals, Items = {[id]=n} }.
 -- Cheap (one pass over Items and Dice); safe on a malformed profile (missing parts count as 0).
 function Analytics.Snap(profile: any)
-	local snap = { Gold = 0, Gems = 0, Xp = 0, DR = 0, DiceCopies = 0, Items = {} }
+	local snap =
+		{ Gold = 0, Gems = 0, Xp = 0, DR = 0, DiceCopies = 0, TraitCrystals = 0, RaidTokens = 0, Lapis = 0, Items = {} }
 	if type(profile) ~= "table" then
 		return snap
 	end
-	for _, key in { "Gold", "Gems", "Xp" } do
+	for _, key in { "Gold", "Gems", "Xp", "TraitCrystals", "RaidTokens", "Lapis" } do
 		if type(profile[key]) == "number" then
 			snap[key] = profile[key]
 		end
@@ -349,7 +354,7 @@ end
 -- Call it ONLY after the rule succeeded. opts = { sku = string? (default the reason), tx = Analytics.Tx value?
 -- (default from the reason), fields = {a, b, c}? (detail: offer id, quest id, pool ...), dedupeKey = string? (log
 -- the same action once, e.g. a receipt PurchaseId) }. At most 2 caller fields: CustomField03 is the item id of
--- Tablets/Consumables rows, so columns mean the same on every row. Returns the number of events sent.
+-- Shards/Consumables rows, so columns mean the same on every row. Returns the number of events sent.
 function Analytics.Settle(player: any, profile: any, before: any, reason: string, opts: any?): number
 	if REASONS[reason] == nil or type(before) ~= "table" then
 		stats.dropped += 1
@@ -367,7 +372,7 @@ function Analytics.Settle(player: any, profile: any, before: any, reason: string
 	local base = opts or {}
 	local currencyOpts = table.clone(base) -- caller fields are CustomField01/02 only; 03 is the item id on item rows
 	currencyOpts.fields = if base.fields then { base.fields[1], base.fields[2] } else nil
-	for _, currency in { "Gold", "Gems", "Xp", "DR", "DiceCopies" } do
+	for _, currency in { "Gold", "Gems", "Xp", "DR", "DiceCopies", "TraitCrystals", "RaidTokens", "Lapis" } do
 		flow(currency, now[currency] - before[currency], now[currency], currencyOpts)
 	end
 	local totals = { Tablets = 0, Consumables = 0 }
@@ -428,62 +433,164 @@ function Analytics.Custom(player: any, eventName: string, value: number?, fields
 	return send(player, "funnel", "LogCustomEvent", eventName, value or 1, fieldsOf(fields))
 end
 
+-- Which run of the player this was, for RunWaves' third field: where first runs end is the question it answers.
+function Analytics.RunBucket(runs: number): string
+	return if runs <= 1 then "Run 1" elseif runs == 2 then "Run 2" elseif runs <= 5 then "Run 3-5" else "Run 6+"
+end
+
 -- Funnels --------------------------------------------------------------------------------------------------------------
 
--- The first-time-user funnel follows the current player journey. Step numbers changed with the revised guide;
--- dashboard history recorded against the former numbers must be interpreted separately.
-Analytics.Onboard = table.freeze({
-	Joined = 1,
-	DailyClaimed = 2,
-	FirstRoll = 3,
-	DeckReady = 4,
-	RunStarted = 5,
-	FirstSummon = 6,
-	FirstMerge = 7,
-	RunFinished = 8,
-})
-local ONBOARD_NAMES = {
-	"Joined",
-	"Daily Reward Claimed",
-	"First Roll",
-	"Five Dice Equipped",
-	"Run Started",
-	"First Summon",
-	"First Merge",
-	"Run Finished",
-}
-
--- One onboarding step (Analytics.Onboard.X); only the first call per player and step goes out.
-function Analytics.Onboarding(player: any, step: number): boolean
-	local name = ONBOARD_NAMES[step]
-	if name == nil or not firstTime(player, "onboard" .. step) then
-		return false
-	end
-	return send(player, "funnel", "LogOnboardingFunnelStepEvent", step, name)
-end
-
--- Step numbers are stable within each version, including when the optional trait quest is unavailable.
-function Analytics.GuidebookStep(quests, id: string, traitId: string, traitsOpen: boolean): (string, number?)
-	local funnel = if traitsOpen then "GuidebookV3Traits" else "GuidebookV3"
-	local step = 0
+-- One funnel per Guidebook chapter. Step numbers are stable within one funnel name: a new order in a chapter needs a new name.
+local GUIDEBOOKS = { "GuidebookV6", "Guidebook2V2" }
+function Analytics.GuidebookStep(quests, id: string): (string?, number?)
+	local steps = {} -- [chapter] = steps so far
 	for _, quest in quests do
-		if quest.Guide and (traitsOpen or quest.Id ~= traitId) then
-			step += 1
-			if quest.Id == id then return funnel, step end
-		elseif quest.GuideFinal and quest.Id == id then
-			return funnel, step + 1
+		if quest.Guide or quest.GuideFinal then
+			local chapter = quest.Chapter or 1
+			steps[chapter] = (steps[chapter] or 0) + 1
+			if quest.Id == id then
+				return GUIDEBOOKS[chapter], steps[chapter]
+			end
 		end
 	end
-	return funnel, nil
+	return nil, nil
 end
 
--- A step of a named funnel (at most 9 besides onboarding), once per player and step; the session id is the user id, so a
+-- A step of a named funnel (Roblox shows ten), once per player and step; the session id is the user id, so a
 -- player is one pass through it. Used for the Guidebook: step = the guide step's index, in claim order.
 function Analytics.Funnel(player: any, funnel: string, step: number, stepName: string): boolean
 	if type(funnel) ~= "string" or type(step) ~= "number" or not firstTime(player, funnel .. step) then
 		return false
 	end
 	return send(player, "funnel", "LogFunnelStepEvent", funnel, tostring(player.UserId), step, stepName)
+end
+
+-- The funnels of a NEW player, over any number of sessions: { name, done(profile, match, seat, player) } per step. Only profiles made after
+-- they existed are in them (profile.Funnels = { [funnel] = last step sent }; nil for older ones). A step goes out once every step before it
+-- is done, so the numbers never count something the player skipped. All started fresh on 2026-12-31 (owner): the older names on the
+-- dashboard are history. Add steps at the end only; another order needs a new funnel name and a new profile field.
+local function live(match): boolean
+	return match ~= nil and match.mode ~= "Duel"
+end
+local function wave(n: number)
+	return function(profile, match): boolean
+		return profile.StagesCleared.W1S1 == true or live(match) and match.wave >= n
+	end
+end
+local function cleared(flag: string)
+	return function(profile): boolean
+		return profile.StagesCleared[flag] == true
+	end
+end
+local function always(): boolean
+	return true
+end
+local function started(profile, match): boolean
+	return profile.RunsPlayed > 0 or live(match)
+end
+local function loaded(_, _, _, player): boolean
+	return player:GetAttribute("GameLoaded") == true -- the loading screen is gone (Services/LoadingService)
+end
+Analytics.Steps = table.freeze({
+	-- The path itself: the one to read first.
+	OnboardingV2 = {
+		{ "Joined", always },
+		{ "Game Loaded", loaded },
+		{ "First Run Started", started },
+		{
+			"First Summon",
+			function(profile, match, seat): boolean
+				return profile.Stats.Summons > 0 or live(match) and seat ~= nil and seat.summons > 0
+			end,
+		},
+		{
+			"First Merge",
+			function(profile, match, seat): boolean
+				return profile.Stats.Merges > 0 or live(match) and seat ~= nil and (seat.merges or 0) > 0
+			end,
+		},
+		{ "First Boss Reached", wave(5) },
+		{ "Second Boss Reached", wave(10) },
+		{ "Stage 1 Cleared", cleared("W1S1") },
+		{
+			"Second Run Started",
+			function(_, match): boolean
+				return live(match) and match.phase == "Playing"
+			end,
+		},
+		{ "Stage 2 Cleared", cleared("W1S2") },
+		{ "Stage 3 Cleared", cleared("W1S3") },
+		{ "World 1 Cleared", cleared("W1S6") },
+	},
+	-- The Roll menu that opens by itself: who rolls, and whether they still start a game.
+	FirstRollV1 = {
+		{ "Game Loaded", loaded },
+		{
+			"Rolled Before Playing",
+			function(profile, match): boolean
+				return profile.Stats.Rolls > 0 and not started(profile, match)
+			end,
+		},
+		{ "First Run Started", started },
+	},
+	-- The dark screen with the star at the first boss.
+	FirstBossV1 = {
+		{ "First Boss Reached", wave(5) },
+		{
+			"Star Pressed",
+			function(_, match, seat): boolean
+				return live(match) and seat ~= nil and seat.pressed == true
+			end,
+		},
+		{
+			"First Boss Beaten",
+			function(profile, match, seat): boolean
+				return profile.StagesCleared.W1S1 == true or live(match) and seat ~= nil and seat.bossKills > 0
+			end,
+		},
+	},
+	-- "Come back tomorrow and this die is yours": whether they do.
+	ComeBackV1 = {
+		{
+			"Die Borrowed",
+			function(profile): boolean
+				return profile.Lent ~= ""
+			end,
+		},
+		{
+			"Day 1 Claimed",
+			function(profile): boolean
+				return profile.Login.Streak >= 1
+			end,
+		},
+		{
+			"Day 2 Claimed",
+			function(profile): boolean
+				return profile.Login.Streak >= 2
+			end,
+		},
+	},
+})
+
+-- Sends every step this player has reached since the last call. Cheap: call it after anything a step asks about.
+function Analytics.Progress(player: any, profile: any, match: any?, seat: any?)
+	local sent = profile and profile.Funnels
+	if sent == nil then
+		return
+	end
+	for funnel, steps in Analytics.Steps do
+		while true do
+			local n = (sent[funnel] or 0) + 1
+			local step = steps[n]
+			if step == nil or not step[2](profile, match, seat, player) then
+				break
+			end
+			if not send(player, "funnel", "LogFunnelStepEvent", funnel, tostring(player.UserId), n, step[1]) then
+				return -- over the budget: the next call tries this step again
+			end
+			sent[funnel] = n
+		end
+	end
 end
 
 return Analytics

@@ -15,7 +15,7 @@ local ShopService = require(script.Parent.ShopService)
 local RedeemService = {}
 
 -- shortcut: the guessing limiter lives only for this server session; rejoining resets it (5 free guesses, then one per
--- 15/30/60.. s lock). Fine while every code is public; store failures per UserId before shipping private codes.
+-- 15/30/60.. s lock). Enough for a secret code of 8+ characters; store failures per UserId before shipping a short one.
 local sessions = {} -- player -> { limiter, lastLog }
 
 local function handleRedeem(player: Player, text: string): (boolean, string?)
@@ -35,7 +35,7 @@ local function handleRedeem(player: Player, text: string): (boolean, string?)
 	if ok then
 		local entry = Codes.ByCode[Redeem.Normalize(text)] -- log the stable Id, never the typed (possibly secret) code
 		Analytics.Settle(player, profile, before, Analytics.Reason.CodeRedeem, { fields = { entry and entry.Id } })
-		ShopService.FireGain(player, profile, holdings)
+		ShopService.FireGain(player, profile, holdings, nil, nil, true)
 		ProfileService.MarkChanged(player)
 		return true, nil
 	end
@@ -50,10 +50,10 @@ local function handleRedeem(player: Player, text: string): (boolean, string?)
 	return false, code
 end
 
--- The Rewards NPC's one-time gift: Gold, Gems and Trait Crystals for joining the group. Roblox exposes no "liked" check,
--- so the like is on the honour system; the group membership is verified here.
+-- The Rewards NPC's one-time gift for joining the group and favoriting the game. Only the player's own client can see a favorite,
+-- so that is on the honour system; the group membership is verified here.
 local function handleClaimCommunity(player: Player): (boolean, string?)
-	local okGroup, inGroup = pcall(player.IsInGroup, player, Balance.CommunityGroupId)
+	local okGroup, inGroup = pcall(player.IsInGroupAsync, player, Balance.CommunityGroupId)
 	if not (okGroup and inGroup) then
 		return false, "NotInGroup"
 	end

@@ -1,4 +1,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+
+-- Every screen shows the PC layout scaled down; a phone held upright would shrink it to a strip, so sideways only.
+-- Set here because each PlayerGui copies it from the server as the player joins.
+StarterGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 
 local Loader = require(ReplicatedStorage.Shared.Core.Loader)
 

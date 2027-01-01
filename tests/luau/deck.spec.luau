@@ -58,13 +58,13 @@ test("Check: UnknownDie before NotOwned, permutation ok", function()
 end)
 
 test("a Rare die equips once owned and is NotOwned (not UnknownDie) otherwise; Mythic is known but unowned", function()
-	local deck = { "C01", "C02", "C03", "C04", "R01" }
-	local profile = { Dice = { C01 = {}, C02 = {}, C03 = {}, C04 = {}, R01 = {} }, Deck = table.clone(GOOD) }
+	local deck = { "C01", "C02", "C03", "C04", "R05" }
+	local profile = { Dice = { C01 = {}, C02 = {}, C03 = {}, C04 = {}, R05 = {} }, Deck = table.clone(GOOD) }
 	expect(Deck.Equip(profile, deck), "owned Rare equips")
-	expectEq(profile.Deck[5], "R01", "deck holds the Rare")
+	expectEq(profile.Deck[5], "R05", "deck holds the Rare")
 	local _, code = Deck.Check(OWNED, deck)
 	expectEq(code, "NotOwned", "unowned Rare")
-	local _, mythic = Deck.Check(OWNED, { "C01", "C02", "C03", "C04", "M01" })
+	local _, mythic = Deck.Check(OWNED, { "C01", "C02", "C03", "C04", "M04" })
 	expectEq(mythic, "NotOwned", "Mythic is known but unowned")
 end)
 
@@ -104,6 +104,14 @@ test("quest catalog is well formed", function()
 		TraitRerolls = true,
 		DuelsPlayed = true,
 		QuestsClaimed = true,
+		Summons = true,
+		Merges = true,
+		PeakPip = true,
+		FirstStage = true,
+		SecondStage = true,
+		TopDieLevel = true,
+		DiceQuestClaims = true,
+		GuideClaimed2 = true,
 	}
 	expect(#Quests.List >= 1, "has quests")
 	for _, q in Quests.List do
@@ -112,10 +120,37 @@ test("quest catalog is well formed", function()
 		seen[q.Id] = true
 		expect(Quests.ById[q.Id] == q, "ById " .. q.Id)
 		expect(type(q.Name) == "string" and type(q.Desc) == "string", "text " .. q.Id)
-		expect(q.Goal % 1 == 0 and q.Goal >= 1 and q.Reward.Gold % 1 == 0 and q.Reward.Gold >= 1, "numbers " .. q.Id)
-		local sources = (if q.Daily == true then 1 else 0)
-			+ (if q.Weekly ~= nil then 1 else 0)
-			+ (if q.Stat ~= nil and stats[q.Stat] == true then 1 else 0)
-		expectEq(sources, 1, "exactly one source " .. q.Id)
+		local sources = (if q.Period ~= nil then 1 else 0) + (if q.Stat ~= nil and stats[q.Stat] == true then 1 else 0)
+		if q.Retired and q.Reward.Gold == nil and q.Reward.Gems == nil then
+			expectEq(sources, 0, "a retired Daily / Weekly has no source " .. q.Id)
+		else
+			expect(q.Goal % 1 == 0 and q.Goal >= 1, "goal " .. q.Id)
+			expect(((q.Reward.Gold or 0) + (q.Reward.Gems or 0)) >= 1, "pays something " .. q.Id)
+			expectEq(sources, 1, "exactly one source " .. q.Id)
+		end
 	end
+end)
+
+test("EquipStartersIfNew equips the five starters only for a never-played empty deck", function()
+	local fresh = { RunsPlayed = 0, Deck = {}, Dice = OWNED }
+	expect(Deck.EquipStartersIfNew(fresh), "fresh profile equips")
+	expectEq(table.concat(fresh.Deck, ","), table.concat(GOOD, ","), "starters equipped")
+	local played = { RunsPlayed = 1, Deck = {}, Dice = OWNED }
+	expect(not Deck.EquipStartersIfNew(played), "played profile untouched")
+	expectEq(#played.Deck, 0, "played deck stays empty")
+	local custom = { RunsPlayed = 0, Deck = { "C02" }, Dice = OWNED }
+	expect(not Deck.EquipStartersIfNew(custom), "existing deck untouched")
+	local noDice = { RunsPlayed = 0, Deck = {}, Dice = {} }
+	expect(not Deck.EquipStartersIfNew(noDice), "unowned starters not equipped")
+	expectEq(#noDice.Deck, 0, "no change when refused")
+end)
+
+test("Lend: the borrowed die takes the last Common's place, and the profile itself stays as it is", function()
+	local Lent = { Deck = { "C01", "C02", "C03", "E01", "R01" }, Dice = {}, Items = {} }
+	expectEq(table.concat(Deck.Lend(Lent, "L08").Deck, " "), "C01 C02 L08 E01 R01", "a rolled die stays in")
+	expectEq(Lent.Deck[3], "C03", "a copy")
+	Lent.Deck = { "E01", "R01" }
+	expectEq(table.concat(Deck.Lend(Lent, "L08").Deck, " "), "E01 L08", "no Common: the last slot")
+	Lent.Deck = { "L08" }
+	expectEq(Deck.Lend(Lent, "L08"), Lent, "already theirs")
 end)

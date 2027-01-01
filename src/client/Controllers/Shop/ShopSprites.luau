@@ -4,12 +4,41 @@
 -- An empty id renders blank; never guess an id (the overseer's uploader fills them).
 
 return {
-	HeroArt = { Image = "rbxassetid://71718026882001", Size = Vector2.new(512, 512), Ink = Rect.new(0, 0, 512, 512) }, -- StarterPack.png
+	GoldMarketBanner = {
+		Image = "rbxassetid://103733903454100",
+		Size = Vector2.new(1130, 170),
+		Ink = Rect.new(0, 0, 1130, 170),
+	}, -- Assets/UI/shop menu/market/GoldMarketBanner.png
+	RaidShopBanner = {
+		Image = "rbxassetid://74641853424701",
+		Size = Vector2.new(1130, 170),
+		Ink = Rect.new(0, 0, 1130, 170),
+	}, -- Assets/UI/shop menu/market/RaidShopBanner.png
+	OdysseyShopBanner = {
+		Image = "rbxassetid://133422964903287",
+		Size = Vector2.new(1130, 170),
+		Ink = Rect.new(0, 0, 1130, 170),
+	}, -- Assets/UI/shop menu/market/OdysseyShopBanner.png
+	HeroArt = {
+		Image = "rbxassetid://75577328346501",
+		Size = Vector2.new(1024, 1024),
+		Ink = Rect.new(0, 0, 1024, 1024),
+	}, -- StarterPack_v2.png
 	MythArt = {
-		Image = "rbxassetid://71920881254429",
-		Size = Vector2.new(1254, 1254),
-		Ink = Rect.new(0, 0, 1254, 1254),
-	}, -- MythicBundle.png (Assets/UI/icons/shop, group 33284082)
+		Image = "rbxassetid://76663562324550",
+		Size = Vector2.new(1024, 1024),
+		Ink = Rect.new(0, 0, 1024, 1024),
+	}, -- MythicBundle_v2.png (Assets/UI/icons/shop, group 33284082)
+	ShibuyaArt = {
+		Image = "rbxassetid://97313630534621",
+		Size = Vector2.new(1024, 1024),
+		Ink = Rect.new(0, 0, 1024, 1024),
+	}, -- ShibuyaBundle.png
+	CullingArt = {
+		Image = "rbxassetid://86972931357557",
+		Size = Vector2.new(1024, 1024),
+		Ink = Rect.new(0, 0, 1024, 1024),
+	}, -- CullingBundle.png
 	GemBag = { Image = "rbxassetid://74905164109034", Size = Vector2.new(178, 189), Ink = Rect.new(0, 0, 178, 189) }, -- Shop_GemBag.png
 	ChestOpenGems = {
 		Image = "rbxassetid://135207190790007",
@@ -36,6 +65,26 @@ return {
 		Size = Vector2.new(512, 512),
 		Ink = Rect.new(0, 0, 512, 512),
 	}, -- Bundle_Gem_Chest.png
+	BundleLapisGroup = {
+		Image = "rbxassetid://136188544272437",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Lapis_Group.png
+	BundleLapisPouch = {
+		Image = "rbxassetid://89165532466213",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Lapis_Pouch.png
+	BundleLapisBarrel = {
+		Image = "rbxassetid://71634068708732",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Lapis_Barrel.png
+	BundleLapisChest = {
+		Image = "rbxassetid://77336091740661",
+		Size = Vector2.new(512, 512),
+		Ink = Rect.new(0, 0, 512, 512),
+	}, -- Bundle_Lapis_Chest.png
 	BundleGoldPouch = {
 		Image = "rbxassetid://92792500530245",
 		Size = Vector2.new(512, 512),
@@ -84,5 +133,15 @@ return {
 		Size = Vector2.new(1254, 1254),
 		Ink = Rect.new(0, 0, 1254, 1254),
 	}, -- Auto Roll pass badge (Assets/UI/new/shop menu/gamepasses/AutoRoll.png, group 33284082)
+	DisplayAllPass = {
+		Image = "rbxassetid://81828588375105",
+		Size = Vector2.new(1254, 1254),
+		Ink = Rect.new(0, 0, 1254, 1254),
+	}, -- Display All pass badge (Assets/UI/icons/shop/DisplayAll.png, group 33284082)
+	TripleSpeedPass = {
+		Image = "rbxassetid://112353627123148",
+		Size = Vector2.new(1254, 1254),
+		Ink = Rect.new(0, 0, 1254, 1254),
+	}, -- 3x Speed pass badge (Assets/UI/icons/shop/3xSpeed.png, group 33284082)
 	Robux = { Image = "rbxassetid://74672180062997", Size = Vector2.new(94, 104), Ink = Rect.new(0, 0, 94, 104) }, -- Shop_Robux.png
 }

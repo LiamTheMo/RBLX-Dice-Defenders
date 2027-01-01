@@ -26,6 +26,7 @@ RollFlow.REPLIES = {
 	UnknownPrice = "Roll unavailable",
 	Overflow = "You can't hold that much",
 	NotLoaded = "Still loading",
+	Locked = "This event is not open",
 	NotOwner = "This server is in use",
 	Throttled = "Too fast, try again",
 	RateLimited = "Too fast, try again",

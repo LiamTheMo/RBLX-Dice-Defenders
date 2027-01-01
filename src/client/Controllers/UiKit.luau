@@ -11,7 +11,8 @@ local GREY = Color3.fromRGB(110, 106, 140)
 local FONT = Enum.Font.FredokaOne
 
 local UiKit = {
-	PHONE_H = 500, -- screens shorter than this (px) use the phone layouts
+	PHONE_H = 500, -- screens shorter than this (px) are phones: the HUD keeps a touch-size floor, menus sit under Roblox's top band
+	PC_SCALE = 1.15, -- real px per design px on a 1080p PC. Menus lay out for this on every screen, so phones and tablets show the PC view scaled
 	NAVY = NAVY,
 	NAVY_LIGHT = NAVY_LIGHT,
 	WHITE = WHITE,

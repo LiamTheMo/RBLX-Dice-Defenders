@@ -5,14 +5,17 @@
 local RunService = game:GetService("RunService")
 local TextService = game:GetService("TextService")
 
+local NumberFormat = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("NumberFormat"))
 local UiKit = require(script.Parent.Parent.UiKit)
 local Sprites = require(script.Parent.BagSprites)
 local Chrome = require(script.Parent.Chrome)
 local RarityCell = require(script.Parent.Parent.RarityCell)
+local AbilityRows = require(script.Parent.Parent.AbilityRows)
 local TraitVisual = require(script.Parent.Parent.TraitVisual)
 local Shared = require(script.Parent.Parent.SharedSprites)
 local LazyFill = require(script.Parent.Parent.LazyFill)
 local BagLogic = require(script.Parent.BagLogic)
+local ShinySprites = require(script.Parent.Parent.Dice.ShinySprites)
 
 local make = UiKit.make
 local FONT = Enum.Font.FredokaOne
@@ -41,15 +44,7 @@ end
 local Parts = {}
 Parts.CheckKey = "CheckWhite" -- white tick with a dark-green outline, sits on the green EQUIPPED pill
 
-Parts.RarityColor = {
-	Common = Color3.fromRGB(170, 170, 185),
-	Uncommon = Color3.fromRGB(90, 205, 125),
-	Rare = Color3.fromRGB(80, 150, 255),
-	Epic = Color3.fromRGB(170, 100, 240),
-	Legendary = GOLD,
-	Mythic = Color3.fromRGB(247, 142, 236),
-	Secret = Color3.fromRGB(255, 111, 111),
-}
+Parts.RarityColor = require(game:GetService("ReplicatedStorage").Shared.Display).RarityColor
 -- Rarity / colour tags are code-drawn (plan D1): fill colour per key; the rim is the same colour lightened.
 local PILL = {
 	Common = Color3.fromRGB(104, 104, 118),
@@ -58,6 +53,7 @@ local PILL = {
 	Epic = Color3.fromRGB(136, 62, 216),
 	Legendary = Color3.fromRGB(228, 142, 26),
 	Mythic = Color3.fromRGB(222, 62, 162),
+	Exclusive = Color3.fromRGB(14, 150, 142),
 	Secret = Color3.fromRGB(198, 37, 49),
 	Equipped = Color3.fromRGB(36, 168, 54),
 	Grey = Color3.fromRGB(104, 104, 118),
@@ -76,6 +72,7 @@ local GLOW = {
 	Epic = "GlowEpic",
 	Legendary = "GlowLegendary",
 	Mythic = "GlowMythic",
+	Exclusive = "GlowExclusive",
 	Secret = "GlowSecret",
 }
 
@@ -257,6 +254,7 @@ local PRESS_TINT = Color3.new(0.82, 0.82, 0.86)
 -- Code-drawn buttons (the new look): a vertical colour gradient pill with a lighter rim, instead of the pill sprites.
 local BTN_LOOK = {
 	Green = { Color3.fromRGB(122, 232, 80), Color3.fromRGB(52, 158, 40), Color3.fromRGB(196, 255, 160) },
+	Blue = { Color3.fromRGB(96, 170, 255), Color3.fromRGB(34, 92, 210), Color3.fromRGB(170, 212, 255) },
 	Red = { Color3.fromRGB(255, 96, 96), Color3.fromRGB(196, 28, 44), Color3.fromRGB(255, 170, 170) },
 	Purple = { Color3.fromRGB(176, 100, 255), Color3.fromRGB(108, 38, 198), Color3.fromRGB(214, 178, 255) },
 	Yellow = { Color3.fromRGB(255, 216, 74), Color3.fromRGB(240, 150, 20), Color3.fromRGB(255, 238, 160) },
@@ -382,6 +380,12 @@ end
 
 -- Code-drawn field body for any ImageLabel / ImageButton (plan D1; colours sampled from the mockups): fill, rim, round corners.
 local FIELD_FILL, FIELD_RIM = Color3.fromRGB(22, 22, 24), Color3.fromRGB(72, 70, 73)
+local SHINY_FACE = ColorSequence.new({ -- the rainbow of the Shiny frame, darker so the white word reads
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(196, 40, 130)),
+	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(206, 118, 30)),
+	ColorSequenceKeypoint.new(0.7, Color3.fromRGB(28, 150, 110)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(60, 90, 210)),
+})
 local function skinField(inst, radius: number?)
 	inst.Image = ""
 	inst.BackgroundTransparency = 0
@@ -391,12 +395,6 @@ local function skinField(inst, radius: number?)
 		make("UICorner", { CornerRadius = UDim.new(0, radius or 21) }, inst)
 		Chrome.stroke(inst, FIELD_RIM, 2)
 	end
-end
-
--- Design px that make 44 REAL px under the slot's actual scale (as Shell's close hit box does); 56 until it is laid out.
-local function touchMin(slot): number
-	local k = slot.AbsoluteSize.X / math.max(1, slot.Size.X.Offset)
-	return if k > 0.01 then math.max(56, math.ceil(44 / k)) else 56
 end
 
 -- Phone action buttons: 36 REAL px tall (owner: the 44 px ones were too tall).
@@ -446,7 +444,8 @@ function Parts.Toolbar(parent)
 	}, root)
 
 	-- Category pills (the Items tab), left of the row like the Quest Log's Story / Daily tabs; the search field sits top right.
-	local tabRow = make("Frame", { Name = "Tabs", BackgroundTransparency = 1, ZIndex = root.ZIndex + 1, Visible = false }, root)
+	local tabRow =
+		make("Frame", { Name = "Tabs", BackgroundTransparency = 1, ZIndex = root.ZIndex + 1, Visible = false }, root)
 	local search = img(root, { Name = "Search", AnchorPoint = Vector2.new(1, 0) })
 	skinField(search)
 	local mag = img(search, {
@@ -650,7 +649,8 @@ function Parts.Toolbar(parent)
 			pills = {}
 			tabList = list
 			for i, def in list or {} do
-				local pill = Parts.button(tabRow, { Name = "Tab_" .. def.Id, Label = def.Label, TextSize = 22, Order = i })
+				local pill =
+					Parts.button(tabRow, { Name = "Tab_" .. def.Id, Label = def.Label, TextSize = 22, Order = i })
 				Parts.setButton(pill, { Style = "TabOff", Label = def.Label })
 				connect(conns, pill.Activated, function()
 					if def.Id ~= activeTab and onTab then
@@ -660,6 +660,14 @@ function Parts.Toolbar(parent)
 					end
 				end)
 				pills[i] = pill
+			end
+			local size = 22 -- one label size for the whole row: the widest label sets it
+			for _, def in list or {} do
+				size = math.min(size, Parts.fitSize(def.Label, TAB_W - 16, 22, 15))
+			end
+			for i, pill in pills do
+				pill:SetAttribute("TextFixed", size)
+				Parts.setButton(pill, { Label = list[i].Label })
 			end
 		end
 		activeTab = activeId
@@ -859,6 +867,7 @@ function Parts.Grid(parent)
 			tostring(it.CornerBadge),
 			tostring(it.Level), -- the "Lvl N" tag
 			tostring(it.Trait), -- active trait may change without changing level
+			tostring(it.Shiny),
 		}, "\1")
 	end
 
@@ -945,9 +954,25 @@ function Parts.Grid(parent)
 				})
 			if lv then
 				lv.ZIndex = card.ZIndex + 3
+			elseif item.Footer then -- an item's count, where a die shows its level
+				local qty = Parts.text(card, {
+					Name = "Qty",
+					Text = item.Footer,
+					TextColor3 = Color3.fromRGB(255, 199, 46),
+					TextSize = px(tsize(28, 18)),
+					TextXAlignment = Enum.TextXAlignment.Left,
+					Position = UDim2.fromOffset(cellM / 2 + px(9), cellM / 2 + px(4) - 1),
+					Size = UDim2.fromOffset(math.floor(w * 0.7), px(30)),
+				}, 3)
+				qty.ZIndex = card.ZIndex + 3
 			end
 			if lv and item.Trait then
-				local traitIcon = TraitVisual.Create(card, UDim2.fromOffset(cellM / 2 + px(4), cellM / 2 + px(31)), UDim2.fromOffset(px(38), px(38)), card.ZIndex + 4)
+				local traitIcon = TraitVisual.Create(
+					card,
+					UDim2.fromOffset(cellM / 2 + px(4), cellM / 2 + px(31)),
+					UDim2.fromOffset(px(38), px(38)),
+					card.ZIndex + 4
+				)
 				TraitVisual.Set(traitIcon, item.Trait)
 			end
 			if item.Equipped then
@@ -959,6 +984,16 @@ function Parts.Grid(parent)
 					ZIndex = card.ZIndex + 3,
 				})
 				Parts.image(ck, Sprites.EquippedCheck)
+			end
+			if item.Shiny then -- worn: the star under the tick
+				local star = img(card, {
+					Name = "ShinyStar",
+					AnchorPoint = Vector2.new(1, 0),
+					Position = UDim2.new(1, -(cellM / 2 + px(3)), 0, cellM / 2 + px(if kind == "Dice" then 38 else 4)),
+					Size = UDim2.fromOffset(px(38), px(38)),
+					ZIndex = card.ZIndex + 3,
+				})
+				Parts.image(star, ShinySprites.Star)
 			end
 		end
 		if item.TopTag and not diceCell then
@@ -1015,7 +1050,7 @@ function Parts.Grid(parent)
 			end
 		else
 			if cellLook(kind) then
-				isz = math.floor(w * GRIDS.Dice.icon)
+				isz = math.floor(w * (if kind == "Items" then 0.68 else GRIDS.Dice.icon))
 			else
 				isz = math.floor(math.min(w * 0.8, h * GRIDS[kind].icon))
 			end
@@ -1044,7 +1079,7 @@ function Parts.Grid(parent)
 				local title =
 					Parts.text(card, { Name = "Title", Text = string.upper(item.Name), TextSize = px(tsize(22, 15)) })
 				place(title, math.floor(h * tsize(0.865, 0.8)), w - px(12), px(tsize(26, 17)), 0.5)
-				Parts.fit(title, w - px(14), px(tsize(22, 15)), 11)
+				Parts.fit(title, (w - px(14)) * 0.92, px(tsize(22, 15)), 9) -- 0.92: a scaled screen renders text a little wider, which cut names off
 			end
 		elseif kind == "Dice" or nameCell then
 			local title = Parts.text(card, { Name = "Title", Text = item.Name, TextSize = px(tsize(24, 16)) })
@@ -1055,7 +1090,8 @@ function Parts.Grid(parent)
 				px(tsize(26, 17)),
 				0.5
 			)
-			Parts.fit(title, w - px(14), px(tsize(24, 16)), 11)
+			Parts.fit(title, (w - px(14)) * 0.92, px(tsize(24, 16)), 9)
+			title.TextTruncate = Enum.TextTruncate.None -- already sized to fit
 			local nameBottom = h - cellM / 2 - px(3) -- Full: the name sits bottom right, the count right above it
 			if not compactNow then
 				title.AnchorPoint = Vector2.new(1, 1)
@@ -1089,8 +1125,8 @@ function Parts.Grid(parent)
 					0.5
 				)
 			end
-			local countText = item.Count or (if kind ~= "Dice" then item.Footer else nil)
-			if countText then -- spare copies: the Items count style, over the icon's bottom-right corner
+			local countText = item.Count
+			if countText then -- spare copies, over the icon's bottom-right corner
 				local qty = Parts.text(card, { Name = "Qty", Text = countText, TextSize = px(tsize(20, 13)) })
 				qty.AnchorPoint = Vector2.new(1, 1)
 				local footY = if stack then stack.foot else math.floor(h * tsize(0.91, 0.82))
@@ -1152,6 +1188,30 @@ function Parts.Grid(parent)
 			table.insert(parts, itemKey(it))
 		end
 		return table.concat(parts, "\2")
+	end
+	local wells = {} -- Items: the empty slots after the last item, so a short list still looks like a bag
+	local function drawWells(n: number, m: number)
+		while #wells > n do
+			table.remove(wells):Destroy()
+		end
+		while #wells < n do
+			local slot = make(
+				"Frame",
+				{ Name = "Well", BackgroundTransparency = 1, LayoutOrder = 1e6, ZIndex = scroll.ZIndex },
+				scroll
+			)
+			local face = make("Frame", {
+				Name = "Face",
+				BackgroundColor3 = Color3.fromRGB(29, 29, 35),
+				ZIndex = slot.ZIndex,
+			}, slot)
+			make("UICorner", { CornerRadius = UDim.new(0, 14) }, face)
+			make("UIStroke", { Color = Color3.fromRGB(44, 44, 52), Thickness = 2 }, face)
+			table.insert(wells, slot)
+		end
+		for _, slot in wells do
+			slot.Face.Position, slot.Face.Size = UDim2.fromOffset(m / 2, m / 2), UDim2.new(1, -m, 1, -m)
+		end
 	end
 	local fill -- LazyFill handle while the cards of the current set are still being built
 	local builtLayout
@@ -1324,6 +1384,8 @@ function Parts.Grid(parent)
 		builtKey = key
 		empty.Text = emptyText
 		empty.Visible = #items == 0
+		local room = cols * math.max(math.floor((H - pt - BOT + gy) / pitch), math.ceil(#items / cols))
+		drawWells(if kind == "Items" and #items > 0 then room - #items else 0, m)
 		updateFade()
 	end
 	connect(conns, parent:GetAttributeChangedSignal("Compact"), rebuild)
@@ -1384,7 +1446,15 @@ function Parts.Grid(parent)
 			local veil = card:FindFirstChild("PickVeil")
 			if pickIds and not pickIds[id] then
 				if not veil then
-					veil = make("Frame", { Name = "PickVeil", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.48, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Active = false, ZIndex = card.ZIndex + 8 }, card)
+					veil = make("Frame", {
+						Name = "PickVeil",
+						BackgroundColor3 = Color3.new(0, 0, 0),
+						BackgroundTransparency = 0.48,
+						BorderSizePixel = 0,
+						Size = UDim2.fromScale(1, 1),
+						Active = false,
+						ZIndex = card.ZIndex + 8,
+					}, card)
 					make("UICorner", { CornerRadius = UDim.new(0, 12) }, veil)
 				end
 				veil.Visible = true
@@ -1409,7 +1479,9 @@ function Parts.Grid(parent)
 			end
 			for _, card in cards do
 				local veil = card:FindFirstChild("PickVeil")
-				if veil then veil.Visible = false end
+				if veil then
+					veil.Visible = false
+				end
 			end
 		end
 	end
@@ -1464,6 +1536,7 @@ end
 
 local STAT_GREEN = Color3.fromRGB(110, 222, 70)
 local GOLD_TEXT = "#F9C735"
+local STAT_TINT = Color3.fromRGB(150, 96, 255) -- a stat card with no colour of its own
 local GAIN_GREEN = Color3.fromRGB(124, 255, 124) -- the "+N" a level-up adds (the same green as the inventory's crit preview)
 -- Action buttons: one size on every tab. Full: ink 120x67 with ~10 px corners (slice scale BTN_K, ref), 8 px ink gap; Compact: 127x48, 8 px gap.
 local BTN_W, BTN_H, BTN_GAP = 117, 51, 8 -- mockup action row: 117/100/101 x 51 (equal widths here), 10 px gaps
@@ -1575,6 +1648,67 @@ function Parts.Detail(parent)
 		Size = UDim2.fromOffset(112, 112),
 		ZIndex = glow.ZIndex + 2,
 	})
+	-- The Shiny switch, right of the art: star + ON / OFF; dimmed while the look is not owned (a press then says how to get it).
+	local shiny = make("TextButton", {
+		Name = "ShinySwitch",
+		Text = "",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -2, 0.5, 8),
+		Size = UDim2.fromOffset(92, 42),
+		BackgroundColor3 = WHITE,
+		ZIndex = icon.ZIndex + 1,
+		Visible = false,
+	}, preview)
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, shiny)
+	local shinyRim = Chrome.stroke(shiny, WHITE, 2)
+	local shinyFace = make("UIGradient", {}, shiny)
+	local shinyStar = img(shiny, {
+		Name = "Star",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 3, 0.5, 0),
+		Size = UDim2.fromOffset(38, 38),
+	})
+	Parts.image(shinyStar, ShinySprites.Star)
+	local shinyText = Parts.text(shiny, {
+		Name = "State",
+		TextSize = 22,
+		Position = UDim2.fromOffset(40, 0),
+		Size = UDim2.new(1, -46, 1, 0),
+	}, 2)
+	Parts.interact(shiny)
+	shiny.Activated:Connect(function()
+		if onAction then
+			onAction("Shiny")
+		end
+	end)
+	local function renderShiny(state: string?)
+		shiny.Visible = state ~= nil
+		shinyText.Text = if state == "On" then "ON" else "OFF"
+		shinyText.Visible = state ~= "None"
+		shiny.Size = UDim2.fromOffset(if state == "None" then 44 else 92, 42)
+		shinyStar.ImageColor3 = if state == "None" then DISABLED_TINT else WHITE
+		shinyStar.ImageTransparency = if state == "None" then DISABLED_FADE else 0
+		shinyFace.Color = if state == "On" then SHINY_FACE else ColorSequence.new(FIELD_FILL)
+		shinyRim.Color = if state == "On" then GOLD else FIELD_RIM
+	end
+	-- The number of a rare die, left of the art: "#12" over "of 124", or "124" over "exist" (Shared/HowMany).
+	local number = Parts.text(preview, {
+		Name = "Number",
+		RichText = true,
+		TextSize = 19,
+		TextTruncate = Enum.TextTruncate.None,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 6, 0.5, 8),
+		Size = UDim2.fromOffset(110, 56),
+		ZIndex = icon.ZIndex + 1,
+	}, 2.5)
+	local function renderNumber(str: string?)
+		number.Visible = str ~= nil
+		if str then
+			local top, rest = string.match(str, "^(%S+) ?(.*)$")
+			number.Text = `<font size="28" color="#FFD24A">{top}</font>` .. (if rest ~= "" then `\n{rest}` else "")
+		end
+	end
 	local nameRibbon = img(
 		body,
 		{ Name = "NameRibbon", AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = body.ZIndex + 1 }
@@ -1715,12 +1849,17 @@ function Parts.Detail(parent)
 			y += divH + gap
 		end
 		if extraH > 0 then
-			at(extra, if ys then math.max(ys.Extra, ys.Desc + descH + MIN_GAP) else y, extraH)
+			at(extra, if ys then ys.Desc else y, extraH) -- the Dice stats come first, above the ability lines
 			y += extraH
 		end
 		bottom = math.max(y, bottom)
 		if ys then
-			bottom = extra.Position.Y.Offset + extraH
+			bottom = ys.Desc + extraH
+			if descH > 0 then
+				local top = bottom + (if extraH > 0 then MIN_GAP else 0)
+				descBox.Position = UDim2.new(0.5, 0, 0, top)
+				bottom = top + descH
+			end
 			scroll.Size = UDim2.new(1, 0, 1, -(actionTop() + MIN_GAP))
 			-- thin gray track in the gutter beside the content (inset 8 px top and bottom), clear of the rows and the action row
 			local winH = parent.Size.Y.Offset - actionTop() - MIN_GAP
@@ -1796,6 +1935,10 @@ function Parts.Detail(parent)
 		if subH > 0 then
 			put(subline, subH)
 		end
+		local statsFirst = lastModel ~= nil and lastModel.Stats ~= nil
+		if extraH > 0 and statsFirst then
+			put(extra, extraH)
+		end
 		if descH > 0 then
 			put(descBox, descH)
 			if descBox.BackgroundTransparency == 0 then
@@ -1806,7 +1949,7 @@ function Parts.Detail(parent)
 			put(divider, divH)
 			divider.Size = UDim2.fromOffset(math.floor(w * 0.9), divH)
 		end
-		if extraH > 0 then
+		if extraH > 0 and not statsFirst then
 			put(extra, extraH)
 		end
 		local total = math.max(0, y - gap)
@@ -1905,83 +2048,82 @@ function Parts.Detail(parent)
 		end
 	end
 
-	local function renderStatsFull(list)
-		-- header: 206x35 purple pill with diamonds + side lines; then ONE contiguous block of rows (ink pitch 33.5)
-		local hp = Parts.text(extra, { Name = "StatsHeader", Text = "COMBAT STATS", Size = UDim2.fromOffset(190, 22) })
-		hp.TextSize = Parts.fitSize("COMBAT STATS", 186, 20, 12)
-		hp.TextTruncate = Enum.TextTruncate.None
-		hp.AnchorPoint, hp.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, -1)
-		local half = measure("COMBAT STATS", hp.TextSize) / 2 + 8
-		for _, sx in { -1, 1 } do -- flat grey rules from the text to the panel edges (315 wide in all)
-			local ln = img(extra, {
-				Name = "StatsRule",
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, sx * (half + 157.5) / 2, 0, 10),
-				Size = UDim2.fromOffset(157.5 - half, 2),
-			}, "Frame")
-			ln.BackgroundTransparency, ln.BackgroundColor3 = 0, Chrome.PanelRim
-		end
-		-- Two columns of two-line cells: icon + title on top, the number below (and, while UPGRADE is hovered or held, the
-		-- green "+N" a level-up adds). The panel scrolls when the cells outgrow it; an odd last cell spans both columns.
+	-- Stat cards, three to a row (what is left over shares the last row): a big icon on a wash of the stat's own colour, its name
+	-- and the number. While UPGRADE is hovered or held the name gives way to the green "+N" the next level adds.
+	local STAT_H, STAT_GAP = 58, 6
+	local function renderStats(list)
 		local n = #list
-		local rw, gap, ch = 356, 6, 54
-		local cw = math.floor((rw - gap) / 2)
-		local pitch = ch + 4
-		for i = 1, n do
-			local st = list[i]
-			local w = if i == n and n % 2 == 1 then rw else cw
-			local dx = if w == rw then 0 else (if (i - 1) % 2 == 0 then -1 else 1) * (cw + gap) / 2
-			local r = img(extra, {
+		local rw = math.min(bodyW(), 356)
+		for i, st in list do
+			local row = (i - 1) // 3
+			local inRow = math.min(3, n - row * 3)
+			local w = math.floor((rw - (inRow - 1) * STAT_GAP) / inRow)
+			local tint = st.Tint or STAT_TINT
+			local card = img(extra, {
 				Name = "Stat" .. i,
 				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.new(0.5, dx, 0, 21 + math.floor((i - 1) / 2) * pitch),
-				Size = UDim2.fromOffset(w, ch),
-			})
-			skinField(r, 10)
-			local ic = img(r, {
-				Size = UDim2.fromOffset(26, 26),
+				Position = UDim2.new(
+					0.5,
+					((i - 1) % 3 - (inRow - 1) / 2) * (w + STAT_GAP),
+					0,
+					2 + row * (STAT_H + STAT_GAP)
+				),
+				Size = UDim2.fromOffset(w, STAT_H),
+			}, "Frame")
+			card.BackgroundTransparency, card.BackgroundColor3 = 0, WHITE
+			make("UICorner", { CornerRadius = UDim.new(0, 12) }, card)
+			make("UIGradient", {
+				Rotation = 20,
+				Color = ColorSequence.new(tint:Lerp(Color3.new(), 0.35), tint:Lerp(FIELD_FILL, 0.86)),
+			}, card)
+			make("UIStroke", { Color = tint, Thickness = 2 }, card)
+			local ic = img(card, {
+				Name = "Icon",
+				Size = UDim2.fromOffset(38, 38),
 				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.fromOffset(12, 15),
+				Position = UDim2.new(0, 5, 0.5, 0),
 			})
 			Parts.image(ic, st.Icon)
-			Parts.text(r, {
-				Name = "Title",
-				Text = st.Label,
-				TextSize = Parts.fitSize(st.Label, w - 54, 21, 12),
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.None,
-				Position = UDim2.fromOffset(44, 2),
-				Size = UDim2.fromOffset(w - 54, 26),
-			}, 2)
-			local value = Parts.text(r, {
-				Name = "Value",
-				Text = st.Value,
-				TextSize = 28,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextColor3 = st.Color or STAT_GREEN,
-				Position = UDim2.fromOffset(14, 26),
-				Size = UDim2.fromOffset(w - 28, 26),
-			}, 2)
-			value.TextTruncate = Enum.TextTruncate.None
-			Parts.fit(value, w - 28, 28, 12) -- long values ("+12.5% / 1.5s") shrink instead of cutting off
-			if type(st.Gain) == "string" then
-				local gain = Parts.text(r, {
-					Name = "Gain",
-					Text = st.Gain,
-					TextSize = math.max(12, value.TextSize - 4),
+			local x, tw = 46, w - 46 - 5
+			local function line(name: string, str: string, size: number, y: number, h: number, color: Color3?)
+				local l = Parts.text(card, {
+					Name = name,
+					Text = str,
+					TextSize = Parts.fitSize(str, tw, size, 11),
 					TextXAlignment = Enum.TextXAlignment.Left,
-					TextColor3 = GAIN_GREEN,
-					Visible = false,
-					Position = UDim2.fromOffset(14 + math.ceil(measure(st.Value, value.TextSize)) + 8, 26),
-					Size = UDim2.fromOffset(60, 26),
+					TextTruncate = Enum.TextTruncate.None,
+					TextColor3 = color,
+					Position = UDim2.fromOffset(x, y),
+					Size = UDim2.fromOffset(tw, h),
 				}, 2)
-				gain.TextTruncate = Enum.TextTruncate.None
+				return l
+			end
+			local title = line("Title", st.Label, 17, 7, 18)
+			line("Value", st.Value, 27, 25, 27, st.Color or STAT_GREEN)
+			if type(st.Gain) == "string" then
+				local gain = line("Gain", st.Gain, 19, 6, 20, GAIN_GREEN)
+				gain.Visible = false
 				table.insert(previews, function(on: boolean)
-					gain.Visible = on
+					gain.Visible, title.Visible = on, not on
 				end)
 			end
 		end
-		extraH = 21 + (math.ceil(n / 2) - 1) * pitch + ch
+		extraH = 4 + math.ceil(n / 3) * (STAT_H + STAT_GAP) - STAT_GAP
+	end
+
+	-- Ability lines (PipAbilities.rows). Returns the block height.
+	local function renderTiers(rows, w: number, c: boolean): number
+		local holder = descBox:FindFirstChild("Tiers")
+			or img(descBox, { Name = "Tiers", Size = UDim2.fromScale(1, 1) }, "Frame")
+		holder:ClearAllChildren()
+		local rw = if c then w else math.min(w, 356)
+		local list = img(holder, {
+			Name = "List",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0),
+			Size = UDim2.new(0, rw, 1, 0),
+		}, "Frame")
+		return AbilityRows.draw(list, rows, { Width = rw, Size = if c then 16 else 18, Z = list.ZIndex + 1 })
 	end
 
 	-- Materials: [-] [x1] [+] [MAX] (ink 61x53 / 141x45 / 60x53 / 99x53); Items: inline "Use Quantity:" row
@@ -2072,7 +2214,6 @@ function Parts.Detail(parent)
 		extraH = H
 	end
 
-	local MAX_STAT = 18 -- phones: the largest size the 2x2 stat grid's text may take (it shrinks until the widest label fits)
 	local function renderExtra(model)
 		for _, ch in extra:GetChildren() do
 			ch:Destroy()
@@ -2081,77 +2222,13 @@ function Parts.Detail(parent)
 		extraH = 0
 		table.clear(previews)
 		local list = model.Stats
-		if list and not c then
-			renderStatsFull(list)
+		if list then
+			renderStats(list)
 		elseif model.Stepper and not c then
 			renderStepperFull(model)
-		elseif list then
-			local rowH, pitch = 38, 41 -- compact: label over value in each cell, so both can be big: 2x2 grid so all four rows fit without a scroll
-			local top = 0 -- phones: no header, so every row fits above the buttons
-			local cw = math.floor((bodyW() - 4) / 2)
-			-- One text size for every label and value of the grid (owner): the largest size (<= 13) at which the widest value
-			-- and every label still fit their half-width cell.
-			local textX = 36 -- icon + gap
-			local valSize, statSize = MAX_STAT, 15 -- values (largest that fits the half cell) and labels
-			for _, st in list do
-				valSize = math.min(valSize, Parts.fitSize(st.Value, cw - textX - 8, MAX_STAT, 10))
-				statSize = math.min(statSize, Parts.fitSize(st.Label, cw - textX - 6, 15, 10))
-			end
-			for i = 1, #list do
-				local st = list[i]
-				local n = #list
-				local rw = if i == n and n % 2 == 1 then bodyW() else cw -- an odd last row spans the grid: no hole
-				local r = img(extra, {
-					Name = "Stat" .. i,
-					Position = UDim2.fromOffset(((i - 1) % 2) * (cw + 4), top + math.floor((i - 1) / 2) * pitch),
-					Size = UDim2.fromOffset(rw, rowH),
-				})
-				skinField(r, 8)
-				local ic = img(r, {
-					Size = UDim2.fromOffset(24, 24),
-					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.new(0, 5, 0.5, 0),
-				})
-				Parts.image(ic, st.Icon)
-				Parts.text(r, {
-					Text = st.Label,
-					TextSize = statSize,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextTruncate = Enum.TextTruncate.None,
-					Position = UDim2.fromOffset(textX, 1),
-					Size = UDim2.fromOffset(rw - textX - 4, 18),
-				}, 2)
-				local value = Parts.text(r, {
-					Text = st.Value,
-					TextSize = valSize,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextTruncate = Enum.TextTruncate.None,
-					TextColor3 = st.Color or STAT_GREEN,
-					Position = UDim2.fromOffset(textX, 18),
-					Size = UDim2.fromOffset(rw - textX - 6, 20),
-				}, 2)
-				if type(st.Gain) == "string" then -- UPGRADE held: the green "+N" a level-up adds replaces the value
-					local gain = Parts.text(r, {
-						Name = "Gain",
-						Text = st.Gain,
-						TextSize = valSize,
-						TextXAlignment = Enum.TextXAlignment.Left,
-						TextTruncate = Enum.TextTruncate.None,
-						TextColor3 = GAIN_GREEN,
-						Visible = false,
-						Position = UDim2.fromOffset(textX, 18),
-						Size = UDim2.fromOffset(rw - textX - 6, 20),
-					}, 3)
-					table.insert(previews, function(on: boolean)
-						gain.Visible = on
-						value.Visible = not on
-					end)
-				end
-			end
-			extraH = top + (math.ceil(#list / 2) - 1) * pitch + rowH
 		elseif model.Stepper then
 			local st = model.Stepper
-			local rowH = touchMin(parent) -- phones: every target >= 44 real px at the real scale
+			local rowH = 56
 			local r = img(extra, { Name = "Stepper", Size = UDim2.new(1, 0, 0, rowH) }, "Frame")
 			centredRow(r, 6)
 			local on = st.Enabled ~= false
@@ -2271,8 +2348,7 @@ function Parts.Detail(parent)
 				-- cost tag above UPGRADE: coin and the gold price (red when short), centred; the crit gain shows in the inventory
 				local c = compact()
 				local size, h = if c then 17 else 16, if c then 26 else 24
-				local spaced = string.gsub(string.reverse(tostring(cost.Amount)), "(%d%d%d)", "%1,")
-				local price = string.gsub(string.reverse(spaced), "^,", "")
+				local price = NumberFormat.Commas(cost.Amount)
 				local amountColor = if cost.Afford then GOLD_TEXT else "#FF7A7A"
 				local rich = ('<font color="%s">%s</font>'):format(amountColor, price)
 				local coin = h - 6
@@ -2414,6 +2490,8 @@ function Parts.Detail(parent)
 			ys = model.Ys,
 		}
 		renderTags(model, c)
+		renderShiny(model.Shiny)
+		renderNumber(model.Number)
 		Parts.skin(glow, GLOW[model.Rarity] or "GlowCommon")
 		local has = model.Icon ~= nil and model.Icon ~= ""
 		Parts.image(icon, if has then model.Icon else fallback)
@@ -2437,13 +2515,24 @@ function Parts.Detail(parent)
 		end
 		renderSubline(model.Subline)
 		-- description: boxed (QtyField) on materials, bare text elsewhere; as many lines as it needs
-		local text = model.Description or ""
+		local tiers = model.Tiers
+		local text = if tiers then "" else model.Description or ""
 		local dsize = if c then 17 else (model.DescSize or 21)
 		local lineH = if c then 20 else math.floor(dsize * 1.15)
 		desc.TextSize = dsize
 		desc.Text = text
-		descBox.Visible = text ~= ""
+		descBox.Visible = text ~= "" or tiers ~= nil
+		desc.Visible = tiers == nil
+		local holder = descBox:FindFirstChild("Tiers")
+		if holder then
+			holder:ClearAllChildren()
+		end
 		descH = 0
+		if tiers then -- ability lines: transparent box, the rows carry their own cards
+			descBox.BackgroundTransparency = 1
+			descStroke.Enabled = false
+			descH = renderTiers(tiers, w, c)
+		end
 		if text ~= "" then
 			-- as many lines as the wrapped text needs (the panel scrolls, so a long description just extends down)
 			local wrapped =

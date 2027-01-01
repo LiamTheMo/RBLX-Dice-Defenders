@@ -3,6 +3,7 @@
 
 local Roll = game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Roll
 local RollLogic = require(Roll.RollLogic)
+local ShopLogic = require(Roll.Parent.Shop.ShopLogic)
 local Catalog = require(game:GetService("ServerScriptService").Server.Rules.Catalog)
 
 local Display = require(game:GetService("ReplicatedStorage").Shared.Display)
@@ -54,47 +55,73 @@ test("prices from the Catalog; canAfford", function()
 	expectEq(RollLogic.canAfford(500, nil), false, "no price")
 end)
 
-test("buttons: enabled only when allowed and affordable; ROLL MAX takes every roll the Gems cover, up to 50", function()
-	local b = RollLogic.buttons(POOL, 150, true)
-	expect(#b == 3 and b[1].Count == 1 and b[2].Count == 10 and b[3].Max == true, "ROLL 1, ROLL 10, ROLL MAX")
-	expect(b[1].Price == 100 and b[1].Enabled, "ROLL 1 affordable")
-	expect(b[2].Price == 1000 and not b[2].Enabled, "ROLL 10 not")
-	expect(b[3].Count == 1 and b[3].Price == 500 and not b[3].Enabled, "MAX off below 5 rolls, shows the price of 5")
-	local rich = RollLogic.buttons(POOL, 5000, true)
-	expect(rich[1].Enabled and rich[2].Enabled, "both affordable")
-	expect(rich[3].Count == 50 and rich[3].Price == 5000 and rich[3].Enabled, "MAX = 50 for 5000")
-	expectEq(RollLogic.buttons(POOL, 99999, true)[3].Count, 50, "capped at 50")
-	expectEq(RollLogic.buttons(POOL, 99999, true, 0, 20)[3].Count, 20, "Catalog cap")
-	local four = RollLogic.buttons(POOL, 400, true)[3]
-	expect(four.Count == 4 and not four.Enabled and four.Price == 500, "exactly 4 rolls: MAX still off")
-	local five = RollLogic.buttons(POOL, 500, true)[3]
-	expect(five.Count == 5 and five.Enabled and five.Price == 500, "5 rolls: MAX on")
-	expect(not RollLogic.buttons(POOL, 99999, true, 0, 4)[3].Enabled, "a cap of 4 never enables MAX")
-	expectEq(RollLogic.buttons(POOL, 2345, true)[3].Count, 23, "2345 Gems = 23 rolls")
-	local vip = RollLogic.buttons(POOL, 5000, true, 10)
-	expect(vip[1].Price == 90 and vip[2].Price == 900, "VIP prices")
-	expect(vip[3].Count == 50 and vip[3].Price == 4500, "VIP MAX 50 for 4500")
-	expect(
-		RollLogic.buttons(POOL, 1000, true, 10)[3].Count == 11 and RollLogic.buttons(POOL, 1000, true, 10)[3].Enabled,
-		"VIP: 1000 Gems = 11 rolls, on"
-	)
-	local broke = RollLogic.buttons(POOL, 50, true)
-	expect(broke[3].Count == 0 and not broke[3].Enabled and broke[3].Price == 500, "MAX off when broke")
-	local barred = RollLogic.buttons(POOL, 5000, false)
-	expect(not barred[1].Enabled and not barred[2].Enabled and not barred[3].Enabled, "not allowed: all off")
-	local loading = RollLogic.buttons(nil, 5000, true)
-	expect(#loading == 3 and not loading[1].Enabled and loading[1].Price == "-", "no Catalog: off, no price")
-	expect(not loading[3].Enabled and loading[3].Price == "-", "no Catalog: MAX off")
+test("buttons: ROLL 1 and the big one, which rolls what the Gems cover up to its cap", function()
+	local function big(gems: number, cap: number, vip: number?)
+		return RollLogic.buttons(POOL, gems, true, vip, cap)[2]
+	end
+	local b = RollLogic.buttons(POOL, 150, true, nil, 10)
+	expect(#b == 2 and b[1].Count == 1 and b[1].Price == 100 and b[1].Enabled, "ROLL 1 affordable")
+	expect(b[2].Count == 10 and b[2].Price == 1000 and not b[2].Enabled, "ROLL 10 shown, off")
+	for _, c in
+		{
+			{ 5000, 10, 0, 10, 1000 },
+			{ 700, 10, 0, 7, 700 }, -- fewer than ten: what they cover
+			{ 5000, 50, 0, 50, 5000 }, -- Roll Max on
+			{ 99999, 50, 0, 50, 5000 },
+			{ 2345, 50, 0, 23, 2300 },
+			{ 5000, 50, 10, 50, 4500 }, -- VIP
+			{ 1000, 50, 10, 11, 990 },
+		}
+	do
+		local got = big(c[1], c[2], c[3])
+		expect(
+			got.Count == c[4] and got.Price == c[5] and got.Enabled,
+			`{c[1]} Gems, cap {c[2]}: {got.Count} for {got.Price}`
+		)
+	end
+	expect(not big(400, 50).Enabled and big(400, 50).Count == 10, "4 rolls: only ROLL 1")
+	local barred = RollLogic.buttons(POOL, 5000, false, nil, 10)
+	expect(not barred[1].Enabled and not barred[2].Enabled, "not allowed: off")
+	local loading = RollLogic.buttons(nil, 5000, true, nil, 10)
+	expect(not loading[1].Enabled and loading[1].Price == "-" and loading[2].Price == "-", "no Catalog: off, no price")
 end)
 
-test("pity: count from Meta.Pity, 'n / Max' text, fraction", function()
-	local meta = { Pity = { { Pool = "Other", Count = 5 }, { Pool = "Standard", Count = 32 } } }
-	expectEq(RollLogic.pityCount(meta, "Standard"), 32, "Standard")
-	expectEq(RollLogic.pityCount(meta, "Event"), 0, "unknown pool")
-	expectEq(RollLogic.pityCount(nil, "Standard"), 0, "no Meta")
-	expectEq(RollLogic.pityCount({}, "Standard"), 0, "no Pity rows")
-	expectEq(RollLogic.pityText(32, 80), "32 / 80", "text")
-	expectEq(RollLogic.pityText(0, POOL.Pity.Max), "0 / " .. POOL.Pity.Max, "Catalog max")
+test("tiles: the shop's own offers with what they are worth in rolls", function()
+	local catalog = Catalog.Build()
+	local meta = {
+		GemBuyAllowed = true,
+		VipOffer = { PassId = 1, Robux = 299, Pct = 10 },
+		AutoRollOwned = true,
+	}
+	local ids = { "Gems1200", "Gems8000", "RollPot1", "SuperPot1", "VipPass", "AutoRollPass", "Nope" }
+	local tiles = RollLogic.tiles(ShopLogic.data(catalog, meta, nil), POOL, ids, 0)
+	expectEq(#tiles, 6, "an unknown id is left out")
+	expect(tiles[1].Name == "1k Gems" and tiles[1].Sub == "10 rolls" and tiles[1].Tone == "Money", "a gem pack")
+	expectEq(tiles[1].Tag, "+51%", "its bonus, short")
+	expectEq(tiles[2].Sub, "50 rolls", "5k Gems")
+	expect(tiles[3].Sub == "x1.5 luck, 30 min" and tiles[3].Tone == "Potion", "Roll Potion")
+	expect(tiles[4].Sub == "x2 luck, 30 min" and tiles[4].Tone == "Super", "Super Roll Potion")
+	expect(tiles[5].Price == 299 and tiles[5].Sub == "10% off rolls" and tiles[5].Enabled, "VIP for sale")
+	expect(tiles[6].Label == "Owned" and not tiles[6].Enabled, "Auto Roll owned")
+	expectEq(#RollLogic.tiles(nil, nil, ids, 0), 0, "nothing loaded yet")
+	local event = { Currency = "Lapis", Prices = { { Count = 1, Lapis = 20 } } }
+	local packs = { "Lapis200", "Lapis3000" }
+	expectEq(#RollLogic.tiles(ShopLogic.data(catalog, meta, {}), event, packs, 0), 0, "the event is closed: no Lapis")
+	tiles = RollLogic.tiles(ShopLogic.data(catalog, meta, { FeatureAccess = { EventUruk = true } }), event, packs, 0)
+	expect(tiles[1].Name == "200 Lapis" and tiles[1].Sub == "10 rolls" and tiles[1].Tag == nil, "the first Lapis pack")
+	expect(tiles[2].Sub == "150 rolls" and tiles[2].Tag == "+86%" and tiles[2].Enabled, "the biggest one")
+end)
+
+test("pity: the two guarantees as bars from the Catalog and Meta.Pity, fraction", function()
+	local meta = { Pity = { { Pool = "Other", Count = 5 }, { Pool = "Standard", Count = 32, Secret = 700 } } }
+	local bars = RollLogic.pityBars(POOL, meta)
+	expect(bars[1].Rarity == "Mythic" and bars[1].Count == 32 and bars[1].Max == POOL.Pity.Max, "Mythic bar")
+	expect(bars[2].Rarity == "Secret" and bars[2].Count == 700 and bars[2].Max == POOL.Pity.Secret, "Secret bar")
+	for _, none in { {}, { Pity = { { Pool = "Other", Count = 5, Secret = 5 } } } } do
+		bars = RollLogic.pityBars(POOL, none)
+		expect(bars[1].Count == 0 and bars[2].Count == 0, "no row of this pool")
+	end
+	expectEq(RollLogic.pityBars(POOL, nil)[2].Count, 0, "no Meta")
 	expectEq(RollLogic.pityFraction(40, 80), 0.5, "half")
 	expectEq(RollLogic.pityFraction(200, 80), 1, "clamp high")
 	expectEq(RollLogic.pityFraction(-5, 80), 0, "clamp low")
@@ -110,9 +137,40 @@ test("featured: the Catalog ids with their rarity and Display name", function()
 	expectEq(#RollLogic.featured(nil), 0, "no Catalog")
 end)
 
+test(
+	"diceOdds: every die once, featured first in its rarity, sums to its rarity; the Roll Potion moves Common to the best three",
+	function()
+		local luck = Catalog.Build().Roll.Luck
+		expect(RollLogic.luck({ Roll = { Luck = luck } }, { RollPotionUntil = 10 }, 9) == luck, "potion running")
+		expectEq(RollLogic.luck({ Roll = { Luck = luck } }, { RollPotionUntil = 10 }, 10), nil, "potion over")
+		local both = RollLogic.luck({ Roll = { Luck = luck } }, { RollPotionUntil = 10, SuperRollUntil = 10 }, 9)
+		expect(both.Mul == 2 and both.Rarities == luck.Rarities, "the Super one first")
+		for _, boost in { false, luck } do
+			local rows, total, count = {}, 0, 0
+			for _, row in RollLogic.oddsRows(POOL, boost or nil) do
+				rows[row.Rarity] = row.Pct
+			end
+			for _, group in RollLogic.diceOdds(POOL, boost or nil) do
+				local sum, last = 0, true
+				for _, die in group.Dice do
+					sum += die.Pct
+					count += 1
+					expect(last or not die.Featured, die.Id .. " featured dice come first")
+					last = die.Featured
+				end
+				expectNear(sum, rows[group.Rarity], 1e-9, group.Rarity)
+				total += sum
+			end
+			expectNear(total, 100, 1e-9, "all dice")
+			expectEq(count, #POOL.Dice, "every die once")
+		end
+		expectNear(RollLogic.oddsRows(POOL, luck)[2].Pct, 0.15, 1e-9, "Mythic x1.5")
+	end
+)
+
 test("result toasts", function()
-	expectEq(RollLogic.resultToast({ { Id = "R01", Rarity = "Rare", New = true } }), "+1 Frost (new)", "new")
-	expectEq(RollLogic.resultToast({ { Id = "C01", Rarity = "Common", New = false } }), "+1 Pebble", "owned")
+	expectEq(RollLogic.resultToast({ { Id = "R05", Rarity = "Rare", New = true } }), "+1 Maichiru (new)", "new")
+	expectEq(RollLogic.resultToast({ { Id = "C01", Rarity = "Common", New = false } }), "+1 Jouha", "owned")
 	local ten = {}
 	for i = 1, 10 do
 		ten[i] = { Id = "C01", Rarity = "Common", New = i <= 2 }
@@ -151,4 +209,17 @@ test("pool: a missing Catalog or a malformed pool reads as no pool, so the menu 
 		0,
 		"no rows, no error"
 	)
+end)
+
+test("films: each rolled Secret with a film once; with the animation skipped only a new one", function()
+	local ready = { S08 = true }
+	local results = {
+		{ Id = "S09", Rarity = "Secret", New = true },
+		{ Id = "S08", Rarity = "Secret", New = false },
+		{ Id = "S08", Rarity = "Secret", New = false },
+	}
+	expectEq(table.concat(RollLogic.films(results, ready), " "), "S08", "once, and only what is ready")
+	expectEq(#RollLogic.films(results, ready, true), 0, "nothing new")
+	results[3].New = true
+	expectEq(#RollLogic.films(results, ready, true), 1, "a new one")
 end)

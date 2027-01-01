@@ -8,25 +8,55 @@ local Players = game:GetService("Players")
 
 local NetClient = require(script.Parent.Parent.NetClient)
 local UiSounds = require(script.Parent.Parent.UiSounds)
+local DiceTab = require(script.Parent.Parent.Bag.Tabs.Dice)
 local ResultsLogic = require(script.Parent.ResultsLogic)
 local ResultsView = require(script.Parent.ResultsView)
+local RaidDropShow = require(script.Parent.Parent.Play.RaidDropShow)
 local ShopLogic = require(script.Parent.Parent.Shop.ShopLogic)
 
 local Results = {}
 Results.__index = Results
 
-function Results.new(parent: GuiObject, deps: { fly: ((groups: { any }, origin: GuiObject?) -> ())? }?)
-	local self = setmetatable(
-		{ _dismissed = false, _sig = nil, _open = false, _hadLevel = false, _pending = nil, _pendingSig = nil },
-		Results
-	)
+function Results.new(
+	parent: GuiObject,
+	deps: {
+		hud: any,
+		show: ((groups: { any }, opts: any?) -> ())?,
+		onContinue: (() -> ())?,
+		onNext: ((next: any, die: string?) -> ())?,
+		onFriend: (() -> ())?,
+		onCoach: ((coach: any) -> ())?,
+	}
+)
+	local self =
+		setmetatable({ _dismissed = false, _sig = nil, _open = false, _pending = nil, _pendingSig = nil }, Results)
 	self._flight = ShopLogic.guard()
 	self._view = ResultsView.new(parent, {
-		onContinue = function()
-			self:_continue()
+		hud = deps.hud,
+		onContinue = function() -- the window just closed: by the player, or by _hide (then nothing to do)
+			if self._open then
+				self:_continue()
+			end
 		end,
-		onSkip = function()
-			self._view:Skip()
+		onNext = function() -- NEXT STAGE: straight into the run
+			self._next = self._v and self._v.Next
+			self._view:Hide()
+		end,
+		onFriend = function() -- BRING A FRIEND: the same close, then the Co-op page
+			self._friend = true
+			self._view:Hide()
+		end,
+		onCoach = function() -- a lost stage's advice: straight on to the coach's step
+			self._coach = self._v and self._v.Coach
+			self._view:Hide()
+		end,
+		onDaily = function() -- CLAIM DAILY: the window stays; the server's answer plays the reward show over it
+			if self._flight.begin() then
+				task.spawn(function()
+					NetClient.Request("ClaimQuest", "LOGIN")
+					task.delay(1, self._flight.finish)
+				end)
+			end
 		end,
 		onRestore = function()
 			local r = self._v and self._v.Restore
@@ -37,43 +67,42 @@ function Results.new(parent: GuiObject, deps: { fly: ((groups: { any }, origin: 
 			pcall(MarketplaceService.PromptProductPurchase, MarketplaceService, Players.LocalPlayer, r.ProductId)
 		end,
 	})
-	self.Root = self._view.Root
-	self._flyHandler = deps and deps.fly
+	self._show = deps.show
+	self._onContinue, self._onNext, self._onFriend = deps.onContinue, deps.onNext, deps.onFriend
+	self._onCoach = deps.onCoach
 	return self
 end
 
--- CONTINUE sends the run's rewards flying into the HUD: coins, gems and XP spread over the screen, then collect.
-function Results:_flyRewards()
-	local tiles = self._v and self._v.Tiles
-	if not (self._flyHandler and tiles) then
-		return
-	end
-	local kinds = { Coins = "Coin", Gems = "Gem", Xp = "Xp" }
-	local groups = {}
-	for _, tile in tiles do
-		local amount = tonumber((string.gsub(tostring(tile.Text), "[^%d]", ""))) or 0
-		if kinds[tile.Kind] and amount > 0 then
-			table.insert(groups, { Kind = kinds[tile.Kind], Amount = amount })
-		elseif tile.Kind == "Drop" and tile.DieId then
-			table.insert(groups, { Kind = "Die", Id = tile.DieId })
+-- The window closed: the rewards only fly into the HUD. It has just listed every one of them (a new player's free Epic too), so nothing is
+-- shown a second time; only a raid's Secret still has its cutscene (PurchaseFlow).
+function Results:_continue()
+	local groups, won, drop = ResultsLogic.rewards(self._v and self._v.Tiles)
+	local onDone, next = if self._friend then self._onFriend else self._onContinue, self._next
+	local coach = self._coach
+	self._next, self._friend, self._coach = nil, nil, nil
+	if coach and self._onCoach then
+		onDone = function()
+			self._onCoach(coach)
 		end
 	end
-	if #groups > 0 then
-		self._flyHandler(groups, self._view._hit)
+	if next and self._onNext then
+		onDone = function()
+			self._onNext(next, won)
+		end
 	end
-end
-
-function Results:_continue()
-	self:_flyRewards()
 	self._dismissed = true
 	self._pending = nil -- _pendingSig stays, so a re-read of the same snapshot cannot re-pop it
 	self:_hide()
+	if self._show and #groups > 0 then
+		self._show(groups, { drop = drop, onDone = onDone })
+	elseif onDone then
+		onDone()
+	end
 end
 
 function Results:_hide()
 	if self._open then
 		self._open = false
-		UiSounds.MenuClosed()
 		UiSounds.ResultsClosed()
 	end
 	self._view:Hide()
@@ -84,7 +113,17 @@ function Results:IsOpen(): boolean
 end
 
 -- snap: NetClient.Last, or any snapshot-like Ended table (a duel result handed over by the lobby server plugs in here: pass it as `snap`).
--- Idempotent: an unchanged view-model does nothing; Meta arriving later only refreshes the level bar.
+-- A die of the deck that can level up now (Bag's own rule), for the advice after a loss.
+local function levelUp(meta): string?
+	for _, item in DiceTab.GetItems(meta, NetClient.LastCatalog) do
+		if item.Equipped and item.Upgradable then
+			return item.Id
+		end
+	end
+	return nil
+end
+
+-- Idempotent: an unchanged view-model does nothing.
 function Results:Render(snap)
 	-- snap.PendingResult (lobby server, sent once, then cleared server-side): keep it here until the player presses CONTINUE.
 	local fresh = type(snap) == "table" and snap.PendingResult
@@ -100,7 +139,7 @@ function Results:Render(snap)
 		snap = self._pending -- later Lobby / Idle snapshots do not remove it
 	end
 	if type(snap) ~= "table" or snap.Phase ~= "Ended" then
-		self._dismissed, self._sig, self._v, self._hadLevel, self._hadTiles = false, nil, nil, false, false
+		self._dismissed, self._sig, self._v, self._hadTiles = false, nil, nil, false
 		if self._open then
 			self:_hide()
 		end
@@ -114,11 +153,13 @@ function Results:Render(snap)
 		snap,
 		NetClient.LastMeta,
 		{ Name = lp.DisplayName, UserId = lp.UserId },
-		NetClient.LastCatalog
+		NetClient.LastCatalog,
+		if snap.Result == "Lost" then levelUp(NetClient.LastMeta) else nil
 	)
 	if not v then
 		return
 	end
+	v.Level = nil -- not drawn: a late Meta must not redraw the window for it
 	self._v = v
 	local sig = HttpService:JSONEncode(v)
 	if sig == self._sig then
@@ -126,16 +167,17 @@ function Results:Render(snap)
 	end
 	self._sig = sig
 	local first = not self._open
-	local levelAppeared = v.Level ~= nil and not self._hadLevel -- Meta can land after the snapshot: animate the bar then
-	self._hadLevel = v.Level ~= nil
 	local tilesAppeared = #v.Tiles > 0 and not self._hadTiles -- the reward cells can land after the first Ended snapshot: pop them in then
 	self._hadTiles = #v.Tiles > 0
-	self._view:Render(v, first or levelAppeared or tilesAppeared)
+	if tilesAppeared then
+		local _, _, drop = ResultsLogic.rewards(v.Tiles)
+		RaidDropShow.Warm({ { Id = drop } })
+	end
+	self._view:Render(v, first or tilesAppeared)
 	if first then
 		self._open = true
 		self._view:Show()
-		UiSounds.MenuOpened()
-		UiSounds.MatchEnded(v.Kind)
+		UiSounds.MatchEnded(v.Stinger)
 	end
 end
 

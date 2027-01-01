@@ -90,6 +90,7 @@ function Gift.Describe(bundle: any): string
 		local name = if line.Kind == "Item"
 			then Inventory.Items[line.Id].Name
 			elseif line.Kind == "TraitCrystals" then "Trait Crystals"
+			elseif line.Kind == "Die" then Dice.Types[line.Id].name
 			elseif line.Id then line.Id
 			else line.Kind
 		table.insert(

@@ -1,6 +1,7 @@
 -- Roblox glue of the Duel queue: owns the MemoryStore and Teleport gateways, the per-server DuelQueue (all decisions
 -- live in Rules/DuelQueue) and the poll loop. MatchService calls Enqueue/Cancel/State and listens to the signals.
 --   QueueService.Changed(player)          the search state changed (Matched, ticket expired)
+--   QueueService.Paired(players, dr)      both players of a Duel are in this public server: start it (seat order, DR from before)
 --   QueueService.LocalBot(player, bot)    no human in time or the queue is unavailable: run the bot Duel in this server
 -- Studio cannot use MemoryStore or teleports reliably: it always takes the same-server bot path.
 
@@ -17,12 +18,15 @@ local Admin = require(script.Parent.Parent.Rules.Admin)
 local DuelQueue = require(script.Parent.Parent.Rules.DuelQueue)
 local DuelRoom = require(script.Parent.Parent.Rules.DuelRoom)
 local Signal = require(ReplicatedStorage.Shared.Core.Signal)
+local LoadingService = require(script.Parent.LoadingService)
 local ProfileService = require(script.Parent.ProfileService)
 
 local QueueService = {}
 
 QueueService.Changed = Signal.new()
 QueueService.LocalBot = Signal.new()
+QueueService.Paired = Signal.new()
+QueueService.HasPlot = nil :: (() -> boolean)? -- MatchService: a match slot is free
 
 local queue = nil -- DuelQueue
 local teleport = nil -- TeleportGateway
@@ -47,6 +51,16 @@ local function build()
 		end,
 		shouldStop = function()
 			return stopped
+		end,
+		jobId = game.JobId,
+		home = function(): string?
+			local room = #Players:GetPlayers() <= Players.MaxPlayers - 2 -- one for the guest, one for whoever joins meanwhile
+			local public = game.PrivateServerId == "" and game.JobId ~= ""
+			return if public and room and QueueService.HasPlot and QueueService.HasPlot() then game.JobId else nil
+		end,
+		here = function(userId: number): Player?
+			local player = Players:GetPlayerByUserId(userId)
+			return if player and ProfileService.Get(player) and LoadingService.IsReady(player) then player else nil
 		end,
 		localOnly = localOnly,
 	})
@@ -126,7 +140,9 @@ local function pollOnce()
 		if stopped then
 			return
 		end
-		if event.Player.Parent ~= nil then
+		if event.Kind == "Start" then
+			QueueService.Paired:Fire(event.Players, event.DR)
+		elseif event.Player.Parent ~= nil then
 			if event.Kind == "LocalBot" then
 				QueueService.LocalBot:Fire(event.Player, event.Bot)
 			else

@@ -32,6 +32,13 @@ local function world()
 				return "match-" .. w.matchCounter
 			end,
 			localOnly = overrides and overrides.localOnly,
+			jobId = overrides and overrides.jobId,
+			home = overrides and overrides.jobId and function()
+				return if overrides.full then nil else overrides.jobId
+			end,
+			here = function(userId)
+				return overrides and overrides.inside and overrides.inside[userId]
+			end,
 		})
 		return q, teleport
 	end
@@ -599,3 +606,70 @@ test("a bot Duel stores its descriptor, bot included; a failed store degrades to
 	expectEq(kinds(events), "LocalBot:3", "same-server bot")
 	expectEq(#reservedCalls(tc), 0, "nobody teleported without a descriptor")
 end)
+
+test(
+	"public servers: the longer waiter stays, the other joins them, the Duel starts there, nothing is reserved",
+	function()
+		local w = world()
+		local p1, p2 = player(1), player(2)
+		local inside = { [1] = p1 }
+		local a, ta = w.server(1, { jobId = "job-a", inside = inside })
+		local b, tb = w.server(2, { jobId = "job-b", inside = { [2] = p2 } })
+		a:Enqueue(p1, info(0))
+		w.t += 1
+		b:Enqueue(p2, info(100))
+		expectEq(kinds(a:Poll()), "Matched:1", "the host waits")
+		expectEq(kinds(b:Poll()), "Matched:2", "the guest")
+		expectEq(#ta.calls, 0, "nobody leaves the host's server and no server is reserved")
+		expectEq(#tb.calls, 1, "one join")
+		expectEq(tb.calls[1].Kind .. tb.calls[1].JobId, "Instancejob-a", "into the host's server")
+		b:Cancel(2) -- left server B
+		expectEq(#a:Poll(), 0, "not there yet")
+		inside[2] = p2
+		local events = a:Poll()
+		expectEq(#events, 1, "one event")
+		expectEq(events[1].Kind, "Start", "both are in")
+		for index, who in events[1].Players do
+			expectEq(events[1].DR[index], if who == p1 then 0 else 100, "each seat its own DR")
+		end
+		expectEq(a:SearchingCount(), 0, "the search is over")
+		expectEq(#a:Poll(), 0, "started once")
+	end
+)
+
+test("public servers: two searchers of one server just start", function()
+	local w = world()
+	local p1, p2 = player(1), player(2)
+	local a, ta = w.server(1, { jobId = "job-a", inside = { [1] = p1, [2] = p2 } })
+	a:Enqueue(p1, info(0))
+	a:Enqueue(p2, info(0))
+	local starts = 0
+	for _, event in a:Poll() do
+		starts += if event.Kind == "Start" then 1 else 0
+	end
+	expectEq(starts, 1, "one Duel")
+	expectEq(#ta.calls, 0, "no teleport")
+end)
+
+test(
+	"public servers: a guest who never arrives, a failed join and a lone player all end in a bot on the spot",
+	function()
+		local w = world()
+		local p1, p2 = player(1), player(2)
+		local a, ta = w.server(1, { jobId = "job-a", inside = { [1] = p1 } })
+		local b, tb = w.server(2, { jobId = "job-b", inside = { [2] = p2 }, full = true }) -- a full server is never the host
+		b:Enqueue(p2, info(0))
+		a:Enqueue(p1, info(0))
+		tb.failNext = 1
+		expectEq(kinds(b:Poll()), "LocalBot:2,Matched:2", "the join failed")
+		expectEq(tb.calls[1].JobId, "job-a", "the server with room hosts, although B waited as long")
+		a:Poll()
+		w.t += Config.GuestSeconds
+		expectEq(kinds(a:Poll()), "LocalBot:1", "the guest never came")
+		a:Enqueue(p1, info(0))
+		w.t += Config.BotAfterSeconds
+		expectEq(kinds(a:Poll()), "LocalBot:1", "nobody to play")
+		expectEq(#ta.calls, 0, "never moved")
+		expectEq(queued(w), 0, "no entry left behind")
+	end
+)

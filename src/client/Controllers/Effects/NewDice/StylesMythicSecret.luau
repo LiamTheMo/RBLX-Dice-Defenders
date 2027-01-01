@@ -1,5 +1,5 @@
 --!strict
--- Effect data for M02 Eclipse (Mythic) and S02 Doomsday (Secret) (ND\reports\V5.md). Registered by ONE require line in
+-- Effect data for XM02 Eclipse (Mythic) and XS02 Doomsday (Secret) (ND\reports\V5.md). Registered by ONE require line in
 -- NewDiceStyles.luau: require(script.Parent.NewDice.StylesMythicSecret).register(NewDiceStyles). Pure data and pure timing
 -- maths (tested headless in tests/luau/mythicsecretfx.spec.luau); the Instances live in MythicSecretFx.luau.
 --   in flight / on hit : RarityStyles profile (core + heart + Trails + impact layers) + `emitters` (EmitterLayers)
@@ -28,10 +28,10 @@ end
 
 local StylesMythicSecret = {}
 
--- Palettes (brief; S02 uses the brief palette over the sheet's cyan, rulings S02) -------------------------------------------
+-- Palettes (brief; XS02 uses the brief palette over the sheet's cyan, rulings XS02) -------------------------------------------
 local ECL_DARK, ECL_GOLD, ECL_ORANGE = hex("0B0B1E"), hex("F5C542"), hex("FF9F1C")
 local ECL_WHITE, ECL_RED = hex("FFF3C4"), hex("FF2D2D")
--- S02 keeps the die's own scheme (navy / cyan / silver, see Profiles/S02.luau); the names are historical.
+-- XS02 keeps the die's own scheme (navy / cyan / silver, see Profiles/XS02.luau); the names are historical.
 local DOOM_BODY, DOOM_RED, DOOM_GOLD, DOOM_BONE = hex("101628"), hex("32D9E6"), hex("6A86BC"), hex("C8DBE6")
 
 StylesMythicSecret.Colors = table.freeze({
@@ -45,9 +45,9 @@ StylesMythicSecret.Colors = table.freeze({
 	doomBone = DOOM_BONE,
 })
 
--- M02 Eclipse: dark disc with a gold rim ----------------------------------------------------------------------------------
+-- XM02 Eclipse: dark disc with a gold rim ----------------------------------------------------------------------------------
 -- core = dark Neon orb; heart = a thin gold Fx_Ring around it (heart.mesh, RarityEffects addFlightExtras); High tier only.
-local M02 = {
+local XM02 = {
 	core = {
 		mesh = "Fx_Orb",
 		aim = "orb",
@@ -106,8 +106,8 @@ local M02 = {
 	},
 }
 
--- S02 Doomsday: dark meteor (faceted rock with a red-hot core peeking out) -----------------------------------------------
-local S02 = {
+-- XS02 Doomsday: dark meteor (faceted rock with a red-hot core peeking out) -----------------------------------------------
+local XS02 = {
 	core = {
 		mesh = "Fx_Diamond",
 		aim = "y",
@@ -219,7 +219,7 @@ StylesMythicSecret.Cues = {
 
 -- Merge cues ("eclipse flash" / "sigil flash"), played at the merged die's top on a pip increase --------------------------
 StylesMythicSecret.Merge = {
-	M02 = { -- soft gold bloom + a smooth ring opening on the ground + random sparks (<= 19 live)
+	XM02 = { -- soft gold bloom + a smooth ring opening on the ground + random sparks (<= 19 live)
 		{
 			texture = "glow",
 			burst = 1,
@@ -254,7 +254,7 @@ StylesMythicSecret.Merge = {
 			spark = true,
 		},
 	},
-	S02 = { -- red bloom + ring + embers (<= 22 live)
+	XS02 = { -- red bloom + ring + embers (<= 22 live)
 		{
 			texture = "glow",
 			burst = 1,
@@ -537,7 +537,7 @@ function StylesMythicSecret.newFlashGate(gap: number)
 end
 
 -- Registration (called once by NewDiceStyles) ----------------------------------------------------------------------------
-StylesMythicSecret.Profiles = { M02 = M02, S02 = S02 }
+StylesMythicSecret.Profiles = { XM02 = XM02, XS02 = XS02 }
 
 function StylesMythicSecret.register(reg: { profiles: { [string]: any }, Registry: { [string]: any } })
 	for name, spec in StylesMythicSecret.Cues do
@@ -555,11 +555,11 @@ function StylesMythicSecret.register(reg: { profiles: { [string]: any }, Registr
 	for id, profile in StylesMythicSecret.Profiles do
 		reg.profiles[id] = profile
 	end
-	reg.Registry.M02 = function(style, _curve)
-		return style("M02", "Eclipse", "Orb", "F5C542", "FF9F1C", "F5C542", "0B0B1E", "FFF3C4")
+	reg.Registry.XM02 = function(style, _curve)
+		return style("XM02", "Eclipse", "Orb", "F5C542", "FF9F1C", "F5C542", "0B0B1E", "FFF3C4")
 	end
-	reg.Registry.S02 = function(style, _curve)
-		return style("S02", "Doomsday", "Meteor", "32D9E6", "6A86BC", "32D9E6", "101628", "C8DBE6")
+	reg.Registry.XS02 = function(style, _curve)
+		return style("XS02", "Doomsday", "Meteor", "32D9E6", "6A86BC", "32D9E6", "101628", "C8DBE6")
 	end
 end
 

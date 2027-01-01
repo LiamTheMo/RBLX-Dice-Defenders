@@ -126,3 +126,40 @@ test("load: ten matches stepping for five simulated minutes stay cheap", functio
 		("ten rooms cost %.2f ms per tick (budget 8 ms of the 100 ms tick at 10 Hz)"):format(perTickMs)
 	)
 end)
+
+test("plots: an admin who looks on gets what the players get, until they stop or play themselves", function()
+	local plots, who = Plots.new(3), players(4)
+	local room, other = plots:Open({ who[1] }), plots:Open({ who[2] })
+	expectEq(#plots:Audience(room), 1, "nobody looks on")
+	plots:Watch(who[3], who[1])
+	expectEq(plots:Audience(room)[2], who[3], "sent to the viewer too")
+	expectEq(#room.participants, 1, "a viewer has no seat")
+	expectEq(#plots:Audience(other), 1, "the other match is not shown")
+	plots:Open({ who[3] })
+	expectEq(plots:Watching(who[3]), nil, "their own match ends it")
+	plots:Watch(who[4], who[1])
+	plots:Watch(who[4], nil)
+	expectEq(#plots:Audience(room), 1, "stopped")
+end)
+
+test("match: Roster shows a late viewer every enemy on the road and takes nothing from the players", function()
+	local state = Match.New(7, Random.new(7), 0, Dice.Deck)
+	local now, alive = 0, 0
+	while alive < 2 and now < 60 do
+		now += 0.1
+		Match.Step(state, now)
+		Match.TakeOut(state)
+		alive = #state.enemies
+	end
+	expect(alive >= 2, "enemies on the road")
+	local batch = Match.Roster(state)
+	expectEq(#batch.S, alive, "all of them")
+	for i, record in batch.S do
+		local enemy = state.enemies[i]
+		expectEq(record.Id, enemy.id, "id")
+		expectEq(record.Hp, enemy.hp, "health left")
+		expect(math.abs(record.Speed * (now - record.SpawnAt) - enemy.dist) < 1, "where it is now")
+	end
+	local after = Match.TakeOut(state)
+	expectEq(#after.S + #after.H, 0, "the players' own batch is untouched")
+end)

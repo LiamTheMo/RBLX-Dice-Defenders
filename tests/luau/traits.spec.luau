@@ -1,9 +1,11 @@
+-- @release XM03
 local Server = game:GetService("ServerScriptService").Server
 local Traits = require(Server.Rules.Traits)
 local Match = require(Server.Rules.Match)
 local ProfileSchema = require(Server.Rules.ProfileSchema)
 local Board = require(Server.Rules.Board)
 local TraitDefs = require(game:GetService("ReplicatedStorage").Shared.TraitDefs)
+require(game:GetService("ServerStorage").TestSupport.PilotKits).Use(require(Server.Config.Movesets)) -- the test kits, not the live ones
 
 test("a reroll spends a crystal and stores a known trait on the die", function()
 	local p = ProfileSchema.Default()
@@ -21,8 +23,32 @@ test("a reroll is refused without crystals, for unknown or unowned dice, and cha
 	expect(not ok and code == "NoCrystals", "no crystals")
 	p.TraitCrystals = 5
 	expectEq(select(2, Traits.Reroll(p, "ZZ", Random.new(1))), "UnknownDie", "unknown")
-	expectEq(select(2, Traits.Reroll(p, "M01", Random.new(1))), "NotOwned", "not owned")
+	expectEq(select(2, Traits.Reroll(p, "M04", Random.new(1))), "NotOwned", "not owned")
 	expectEq(p.TraitCrystals, 5, "untouched")
+end)
+
+test("auto-reroll rolls a few at once, never past a selected trait or the last crystal", function()
+	local p = ProfileSchema.Default()
+	p.TraitCrystals = 100
+	expectEq(#string.split(select(2, Traits.RerollMany(p, "C01", Random.new(1), "")), ","), 1, "a click rolls once")
+	local ok, all = Traits.RerollMany(p, "C01", Random.new(1), ",")
+	all = string.split(all, ",")
+	expect(ok and #all == Traits.AUTO, "a full batch")
+	expectEq(p.Dice.C01.Trait, all[#all], "the last one is on the die")
+	expectEq(p.TraitCrystals, 99 - Traits.AUTO, "each roll is paid for")
+	-- the same rolls again with the second one selected: it stops there and keeps it
+	expect(all[1] ~= all[2], "this seed rolls two different traits first")
+	local _, cut = Traits.RerollMany(p, "C01", Random.new(1), `,{all[2]},`)
+	expectEq(cut, `{all[1]},{all[2]}`, "stops at the selected trait")
+	expectEq(p.Dice.C01.Trait, all[2], "and keeps it")
+	p.TraitCrystals = 2
+	expectEq(#string.split(select(2, Traits.RerollMany(p, "C01", Random.new(1), ",")), ","), 2, "only what can be paid")
+	expectEq(select(2, Traits.RerollMany(p, "C01", Random.new(1), ",")), "NoCrystals", "none left")
+	local n = 0
+	for _, trait in TraitDefs.List do
+		n += #trait.Id + 1
+	end
+	expect(n + 1 <= 512, "every trait selected still fits the request (RemoteGuard)")
 end)
 
 test("stored traits survive profile cleanup and swapping protects against stale requests", function()
@@ -212,13 +238,18 @@ test("Siphon pays extra kill MP, Pyre splashes a kill, Momentum speeds a merged 
 		table.insert(state.enemies, near)
 		local mp = state.mp
 		Match.Step(state, 0.1)
-		return state.mp - mp, near
+		return state.mp - mp, near, state.out.F
 	end
 	local plainMp, plainNear = killMp(nil)
 	local siphonMp = killMp("Siphon3")
 	expect(siphonMp > plainMp, "Siphon pays more MP")
-	local _, pyreNear = killMp("Pyre")
+	local _, pyreNear, events = killMp("Pyre")
 	expect(pyreNear.hp < plainNear.hp, "Pyre damages the neighbour")
+	local splash = events[#events]
+	expect(splash.ImpactOnly and not splash.Flight, "Pyre shows contact without a second launch")
+	expectEq(splash.Id, pyreNear.id)
+	expectEq(splash.Type, "C01")
+	expectEq(splash.Damage, plainNear.hp - pyreNear.hp)
 	local state = Match.New(1, Random.new(3), 0, { "C01" }, nil, nil, nil, nil, nil, { C01 = "Momentum" })
 	state.lastNow = 0
 	Board.Summon(state.board, 1, "C01", 1)
@@ -256,7 +287,7 @@ test("Affliction doubles every damage over time; Twin fires a merge ability twic
 		end
 		return 0
 	end
-	for _, dieId in { "R04", "E01" } do -- poison and burn: every DoT goes through the same multiplier
+	for _, dieId in { "R06", "E04" } do -- poison and burn: every DoT goes through the same multiplier
 		local plain = dotDps(dieId, nil)
 		expect(plain > 0, dieId .. " applies a DoT")
 		expectNear(
@@ -271,17 +302,17 @@ test("Affliction doubles every damage over time; Twin fires a merge ability twic
 			1,
 			Random.new(3),
 			0,
-			{ "M03" },
+			{ "XM03" },
 			nil,
 			nil,
 			nil,
 			nil,
 			nil,
-			if traitId then { M03 = traitId } else nil
+			if traitId then { XM03 = traitId } else nil
 		)
 		state.lastNow = 0
-		Board.Summon(state.board, 1, "M03", 1)
-		Board.Summon(state.board, 2, "M03", 1)
+		Board.Summon(state.board, 1, "XM03", 1)
+		Board.Summon(state.board, 2, "XM03", 1)
 		expect(Match.TryMerge(state, 1, 2), "merged")
 		return state.gavelMerges or 0
 	end
@@ -336,16 +367,16 @@ test("a trait survives a profile clean", function()
 	expectEq(back.Dice.C02.Trait, nil, "unknown dropped")
 end)
 
-
 test("feature locks allow only configured admins while locked", function()
 	local locks = require(game:GetService("ReplicatedStorage").Shared.FeatureLocks)
 	local admin = require(Server.Rules.Admin)
 	for _, feature in { "World2", "TraitReroll" } do
 		expect(locks.CanAccess(feature, admin.IsAllowed(855002824)), "admin can access " .. feature)
 		expect(
-			locks.CanAccess(feature, admin.IsAllowed(1)) == not locks.Definitions[feature].Locked,
+			locks.CanAccess(feature, admin.IsAllowed(1)) == not locks.IsLocked(feature),
 			"other users reach " .. feature .. " only once it is unlocked"
 		)
 	end
 	expect(not locks.CanAccess("UnknownFeature", true), "unknown features fail closed")
+	expect(locks.CanAccess("World2", false), "Infinite Rooms feature is available to non-admin players")
 end)

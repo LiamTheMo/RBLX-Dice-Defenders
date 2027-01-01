@@ -1,6 +1,6 @@
 --!strict
--- Codes popup logic: pure, no Instances. Shape rules and messages only (UX); the client
--- holds no codes or rewards, and the server re-checks every request.
+-- Codes menu logic: pure, no Instances. Shape rules, messages and the tickets' order only (UX); the client gets the public codes from
+-- the server (Meta.Codes), holds no secret one, and the server re-checks every request.
 
 local CodesLogic = {}
 
@@ -148,6 +148,21 @@ function CodesLogic.result(ok: boolean, code: string?, streak: number?, failures
 		return result(RATE_TEXT, "Error", lock, false)
 	end
 	return FAILURES[code :: string] or FALLBACK
+end
+
+-- Meta.Codes -> the tickets to claim (the best one first, else in the server's order: newest first) and the claimed ones.
+function CodesLogic.tickets(codes: { any }?): ({ any }, { any })
+	local ready: { any }, claimed: { any } = {}, {}
+	for _, row in codes or {} do
+		if row.Claimed then
+			table.insert(claimed, row)
+		elseif row.Best then
+			table.insert(ready, 1, row)
+		else
+			table.insert(ready, row)
+		end
+	end
+	return ready, claimed
 end
 
 return CodesLogic

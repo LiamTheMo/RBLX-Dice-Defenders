@@ -273,3 +273,27 @@ test("result messages fit one line", function()
 		expect(table.isfrozen(res), "frozen: " .. res.text)
 	end
 end)
+
+test(
+	"tickets: the best one first, the rest in the server's order, claimed ones apart; every reward has a cell",
+	function()
+		local Server = game:GetService("ServerScriptService").Server
+		local DailyLogic =
+			require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.Daily.DailyLogic)
+		local profile = require(Server.Rules.ProfileSchema).Default()
+		local Redeem = require(Server.Rules.Redeem)
+		expect(Redeem.Claim(profile, "BETA", 0), "one is claimed")
+		local ready, claimed = CodesLogic.tickets(Redeem.View(profile, 0))
+		expectEq(ready[1].Code, "CHRISTMAS", "the best one")
+		expectEq(ready[2].Code, "ODYSSEY", "then the newest")
+		expect(#ready == 9 and #claimed == 1 and claimed[1].Code == "BETA", "claimed apart")
+		for _, row in ready do
+			for _, reward in row.Rewards do
+				expect(DailyLogic.chip(reward) ~= nil, row.Code .. " " .. reward.Kind)
+			end
+			expect(#row.Rewards <= (if row.Best then 8 else 6), row.Code .. " fits its ticket")
+		end
+		ready, claimed = CodesLogic.tickets(nil)
+		expect(#ready == 0 and #claimed == 0, "nothing loaded yet")
+	end
+)

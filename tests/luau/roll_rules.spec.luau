@@ -10,10 +10,7 @@ local Economy = require(Server.Rules.Economy)
 local ProfileSchema = require(Server.Rules.ProfileSchema)
 
 local STANDARD = RollConfig.ById.Standard
-local bossOnly = {}
-for _, id in Balance.BossDice do
-	bossOnly[id] = true
-end
+local bossOnly = Balance.DropOnly -- boss and raid dice
 
 -- An rng whose rarity roll (1..10000) is always `bp` and whose die pick is always the first die of the rarity.
 local function fixed(bp)
@@ -41,7 +38,7 @@ end
 test(
 	"Standard: 1 roll 100 Gems, 10 rolls 1000; weights sum 10000, Mythic and Secret have positive odds; pity 1500 Mythic; Featured",
 	function()
-		expectEq(#RollConfig.Pools, 1, "one pool")
+		expectEq(#RollConfig.Pools, 2, "Standard and the event")
 		expect(STANDARD ~= nil and RollConfig.Pools[1] == STANDARD and STANDARD.Id == "Standard", "Standard by id")
 		local prices = {}
 		for _, p in STANDARD.Prices do
@@ -59,7 +56,7 @@ test(
 			expectEq(bp[rarity], want, rarity .. " weight")
 		end
 		expect(STANDARD.Pity.Rarity == "Mythic" and STANDARD.Pity.Max == 1500, "pity: Mythic on the 1500th roll")
-		expectEq(snap(STANDARD.Featured), snap({ "L01", "M01", "L02" }), "Astral is the center feature")
+		expectEq(snap(STANDARD.Featured), snap({ "L07", "M04", "L01" }), "Kanjako, Gajou and Borru are the features")
 		-- the pool's dice are exactly the Config/Dice entries of a weighted rarity, each listed under its own rarity
 		local n = 0
 		for id, t in Dice.Types do
@@ -78,8 +75,8 @@ test(
 			expect(i == 1 or STANDARD.Dice[i - 1].Id < d.Id, "sorted by Id")
 		end
 		expect(
-			table.find(STANDARD.ByRarity.Mythic, "M01") ~= nil and table.find(STANDARD.ByRarity.Secret, "S01") ~= nil,
-			"Astral and Wyvern are drawable"
+			table.find(STANDARD.ByRarity.Mythic, "M04") ~= nil and table.find(STANDARD.ByRarity.Secret, "S01") ~= nil,
+			"Gajou and Abductor are drawable"
 		)
 		for _, id in STANDARD.Featured do
 			expect(
@@ -118,7 +115,12 @@ test("a seeded 100,000-draw run follows the base distribution and awards valid d
 	for rarity, list in STANDARD.ByRarity do -- uniform within a rarity
 		local each = (byRarity[rarity] or 0) / #list
 		for _, id in list do
-			expectNear(byId[id] or 0, each, each * 0.25, id .. " share of " .. rarity)
+			expectNear(
+				byId[id] or 0,
+				each,
+				math.max(each * 0.25, 4 * math.sqrt(each)), -- 4 sigma for the small Mythic and Secret pools
+				id .. " share of " .. rarity
+			)
 		end
 	end
 end)
@@ -162,6 +164,16 @@ test("pity: with no Mythic in 1499 rolls the 1500th is Mythic; any Mythic resets
 	expect(natural[1].Rarity == "Mythic" and reset == 0, "a natural Mythic resets the counter")
 	local epic, climbed = Roll.Draw(40, STANDARD, 1, fixed(9889))
 	expect(epic[1].Rarity == "Epic" and climbed == 41, "an Epic does not")
+	-- the Secret counter beside it
+	local top, pityTop, secretTop = Roll.Draw(1499, STANDARD, 1, fixed(1), nil, nil, nil, STANDARD.Pity.Secret - 1)
+	expect(
+		top[1].Rarity == "Secret" and pityTop == 1499 and secretTop == 0,
+		"both due: the Secret first, the Mythic waits"
+	)
+	local nextUp, _, one = Roll.Draw(pityTop, STANDARD, 1, fixed(1), nil, nil, nil, secretTop)
+	expect(nextUp[1].Rarity == "Mythic" and one == 1, "the Mythic comes on the next roll")
+	local lucky, _, zero = Roll.Draw(0, STANDARD, 1, fixed(10000), nil, nil, nil, 500)
+	expect(lucky[1].Rarity == "Secret" and zero == 0, "a natural Secret resets it")
 	local bands = {
 		[1] = "Common",
 		[5889] = "Common",
@@ -242,10 +254,44 @@ test(
 	end
 )
 
+test("Legends of Uruk: only its own twelve dice, paid in Lapis alone, with fixed features and its own pity", function()
+	local event = RollConfig.ById.Event
+	expect(event.Lock == "EventUruk" and event.Currency == "Lapis", "locked to the event")
+	local sum = 0
+	for _, o in event.Odds do
+		sum += o.Bp
+	end
+	expectEq(sum, 10000, "weights sum")
+	local ids = {}
+	for _, d in event.Dice do
+		table.insert(ids, d.Id)
+		expect(bossOnly[d.Id], d.Id .. " is not in the normal pool")
+	end
+	local want = table.clone(Balance.EventDice.Banner)
+	table.sort(want)
+	expectEq(snap(ids), snap(want), "exactly the banner dice")
+	expectEq(snap(event.ByRarity.Secret), snap({ "S08" }), "one Secret; the other three drop in the modes")
+	expectEq(snap(RollConfig.FeaturedAt(event, 0)), snap(RollConfig.FeaturedAt(event, 9e8)), "the features stay")
+	local rich = profile(99999)
+	refused(rich, "Event", 1, true, "Insufficient", "Gems do not pay for it")
+	rich.Lapis, rich.RollPity.Event = 200, event.Pity.Max - 1
+	local ok, _, result = Roll.Buy(rich, "Event", 10, true, Random.new(3))
+	expect(ok and result ~= nil, "ten for 200 Lapis")
+	expect(rich.Lapis == 0 and rich.Gems == 99999, "Lapis spent, Gems untouched")
+	expect(rich.RollPity.Standard == 0 and rich.RollPity.Event < event.Pity.Max - 1, "its own pity paid out")
+	local top = 0
+	for id in rich.Dice do
+		if table.find(event.ByRarity.Mythic, id) or table.find(event.ByRarity.Secret, id) then
+			top += 1
+		end
+	end
+	expect(top >= 1, "a Mythic or better on the last pity roll")
+end)
+
 test("Buy rejections in order leave Gems, dice, pity and stats deep-equal", function()
 	local rich = profile(5000)
 	rich.RollPity.Standard = 33
-	for _, id in { "Event", "standard", "", "Standard ", "__index" } do
+	for _, id in { "event", "standard", "", "Standard ", "__index" } do
 		refused(rich, id, 1, true, "UnknownPool", "pool " .. id)
 	end
 	for _, count in { 0, 51, -1 } do
@@ -318,6 +364,7 @@ test("Buy: Overflow leaves the profile deep-equal; the 1500th roll pays a Mythic
 	expect(q.RollPity.Standard == 0 and result.Pity == 0, "counter reset")
 	local _, _, again = Roll.Buy(q, "Standard", 1, true, fixed(1))
 	expect(q.RollPity.Standard == 1 and again.Pity == 1, "and climbs again")
+	expectEq(q.RollSecretPity.Standard, 2, "both rolls count toward the Secret")
 
 	local capped = profile(1000)
 	capped.Stats.Rolls = Economy.MAX
@@ -347,31 +394,32 @@ test("Shape: pool a string of 1..16 bytes, count an integer in 1..50", function(
 end)
 
 test("active roster has the requested counts; every drawable die can roll; removed ids are unknown", function()
-	local counts = { Common = 0, Rare = 0, Epic = 0, Legendary = 0, Mythic = 0, Secret = 0 }
+	local counts = { Common = 0, Rare = 0, Epic = 0, Legendary = 0, Mythic = 0, Exclusive = 0, Secret = 0 }
 	for _, die in Dice.Types do
 		counts[die.rarity] += 1
 	end
 	for rarity, count in
 		{
-			Common = 11,
-			Rare = 7,
-			Epic = 7, -- E01..E03 + E11..E14
-			Legendary = 11, -- L01..L11
-			Mythic = 5, -- M01..M05
-			Secret = if Dice.Types.S02 then 2 else 1,
+			Common = 22,
+			Rare = 18,
+			Epic = 14,
+			Legendary = 15,
+			Mythic = 11,
+			Exclusive = 1,
+			Secret = 11, -- docs/DICE_ROSTER_V3.md
 		}
 	do
 		expectEq(counts[rarity], count, rarity .. " roster")
 	end
-	for _, id in { "E04", "E05", "E06", "E07", "E08", "E09", "E10" } do
-		expect(Dice.Types[id] == nil, id .. " removed from Config")
+	for _, id in { "C23", "R19", "E15", "L16", "M12", "S13" } do -- ids past the roster are unknown
+		expect(Dice.Types[id] == nil, id .. " not in Config")
 		for _, die in STANDARD.Dice do
 			expect(die.Id ~= id, id .. " excluded from rolls")
 		end
 	end
 end)
 
-test("Roll Potion: Legendary, Mythic and Secret come up 1.5x as often, Common pays for it", function()
+test("Roll Potions: Legendary, Mythic and Secret come up 1.5x (Super: 2x) as often, Common pays for it", function()
 	local function counts(luck)
 		local rng = Random.new(7)
 		local n, by = 400_000, {}
@@ -382,8 +430,11 @@ test("Roll Potion: Legendary, Mythic and Secret come up 1.5x as often, Common pa
 		end
 		return by, n
 	end
-	local base, n = counts(false)
-	local lucky = counts(true)
+	local base, n = counts(nil)
+	local lucky, super = counts(RollConfig.LuckMul), counts(RollConfig.SuperLuckMul)
+	expect(math.abs(super.Legendary / base.Legendary - 2) < 0.2, "Super: Legendary about 2x")
+	local p = { RollPotionUntil = 10, SuperRollUntil = 5 }
+	expect(Roll.Luck(p, 4) == 2 and Roll.Luck(p, 5) == 1.5 and Roll.Luck(p, 10) == nil, "the Super one runs first")
 	for _, rarity in { "Legendary", "Mythic" } do
 		local want = (base[rarity] or 0) * 1.5
 		expect(
@@ -399,3 +450,69 @@ test("Roll Potion: Legendary, Mythic and Secret come up 1.5x as often, Common pa
 	expectEq(total, n, "every draw lands on a rarity")
 	expect(math.abs(lucky.Rare - base.Rare) < base.Rare * 0.03, "Rare and Epic are untouched")
 end)
+
+test(
+	"featured rate-up: the featured dice share half of their rarity, the others split the rest, everything sums to 100%",
+	function()
+		for _, pool in RollConfig.Pools do
+			for slot = 0, 60 do
+				local featured = RollConfig.FeaturedAt(pool, slot * RollConfig.FeaturedPeriod)
+				local chances, sum = RollConfig.Chances(pool, featured), 0
+				for _, odds in pool.Odds do
+					local up, upN, rest, restN = 0, 0, 0, 0
+					for _, id in pool.ByRarity[odds.Rarity] do
+						sum += chances[id]
+						if table.find(featured, id) then
+							up, upN = up + chances[id], upN + 1
+						else
+							rest, restN = rest + chances[id], restN + 1
+						end
+					end
+					expectNear(up + rest, odds.Bp / 100, 1e-9, odds.Rarity .. " keeps its own chance")
+					if upN > 0 and restN > 0 then
+						expectNear(
+							up,
+							math.max(0.5, upN / (upN + restN)) * odds.Bp / 100,
+							1e-9,
+							odds.Rarity .. " featured half"
+						)
+					end
+				end
+				expectNear(sum, 100, 1e-9, pool.Id .. " total")
+			end
+		end
+	end
+)
+
+test(
+	"featured rate-up: 200,000 forced Mythics land as Roll.Chances says, pity included; no featured list = all equal",
+	function()
+		local pool = RollConfig.ById.Standard
+		local featured = RollConfig.FeaturedAt(pool, 0)
+		local chances, n = RollConfig.Chances(pool, featured), 200000
+		local function mythics(pity: number, list)
+			local rng, by = Random.new(5), {}
+			for _ = 1, n do
+				local rows = Roll.Draw(
+					pity,
+					pool,
+					1,
+					rng,
+					false,
+					if pity == 0 then { Rarity = "Mythic", Left = 1 } else nil,
+					list
+				)
+				by[rows[1].Id] = (by[rows[1].Id] or 0) + 1
+			end
+			return by
+		end
+		local ids = pool.ByRarity.Mythic
+		local forced, byPity, even = mythics(0, featured), mythics(pool.Pity.Max - 1, featured), mythics(0, nil)
+		for _, id in ids do
+			local want = n * chances[id] / 0.1 -- Mythic is 0.1% of all rolls
+			expectNear(forced[id], want, 5 * math.sqrt(want), id .. " forced")
+			expect(math.abs(byPity[id] - want) < 5 * math.sqrt(want), id .. " by pity")
+			expectNear(even[id], n / #ids, 5 * math.sqrt(n / #ids), id .. " without a banner")
+		end
+	end
+)

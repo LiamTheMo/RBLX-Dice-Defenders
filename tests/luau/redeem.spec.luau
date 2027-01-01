@@ -11,7 +11,7 @@ local Economy = require(Server.Rules.Economy)
 local ProfileSchema = require(Server.Rules.ProfileSchema)
 local RemoteGuard = require(Server.Infrastructure.RemoteGuard)
 
-local T = 1_800_000_000 -- a fixed os.time()
+local T = 1_790_000_000 -- a fixed os.time()
 local L = Balance.Redeem
 
 local function fresh()
@@ -183,7 +183,7 @@ test("limiter: the 50th failure of a session flags abuse exactly once", function
 end)
 
 test("shipped catalog: the launch code BETA first; every code is well formed", function()
-	expectEq(#Codes.List, 4, "BETA, RELEASE, the stand-in TRAITS code and the Rewards NPC gift")
+	expectEq(#Codes.List, 11, "ten typeable codes and the Rewards NPC gift")
 	local beta = Codes.ByCode.BETA
 	expect(beta ~= nil and beta.Id == "beta", "BETA -> beta")
 	expectEq(beta.Gold, 1500, "1500 Gold")
@@ -201,9 +201,53 @@ test("shipped catalog: the launch code BETA first; every code is well formed", f
 	expect(table.isfrozen(Codes.List) and table.isfrozen(Codes.ByCode), "catalog frozen")
 	-- Every Id ever shipped: append here, never remove. A deleted entry would drop its
 	-- saved flags on load, and re-adding the Id would pay everyone again.
-	for _, id in { "beta", "community" } do
+	-- "traits" and "frost" were retired in the overhaul (their saved flags drop on load; do not re-add them).
+	for _, id in
+		{
+			"beta",
+			"release",
+			"leveling",
+			"slayer",
+			"10ccu",
+			"lobbyrevamp",
+			"spiral",
+			"raidlaunch",
+			"christmas2026",
+			"odyssey2026",
+			"community",
+		}
+	do
 		expect(Codes.ById[id] ~= nil, "shipped id still in the catalog: " .. id)
 	end
+end)
+
+test("the Update Log shows every code that still works with exactly what the server pays", function()
+	local Log =
+		require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Controllers.UpdateLog.UpdateLogData)
+	local FIELD = { Coin = "Gold", Gem = "Gems", TraitCrystal = "TraitCrystals", RaidToken = "RaidTokens" }
+	local shown = 0
+	for _, release in Log do
+		for _, section in release.Sections do
+			for _, item in if section.Kind == "Codes" then section.Items else {} do
+				local entry = Codes.ByCode[item.Code]
+				expectEq(entry.ExpiresAt, nil, item.Code .. " still works")
+				local paid = 0
+				for _ in entry.Items or {} do
+					paid += 1
+				end
+				for _, field in FIELD do
+					paid += if entry[field] then 1 else 0
+				end
+				for _, chip in item.Rewards do
+					local want = if chip.Kind == "Item" then entry.Items[chip.Id] else entry[FIELD[chip.Kind]]
+					expectEq(tonumber((string.gsub(chip.Text, "^x", ""))), want, item.Code .. " " .. chip.Kind)
+				end
+				expectEq(#item.Rewards, paid, item.Code .. " lists every reward")
+				shown += 1
+			end
+		end
+	end
+	expectEq(shown, 3, "CHRISTMAS, RAIDS and ODYSSEY")
 end)
 
 test("no module under src/shared or src/client holds a code or a code table", function()
@@ -211,13 +255,30 @@ test("no module under src/shared or src/client holds a code or a code table", fu
 	for path, source in __sources do
 		if string.sub(path, 1, 18) == "ReplicatedStorage/" or string.sub(path, 1, 14) == "StarterPlayer/" then
 			scanned += 1
-			expect(not string.find(source, "BETA", 1, true), path .. " contains BETA")
+			-- UpdateLogData holds public display copies of the codes (its header says so); BETA is also
+			-- the version name there, which is not a code.
+			local display = string.find(path, "UpdateLog/UpdateLogData", 1, true) ~= nil
+				or string.find(path, "Controllers/UpdatePedestal", 1, true) ~= nil -- the lobby sign lists the public codes
+				or string.find(path, "Shared/TitleDefs", 1, true) ~= nil -- the BETA title is a title name, not a code
+				or string.find(path, "Controllers/TitleFxLogic", 1, true) ~= nil -- its look
+			expect(display or not string.find(source, "BETA", 1, true), path .. " contains BETA")
 			expect(not string.find(source, "ByCode", 1, true), path .. " has a code lookup")
 			for _, entry in Codes.List do
-				-- RELEASE is the public Guidebook code: the walkthrough types it into the Codes box for the player
-				local guideCode = entry.Code == "RELEASE"
-					and string.find(path, "Guide/WalkthroughLogic", 1, true) ~= nil
-				expect(guideCode or not string.find(source, entry.Code, 1, true), path .. " contains " .. entry.Code)
+				-- ODYSSEY is the public Guidebook code: the walkthrough types it into the Codes box for the player
+				local guideCode = entry.Code == "ODYSSEY" -- and the name of the event's mode, all over the client
+				-- SPIRAL is also in the world name SPIRAL TOWN, RAIDS is also the game mode's name
+				local worldName = (entry.Code == "SPIRAL" and string.find(path, "Play/PlayLogic", 1, true) ~= nil)
+					or (
+						entry.Code == "RAIDS"
+						and (
+							string.find(path, "Controllers/Play/", 1, true) ~= nil
+							or string.find(path, "Shared/UnlockDefs", 1, true) ~= nil
+						)
+					)
+				expect(
+					display or guideCode or worldName or not string.find(source, entry.Code, 1, true),
+					path .. " contains " .. entry.Code
+				)
 			end
 		end
 	end
@@ -253,6 +314,36 @@ test("Claim pays through Rewards.Apply: Gold and optional Gems land whole or not
 	expect(not string.find(source, "TryChange", 1, true), "Redeem pays only through Rewards.Apply")
 end)
 
+test("RAIDS pays Raid Tokens; CHRISTMAS pays more Gold, Gems and crystals than any other code", function()
+	local p = ProfileSchema.Default()
+	expect(Redeem.Claim(p, "raids", 0), "RAIDS")
+	expectEq(p.RaidTokens, 50, "tokens")
+	local best = Codes.ByCode.CHRISTMAS
+	for _, entry in Codes.List do
+		for _, field in { "Gold", "Gems", "TraitCrystals" } do
+			expect(entry == best or (entry[field] or 0) < best[field], `{entry.Code} {field}`)
+		end
+	end
+	expect(Redeem.Claim(p, "Christmas", 0), "CHRISTMAS")
+	expectEq(p.RaidTokens, 75, "tokens on top")
+	for id, n in best.Items do
+		expectEq(p.Items[id], n, id)
+	end
+end)
+
+test("since 2026-12-31 only CHRISTMAS, RAIDS and ODYSSEY still pay", function()
+	local p, working = ProfileSchema.Default(), {}
+	for _, entry in Codes.List do
+		local ok, code = Redeem.Claim(p, entry.Code, 1798675200)
+		if ok then
+			table.insert(working, entry.Code)
+		else
+			expectEq(code, if entry.Community then "Invalid" else "Expired", entry.Code)
+		end
+	end
+	expectEq(table.concat(working, " "), "RAIDS CHRISTMAS ODYSSEY")
+end)
+
 test("the Rewards NPC gift is never typeable: only ClaimId pays it, once", function()
 	local profile = ProfileSchema.Default()
 	local ok, code = Redeem.Claim(profile, "COMMUNITY_REWARD", 0)
@@ -262,4 +353,29 @@ test("the Rewards NPC gift is never typeable: only ClaimId pays it, once", funct
 	expect(paid and profile.Gold > before and profile.Redeemed.community == true, "ClaimId pays and flags it")
 	local again, why = Redeem.ClaimId(profile, "community", 0)
 	expect(not again and why == "AlreadyRedeemed", "once only")
+end)
+
+test("View sends only public codes: never a secret one, one that has not started or the Rewards NPC gift", function()
+	local LIST = {
+		List = {
+			{ Id = "a", Code = "OPEN", Gold = 10, Gems = 5, Public = true },
+			{ Id = "b", Code = "SECRET", Gold = 10 },
+			{ Id = "c", Code = "SOON", Gold = 10, Public = true, StartsAt = T + 60 },
+			{ Id = "d", Code = "OLD", Gold = 10, Public = true, ExpiresAt = T },
+		},
+	}
+	local p = fresh()
+	local function codes(rows)
+		local out = {}
+		for _, row in rows do
+			table.insert(out, row.Code .. (if row.Claimed then "*" else ""))
+		end
+		return table.concat(out, " ")
+	end
+	expectEq(codes(Redeem.View(p, T, LIST)), "OPEN", "only the running public one")
+	p.Redeemed.d, p.Redeemed.b = true, true
+	expectEq(codes(Redeem.View(p, T, LIST)), "OLD* OPEN", "an expired one stays for whoever claimed it")
+	for _, row in Redeem.View(p, T) do
+		expect(Codes.ByCode[row.Code].Public and not Codes.ByCode[row.Code].Community, row.Code .. " is public")
+	end
 end)

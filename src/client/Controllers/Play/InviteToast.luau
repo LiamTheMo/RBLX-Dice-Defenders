@@ -1,9 +1,12 @@
--- Co-op invite card: slides in from the top of the screen (centred, clear of Roblox's top-left buttons) with ACCEPT / DECLINE and
--- a countdown bar. Real px (it lives on the Lobby ScreenGui, above the menus, under the plain toast).
--- InviteToast.new(gui, { toast = (string) -> (), openCoop = () -> () }) -> :Destroy()
--- Listens to NetClient.Invite. One card at a time, the rest queue (CoopLogic.queue). Ignored while a match plays or the Roll
--- a match is on. A timeout counts as a decline WITHOUT sending anything (the server expires the invite itself).
+-- Co-op invite and trade request card: a small card that slides in from the right edge, low on the right side: the player's picture,
+-- name, level and title, ACCEPT / DECLINE and a countdown bar. Real px (it lives on the Lobby ScreenGui, above the menus, under the
+-- plain toast).
+-- InviteToast.new(gui, { toast = (string) -> () }) -> :Destroy()
+-- Listens to NetClient.Invite. One card at a time, the rest queue (CoopLogic.queue). Ignored while a
+-- match is on. A timeout counts as a decline WITHOUT sending anything (the server expires the invite itself).
 
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
@@ -12,11 +15,18 @@ local CoopLogic = require(script.Parent.CoopLogic)
 local NetClient = require(script.Parent.Parent.NetClient)
 local Parts = require(script.Parent.Parent.Bag.Parts)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
+local TitleFx = require(script.Parent.Parent.TitleFx)
+local TradeLogic = require(script.Parent.Parent.Trade.TradeLogic)
+local UiKit = require(script.Parent.Parent.UiKit)
+local NameTagLogic = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("NameTagLogic"))
 
 local Z = 390 -- above the Results window (300+), below the plain toast (400)
-local CARD_H = 132
-local BTN_H = 48 -- real px, >= 44
-local TOP = 8
+local CARD_W, CARD_H = 310, 150 -- real px
+local BTN_H = 44
+local PAD = 12
+local FACE = 58
+local EDGE, BOTTOM = 14, 84 -- from the right and the bottom edge of the screen
+local TRADE, COOP = Color3.fromRGB(255, 205, 70), Color3.fromRGB(120, 200, 255)
 
 local InviteToast = {}
 InviteToast.__index = InviteToast
@@ -29,8 +39,8 @@ function InviteToast.new(gui, deps)
 	local current -- { Invite, Card, Fill, Start, Token }
 	local token = 0
 
-	local function tween(card, y: number, style, dir, seconds: number, done)
-		local goal = { Position = UDim2.new(0.5, 0, 0, y) }
+	local function tween(card, x: number, style, dir, seconds: number, done)
+		local goal = { Position = UDim2.new(1, x, 1, -BOTTOM) }
 		if SettingsLogic.get("reducedMotion") then
 			card.Position = goal.Position
 			if done then
@@ -56,7 +66,7 @@ function InviteToast.new(gui, deps)
 		if cur.Beat then
 			cur.Beat:Disconnect()
 		end
-		tween(cur.Card, -CARD_H - 20, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0.2, function()
+		tween(cur.Card, CARD_W + 20, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0.2, function()
 			cur.Card:Destroy()
 			if alive then
 				showNext()
@@ -66,10 +76,15 @@ function InviteToast.new(gui, deps)
 
 	local function answer(action: string, invite)
 		task.spawn(function()
-			local ok = NetClient.Request("PartyAction", action, invite.FromUserId) -- a rejection toasts from Lobby
-			if ok and action == "Accept" and alive then
-				deps.openCoop()
+			if invite.Trade then -- accepted: the server sends the table and the Trade menu opens itself
+				local ok, code = NetClient.Request("TradeAction", action, invite.FromUserId)
+				local text = if ok then nil else TradeLogic.Text(code)
+				if text then
+					deps.toast(text)
+				end
+				return
 			end
+			NetClient.Request("PartyAction", action, invite.FromUserId) -- a rejection toasts from Lobby; Play opens on the new team by itself
 		end)
 	end
 
@@ -89,29 +104,52 @@ function InviteToast.new(gui, deps)
 		token += 1
 		local card = Chrome.panel(gui, {
 			Name = "CoopInvite",
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, -CARD_H - 20),
-			Size = UDim2.fromOffset(math.max(260, math.min(440, gui.AbsoluteSize.X - 280)), CARD_H),
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, CARD_W + 20, 1, -BOTTOM),
+			Size = UDim2.fromOffset(CARD_W, CARD_H),
 			ZIndex = Z,
 			Radius = 18,
 		})
 		card.Active = true -- sinks taps so they never reach the menus behind
-		local title = Parts.text(card, {
-			Name = "Title",
-			Text = `{invite.FromName} invited you to Co-op`,
-			TextSize = 24,
-			Position = UDim2.fromOffset(14, 8),
-			Size = UDim2.new(1, -28, 0, 34),
+		local face = UiKit.make("ImageLabel", {
+			Name = "Face",
+			BackgroundColor3 = Color3.fromRGB(20, 20, 30),
+			BorderSizePixel = 0,
+			Image = if invite.FromUserId > 0
+				then `rbxthumb://type=AvatarHeadShot&id={invite.FromUserId}&w=150&h=150`
+				else "",
+			Position = UDim2.fromOffset(PAD, PAD),
+			Size = UDim2.fromOffset(FACE, FACE),
 			ZIndex = Z + 2,
-		}, 2)
-		title.TextSize = Parts.fitSize(title.Text, card.Size.X.Offset - 40, 24, 14)
-		local w = (card.Size.X.Offset - 14 * 2 - 10) / 2
+		}, card)
+		UiKit.make("UICorner", { CornerRadius = UDim.new(0, 12) }, face)
+		local textX = PAD + FACE + 10
+		local function line(name: string, str: string, size: number, x: number, y: number, right: number, props)
+			props = props or {}
+			props.Name, props.Text, props.TextSize = name, str, size
+			props.TextXAlignment, props.TextTruncate = Enum.TextXAlignment.Left, Enum.TextTruncate.AtEnd
+			props.Position, props.Size = UDim2.fromOffset(x, y), UDim2.new(1, -x - right, 0, math.ceil(size * 1.25))
+			props.ZIndex = Z + 2
+			return Parts.text(card, props, 2)
+		end
+		line("Kind", if invite.Trade then "TRADE REQUEST" else "CO-OP INVITE", 15, textX, 9, PAD, {
+			TextColor3 = if invite.Trade then TRADE else COOP,
+		})
+		line("PlayerName", invite.FromName, 22, textX, 27, PAD, { AutoLocalize = false })
+		local from = Players:GetPlayerByUserId(invite.FromUserId)
+		if from then
+			local level = from:GetAttribute(NameTagLogic.LEVEL_ATTRIBUTE) or 1
+			line("Level", "Lv " .. level, 15, textX, 54, PAD, { TextColor3 = TRADE })
+			local id = from:GetAttribute(NameTagLogic.TITLE_ATTRIBUTE)
+			TitleFx.apply(line("PlayerTitle", NameTagLogic.titleText(id), 15, textX + 52, 54, PAD), id, true)
+		end
+		local w = (CARD_W - PAD * 2 - 8) / 2
 		local function btn(label: string, style: string, x: number, action: string)
 			local b = Parts.button(
 				card,
-				{ Name = label, Style = style, Label = label, TextSize = 26, Size = UDim2.fromOffset(w, BTN_H) }
+				{ Name = label, Style = style, Label = label, TextSize = 21, Size = UDim2.fromOffset(w, BTN_H) }
 			)
-			b.Position = UDim2.fromOffset(x, 50)
+			b.Position = UDim2.fromOffset(x, PAD + FACE + 8)
 			b.ZIndex = Z + 2
 			b.Label.ZIndex = Z + 3
 			b.Activated:Connect(function()
@@ -121,12 +159,12 @@ function InviteToast.new(gui, deps)
 				end
 			end)
 		end
-		btn("ACCEPT", "Green", 14, "Accept")
-		btn("DECLINE", "Grey", 14 + w + 10, "Decline")
+		btn("ACCEPT", "Green", PAD, "Accept")
+		btn("DECLINE", "Red", PAD + w + 8, "Decline")
 		local _, fill = Chrome.track(card, {
 			Name = "Countdown",
-			Position = UDim2.new(0, 14, 1, -22),
-			Size = UDim2.new(1, -28, 0, 8),
+			Position = UDim2.new(0, PAD, 1, -15),
+			Size = UDim2.new(1, -PAD * 2, 0, 6),
 			ZIndex = Z + 2,
 		})
 		local cur = { Invite = invite, Card = card, Fill = fill, Start = os.clock(), Token = token }
@@ -134,22 +172,33 @@ function InviteToast.new(gui, deps)
 		cur.Beat = RunService.Heartbeat:Connect(function()
 			local left = CoopLogic.fractionLeft(cur.Start, invite.Seconds, os.clock())
 			fill.Size = UDim2.fromScale(left, 1)
-			if left <= 0 and current == cur then
-				dismiss() -- timeout = decline, nothing sent
+			if (left <= 0 or (not invite.Trade and CoopLogic.teamFull(NetClient.Last))) and current == cur then
+				dismiss() -- timeout, or in a team by now: nothing sent
 			end
 		end)
-		tween(card, TOP, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.3)
+		tween(card, -EDGE, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0.35)
 	end
 
+	local function arrived(payload, trade: boolean?)
+		local invite: any = CoopLogic.cleanInvite(payload)
+		if
+			not invite
+			or CoopLogic.inviteBlocked(NetClient.Last)
+			or (not trade and CoopLogic.teamFull(NetClient.Last))
+		then
+			return
+		end
+		invite.Trade = trade
+		queue:push(invite)
+		showNext()
+	end
+	table.insert(conns, NetClient.Invite:Connect(arrived))
 	table.insert(
 		conns,
-		NetClient.Invite:Connect(function(payload)
-			local invite = CoopLogic.cleanInvite(payload)
-			if not invite or CoopLogic.inviteBlocked(NetClient.Last) then
-				return
+		NetClient.Trade:Connect(function(payload)
+			if payload.Kind == "Ask" then
+				arrived(payload, true)
 			end
-			queue:push(invite)
-			showNext()
 		end)
 	)
 	-- A match starting drops the card and the queue.

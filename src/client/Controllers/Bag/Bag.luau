@@ -10,13 +10,14 @@ local Shell = require(script.Parent.Shell)
 local Parts = require(script.Parent.Parts)
 local TeamsPopup = require(script.Parent.TeamsPopup)
 local QtyPopup = require(script.Parent.QtyPopup)
-local Display = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Display"))
 local Sprites = require(script.Parent.BagSprites)
 local DieSprites = require(script.Parent.Parent.Sprites)
 local BagLogic = require(script.Parent.BagLogic)
 local Dice = require(script.Parent.Tabs.Dice)
 local Items = require(script.Parent.Tabs.Items)
 local Cosmetics = require(script.Parent.Tabs.Cosmetics)
+
+local UiSounds = require(script.Parent.Parent.UiSounds)
 
 local ACTION = "BagClose"
 local SEND_GAP = 0.1 -- server rate is 10/s: stay at or under it
@@ -43,6 +44,19 @@ local UPGRADE_REPLIES = { -- UpgradeDie refusals; anything unlisted reads "Somet
 	RateLimited = "Too fast, try again",
 	Insufficient = "Not enough copies",
 	NoGold = "Not enough gold",
+	NotLoaded = "Still loading",
+	NotOwner = "This server is in use",
+	Network = "Connection problem",
+}
+local MASTERY_REPLIES = { -- RaiseMastery refusals
+	ComingSoon = "Coming soon",
+	LevelTooLow = "Reach the top level first",
+	MaxMastery = "Already max mastery",
+	UnknownDie = "Unknown die",
+	NotOwned = "You don't own that",
+	WrongPhase = "Not during a match",
+	RateLimited = "Too fast, try again",
+	Insufficient = "Not enough copies",
 	NotLoaded = "Still loading",
 	NotOwner = "This server is in use",
 	Network = "Connection problem",
@@ -123,8 +137,8 @@ function Bag.new(parent, deps)
 		Parts.setButton(teamsButton, {})
 	end
 	topSlot:GetPropertyChangedSignal("Size"):Connect(fitTop)
-	local teamsPopup = TeamsPopup.new(shell.Window, 60)
-	local qtyPopup = QtyPopup.new(shell.Window, 70)
+	local teamsPopup = TeamsPopup.new(shell)
+	local qtyPopup = QtyPopup.new(shell)
 
 	local meta -- latest Meta payload (NetClient.LastMeta)
 	local catalog -- display catalogue (NetClient.LastCatalog)
@@ -139,7 +153,14 @@ function Bag.new(parent, deps)
 
 	local function resetState()
 		for i, tab in TABS do
-			state[i] = { query = "", sort = tab.DefaultSort, cat = tab.Tabs and tab.Tabs[1].Id, selected = nil, scroll = 0, qty = 1 }
+			state[i] = {
+				query = "",
+				sort = tab.DefaultSort,
+				cat = tab.Tabs and tab.Tabs[1].Id,
+				selected = nil,
+				scroll = 0,
+				qty = 1,
+			}
 		end
 		pending = nil
 	end
@@ -217,16 +238,19 @@ function Bag.new(parent, deps)
 			detail:SetFallback(tab.Fallback)
 			toolbar:SetPlaceholder(tab.Placeholder)
 			toolbar:SetQuery(st.query)
-			toolbar:SetTabs(tab.Tabs, st.cat)
+			local tabs = tab.Tabs
+			toolbar:SetTabs(tabs, st.cat)
 			local soon = false
-			for _, t in tab.Tabs or {} do
+			for _, t in tabs or {} do
 				soon = soon or (t.Id == st.cat and t.Soon == true)
 			end
 			comingSoon.Visible = soon
 			if toolbar.SetCount then -- Parts.Toolbar shows it once it has the slot (open request in notes)
 				toolbar:SetCount(if tab.Count then tab.Count(meta, catalog) else nil, tab.CountGain == true)
 			end
-			grid:SetEmptyText(if st.query ~= "" then "No results" else (tab.EmptyTexts and tab.EmptyTexts[st.cat]) or tab.EmptyText)
+			grid:SetEmptyText(
+				if st.query ~= "" then "No results" else (tab.EmptyTexts and tab.EmptyTexts[st.cat]) or tab.EmptyText
+			)
 			grid:SetItems(view)
 			grid:SetSelected(st.selected)
 			renderDetail()
@@ -263,7 +287,10 @@ function Bag.new(parent, deps)
 			if code == "Throttled" then
 				return -- the HUD already says "Too fast, try again"
 			end
-			if not (ok and action == "Tablet") then -- a used tablet needs no "+1 copy": the die flying into the Bag says it
+			if ok and action == "Shiny" then
+				return -- the switch and its sound say it
+			end
+			if not (ok and action == "Tablet") then -- a used shard needs no "+1 copy": the die flying into the Bag says it
 				toast(if ok then DONE[action] else REPLIES[code] or tostring(code))
 			end
 			if ok and action == "Tablet" and fly then
@@ -272,23 +299,29 @@ function Bag.new(parent, deps)
 		end)
 	end
 
-	-- Owned dice of one rarity (Meta order) for the tablet picker.
+	-- Owned dice of one rarity (Meta order) for the shard picker.
 	local function ownedDice(rarity: string)
 		local list = {}
-		for _, d in meta and meta.Dice or {} do
-			local info = Display.Dice[d.Id]
-			if info and info.Rarity == rarity then
-				local art = DieSprites.Dice[DieSprites.DieArt[d.Id] or ""]
+		for _, d in Dice.GetItems(meta, catalog) do
+			if d.Rarity == rarity then
 				table.insert(list, {
 					Id = d.Id,
-					Name = info.Name,
+					Name = d.Name,
 					Level = d.Level,
 					Trait = d.Trait,
-					Icon = art or DieSprites.Icon.Roll, -- no art: the tinted fallback glyph
-					Tint = if art then nil else info.Color,
+					Icon = d.Icon or DieSprites.Icon.Roll,
+					Copies = d.Copies,
+					Cost = d.LevelCost,
+					Equipped = d.Equipped,
 				})
 			end
 		end
+		table.sort(list, function(a, b) -- the dice in use first, then the highest level
+			if a.Equipped ~= b.Equipped then
+				return a.Equipped
+			end
+			return if a.Level ~= b.Level then a.Level > b.Level else a.Name < b.Name
+		end)
 		return list
 	end
 
@@ -301,6 +334,16 @@ function Bag.new(parent, deps)
 					toast(UPGRADE_REPLIES[code] or "Something went wrong")
 				end
 				return
+			end
+		end)
+	end
+
+	-- One RaiseMastery intent (the server decides the cost and the level); the new level comes back through Meta.
+	local function sendMastery(id: string)
+		task.spawn(function()
+			local ok, code = NetClient.Request("RaiseMastery", id)
+			if not ok and code ~= "Throttled" then
+				toast(MASTERY_REPLIES[code] or "Something went wrong")
 			end
 		end)
 	end
@@ -357,6 +400,15 @@ function Bag.new(parent, deps)
 	end)
 	detail:OnAction(function(id, hint)
 		safe("action", function()
+			if id == "Shiny" then
+				if model.Shiny == "None" then
+					toast("You need its Shiny card: rolls and drops can bring one, or trade for it")
+				else
+					UiSounds.Shiny(model.Shiny == "Off")
+					sendBag("Shiny", state[cur].selected, 1)
+				end
+				return
+			end
 			local btn
 			for _, b in if model then model.Buttons else {} do
 				if b.Id == id then
@@ -368,7 +420,7 @@ function Bag.new(parent, deps)
 				return
 			end
 			local st = state[cur]
-			if cur == 2 and (id == "Sell" or id == "Use") then -- Items: ask how many (and which die, for a tablet)
+			if cur == 2 and (id == "Sell" or id == "Use") then -- Items: ask how many (and which die, for a shard)
 				local item = st.selected
 				if id == "Use" and model.TabletRarity then
 					qtyPopup:OnConfirm(function(qty, die)
@@ -377,7 +429,7 @@ function Bag.new(parent, deps)
 					qtyPopup:Open({
 						Title = model.Name,
 						Max = model.Quantity,
-						Confirm = "CONFIRM",
+						Icon = model.Icon,
 						Rarity = model.TabletRarity,
 						Dice = ownedDice(model.TabletRarity),
 						Empty = ("You own no %s dice"):format(model.TabletRarity),
@@ -386,14 +438,24 @@ function Bag.new(parent, deps)
 					qtyPopup:OnConfirm(function(qty)
 						sendBag(id, item, qty)
 					end)
-					qtyPopup:Open({ Title = model.Name, Max = model.Quantity, Confirm = string.upper(id) })
+					qtyPopup:Open({
+						Title = model.Name,
+						Max = model.Quantity,
+						Confirm = string.upper(id),
+						Icon = model.Icon,
+						Rarity = model.Rarity,
+					})
 				end
 				return
 			end
 			if btn.Send then
 				sendBag(id, st.selected, 1)
+			elseif id == "Evolve" then
+				deps.evolve()
 			elseif id == "Upgrade" then
 				sendUpgrade(st.selected)
+			elseif id == "Mastery" then
+				sendMastery(st.selected)
 			elseif id == "Equip" then
 				local deck = meta and meta.Deck
 				if deck and #deck < 5 then
@@ -403,7 +465,7 @@ function Bag.new(parent, deps)
 					pending = st.selected -- the equipped dice are sorted first and highlighted for replacement
 					st.query = "" -- a search may otherwise hide every equipped choice
 					render(false) -- reveal the equipped row at the top of the grid
-					toast("Tap an equipped die to replace it")
+					toast("Select an equipped die to replace")
 				end
 			elseif id == "Unequip" and meta and meta.Deck then
 				local slot = table.find(meta.Deck, st.selected)
@@ -479,7 +541,7 @@ function Bag.new(parent, deps)
 		hud:SetPickMode(nil)
 		grid:SetPickTargets(nil)
 		teamsPopup:Hide()
-		qtyPopup:Hide() -- the tablet's "Select Dice" must not outlive the menu
+		qtyPopup:Hide() -- the shard's "Select Dice" must not outlive the menu
 		hud:SetBagMode(false)
 	end)
 

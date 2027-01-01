@@ -16,18 +16,19 @@ test("a run defaults to World 1 in every mode", function()
 	expect(Match.NewDuel(1, Random.new(1), 0, Dice.Deck, Dice.Deck).world == 1, "duel")
 end)
 
-test("World 2 is carried through, bad values fall back to 1", function()
-	expect(newSolo(2).world == 2, "solo 2")
+test("Worlds 2-4 are carried through, bad values fall back to 1", function()
+	expect(newSolo(2).world == 2 and newSolo(3).world == 3 and newSolo(4).world == 4, "solo 2-4")
 	expect(Match.NewDuel(1, Random.new(1), 0, Dice.Deck, Dice.Deck, 2).world == 2, "duel 2")
-	for _, bad in { 0, 3, -1, 1.5, "2", true, math.huge, 0 / 0 } do
+	for _, bad in { 0, 5, -1, 1.5, "2", true, math.huge, 0 / 0 } do
 		expect(Match.ValidWorld(bad) == 1, "invalid " .. tostring(bad))
 	end
 end)
 
-test("the admin World action only accepts 1 or 2", function()
+test("the admin World action only accepts 1-4", function()
 	expect(Admin.Shape("World", 5, "World", "2", 0), "2")
 	expect(Admin.Shape("World", 5, "World", "1", 0), "1")
-	expect(not Admin.Shape("World", 5, "World", "3", 0), "3")
+	expect(Admin.Shape("World", 5, "World", "4", 0), "4")
+	expect(not Admin.Shape("World", 5, "World", "5", 0), "5")
 	expect(not Admin.Shape("World", 5, "Gold", "2", 0), "wrong kind")
 	expect(not Admin.Shape("World", 5, "World", "2", 1), "quantity")
 	expect(not Admin.Shape("World", 5, "World", "02", 0), "non-canonical id")
@@ -70,7 +71,7 @@ end
 test("World 2 routes: default 1, clamp, endpoints, constant Y, monotonic, World 1 untouched", function()
 	expect(Layout.World() == 1, "default")
 	local w1 = snapshotRoutes()
-	for _, bad in { 0, 3, -1, 1.5, 0 / 0 } do
+	for _, bad in { 0, 9, -1, 1.5, 0 / 0 } do -- 5 to 8 are the raid maps
 		Layout.SetWorld(bad)
 		expect(Layout.World() == 1, "clamp " .. tostring(bad))
 	end
@@ -95,10 +96,16 @@ test("World 2 routes: default 1, clamp, endpoints, constant Y, monotonic, World 
 			expect(travelled > 0, key .. " moves")
 		end
 	end
-	expect(Layout.PositionAt(0, 1, "Solo").Z == Layout.ORIGIN.Z + 9.4, "solo start z")
-	expect(Layout.PositionAt(Layout.PathLength, 1, "Coop").X == Layout.COOP_ORIGIN.X + 19.37, "coop branch end")
-	expect(Layout.PositionAt(0, 1, "Duel").Z == Layout.DUEL_ORIGIN.Z - 22.1, "duel seat 1 portal")
-	expect(Layout.PositionAt(0, 2, "Duel").Z == Layout.DUEL_ORIGIN.Z + 21.5, "duel seat 2 portal")
+	expect(
+		(Layout.Path(1, "Solo")[1] - Layout.ORIGIN - Vector3.new(-28, Layout.Y, -20)).Magnitude < 0.001,
+		"solo entrance"
+	)
+	expect(
+		Layout.PositionAt(Layout.PathLength, 1, "Coop").X == Layout.COOP_ORIGIN.X,
+		"both co-op lanes end at the middle gate"
+	)
+	expect(Layout.PositionAt(0, 1, "Duel").X == Layout.DUEL_ORIGIN.X - 56, "duel seat 1 portal")
+	expect(Layout.PositionAt(0, 2, "Duel").X == Layout.DUEL_ORIGIN.X + 56, "duel seat 2 portal")
 	-- equal timing: the balance distance maps to the same fraction of the route in both worlds
 	expect(Layout.PositionAt(Layout.PathLength / 2, 1, "Solo") ~= w1.Solo1[2], "w2 differs")
 	Layout.SetWorld(1)
@@ -111,27 +118,38 @@ test("World 2 routes: default 1, clamp, endpoints, constant Y, monotonic, World 
 	expect(Layout.CoopJunction > 0 and Layout.CoopJunction < Layout.CoopPathLength, "junction")
 end)
 
--- World 2 (Frost Peaks) rules: x2 rewards, no BestWave, Trait Crystals, x2 enemy HP, no boss dice.
+-- Worlds 2-4 rules: own wave pay (Balance.WorldPay), x2 XP and shards, no BestWave, Trait Crystals, x2 enemy HP, no boss dice.
 local Quests = require(Server.Rules.Quests)
 local Balance = require(Server.Config.Balance)
+local Formulas = require(Server.Rules.Formulas)
 local ProfileSchema = require(Server.Rules.ProfileSchema)
 local DAY = 86400
 
-test("a World 2 run pays x2, adds the rolled crystals and never raises BestWave", function()
+test("a plain wave pays the owner's numbers in every world", function()
+	local want = { { 15, 10, 0 }, { 20, 15, 0.5 }, { 25, 20, 0.75 }, { 30, 25, 0.75 } } -- gold, gems, crystal %
+	for world, w in want do
+		local mul = Formulas.WorldMul(world)
+		expectEq(math.floor(Formulas.WaveGold(1) * mul.Gold), w[1], "gold, world " .. world)
+		expectEq(math.floor(Formulas.WaveGems(1) * mul.Gems), w[2], "gems, world " .. world)
+		expectEq(Balance.WorldPay[world].CrystalPct, w[3], "crystal chance, world " .. world)
+	end
+end)
+
+test("a World 2 run pays its own rate, adds the rolled crystals and never raises BestWave", function()
 	local now = 20000 * DAY
 	local p1, p2 = ProfileSchema.Default(), ProfileSchema.Default()
 	local ok1, b1 = Quests.SettleRun(p1, 1, 20, 100, now, nil, 0, {}, {})
 	local ok2, b2 = Quests.SettleRun(p2, 1, 20, 100, now, nil, 0, {}, {}, 2, 3)
 	expect(ok1 and ok2, "both pay")
-	expectEq(b2.Gold, math.floor(b1.Gold * Balance.World2.RewardMul), "gold x2")
-	expectEq(b2.Gems, math.floor(b1.Gems * Balance.World2.RewardMul), "gems x2")
+	expectEq(b2.Gold, math.floor(b1.Gold * 20 / 15), "gold 20 per 15")
+	expectEq(b2.Gems, math.floor(b1.Gems * 15 / 10), "gems 15 per 10")
 	expectEq(b2.Xp, math.floor(b1.Xp * Balance.World2.RewardMul), "xp x2")
 	expectEq(b2.TraitCrystals, 3, "crystals")
 	expectEq(p2.TraitCrystals - p1.TraitCrystals, 3, "crystals landed on the profile")
 	expect(p1.BestWave == 20 and p2.BestWave == 0, "World 2 waves leave BestWave alone")
 end)
 
-test("World 2 tablet drop chances are x2", function()
+test("World 2 shard drop chances are x2", function()
 	local drop = Balance.TabletDrops[1]
 	local seen = 0
 	local saved = Quests.Rng
@@ -141,16 +159,16 @@ test("World 2 tablet drop chances are x2", function()
 		end,
 	} -- 4.95%: under World 2's 6%, over World 1's 4%
 	for _ = 1, 3 do
-		if Quests.WaveDrops(drop.From, false, 2) ~= nil then
+		if Quests.WaveDrops(drop.From, 2) ~= nil then
 			seen += 1
 		end
 	end
-	local base = Quests.WaveDrops(drop.From, false, 1)
+	local base = Quests.WaveDrops(drop.From, 1)
 	Quests.Rng = saved
-	expect(seen == 3 and (base == nil or base[drop.Item] == nil), "common tablet rolls through only in World 2")
+	expect(seen == 3 and (base == nil or base[drop.Item] == nil), "common shard rolls through only in World 2")
 end)
 
-test("World 2 enemies have x2 HP", function()
+test("World 2 Infinite enemies have the world's own HP", function()
 	local a, b = newSolo(1), newSolo(2)
 	for _, s in { a, b } do
 		s.phase = "Playing"
@@ -162,5 +180,46 @@ test("World 2 enemies have x2 HP", function()
 		end
 	end
 	expect(#a.queue > 0 and #b.queue > 0, "both waves queued")
-	expectEq(b.queue[1].hp, math.floor(a.queue[1].hp * Balance.World2.HpMul + 0.5), "slot 1 HP x2")
+	expectEq(
+		b.queue[1].hp,
+		math.floor(a.queue[1].hp * Balance.WorldHpMul[2] / Balance.WorldHpMul[1] + 0.5),
+		"slot 1 HP x4"
+	)
 end)
+
+for world, mapX in { [2] = Layout.W2_MAP_X, [3] = Layout.W3_MAP_X, [4] = Layout.W4_MAP_X } do
+	test(`World {world}: own map, World 1's co-op junction, side-by-side boards, routes clear of every cell`, function()
+		expectEq(table.concat(Layout.MapPath("Coop", world), "."), `World{world}.Coop`, "map path")
+		expectEq(Layout.MapShift("Solo", world), Layout.ORIGIN.X - mapX.Solo, "map shift")
+		local w1Coop = Layout.Path(1, "Coop")
+		Layout.SetWorld(world)
+		expect(
+			(Layout.PositionAt(Layout.PathLength, 1, "Coop") - w1Coop[#w1Coop]).Magnitude < 1,
+			"co-op exit as in World 1"
+		)
+		expect(
+			(Layout.PositionAt(Layout.CoopJunction, 1, "Coop") - Layout.PositionAt(Layout.CoopJunction, 2, "Coop")).Magnitude
+				< 0.5,
+			"the co-op lanes meet at the server's junction distance"
+		)
+		for _, key in { "Solo", "Coop", "Duel" } do
+			for seat = 1, if key == "Solo" then 1 else 2 do
+				for d = 0, Layout.PathLength, 2 do
+					local p = Layout.PositionAt(d, seat, key)
+					expectEq(p.Y, Layout.Y, key .. " Y")
+					for viewer = 1, if key == "Solo" then 1 else 2 do
+						for cell = 1, 15 do
+							local c = Layout.CellPosition(cell, viewer, key)
+							expect(
+								math.max(math.abs(p.X - c.X), math.abs(p.Z - c.Z)) >= 5,
+								`{key} S{seat} route crosses cell {cell}`
+							)
+						end
+					end
+				end
+				expectEq(Layout.DiceYaw(key, seat), math.pi, "every seat is seen from the south")
+			end
+		end
+		Layout.SetWorld(1)
+	end)
+end

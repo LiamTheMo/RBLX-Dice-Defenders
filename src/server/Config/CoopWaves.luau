@@ -12,9 +12,19 @@ CoopWaves.InitialHp = 100
 -- this on top it reached 3-4x the boss from wave ~40). Duel waves (plain) are untouched. *tune*
 CoopWaves.RegularGrowth = 0.1 -- half of the old 0.2 (Co-op / Solo; the owner halved the Grunt and Runner scaling)
 local SLOTS = 10 -- regular monsters per wave before the x2 (the base chain steps over this many)
--- Co-op / Solo / Duel send twice as many Grunts and Runners per wave (spawned twice as fast, see Match.spawn), each with half the per-slot HP step,
--- so the wave-to-wave base chain is unchanged (20 slots x d/2 = 10 slots x d).
-local COOP_SLOTS, COOP_STEP = 2 * SLOTS, 0.5
+-- A Duel sends NormalFastCountMul times as many Grunts and Runners per wave (Match.spawn spaces them that much closer), each at 1 / mul of
+-- the per-slot HP step, so the wave-to-wave base chain is unchanged (mul x slots x d / mul = slots x d). Solo and Co-op send the plain ten:
+-- fewer, slower and much tougher enemies, so a player can look at each one.
+CoopWaves.NormalFastCountMul = 2
+function CoopWaves.CountMul(duel: boolean?): number
+	return if duel then CoopWaves.NormalFastCountMul else 1
+end
+
+-- Solo / Co-op HP on top of the model: Tough at wave 1, + ToughPerWave of it every wave (merged dice hit harder than pip x rate:
+-- Balance.PipDamage). Floor is added to every mob's Base HP first: it matters in the first waves only, where a mob used to die on its first
+-- step. A Boss or Brute was never doubled in number, so it takes BigShare of it (and no Floor). *tune* with tools/sim
+CoopWaves.Floor = 400
+CoopWaves.Tough, CoopWaves.ToughPerWave, CoopWaves.BigShare = 1.7, 0.1, 0.34
 
 -- Flat HP added per slot (owner's exact Random Dice formula): d(1) = 10 and d(w) = d(w-1) + Delta(w) with
 -- Delta(w) = 10 x ceil(w / 10) for 2 <= w <= 50 (d(10) = 100, d(11) = 120, d(20) = 300, d(50) = 1500) and
@@ -52,15 +62,16 @@ local function countUpTo(pred: (number) -> boolean, wave: number): number
 end
 
 -- `base` is this wave's b. Returns the wave's queue and the next wave's b (this wave's last regular monster's Base HP).
--- `plain` (1v1 Duel): twenty mobs every wave (as Co-op), no Co-op boss or brute; the Duel boss is added by Match at wave end
--- (docs/_archive/DUEL_SCALING.md). Runners grow with the wave instead.
+-- `plain` (1v1 Duel): NormalFastCountMul x ten mobs every wave, no Co-op boss or brute; the Duel boss is added by Match at wave end
+-- (docs/DICE_RATING.md). Runners grow with the wave instead.
 function CoopWaves.Next(wave: number, base: number, plain: boolean?)
 	local d = CoopWaves.Step(wave)
 	local boss, brute = CoopWaves.IsBoss(wave), CoopWaves.HasBrute(wave)
 	if plain then
 		boss, brute = false, false
 	end
-	local slots, stepMul = COOP_SLOTS, COOP_STEP -- Duel waves too: twice the mobs at half the per-slot HP step
+	local more = CoopWaves.CountMul(plain)
+	local slots, stepMul = SLOTS * more, 1 / more
 	local count = if boss then 1 else slots
 	local runnerCount = if plain then math.min(5, wave // 3) else 0
 	if brute then
@@ -71,8 +82,10 @@ function CoopWaves.Next(wave: number, base: number, plain: boolean?)
 			elseif wave >= 67 then 7
 			else 6
 	end
-	runnerCount *= 2 -- twice the slots: the same share of fast mobs
+	runnerCount *= more -- more slots: the same share of fast mobs
 	local mul = if plain then 1 else 1 + CoopWaves.RegularGrowth * math.max(0, countUpTo(CoopWaves.IsBoss, wave) - 1)
+	local floor = if plain then 0 else CoopWaves.Floor
+	local tough = if plain then 1 else CoopWaves.Tough * (1 + CoopWaves.ToughPerWave * (wave - 1))
 	local queue = table.create(count)
 	for slot = 1, count do
 		local hp = base + d * slot * (if boss or (brute and slot == 1) then 1 else stepMul)
@@ -88,7 +101,9 @@ function CoopWaves.Next(wave: number, base: number, plain: boolean?)
 			hp /= 2
 		end
 		if kind == "Grunt" or kind == "Runner" then
-			hp *= mul
+			hp = (hp + floor) * mul * tough
+		else
+			hp *= tough * (if plain then 1 else CoopWaves.BigShare)
 		end
 		queue[slot] = { kind = kind, hp = math.max(1, math.floor(hp + 0.5)) }
 	end

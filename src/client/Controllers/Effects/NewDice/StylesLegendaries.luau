@@ -1,6 +1,6 @@
 --!strict
--- Data for the Legendary dice effects L07 Sunder, L08 Overgrowth, L09 Nexus, L10 Prism, L11 Vault (brief: new\timing-and-design-brief.txt,
--- studies ND\study\L07..L11.md, rulings L07..L11). Registered into NewDiceStyles by ONE line there (`register`).
+-- Data for the Legendary dice effects XL07 Sunder, XL08 Overgrowth, XL09 Nexus, XL10 Prism, XL11 Vault (brief: new\timing-and-design-brief.txt,
+-- studies ND\study\XL07..XL11.md, rulings XL07..XL11). Registered into NewDiceStyles by ONE line there (`register`).
 -- Three parts:
 --   profiles[id]  the flying projectile + hit (RarityStyles profile: core / trails / impact / emitters) -> played by RarityEffects
 --   Styles[id]    the Styles builder arguments (name, shape, five hexes)
@@ -31,11 +31,11 @@ local S = {}
 
 -- Palettes (brief colours: body / accent / glow) ------------------------------------------------------------
 local P = {
-	L07 = { body = hex("8C1D18"), accent = hex("F5E6C8"), glow = hex("FF6B35") },
-	L08 = { body = hex("2D6A3E"), accent = hex("C5F0A4"), glow = hex("6EDC6A") },
-	L09 = { body = hex("1B4FA0"), accent = hex("D9E6FF"), glow = hex("5CC8FF") },
-	L10 = { body = hex("7C4DFF"), accent = hex("FFFFFF"), glow = hex("FF8AF4") },
-	L11 = { body = hex("3A4A5C"), accent = hex("FFD34D"), glow = hex("FFE9A0") },
+	XL07 = { body = hex("8C1D18"), accent = hex("F5E6C8"), glow = hex("FF6B35") },
+	XL08 = { body = hex("2D6A3E"), accent = hex("C5F0A4"), glow = hex("6EDC6A") },
+	XL09 = { body = hex("1B4FA0"), accent = hex("D9E6FF"), glow = hex("5CC8FF") },
+	XL10 = { body = hex("7C4DFF"), accent = hex("FFFFFF"), glow = hex("FF8AF4") },
+	XL11 = { body = hex("3A4A5C"), accent = hex("FFD34D"), glow = hex("FFE9A0") },
 }
 S.Palette = P
 
@@ -172,54 +172,54 @@ end
 
 S.profiles = {} :: { [string]: { [string]: any } }
 
--- L07: red-white axe-edge bolt (a long diamond edge), orange-red trail; hits 1-4 = one spark burst (0.2 s).
-S.profiles.L07 = {
-	core = { mesh = "Fx_Diamond", aim = "y", size = Vector3.new(0.5, 1.4, 0.4), color = P.L07.accent },
-	trails = { trail(P.L07.accent, P.L07.body, 0.45, 2.2, 0.22), trail(P.L07.glow, P.L07.body, 0.22, 1.6, 0.18, 0.35) },
-	impact = { star("Fx_Star4", 3.4, { P.L07.accent, P.L07.glow }, 0.05, 0.2) },
+-- XL07: red-white axe-edge bolt (a long diamond edge), orange-red trail; hits 1-4 = one spark burst (0.2 s).
+S.profiles.XL07 = {
+	core = { mesh = "Fx_Diamond", aim = "y", size = Vector3.new(0.5, 1.4, 0.4), color = P.XL07.accent },
+	trails = { trail(P.XL07.accent, P.XL07.body, 0.45, 2.2, 0.22), trail(P.XL07.glow, P.XL07.body, 0.22, 1.6, 0.18, 0.35) },
+	impact = { star("Fx_Star4", 3.4, { P.XL07.accent, P.XL07.glow }, 0.05, 0.2) },
 	emitters = {
-		sparks({ P.L07.accent, P.L07.glow, P.L07.body }, 8, 16, 0.3),
-		glow(P.L07.glow, 0.8, 2.6, 0.2),
+		sparks({ P.XL07.accent, P.XL07.glow, P.XL07.body }, 8, 16, 0.3),
+		glow(P.XL07.glow, 0.8, 2.6, 0.2),
 	},
 }
 
--- L08: leafy bolt, leaf burst (10 chips, two greens).
-S.profiles.L08 = {
-	core = { mesh = "Fx_Diamond", aim = "y", size = Vector3.new(0.55, 1.3, 0.42), color = P.L08.glow, spin = 3 },
-	trails = { trail(P.L08.accent, P.L08.body, 0.4, 2, 0.22) },
-	impact = { star("Fx_Star4", 2.6, { P.L08.accent, P.L08.glow }, 0.06, 0.25) },
+-- XL08: leafy bolt, leaf burst (10 chips, two greens).
+S.profiles.XL08 = {
+	core = { mesh = "Fx_Diamond", aim = "y", size = Vector3.new(0.55, 1.3, 0.42), color = P.XL08.glow, spin = 3 },
+	trails = { trail(P.XL08.accent, P.XL08.body, 0.4, 2, 0.22) },
+	impact = { star("Fx_Star4", 2.6, { P.XL08.accent, P.XL08.glow }, 0.06, 0.25) },
 	emitters = {
-		chips(P.L08.glow, 5, 9, 0.7),
-		chips(P.L08.accent, 5, 7, 0.6),
-		glow(P.L08.glow, 0.6, 2, 0.25),
+		chips(P.XL08.glow, 5, 9, 0.7),
+		chips(P.XL08.accent, 5, 7, 0.6),
+		glow(P.XL08.glow, 0.6, 2, 0.25),
 	},
 }
 
--- L09: blue beam from the die to the head of the shot, small bright orb core.
-S.profiles.L09 = {
-	core = { mesh = "Fx_Orb", aim = "orb", size = Vector3.new(0.6, 0.6, 0.6), color = P.L09.accent },
+-- XL09: blue beam from the die to the head of the shot, small bright orb core.
+S.profiles.XL09 = {
+	core = { mesh = "Fx_Orb", aim = "orb", size = Vector3.new(0.6, 0.6, 0.6), color = P.XL09.accent },
 	trails = {},
-	coreBeam = { width0 = 0.32, width1 = 0.12, c0 = P.L09.glow, c1 = P.L09.accent, tail = 0.08 },
-	impact = { star("Fx_Star6", 3.0, { P.L09.accent, P.L09.glow }, 0.05, 0.22) },
+	coreBeam = { width0 = 0.32, width1 = 0.12, c0 = P.XL09.glow, c1 = P.XL09.accent, tail = 0.08 },
+	impact = { star("Fx_Star6", 3.0, { P.XL09.accent, P.XL09.glow }, 0.05, 0.22) },
 	emitters = {
-		sparks({ P.L09.accent, P.L09.glow }, 8, 13, 0.3),
-		glow(P.L09.glow, 0.6, 2.2, 0.22),
+		sparks({ P.XL09.accent, P.XL09.glow }, 8, 13, 0.3),
+		glow(P.XL09.glow, 0.6, 2.2, 0.22),
 	},
 }
 
--- L10: rainbow-edged bolt kept to three hues (violet / white / pink); star burst of 12 rays in 3 colours.
-S.profiles.L10 = {
-	core = { mesh = "Fx_Diamond", aim = "y", size = Vector3.new(0.55, 1.4, 0.45), color = P.L10.accent },
+-- XL10: rainbow-edged bolt kept to three hues (violet / white / pink); star burst of 12 rays in 3 colours.
+S.profiles.XL10 = {
+	core = { mesh = "Fx_Diamond", aim = "y", size = Vector3.new(0.55, 1.4, 0.45), color = P.XL10.accent },
 	trails = {
-		trail(P.L10.accent, P.L10.body, 0.4, 2.2, 0.22),
-		trail(P.L10.glow, P.L10.glow, 0.2, 1.8, 0.2, 0.32),
-		trail(P.L10.body, P.L10.body, 0.2, 1.8, 0.2, -0.32),
+		trail(P.XL10.accent, P.XL10.body, 0.4, 2.2, 0.22),
+		trail(P.XL10.glow, P.XL10.glow, 0.2, 1.8, 0.2, 0.32),
+		trail(P.XL10.body, P.XL10.body, 0.2, 1.8, 0.2, -0.32),
 	},
-	impact = { star("Fx_Star8", 3.4, { P.L10.accent, P.L10.glow, P.L10.body }, 0.05, 0.25) },
+	impact = { star("Fx_Star8", 3.4, { P.XL10.accent, P.XL10.glow, P.XL10.body }, 0.05, 0.25) },
 	emitters = {
 		{ -- 12 rays = 3 layers x 4 star particles, one hue each, streaks along their travel
 			texture = "sparkles",
-			color = P.L10.body,
+			color = P.XL10.body,
 			size = { { 0, 0.9 }, { 1, 0 } },
 			transparency = { { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } },
 			lifetime = 0.28,
@@ -231,7 +231,7 @@ S.profiles.L10 = {
 		},
 		{
 			texture = "sparkles",
-			color = P.L10.accent,
+			color = P.XL10.accent,
 			size = { { 0, 1.1 }, { 1, 0 } },
 			transparency = { { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } },
 			lifetime = 0.26,
@@ -243,7 +243,7 @@ S.profiles.L10 = {
 		},
 		{
 			texture = "sparkles",
-			color = P.L10.glow,
+			color = P.XL10.glow,
 			size = { { 0, 0.9 }, { 1, 0 } },
 			transparency = { { 0, 0 }, { 0.7, 0.2 }, { 1, 1 } },
 			lifetime = 0.3,
@@ -253,28 +253,28 @@ S.profiles.L10 = {
 			burst = 4,
 			spark = true,
 		},
-		glow(P.L10.glow, 0.6, 2.2, 0.22),
+		glow(P.XL10.glow, 0.6, 2.2, 0.22),
 	},
 }
 
--- L11: gold arrow-wedge bolt, gold spark burst.
-S.profiles.L11 = {
-	core = { mesh = "Fx_Diamond", aim = "y", size = Vector3.new(0.5, 1.4, 0.38), color = P.L11.accent },
-	trails = { trail(P.L11.glow, P.L11.accent, 0.4, 2.2, 0.22) },
-	impact = { star("Fx_Star4", 3.0, { P.L11.glow, P.L11.accent }, 0.05, 0.22) },
+-- XL11: gold arrow-wedge bolt, gold spark burst.
+S.profiles.XL11 = {
+	core = { mesh = "Fx_Diamond", aim = "y", size = Vector3.new(0.5, 1.4, 0.38), color = P.XL11.accent },
+	trails = { trail(P.XL11.glow, P.XL11.accent, 0.4, 2.2, 0.22) },
+	impact = { star("Fx_Star4", 3.0, { P.XL11.glow, P.XL11.accent }, 0.05, 0.22) },
 	emitters = {
-		sparks({ P.L11.glow, P.L11.accent }, 8, 14, 0.3),
-		glow(P.L11.accent, 0.6, 2.2, 0.22),
+		sparks({ P.XL11.glow, P.XL11.accent }, 8, 14, 0.3),
+		glow(P.XL11.accent, 0.6, 2.2, 0.22),
 	},
 }
 
 -- Styles builder arguments: name, shape, main, streak, ring, accent, flash (RarityStyles.style).
 S.Styles = {
-	L07 = { "Sunder", "Axe", "F5E6C8", "FF6B35", "FF6B35", "8C1D18", "F5E6C8" },
-	L08 = { "Overgrowth", "Leaf", "6EDC6A", "C5F0A4", "6EDC6A", "2D6A3E", "C5F0A4" },
-	L09 = { "Nexus", "Orb", "D9E6FF", "5CC8FF", "5CC8FF", "1B4FA0", "D9E6FF" },
-	L10 = { "Prism", "Diamond", "FFFFFF", "FF8AF4", "7C4DFF", "7C4DFF", "FFFFFF" },
-	L11 = { "Vault", "Diamond", "FFD34D", "FFE9A0", "FFD34D", "3A4A5C", "FFE9A0" },
+	XL07 = { "Sunder", "Axe", "F5E6C8", "FF6B35", "FF6B35", "8C1D18", "F5E6C8" },
+	XL08 = { "Overgrowth", "Leaf", "6EDC6A", "C5F0A4", "6EDC6A", "2D6A3E", "C5F0A4" },
+	XL09 = { "Nexus", "Orb", "D9E6FF", "5CC8FF", "5CC8FF", "1B4FA0", "D9E6FF" },
+	XL10 = { "Prism", "Diamond", "FFFFFF", "FF8AF4", "7C4DFF", "7C4DFF", "FFFFFF" },
+	XL11 = { "Vault", "Diamond", "FFD34D", "FFE9A0", "FFD34D", "3A4A5C", "FFE9A0" },
 }
 
 -- Floating accents ---------------------------------------------------------------------------------------------------
@@ -282,7 +282,7 @@ S.Styles = {
 -- low = "static": the Low tier and reduced motion hold the pose (no spin, no bob).
 
 S.Accents = {
-	L07 = {
+	XL07 = {
 		groups = {
 			{ -- single tilted axe (no ring, no cross): haft, one blade, glowing edge
 				name = "axe",
@@ -291,15 +291,15 @@ S.Accents = {
 				spin = 10,
 				tilt = 25,
 				parts = {
-					{ kind = "Block", size = { 0.12, 1.25, 0.12 }, pos = { 0, 0, 0 }, color = P.L07.body },
+					{ kind = "Block", size = { 0.12, 1.25, 0.12 }, pos = { 0, 0, 0 }, color = P.XL07.body },
 					{
 						kind = "Wedge",
 						size = { 0.12, 0.6, 0.55 },
 						pos = { 0, 0.42, 0.33 },
 						rot = { 0, 0, 0 },
-						color = P.L07.accent,
+						color = P.XL07.accent,
 					},
-					{ kind = "Block", size = { 0.07, 0.62, 0.07 }, pos = { 0, 0.42, 0.62 }, color = P.L07.glow },
+					{ kind = "Block", size = { 0.07, 0.62, 0.07 }, pos = { 0, 0.42, 0.62 }, color = P.XL07.glow },
 				},
 			},
 			{ -- 5-pip counter, one pip per hit since the proc, orbiting 4 s/rev at radius 1.6
@@ -307,16 +307,16 @@ S.Accents = {
 				height = 4.1,
 				orbit = { n = 5, radius = 1.6, period = 4 },
 				parts = {
-					{ kind = "Ball", size = { 0.25, 0.25, 0.25 }, color = P.L07.glow, pip = 1 },
-					{ kind = "Ball", size = { 0.25, 0.25, 0.25 }, color = P.L07.glow, pip = 2 },
-					{ kind = "Ball", size = { 0.25, 0.25, 0.25 }, color = P.L07.glow, pip = 3 },
-					{ kind = "Ball", size = { 0.25, 0.25, 0.25 }, color = P.L07.glow, pip = 4 },
-					{ kind = "Ball", size = { 0.25, 0.25, 0.25 }, color = P.L07.accent, pip = 5 },
+					{ kind = "Ball", size = { 0.25, 0.25, 0.25 }, color = P.XL07.glow, pip = 1 },
+					{ kind = "Ball", size = { 0.25, 0.25, 0.25 }, color = P.XL07.glow, pip = 2 },
+					{ kind = "Ball", size = { 0.25, 0.25, 0.25 }, color = P.XL07.glow, pip = 3 },
+					{ kind = "Ball", size = { 0.25, 0.25, 0.25 }, color = P.XL07.glow, pip = 4 },
+					{ kind = "Ball", size = { 0.25, 0.25, 0.25 }, color = P.XL07.accent, pip = 5 },
 				},
 			},
 		},
 	},
-	L08 = {
+	XL08 = {
 		groups = {
 			{ -- seedling: stem + two leaves
 				name = "seedling",
@@ -324,20 +324,20 @@ S.Accents = {
 				bob = { 0.2, 2.4 },
 				spin = 12,
 				parts = {
-					{ kind = "Block", size = { 0.07, 0.55, 0.07 }, pos = { 0, -0.1, 0 }, color = P.L08.glow },
+					{ kind = "Block", size = { 0.07, 0.55, 0.07 }, pos = { 0, -0.1, 0 }, color = P.XL08.glow },
 					{
 						kind = "Ball",
 						size = { 0.4, 0.1, 0.22 },
 						pos = { 0.2, 0.2, 0 },
 						rot = { 0, 0, 25 },
-						color = P.L08.accent,
+						color = P.XL08.accent,
 					},
 					{
 						kind = "Ball",
 						size = { 0.34, 0.1, 0.2 },
 						pos = { -0.17, 0.12, 0 },
 						rot = { 0, 0, -28 },
-						color = P.L08.glow,
+						color = P.XL08.glow,
 					},
 				},
 			},
@@ -347,7 +347,7 @@ S.Accents = {
 		vines = {
 			mesh = "Fx_Diamond",
 			size = 0.45,
-			colors = { P.L08.glow, P.L08.accent },
+			colors = { P.XL08.glow, P.XL08.accent },
 			anchors = {
 				{ -2.1, 1.2, -1.0 },
 				{ -1.2, 2.1, 0.9 },
@@ -365,7 +365,7 @@ S.Accents = {
 			drift = {
 				every = 3,
 				layer = chips(
-					P.L08.glow,
+					P.XL08.glow,
 					2,
 					2.5,
 					1.2,
@@ -374,7 +374,7 @@ S.Accents = {
 			},
 		},
 	},
-	L09 = {
+	XL09 = {
 		groups = {
 			{ -- linked-nodes orb: hub + 6 nodes on the hexagon + 3 spokes through the hub (no inner chords = no hexagram)
 				name = "orb",
@@ -383,19 +383,19 @@ S.Accents = {
 				spin = 6,
 				tilt = 20,
 				parts = {
-					{ kind = "Ball", size = { 0.34, 0.34, 0.34 }, pos = { 0, 0, 0 }, color = P.L09.accent },
-					{ kind = "Ball", size = { 0.2, 0.2, 0.2 }, pos = { 0.8, 0, 0 }, color = P.L09.glow },
-					{ kind = "Ball", size = { 0.2, 0.2, 0.2 }, pos = { 0.4, 0, 0.693 }, color = P.L09.glow },
-					{ kind = "Ball", size = { 0.2, 0.2, 0.2 }, pos = { -0.4, 0, 0.693 }, color = P.L09.glow },
-					{ kind = "Ball", size = { 0.2, 0.2, 0.2 }, pos = { -0.8, 0, 0 }, color = P.L09.glow },
-					{ kind = "Ball", size = { 0.2, 0.2, 0.2 }, pos = { -0.4, 0, -0.693 }, color = P.L09.glow },
-					{ kind = "Ball", size = { 0.2, 0.2, 0.2 }, pos = { 0.4, 0, -0.693 }, color = P.L09.glow },
+					{ kind = "Ball", size = { 0.34, 0.34, 0.34 }, pos = { 0, 0, 0 }, color = P.XL09.accent },
+					{ kind = "Ball", size = { 0.2, 0.2, 0.2 }, pos = { 0.8, 0, 0 }, color = P.XL09.glow },
+					{ kind = "Ball", size = { 0.2, 0.2, 0.2 }, pos = { 0.4, 0, 0.693 }, color = P.XL09.glow },
+					{ kind = "Ball", size = { 0.2, 0.2, 0.2 }, pos = { -0.4, 0, 0.693 }, color = P.XL09.glow },
+					{ kind = "Ball", size = { 0.2, 0.2, 0.2 }, pos = { -0.8, 0, 0 }, color = P.XL09.glow },
+					{ kind = "Ball", size = { 0.2, 0.2, 0.2 }, pos = { -0.4, 0, -0.693 }, color = P.XL09.glow },
+					{ kind = "Ball", size = { 0.2, 0.2, 0.2 }, pos = { 0.4, 0, -0.693 }, color = P.XL09.glow },
 					{
 						kind = "Block",
 						size = { 1.6, 0.04, 0.04 },
 						pos = { 0, 0, 0 },
 						rot = { 0, 0, 0 },
-						color = P.L09.glow,
+						color = P.XL09.glow,
 						alpha = 0.35,
 					},
 					{
@@ -403,7 +403,7 @@ S.Accents = {
 						size = { 1.6, 0.04, 0.04 },
 						pos = { 0, 0, 0 },
 						rot = { 0, 60, 0 },
-						color = P.L09.glow,
+						color = P.XL09.glow,
 						alpha = 0.35,
 					},
 					{
@@ -411,14 +411,14 @@ S.Accents = {
 						size = { 1.6, 0.04, 0.04 },
 						pos = { 0, 0, 0 },
 						rot = { 0, 120, 0 },
-						color = P.L09.glow,
+						color = P.XL09.glow,
 						alpha = 0.35,
 					},
 				},
 			},
 		},
 	},
-	L10 = {
+	XL10 = {
 		groups = {
 			{ -- faceted 3-colour crystal: three tall diamonds leaning around one axis (violet / white / pink)
 				name = "prism",
@@ -432,7 +432,7 @@ S.Accents = {
 						size = { 0.34, 1.0, 0.3 },
 						pos = { 0.14, 0, 0 },
 						rot = { 0, 0, -8 },
-						color = P.L10.body,
+						color = P.XL10.body,
 					},
 					{
 						kind = "Mesh",
@@ -440,7 +440,7 @@ S.Accents = {
 						size = { 0.34, 1.0, 0.3 },
 						pos = { -0.07, 0, 0.12 },
 						rot = { 8, 120, 0 },
-						color = P.L10.accent,
+						color = P.XL10.accent,
 					},
 					{
 						kind = "Mesh",
@@ -448,13 +448,13 @@ S.Accents = {
 						size = { 0.34, 1.0, 0.3 },
 						pos = { -0.07, 0, -0.12 },
 						rot = { -8, 240, 0 },
-						color = P.L10.glow,
+						color = P.XL10.glow,
 					},
 				},
 			},
 		},
 	},
-	L11 = {
+	XL11 = {
 		groups = {
 			{ -- vault wheel: rim + 5 spokes + a single coin hub, faces the camera and spins in its own plane (8 s/rev)
 				name = "wheel",
@@ -469,49 +469,49 @@ S.Accents = {
 						size = { 1.0, 0.07, 1.0 },
 						pos = { 0, 0, 0 },
 						rot = { 90, 0, 0 },
-						color = P.L11.accent,
+						color = P.XL11.accent,
 					},
 					{
 						kind = "Cyl",
 						size = { 0.08, 0.34, 0.34 },
 						pos = { 0, 0, 0 },
 						rot = { 0, 90, 0 },
-						color = P.L11.accent,
+						color = P.XL11.accent,
 					},
 					{
 						kind = "Block",
 						size = { 0.06, 0.42, 0.06 },
 						pos = { 0, 0.26, 0 },
 						rot = { 0, 0, 0 },
-						color = P.L11.glow,
+						color = P.XL11.glow,
 					},
 					{
 						kind = "Block",
 						size = { 0.06, 0.42, 0.06 },
 						pos = { 0.247, 0.08, 0 },
 						rot = { 0, 0, -72 },
-						color = P.L11.glow,
+						color = P.XL11.glow,
 					},
 					{
 						kind = "Block",
 						size = { 0.06, 0.42, 0.06 },
 						pos = { 0.153, -0.21, 0 },
 						rot = { 0, 0, -144 },
-						color = P.L11.glow,
+						color = P.XL11.glow,
 					},
 					{
 						kind = "Block",
 						size = { 0.06, 0.42, 0.06 },
 						pos = { -0.153, -0.21, 0 },
 						rot = { 0, 0, -216 },
-						color = P.L11.glow,
+						color = P.XL11.glow,
 					},
 					{
 						kind = "Block",
 						size = { 0.06, 0.42, 0.06 },
 						pos = { -0.247, 0.08, 0 },
 						rot = { 0, 0, -288 },
-						color = P.L11.glow,
+						color = P.XL11.glow,
 					},
 				},
 			},
@@ -524,97 +524,97 @@ S.Accents = {
 -- Merge cues (0.35-0.8 s, at the die's top). ring = flat expanding ring; fan = `count` Neon pieces thrown out on a ring
 -- (shape mesh key or "Coin"/"Ball"); emitters = layered particles.
 S.Merge = {
-	L07 = { -- crack flash: starburst ring + 6 shard sparks
+	XL07 = { -- crack flash: starburst ring + 6 shard sparks
 		dur = 0.35,
-		ring = { color = P.L07.glow, radius = 2.8 },
-		star = { mesh = "Fx_Star8", color = P.L07.accent, size = 3.4 },
-		emitters = { sparks({ P.L07.accent, P.L07.glow }, 6, 12, 0.35) },
+		ring = { color = P.XL07.glow, radius = 2.8 },
+		star = { mesh = "Fx_Star8", color = P.XL07.accent, size = 3.4 },
+		emitters = { sparks({ P.XL07.accent, P.XL07.glow }, 6, 12, 0.35) },
 	},
-	L08 = { -- bloom: 6 petals + ring + 8 sparkles
+	XL08 = { -- bloom: 6 petals + ring + 8 sparkles
 		dur = 0.8,
-		ring = { color = P.L08.glow, radius = 2.4 },
+		ring = { color = P.XL08.glow, radius = 2.4 },
 		fan = {
 			mesh = "Fx_Diamond",
 			count = 6,
 			size = 0.7,
 			from = 0.2,
 			to = 1.2,
-			colors = { P.L08.accent, P.L08.glow },
+			colors = { P.XL08.accent, P.XL08.glow },
 			lift = 0.4,
 			spin = 0.6,
 		},
-		emitters = { sparks({ P.L08.accent, P.L08.glow }, 8, 6, 0.8, { accel = Vector3.new(0, 1.5, 0), drag = 2 }) },
+		emitters = { sparks({ P.XL08.accent, P.XL08.glow }, 8, 6, 0.8, { accel = Vector3.new(0, 1.5, 0), drag = 2 }) },
 	},
-	L09 = { -- web flash: ring + 6 node sparks on the hexagon
+	XL09 = { -- web flash: ring + 6 node sparks on the hexagon
 		dur = 0.35,
-		ring = { color = P.L09.glow, radius = 2.8 },
+		ring = { color = P.XL09.glow, radius = 2.8 },
 		fan = {
 			mesh = "Fx_Orb",
 			count = 6,
 			size = 0.3,
 			from = 0.4,
 			to = 2.2,
-			colors = { P.L09.accent },
+			colors = { P.XL09.accent },
 			lift = 0.2,
 			spin = 0,
 		},
-		emitters = { sparks({ P.L09.accent, P.L09.glow }, 6, 10, 0.3) },
+		emitters = { sparks({ P.XL09.accent, P.XL09.glow }, 6, 10, 0.3) },
 	},
-	L10 = { -- spectrum flash: ring + 12 sparks in 3 hues
+	XL10 = { -- spectrum flash: ring + 12 sparks in 3 hues
 		dur = 0.35,
-		ring = { color = P.L10.glow, radius = 3 },
-		star = { mesh = "Fx_Star8", color = P.L10.accent, size = 3.6 },
+		ring = { color = P.XL10.glow, radius = 3 },
+		star = { mesh = "Fx_Star8", color = P.XL10.accent, size = 3.6 },
 		emitters = {
-			sparks({ P.L10.body }, 4, 11, 0.35),
-			sparks({ P.L10.accent }, 4, 9, 0.35),
-			sparks({ P.L10.glow }, 4, 13, 0.35),
+			sparks({ P.XL10.body }, 4, 11, 0.35),
+			sparks({ P.XL10.accent }, 4, 9, 0.35),
+			sparks({ P.XL10.glow }, 4, 13, 0.35),
 		},
 	},
-	L11 = { -- coin ring: 8 flat coins orbiting out to 2.4 studs
+	XL11 = { -- coin ring: 8 flat coins orbiting out to 2.4 studs
 		dur = 0.6,
-		ring = { color = P.L11.accent, radius = 2.4 },
+		ring = { color = P.XL11.accent, radius = 2.4 },
 		fan = {
 			mesh = "Coin",
 			count = 8,
 			size = 0.4,
 			from = 0.4,
 			to = 2.4,
-			colors = { P.L11.accent, P.L11.glow },
+			colors = { P.XL11.accent, P.XL11.glow },
 			lift = 0.3,
 			spin = 0.5,
 		},
-		emitters = { sparks({ P.L11.glow, P.L11.accent }, 6, 6, 0.5, { accel = Vector3.new(0, -6, 0) }) },
+		emitters = { sparks({ P.XL11.glow, P.XL11.accent }, 6, 6, 0.5, { accel = Vector3.new(0, -6, 0) }) },
 	},
 }
 
 S.Cues = {
-	L07 = {
-		windup = { glow(P.L07.glow, 0.4, 3.2, 0.3, { transparency = { { 0, 0.6 }, { 0.8, 0.1 }, { 1, 1 } } }) },
-		debris = { sparks({ P.L07.accent, P.L07.glow, P.L07.body }, 6, 9, 0.5, { accel = Vector3.new(0, -34, 0) }) },
-		shock = { wave(P.L07.glow, 4, 0.3) },
-		crack = { segments = 3, width = 0.15, color = P.L07.glow, hot = P.L07.accent, widthScale = 0.9 },
-		chunkColor = P.L07.glow,
+	XL07 = {
+		windup = { glow(P.XL07.glow, 0.4, 3.2, 0.3, { transparency = { { 0, 0.6 }, { 0.8, 0.1 }, { 1, 1 } } }) },
+		debris = { sparks({ P.XL07.accent, P.XL07.glow, P.XL07.body }, 6, 9, 0.5, { accel = Vector3.new(0, -34, 0) }) },
+		shock = { wave(P.XL07.glow, 4, 0.3) },
+		crack = { segments = 3, width = 0.15, color = P.XL07.glow, hot = P.XL07.accent, widthScale = 0.9 },
+		chunkColor = P.XL07.glow,
 	},
-	L08 = { pulse = { ring = P.L08.glow, radius = 3.2, dur = 0.4 }, settle = 0.1, tag = P.L08.accent },
-	L09 = {
-		strand = { color = P.L09.glow, pulse = P.L09.accent, node = P.L09.accent },
-		form = { glow(P.L09.glow, 1, 4.5, 0.3, { transparency = { { 0, 0.5 }, { 1, 1 } } }) },
-		bounce = { sparks({ P.L09.accent, P.L09.glow }, 5, 8, 0.25) },
+	XL08 = { pulse = { ring = P.XL08.glow, radius = 3.2, dur = 0.4 }, settle = 0.1, tag = P.XL08.accent },
+	XL09 = {
+		strand = { color = P.XL09.glow, pulse = P.XL09.accent, node = P.XL09.accent },
+		form = { glow(P.XL09.glow, 1, 4.5, 0.3, { transparency = { { 0, 0.5 }, { 1, 1 } } }) },
+		bounce = { sparks({ P.XL09.accent, P.XL09.glow }, 5, 8, 0.25) },
 	},
-	L10 = {
-		spectrum = { P.L10.body, P.L10.accent, P.L10.glow }, -- beam gradient: violet, white, pink
-		charge = { radius0 = 2.2, radius1 = 0.4, color = P.L10.glow },
-		flash = { sparks({ P.L10.accent, P.L10.glow }, 6, 8, 0.3), glow(P.L10.accent, 0.8, 3, 0.3) },
-		lock = { color = P.L10.accent, bar = P.L10.body, grey = hex("9AA0AA") },
-		bounce = { sparks({ hex("9AA0AA"), P.L10.accent }, 4, 6, 0.25) }, -- grey puff where a beam bounces off a locked die
+	XL10 = {
+		spectrum = { P.XL10.body, P.XL10.accent, P.XL10.glow }, -- beam gradient: violet, white, pink
+		charge = { radius0 = 2.2, radius1 = 0.4, color = P.XL10.glow },
+		flash = { sparks({ P.XL10.accent, P.XL10.glow }, 6, 8, 0.3), glow(P.XL10.accent, 0.8, 3, 0.3) },
+		lock = { color = P.XL10.accent, bar = P.XL10.body, grey = hex("9AA0AA") },
+		bounce = { sparks({ hex("9AA0AA"), P.XL10.accent }, 4, 6, 0.25) }, -- grey puff where a beam bounces off a locked die
 		-- dice a Prism re-fires (server: every timer ability except Prism/Doomsday); visual guess for the fan, the flash follows Pr.cells
-		refire = { E01 = true, E03 = true, L01 = true, S01 = true, E13 = true, E14 = true, M02 = true },
+		refire = { E04 = true, E07 = true, L07 = true, XS01 = true, XE13 = true, XE14 = true, XM02 = true },
 	},
-	L11 = {
-		sparkle = { flight = 0.5, colors = { P.L11.glow, P.L11.accent } },
-		emit = { sparks({ P.L11.glow, P.L11.accent }, 6, 5, 0.5, { accel = Vector3.new(0, 3, 0), drag = 2 }) },
-		tag = { text = "+5%", color = P.L11.glow },
-		badge = { text = "-15%", color = P.L11.accent },
+	XL11 = {
+		sparkle = { flight = 0.5, colors = { P.XL11.glow, P.XL11.accent } },
+		emit = { sparks({ P.XL11.glow, P.XL11.accent }, 6, 5, 0.5, { accel = Vector3.new(0, 3, 0), drag = 2 }) },
+		tag = { text = "+5%", color = P.XL11.glow },
+		badge = { text = "-15%", color = P.XL11.accent },
 	},
 }
 

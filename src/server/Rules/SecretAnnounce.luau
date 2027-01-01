@@ -8,8 +8,9 @@ SecretAnnounce.Topic = "SecretRoll"
 SecretAnnounce.DedupeSeconds = 2
 SecretAnnounce.MaxPerMinute = 10
 
--- The die id of a valid payload ({Id = string}, a Secret die of `types`), else nil. Extra fields are ignored.
-function SecretAnnounce.Valid(payload: any, types: { [string]: any }): string?
+-- The die id of a valid payload ({Id = string, Name = string?}, a Secret die of `types`), else nil, and the roller's display name
+-- (nil when missing or not a possible one: at most 20 characters). Extra fields are ignored.
+function SecretAnnounce.Valid(payload: any, types: { [string]: any }): (string?, string?)
 	if type(payload) ~= "table" then
 		return nil
 	end
@@ -21,7 +22,9 @@ function SecretAnnounce.Valid(payload: any, types: { [string]: any }): string?
 	if type(die) ~= "table" or die.rarity ~= "Secret" then
 		return nil
 	end
-	return id
+	local name = payload.Name
+	local length = if type(name) == "string" then utf8.len(name) else nil
+	return id, if length and length >= 1 and length <= 20 then name else nil
 end
 
 -- Ids of the Secret rows of a Roll.Buy result list, in order (one entry per row, duplicates kept).

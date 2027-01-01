@@ -9,18 +9,8 @@ local function party(searching, members, leader)
 		Party = { Code = "AB2CD", Leader = leader or 1, Searching = searching, Members = members },
 	}
 end
-local ONE = { { UserId = 1, Name = "Ann", Ready = false } }
-local TWO = { { UserId = 1, Name = "Ann", Ready = true }, { UserId = 2, Name = "Bo", Ready = false } }
-
-test("spaceCode spaces the letters", function()
-	expectEq(CoopLogic.spaceCode("AB2CD"), "A B 2 C D", "spaced")
-	expectEq(CoopLogic.spaceCode(nil), "", "nil")
-end)
-
-test("cleanInput keeps 5 upper-case letters and digits", function()
-	expectEq(CoopLogic.cleanInput(" ab-2cdxyz "), "AB2CD", "clean and capped")
-	expectEq(CoopLogic.cleanInput("!!"), "", "nothing left")
-end)
+local ONE = { { UserId = 1, Name = "Ann" } }
+local TWO = { { UserId = 1, Name = "Ann" }, { UserId = 2, Name = "Bo" } }
 
 test("page follows the snapshot", function()
 	expectEq(CoopLogic.page({}), "Menu", "no party")
@@ -30,34 +20,36 @@ test("page follows the snapshot", function()
 	expectEq(CoopLogic.page(party(true, TWO)), "Party", "matched")
 end)
 
-test("members mark the leader and ready flags", function()
+test("members mark the leader", function()
 	local m = CoopLogic.members(party(false, TWO))
 	expectEq(#m, 2, "two rows")
 	expect(m[1].Leader and not m[2].Leader, "leader tag")
-	expect(m[1].Ready and not m[2].Ready, "ready flags")
 end)
 
-test("a member's DR emblem key needs both rank and tier", function()
-	expectEq(CoopLogic.rankKey({ Rank = "Silver", Tier = 2 }), "Silver2", "key")
-	expectEq(CoopLogic.rankKey({ Rank = "Silver" }), nil, "no tier")
-	expectEq(CoopLogic.rankKey({}), nil, "nothing sent")
-end)
-
-test("key changes with party, ready and CanCoop", function()
+test("key changes with the party", function()
 	local a = CoopLogic.key(party(false, ONE))
 	expect(a ~= CoopLogic.key(party(false, TWO)), "member joined")
-	local s = party(false, TWO)
-	local b = CoopLogic.key(s)
-	s.Party.Members[2].Ready = true
-	expect(b ~= CoopLogic.key(s), "ready changed")
+	expect(a ~= CoopLogic.key(party(true, ONE)), "searching")
 	expectEq(CoopLogic.key(nil), "", "no snapshot")
 end)
 
-test("canOpen: CanParty false or the Roll tutorial blocks it", function()
-	expect(CoopLogic.canOpen({ CanParty = true }), "open")
-	expect(CoopLogic.canOpen({}), "missing field is allowed")
-	expect(not CoopLogic.canOpen({ CanParty = false }), "duel server or live match")
-	expect(not CoopLogic.canOpen(nil), "no snapshot")
+test("team: you alone, a full team, and who may press START", function()
+	local alone = CoopLogic.team({ Phase = "Lobby", CanParty = true }, 1, "Ann", nil)
+	expect(alone.On and alone.Size == 1 and alone.Members[1].UserId == 1 and alone.Hold == nil, "alone you may start")
+	local leader, second = CoopLogic.team(party(false, TWO), 1), CoopLogic.team(party(false, TWO), 2)
+	expectEq(leader.Size, 2)
+	expectEq(leader.Hold, nil, "the leader starts")
+	expectEq(second.Hold, "WAITING FOR THE LEADER")
+	expect(CoopLogic.team(party(true, ONE), 1).Searching, "searching")
+	expect(leader.Key ~= alone.Key, "redraw when somebody joins")
+	expect(not CoopLogic.team({ CanParty = false }, 1).On, "no team in a duel server")
+	expect(not CoopLogic.team(nil, 1).On, "no snapshot")
+	expectEq(
+		CoopLogic.MAX,
+		require(game:GetService("ServerScriptService").Server.Rules.Party).MAX,
+		"as many as the server takes"
+	)
+	expectEq(CoopLogic.clock(67.9), "1:07")
 end)
 
 test("formed fires when the party becomes two", function()
@@ -96,6 +88,8 @@ test("cleanInvite validates the payload", function()
 end)
 
 test("invites are blocked during a match or the Roll tutorial", function()
+	expect(not CoopLogic.teamFull({}) and not CoopLogic.teamFull({ Party = { Members = { 1 } } }), "room in the team")
+	expect(CoopLogic.teamFull({ Party = { Members = { 1, 2 } } }), "full team: no invite card")
 	expect(not CoopLogic.inviteBlocked({ Phase = "Lobby" }), "lobby")
 	expect(not CoopLogic.inviteBlocked({ Phase = "Ended" }), "ended")
 	expect(CoopLogic.inviteBlocked({ Phase = "Playing" }), "playing")

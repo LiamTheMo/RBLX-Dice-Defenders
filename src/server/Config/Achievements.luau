@@ -1,4 +1,5 @@
--- Achievements (docs/_archive/MVP.md): claimable once when the derived Stat reaches Goal.
+-- Retired 2026-12-31 (no menu shows them, nothing pays them): the list only keeps the flags in old saves valid (Rules/ProfileSchema).
+-- Achievements (docs/GDD.md): claimable once when the derived Stat reaches Goal.
 --   Stat  = RunsPlayed | TrialCleared | Kills (Stats.Kills) | Level (account level)
 --           | DiceOwned (different dice owned); Rules/Claims derives the progress
 --   Badge = Quest Log sprite key (QuestSprites) for display

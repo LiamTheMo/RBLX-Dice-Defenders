@@ -21,9 +21,19 @@ function Redeem.Normalize(text: any): string?
 	return string.upper(trimmed)
 end
 
+local function bundle(entry: any)
+	return {
+		Gold = entry.Gold,
+		Gems = entry.Gems,
+		TraitCrystals = entry.TraitCrystals,
+		RaidTokens = entry.RaidTokens,
+		Items = entry.Items,
+	}
+end
+
 -- Redeems `text` once per player. Codes: Invalid (unknown or not started yet),
 -- Expired, AlreadyRedeemed, or a Rewards.Apply code (Overflow); a rejection changes
--- nothing. The bundle {Gold, Gems?, Items?}, then the flag, with no yield between. `codes`
+-- nothing. The bundle {Gold, Gems?, TraitCrystals?, RaidTokens?, Items?}, then the flag, with no yield between. `codes`
 -- overrides the catalog (specs only).
 local function grant(profile: any, entry: any, now: number): (boolean, string?)
 	if entry == nil or (entry.StartsAt ~= nil and now < entry.StartsAt) then
@@ -35,15 +45,31 @@ local function grant(profile: any, entry: any, now: number): (boolean, string?)
 	if profile.Redeemed[entry.Id] then
 		return false, "AlreadyRedeemed"
 	end
-	local ok, code = Rewards.Apply(
-		profile,
-		{ Gold = entry.Gold, Gems = entry.Gems, TraitCrystals = entry.TraitCrystals, Items = entry.Items }
-	)
+	local ok, code = Rewards.Apply(profile, bundle(entry))
 	if not ok then
 		return false, code
 	end
 	profile.Redeemed[entry.Id] = true
 	return true, nil
+end
+
+-- The Codes menu's tickets, newest first: { Code, Rewards = { {Kind, Id?, Amount} }, Best?, Claimed? } for every Public code running at
+-- `now`. A code that has expired stays only for players who claimed it. `codes` overrides the catalog (specs only).
+function Redeem.View(profile: any, now: number, codes: any?): { any }
+	local out = {}
+	local list = (codes or Codes).List
+	for i = #list, 1, -1 do
+		local e = list[i]
+		local claimed = profile.Redeemed[e.Id] == true
+		local running = (e.StartsAt == nil or now >= e.StartsAt) and (e.ExpiresAt == nil or now < e.ExpiresAt)
+		if e.Public and (running or claimed) then
+			table.insert(
+				out,
+				{ Code = e.Code, Rewards = Rewards.Lines(bundle(e)), Best = e.Best, Claimed = claimed or nil }
+			)
+		end
+	end
+	return out
 end
 
 function Redeem.Claim(profile: any, text: any, now: number, codes: any?): (boolean, string?)

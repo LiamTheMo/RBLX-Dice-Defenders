@@ -9,15 +9,26 @@ local Balance = require(script.Parent.Parent.Config.Balance)
 local Admin = require(script.Parent.Parent.Rules.Admin)
 local Party = require(script.Parent.Parent.Rules.Party)
 local Stages = require(script.Parent.Parent.Config.Stages)
+local Worlds = require(game:GetService("ReplicatedStorage").Shared.Worlds)
 local Gift = require(script.Parent.Parent.Rules.Gift)
+local Challenges = require(script.Parent.Parent.Rules.Challenges)
+local Raids = require(script.Parent.Parent.Rules.Raids)
+local Ranger = require(script.Parent.Parent.Rules.Ranger)
+local PublicProfile = require(script.Parent.Parent.Rules.PublicProfile)
+local Quests = require(script.Parent.Parent.Rules.Quests)
 local Bag = require(script.Parent.Parent.Rules.Bag)
 local Deck = require(script.Parent.Parent.Rules.Deck)
 local Roll = require(script.Parent.Parent.Rules.Roll)
 local Shop = require(script.Parent.Parent.Rules.Shop)
 local Teams = require(script.Parent.Parent.Rules.Teams)
+local Trade = require(script.Parent.Parent.Rules.Trade)
 local Upgrade = require(script.Parent.Parent.Rules.Upgrade)
+local Evolution = require(script.Parent.Parent.Rules.Evolution)
+local Market = require(script.Parent.Parent.Rules.Market)
+local Mastery = require(script.Parent.Parent.Rules.Mastery)
 local Validate = require(script.Parent.Parent.Rules.Validate)
 local SettingsDefs = require(game:GetService("ReplicatedStorage").Shared.SettingsDefs)
+local TitleDefs = require(game:GetService("ReplicatedStorage").Shared.TitleDefs)
 
 local RemoteGuard = {}
 RemoteGuard.__index = RemoteGuard
@@ -28,12 +39,6 @@ RemoteGuard.MAX_SEQ = 2 ^ 31 - 1
 -- arguments after seq and must return exactly true.
 RemoteGuard.Specs = table.freeze({
 	Start = table.freeze({ argc = 1 }),
-	CoopReady = table.freeze({
-		argc = 2,
-		check = function(ready)
-			return type(ready) == "boolean"
-		end,
-	}),
 	PartyAction = table.freeze({ argc = 3, check = Party.Shape }),
 	QueueDuel = table.freeze({
 		argc = 2,
@@ -43,20 +48,37 @@ RemoteGuard.Specs = table.freeze({
 	}),
 	SetSpeed = table.freeze({
 		argc = 2,
-		check = function(fast)
-			return type(fast) == "boolean"
+		check = function(speed)
+			return speed == 1 or speed == 2 or speed == 3
 		end,
 	}),
-	WeaponSwing = table.freeze({ argc = 1 }),
+	Tap = table.freeze({ -- (kind, id): what was tapped
+		argc = 3,
+		check = function(kind, id)
+			return (kind == "Boss" or kind == "Object" or kind == "Lock") and Validate.IsInt(id, 1, RemoteGuard.MAX_SEQ)
+		end,
+	}),
+	PickRule = table.freeze({
+		argc = 2,
+		check = function(slot)
+			return slot == 1 or slot == 2 or slot == 3
+		end,
+	}),
+	TurnBoard = table.freeze({ argc = 1 }),
+	SendWave = table.freeze({ argc = 1 }),
 	Surrender = table.freeze({ argc = 1 }),
 	LeaveDuel = table.freeze({ argc = 1 }),
 	LoadingDone = table.freeze({ argc = 1 }),
 	SetWorld = table.freeze({
 		argc = 3,
 		check = function(world, stage)
-			return (world == 1 or world == 2) and (stage == 0 or Stages.Valid(world, stage)) -- stage 0 = Infinite mode
+			return Worlds.Valid(world) and (stage == 0 or Stages.Valid(world, stage)) -- stage 0 = Infinite mode
 		end,
 	}),
+	StartChallenge = table.freeze({ argc = 3, check = Challenges.Shape }), -- (kind, index)
+	StartRaid = table.freeze({ argc = 2, check = Raids.Shape }), -- (index)
+	StartRanger = table.freeze({ argc = 3, check = Ranger.Shape }), -- (world, level)
+	ViewPlayer = table.freeze({ argc = 2, check = PublicProfile.Shape }), -- (userId)
 	Summon = table.freeze({ argc = 1 }),
 	EquipDeck = table.freeze({ argc = 2, check = Deck.Shape }),
 	TeamAction = table.freeze({ argc = 3, check = Teams.Shape }),
@@ -66,6 +88,7 @@ RemoteGuard.Specs = table.freeze({
 			return type(id) == "string" and #id >= 1 and #id <= 16
 		end,
 	}),
+	ClaimQuests = table.freeze({ argc = 2, check = Quests.Shape }), -- (ids)
 	-- 1..32 bytes of ASCII letters, digits, '-' and '_' (no spaces, control bytes or unicode).
 	RedeemCode = table.freeze({
 		argc = 2,
@@ -75,15 +98,32 @@ RemoteGuard.Specs = table.freeze({
 	}),
 	ClaimBoardRewards = table.freeze({ argc = 1 }),
 	ClaimCommunity = table.freeze({ argc = 1 }),
+	Afk = table.freeze({
+		argc = 2,
+		check = function(on)
+			return type(on) == "boolean"
+		end,
+	}),
 	SaveSettings = table.freeze({ argc = 2, check = SettingsDefs.Shape }),
 	BagAction = table.freeze({ argc = 4, check = Bag.Shape }),
 	Roll = table.freeze({ argc = 3, check = Roll.Shape }),
 	Buy = table.freeze({ argc = 2, check = Shop.Shape }),
+	BuyMarket = table.freeze({ argc = 3, check = Market.Shape }),
+	TradeAction = table.freeze({ argc = 3, check = Trade.Shape }), -- (action, arg)
 	UpgradeDie = table.freeze({ argc = 2, check = Upgrade.Shape }),
+	EvolveDie = table.freeze({ argc = 2, check = Evolution.Shape }),
+	RaiseMastery = table.freeze({ argc = 2, check = Mastery.Shape }),
+	EquipTitle = table.freeze({ argc = 2, check = TitleDefs.Shape }),
+	ClaimRefund = table.freeze({ argc = 1 }),
+	FinishOnboarding = table.freeze({ argc = 1 }),
 	TraitReroll = table.freeze({
-		argc = 3,
-		check = function(id, active)
-			return Upgrade.Shape(id) and type(active) == "string" and #active <= 32
+		argc = 4,
+		check = function(id, active, stops)
+			return Upgrade.Shape(id)
+				and type(active) == "string"
+				and #active <= 32
+				and type(stops) == "string"
+				and #stops <= 512
 		end,
 	}),
 	TraitSwap = table.freeze({
@@ -101,8 +141,13 @@ RemoteGuard.Specs = table.freeze({
 	AdminAnnounce = table.freeze({ argc = 2, check = Admin.AnnounceShape }), -- (text)
 	AdminRoll = table.freeze({ argc = 4, check = Admin.RollShape }), -- (userId, rarity, count)
 	AdminBoss = table.freeze({ argc = 5, check = Admin.BossShape }), -- (userId, kind, variant, drop)
-	-- A die type id, 1..8 bytes (whether it is in the match deck is the rule's job).
-	PowerUp = table.freeze({
+	Spectate = table.freeze({ -- (userId), 0 = stop
+		argc = 2,
+		check = function(userId)
+			return Validate.IsInt(userId, 0, 2 ^ 53 - 1)
+		end,
+	}),
+	Cast = table.freeze({ -- a die type id, 1..8 bytes; whether it has a tap move is the rule's job
 		argc = 2,
 		check = function(id)
 			return type(id) == "string" and #id >= 1 and #id <= 8

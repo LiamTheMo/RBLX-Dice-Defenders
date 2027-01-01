@@ -1,78 +1,57 @@
-# Boss VFX: the 9 s drop cutscene and the boss auras
+# Boss VFX: the boss auras and the ability presentation
 
 Look only: nothing here decides a drop, a damage number or a reward. The job record (studies, captures, reviews) lives in
 `Assets/Models/Dice/reference/v1.00 Release/cutscene/` (`_job/` is the work folder).
 
-## 1. Drop cutscene (M03 Cursed King, M04 Court Jester, M05 Goblin King)
+## 1. Drop cutscenes
 
-Plays when a boss wave's drop is one of the three boss Mythics (`Shared/DropCutscene.IDS`). Total 9.0 s (it used to be 5.0 s).
+See [DROP_CUTSCENES.md](DROP_CUTSCENES.md) (`Play/DropFilms`). The older 9 s scenes of the retired boss Mythics were removed on 2026-12-27.
 
-### Timeline (single source: `src/shared/DropCutscene.luau` EVENTS, ms on the cutscene clock; copy in `_job/timeline.json`)
-black 0-0.6 | gather 0.6-2.0 | boss_fade_in 2.0-2.35 | boss_hold to 3.5 | die_rise_turn120 3.5-4.8 (+0.8 stud, 120 deg turn) |
-thin_near_silence 4.8-5.3 | reveal 5.3 | m04_second_burst 5.55 (M04 only) | boss_dissolve 5.9-6.4 | hold_die_turn20 6.4-8.2 |
-stop_emitting 8.2 | fade_out 8.2-8.6 | restore 8.6-9.0.
-Derived: `FADE_IN 0.15`, `SHOW_START 0.6`, `SHOW 8.0` (t 0.6-8.6), `FADE_OUT 0.4`, `TOTAL 9.0`. Emitter events use SHOW seconds
-(clock minus 0.6). Rule: nothing may emit after `SHOW - END_BLACK + 0.2 = 7.8`; layer lifetimes are at most 2 s.
-The server's Solo pause (`Match.Pause`) takes its length from `TOTAL`, so Solo pauses 9 s per cutscene; Co-op and Duel never pause.
+## 2. Boss abilities and standing looks (rebuilt 2026-12-23)
 
-### Code map (`src/client/Controllers/Play/DropCutscene/`)
-- `DropCutscene.luau`: the director. Builds a clones-only stage 4000 studs above the arena while the screen is black, cuts to it at
-  0.6, plays the SHOW, restores the world (lighting, GUIs, controls) at 8.6. API: `Start`, `Abort`, `IsActive`, `Play(id, opts)`,
-  `Scrub`, `State` (the last three are lab hooks). `BUILD_WAIT` 1.5 s: a die model that never arrives plays as VFX only.
-- `DropCutsceneLogic.luau`: pure curves (black, die height/yaw/pulse, ghost levels, flash, camera, key light, event schedule
-  `Due`, `LastParticleTime`). Unit tested.
-- `DropCutsceneData.luau`: `Data.Cutscenes` (requires the three Boss modules), `Data.Tune` (per-boss director levers),
-  `Data.Stage` (geometry, camera defaults, ghost alphas), `Data.UNIT 3.2`, `Data.ANCHORS`, `CUT_LIFT`, `END_BLACK`,
-  `REDUCED_HOLD 2.0`, `BUILD_WAIT`.
-- `BossM03/M04/M05.luau`: content only. Palette, `events` / `reducedEvents` (EmitterLayers specs: <= 6 layers and <= 150 live per
-  event, no white colour stop, rate layers steady, burst at window start), `camera` keys, `ghostKeys`, `dieSil`, `bossPose`,
-  light/rim options. `anchor` is `home`, `floor`, `apex` or `boss`.
+All 12 bosses use the dice recipe ([DICE_PROPS](DICE_PROPS.md)): modelled meshes on one shared palette, plus few particles. The server
+schedules the abilities in `Shared/BossKits` and `Shared/BossAbilityLib`; `Effects/Boss/BossFxRegistry` routes every ability and object to
+its module. A look can stand in for another variant per world, so go by the module, not the variant id.
 
-### Data.Tune keys (override Data.Stage per boss; all optional)
-`ghostSeen`, `ghostHold`, `ghostReveal`, `ghostGrow`, `ghostUp` (boss ghost level in suspense / hold / reveal, growth, lift),
-`frameLift`, `keyMul`, `rimMul`, `dieMul` (die size), `silDrop` (silhouette lowered), `flashMul`, `haloMul`, `tintMul`,
-`ambMul`, `lightMul`, `bodyDim`, `handScale`, `bossVal`, `bossSat` (boss material value / saturation grade).
-Current intent: M03 big, fairly solid King; M04 no boss ghost; M05 visible boss in suspense, 28% in hold.
+| World | Boss | Module (`Effects/Boss/`) | Meshes (`tools/dice_props/`) |
+|---|---|---|---|
+| 1 | King Ant | KingAntFx | KAN |
+| 1 | Mage Orc | MageOrcFx | MAG |
+| 1 | Crimson Knight | CrimsonKnightFx | CRI |
+| 2 | Scythe Demon | CrescentLordFx | SCY |
+| 2 | Fist Demon | MeridianFistFx | FIS |
+| 2 | Rainbow Demon | LotusOracleFx | LOT |
+| 3 | Highway Hag | HighwayHagFx | HAG |
+| 3 | Crimson Acrobat | CrimsonAcrobatFx | ACR |
+| 3 | Void Seer | VoidSeerFx | VOI |
+| 4 | Abyssal Tide | AbyssalTideFx | TID |
+| 4 | Briar Sentinel | BriarSentinelFx | BRI |
+| 4 | Seam Shifter | SeamShifterFx | SEA |
+| Raid | Hex Emperor | HexEmperorFx | HEX |
+| Raid 2 | High Roller | HighRollerFx | ROL |
+| Raid 2 | Grand Magistrate | GrandMagistrateFx | JUD |
+| Raid 2 | Storm Sovereign | StormSovereignFx | STO |
+| Walls of Uruk | Cedar Keeper (Humbaba) | CedarKeeperFx | KEE |
+| Walls of Uruk | Scorpion Guard | ScorpionGuardFx | STG |
+| Walls of Uruk | Bull of Heaven | HeavenBullFx | TAU |
+| The Black Flood | Black Ferryman | BlackFerrymanFx | FER |
+| The Black Flood | Ereshka | EreshkigalFx | QOB, S11 (the die's own), wings from GAT |
+| Walls of Uruk | King Gilga | GilgameshFx | GIL, and S08 (the die's own) |
+| Walls of Uruk, The Black Flood | Ashtara | IshtarFx | MOR, and S09 (the die's own) |
+| Walls of Uruk | Enkiru | EnkiduFx | CLW, and S10 (the die's own) |
 
-### Look pieces
-- Silhouette (suspense 3.5-5.3): the die model is flattened to black and rim-lit (Highlight + rim lights) with glowing pips;
-  `dieSil` sets its span and size, `Logic.SilProgress` grows it. Hidden before 3.5.
-- Boss ghost: a clone of the EnemyModels boss, faded in 2.0-2.35, dimmed in suspense, near 0.1 at the reveal, a faint level in the
-  hold, gone by 6.4 (`GhostLevel`, `ghostKeys`). Model files are never touched.
-- Claws pose: the arms of the CLONE are posed by script (`reachArms`, Motor6D/CFrame) forward toward the camera, hands scaled
-  by `handScale`; the scepter / wand is hidden on the clone.
-- Flash: reveal 5.3 = flash + halo bloom + hero pose (`heroYaw` / `heroPitch`), scaled by `flashMul` / `haloMul`.
-- Hold: the die sways 10 degrees, orbit swirl, sparse drift; fade_out starts 8.2 over `END_BLACK` 0.4.
-- Smoke: soft dark non-additive clouds around the frame edges (`addSmoke`).
-- Tiers: Reduced motion = still stage for `REDUCED_HOLD` (2.0 s) with one halo and a few sparks; Low halves counts and drops
-  `low = skip` layers.
-
-### Special-drop roll (spawn time)
-`Match.spawn` rolls the boss die drop per seat at spawn (`Quests.BossDieDrop`: flat 0.1% up to wave 51, rising after), stores it in
-`state.bossDropByWave[wave][seat]`, and `rollLoot` pays that stored result to that seat's player only. The seat's spawn record
-carries `Special = true` when its drop will come, so that boss spawns with its special aura. A boss that breaches clears its seat's
-drop. Duel never rolls.
-
-### Lab capture method
-`tools/vfx_lab.luau` (Studio only) and `_job/lab_README.md`: start Play, run the REAL cutscene from t=0 at slow-mo (0.25),
-pause the emitters at the wanted clock and use Studio `screen_capture`. Frozen-frame jumps are invalid (emitters keep real time).
-Use the Test Place, Studio window in front.
-
-## 2. Boss auras (special Cursed King, Court Jester, Goblin King)
-
-- Only the SPECIAL boss (the one that drops the die) has an aura; `EnemyView` attaches only when `e.special`, after the pop-in. Normal bosses get none.
-- Data: `src/client/Controllers/Effects/BossAura/BossAuraData.luau`, key = `Bosses.List` id. Per boss: `layers` (feet haze rings, smoke streams, coins, sparkles/motes,
-  velocity-aligned streaks; `role`, `tex`, `rate`, `lifetime`, `size`, `colors` {c0,c1,c2}, `speed`, `transparency`, optional `feet`, `lock`, `near`, `host`), and
-  ribbon settings (5 ribbons; each = a thin bright CORE Trail + a wider GLOW Trail). CK/CJ ribbons use `crescent` paths, GK the plain arc path.
-- Runtime: `BossAura.luau` (`Attach(e, variant)`, `Step`, `Release`, `ClearAll`, `Stats`), hooked from `EnemyView`. Ribbon heads are driven every frame in `Step`
-  (`Logic.RibbonPose` arcs / `Logic.CrescentPose` tilted crescents, `Logic.CoversBody` hides a head in front of the body, `Logic.CloseShrink` caps sprite size near the camera). Ramp 0 / 0.5 / 1.5 s.
-- Ribbon lesson (r29): a Trail's Attachment1 offset sets its height. An 8-stud offset made 8-stud curtains that read as beams; keep core+glow offsets about 1 stud and the head turning >= 90 degrees per Lifetime (spec r29).
-- Budgets (`BossAuraLogic`, enforced by `bossaura.spec`): <= 150 live in Full, <= 75 in Low, <= 8 emitters per boss, 10 Trails Full (5 ribbons x 2) / 6 Low (3 ribbons).
-  Special bosses are rare, so the raised budget is deliberate (measured 16.8 ms frame, about 59.5 fps with a special on screen).
-- Cull: emitters disabled beyond 80 studs (8 stud hysteresis); `Step` must run after the camera is positioned.
-- Death: `Release` clears and destroys everything by about 0.8-1.0 s (aura residue is nil by +2.3 s).
-- Tiers: Low (phone or `effectsQuality = Low`) halves rate and uses 3 ribbons; Reduced (`reducedMotion`) halves rate and speed. `reducedMotion` is not defined in SettingsDefs today, so Reduced is never reached in the shipped game.
-- Look status at hand-off (independent reviewers, still frames only): Goblin King passes 3.5 on every still score; Court Jester and Cursed King are at about 3.0-3.5 (CK weakest: ribbons read banded, haze brownish on the tan floor). Motion was never verified (no strips: the lab renders blank in Studio).
+- Each module says at the top of every section what the ability shows. Shared helpers: `BossFxKit.luau`.
+- A boss with a second look (the drowned ones of The Black Flood) is the same module built twice: the scenes sit in `build(theme)`, and
+  `DrownedLook.luau` has the colours, the names and the palette texture (`texture`, made by `tools/dice_props/drowned.py`).
+- King Gilga: his armour carries a soft light of its own (`GilgameshFx`), else gold looks brown in the evening maps. His treasury (`GIL`) is
+  golden ripples that open in the air (two, four, seven by phase) and shoot gold weapons and chains, point first. No blue and no brick on him.
+- Mockups: `Assets/Models/Enemies/_v2/_boss_vfx_mockups/`; the bosses of Legends of Uruk: `Assets/Models/Dice/_overhaul_v3/uruk/RB5` to `RB15`.
+- Clips: [BOSS_CLIPS](BOSS_CLIPS.md). `BossClipDirector` plays the entrance, phase changes, stagger and defeat.
+- `BossObjectFx` is only a placeholder for an object no module claims.
+- Seen in Studio 2026-12-23: every ability, phase change and defeat of all 12, on the World 1 Solo map. Not played: Co-op, 1v1, phones.
+- Seen in Studio 2026-12-24: every ability, the entrances and the last phase of the three World 4 bosses and the raid boss Hex Emperor. Not seen: the defeats of Briar Sentinel and Seam Shifter, Co-op, 1v1, phones.
+- Seen in Studio 2026-12-28: both Odysseys in real matches, among them the boat ride, the price cards and every step of Ereshka's gates. Not seen: two real players in Co-op, phones.
+- The old effects and clips are in `Assets/Models/Enemies/_removed/BossOld_2026-12-23`. Nothing in the game uses them.
 
 ## 3. Texture keys (`src/client/Controllers/Effects/FxTextures.luau`)
 Reused shared keys: `FxTex_SoftGlow`, `FxTex_Smoke2`, `FxTex_Mist`, `FxTex_Spiral`, `FxTex_Sparkle4`, plus rays and dots.
@@ -89,10 +68,4 @@ Cutscene: <= 6 layers and <= 150 live per event, <= 8 emitters alive together, a
 SHOW 7.8, no white colour stop, 3-colour ramps ending invisible, a dark non-additive base under bright glows. Aura: see section 2.
 
 ## 5. How to extend
-- New cutscene boss: add its id to `Shared/DropCutscene.IDS`, a `BossXNN.luau` (copy the BossM03 shape), a `Data.Cutscenes` entry and a
-  `Data.Tune` entry; run `dropcutscene.spec`.
-- Retime: edit EVENTS in `Shared/DropCutscene.luau` only (the Solo pause follows) and keep `_job/timeline.json` in step.
-- New aura or look: edit `BossAuraData`, run `bossaura.spec`, then check budget and cull in Studio.
 - New texture: generate, pass the two-reviewer moderation gate, upload to group 33284082 via Open Cloud, add a `FxTex_` key.
-- Audio: briefs, cue sheets (`M0x_cue_sheet.csv`), `audio_cues.json` and `_job/verify_audio_pack.py` are in the cutscene folder;
-  they are targets only, no audio is generated or wired.

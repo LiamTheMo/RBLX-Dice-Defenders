@@ -1,9 +1,12 @@
--- Geometry only (docs/MVP.md "Layout"): where the World 1 maps put the 5x3 boards and the enemy routes.
+-- Geometry only (docs/GDD.md): where the maps put the 5x3 boards and the enemy routes.
 -- Every function that takes an arena `key` accepts 1/2 (legacy player count: Solo/Coop) or "Solo"|"Coop"|"Duel".
 -- The maps are models in ReplicatedStorage.Maps (Solo, Coop, Duel), built far from the lobby map (workspace.Lobby,
 -- around the world origin, where players walk between runs); BoardView clones the one a run needs. Server and
 -- client share this, so an enemy's position is a pure function of its path distance.
 -- Y is constant everywhere: the height a die centre and an enemy walk at above the map's pads and route.
+
+local RaidRoads = require(script.Parent.RaidRoads)
+local Worlds = require(script.Parent.Worlds)
 
 local Layout = {}
 
@@ -23,10 +26,21 @@ Layout.COOP_MAP_X = 5800
 Layout.DUEL_MAP_X = 5400
 -- World 2 maps (ReplicatedStorage.Maps.World2.*) are authored >= 2000 studs from World 1 and drop into the same origins.
 Layout.W2_MAP_X = table.freeze({ Solo = 9000, Duel = 9400, Coop = 9800 })
+-- World 3 (Spiral Town, ReplicatedStorage.Maps.World3.*)
+Layout.W3_MAP_X = table.freeze({ Solo = 13000, Duel = 13400, Coop = 13800 })
+-- World 4 (Cursed School, ReplicatedStorage.Maps.World4.*)
+Layout.W4_MAP_X = table.freeze({ Solo = 17000, Duel = 17400, Coop = 17800 })
+-- The raid maps (Worlds.RaidMaps, ReplicatedStorage.Maps.World5.* to World8.*): no Duel is played there
+Layout.RAID_MAP_X = table.freeze({
+	[5] = table.freeze({ Solo = 21000, Coop = 21800 }),
+	[6] = table.freeze({ Solo = 25000, Coop = 25800 }),
+	[7] = table.freeze({ Solo = 29000, Coop = 29800 }),
+	[8] = table.freeze({ Solo = 33000, Coop = 33800 }),
+})
 
 -- Map model to clone for a run (world 1: Maps[arenaKey], unchanged) and the X shift that moves it to its arena origin.
 function Layout.MapPath(arenaKey: string, world: number?): { string }
-	return if world == 2 then { "World2", arenaKey } else { arenaKey }
+	return if world and world >= 2 then { "World" .. world, arenaKey } else { arenaKey }
 end
 
 function Layout.MapShift(arenaKey: string, world: number?): number
@@ -36,23 +50,32 @@ function Layout.MapShift(arenaKey: string, world: number?): number
 		else Layout.ORIGIN
 	local authored = if world == 2
 		then Layout.W2_MAP_X[arenaKey]
+		elseif world == 3 then Layout.W3_MAP_X[arenaKey]
+		elseif world == 4 then Layout.W4_MAP_X[arenaKey]
+		elseif Layout.RAID_MAP_X[world] then Layout.RAID_MAP_X[world][arenaKey]
 		elseif arenaKey == "Duel" then Layout.DUEL_MAP_X
 		elseif arenaKey == "Coop" then Layout.COOP_MAP_X
 		else Layout.SOLO_MAP_X
 	return origin.X - authored
 end
 
-Layout.COOP_SEAT_OFFSET = 14.5 -- each seat's board sits this far either side of the co-op map's centre line
-Layout.DUEL_SEAT_OFFSET = 14.5 -- same for the duel map: seat 1 north (z negative), seat 2 south
+-- The Layout world (Worlds.Info[w].Map) whose routes Path/PositionAt use (client: set by BoardView per run). Default 1.
+local activeWorld = 1
 
 local Y = Layout.Y
 local O = Layout.ORIGIN
 local CO = Layout.COOP_ORIGIN
 local DO = Layout.DUEL_ORIGIN
 
--- "Solo" | "Coop" | "Duel" for an arena key (1/2 legacy numbers, or the names; anything else is Solo).
+-- The roads of the travelling raids by RaidStops.Key ("Solo/Twin/1"), filled below: an enemy record names its road as its arena.
+local roads: { [any]: any } = {}
+
+-- "Solo" | "Coop" | "Duel" for an arena key (1/2 legacy numbers, the names, or a road; anything else is Solo).
 local function arenaOf(key: (number | string)?): string
-	if key == 2 or key == "Coop" then
+	local road = roads[key]
+	if road then
+		return road.mode
+	elseif key == 2 or key == "Coop" then
 		return "Coop"
 	elseif key == "Duel" then
 		return "Duel"
@@ -61,26 +84,68 @@ local function arenaOf(key: (number | string)?): string
 end
 Layout.ArenaOf = arenaOf
 
+-- Every world: Solo's board is centred on the origin; Coop and Duel put the seats side by side (seat 1 west,
+-- seat 2 east), both looking the same way. Board centres (x, z) relative to the arena origin.
+local BOARDS = { Solo = { { 0, 0 } }, Coop = { { -20, 2 }, { 20, 2 } }, Duel = { { -28, 0 }, { 28, 0 } } }
+
 -- Cell i in 1..15, row-major (row 1 is the top/back row, z negative).
 function Layout.CellPosition(i: number, seat: number?, arenaKey: (number | string)?): Vector3
 	local col = (i - 1) % Layout.COLS
 	local row = (i - 1) // Layout.COLS
 	local arena = arenaOf(arenaKey)
-	local origin, offset = O, 0
-	if arena == "Coop" then
-		origin, offset = CO, Layout.COOP_SEAT_OFFSET
-	elseif arena == "Duel" then
-		origin, offset = DO, Layout.DUEL_SEAT_OFFSET
-	end
-	if offset ~= 0 and seat ~= 2 then
-		offset = -offset
-	end
-	return origin
+	local board = BOARDS[arena][if seat == 2 then 2 else 1] or BOARDS[arena][1]
+	return O
 		+ Vector3.new(
-			(col - (Layout.COLS - 1) / 2) * Layout.CELL_SIZE,
+			board[1] + (col - (Layout.COLS - 1) / 2) * Layout.CELL_SIZE,
 			Y,
-			(row - (Layout.ROWS - 1) / 2) * Layout.CELL_SIZE + offset
+			board[2] + (row - (Layout.ROWS - 1) / 2) * Layout.CELL_SIZE
 		)
+end
+
+-- The cell a screen ray points at. The camera looks down at a slant, so the top of a die covers the pad behind it: the dice themselves
+-- (`size`-stud cubes on the pads of the cells in `standing`) are tried first, nearest to the camera, then the pads at half a die's height.
+function Layout.CellOnRay(
+	origin: Vector3,
+	direction: Vector3,
+	size: number,
+	standing: { [number]: any },
+	seat: number?,
+	arenaKey: (number | string)?
+): number?
+	local best, nearest = nil, math.huge
+	for i = 1, Layout.COLS * Layout.ROWS do
+		if not standing[i] then
+			continue
+		end
+		local c = Layout.CellPosition(i, seat, arenaKey)
+		local enter, leave = 0, math.huge
+		for axis, mid in { X = c.X, Y = Layout.PadTop + size / 2, Z = c.Z } do
+			local o, d = (origin :: any)[axis], (direction :: any)[axis]
+			if math.abs(d) < 1e-9 then
+				if math.abs(o - mid) > size / 2 then
+					leave = -1 -- runs beside the die
+				end
+			else
+				local a, b = (mid - size / 2 - o) / d, (mid + size / 2 - o) / d
+				enter, leave = math.max(enter, math.min(a, b)), math.min(leave, math.max(a, b))
+			end
+		end
+		if enter <= leave and enter < nearest then
+			best, nearest = i, enter
+		end
+	end
+	if best or direction.Y >= 0 then
+		return best
+	end
+	local t = (Layout.PadTop + size / 2 - origin.Y) / direction.Y
+	local x, z = origin.X + direction.X * t, origin.Z + direction.Z * t
+	for i = 1, Layout.COLS * Layout.ROWS do
+		local c = Layout.CellPosition(i, seat, arenaKey)
+		if math.abs(x - c.X) <= Layout.CELL_SIZE / 2 and math.abs(z - c.Z) <= Layout.CELL_SIZE / 2 then
+			return i
+		end
+	end
+	return nil
 end
 
 -- The walked route is the middle of each map's route strip. The server balances waves against a fixed
@@ -88,13 +153,40 @@ end
 -- studs and PositionAt scales it onto the real route. Enemies take the same time to cross either way.
 local VIRTUAL_LENGTH = 124
 
-Layout.Waypoints = table.freeze({
-	-- Solo: in at the west end, up the west side, along the top, down the east side to the exit.
-	O + Vector3.new(-20.3, Y, 7.65),
-	O + Vector3.new(-20.3, Y, -13.1),
-	O + Vector3.new(20.9, Y, -13.1),
-	O + Vector3.new(20.9, Y, 7.65),
+-- Rift Dungeon routes (bottom leg z=13) (world 1), measured on the map's path pieces: portal, round the board with radius-6 corners, exit
+-- gate. Each is a list of {x, z} on the walked centre line. (Generated by Assets/Models/Worlds/_v2/RiftDungeon/map/layouts.py.)
+local function line(origin: Vector3, points: { { number } })
+	local out = {}
+	for i, p in points do
+		out[i] = origin + Vector3.new(p[1], Y, p[2])
+	end
+	return table.freeze(out)
+end
+
+Layout.Waypoints = line(O, {
+	{ -28, -20 },
+	{ -27.543, -17.704 },
+	{ -26.243, -15.757 },
+	{ -24.296, -14.457 },
+	{ -22, -14 },
+	{ 14, -14 },
+	{ 16.296, -13.543 },
+	{ 18.243, -12.243 },
+	{ 19.543, -10.296 },
+	{ 20, -8 },
+	{ 20, 7 },
+	{ 19.543, 9.296 },
+	{ 18.243, 11.243 },
+	{ 16.296, 12.543 },
+	{ 14, 13 },
+	{ -16, 13 },
+	{ -18.296, 12.543 },
+	{ -20.243, 11.243 },
+	{ -21.543, 9.296 },
+	{ -22, 7 },
+	{ -22, 4 },
 })
+local COOP_JUNCTION_INDEX = 6 -- waypoint where the two co-op lanes meet
 
 -- cumulative[i] = real distance (studs) of waypoint i along the route.
 local function distances(points)
@@ -106,77 +198,281 @@ local function distances(points)
 end
 
 -- One route set per world: paths per mode, cumulative real distances and the balance-studs-per-real-stud scale.
--- World 2 follows its mockups (portal/exit ends differ by 1.5-3.2 studs; lane lines within 0.5 stud keep World 1 values).
 local function route(paths)
 	local walked = distances(paths[1])
 	return { paths = paths, walked = walked, scale = VIRTUAL_LENGTH / walked[#walked] }
 end
 
-local function coopPath(z: number, branchX: number)
-	return table.freeze({
-		CO + Vector3.new(-18.8, Y, z),
-		CO + Vector3.new(-18.8, Y, 0), -- the lanes meet here
-		CO + Vector3.new(branchX, Y, 0),
-	})
-end
-
--- Duel: one U per seat (west side in, across the bottom next to the divider, up the east side), measured on the
--- map's route strips. Seat 1 is north (z negative), seat 2 the mirror in z.
--- Seat 2 walks west to east; seat 1's camera looks the other way, so its route runs east to west and both
--- players see the spawn portal on the left and the exit on the right of their own lane.
-local function duelPath(sign: number, endZ: number)
-	local x = -18.65 * sign
-	return table.freeze({
-		DO + Vector3.new(x, Y, endZ),
-		DO + Vector3.new(x, Y, 2.9 * sign),
-		DO + Vector3.new(-x, Y, 2.9 * sign),
-		DO + Vector3.new(-x, Y, endZ),
-	})
-end
-
-local function soloPath(endZ: number)
-	return table.freeze({
-		O + Vector3.new(-20.3, Y, endZ),
-		O + Vector3.new(-20.3, Y, -13.1),
-		O + Vector3.new(20.9, Y, -13.1),
-		O + Vector3.new(20.9, Y, endZ),
-	})
-end
-
 local worlds = {
 	{
 		Solo = route({ Layout.Waypoints }),
-		Coop = route({ coopPath(-19.15, 16.95), coopPath(19.15, 16.95) }),
-		Duel = route({ duelPath(-1, -20.55), duelPath(1, 20.55) }),
+		Coop = route({
+			line(CO, {
+				{ -36, -18 },
+				{ -35.543, -15.704 },
+				{ -34.243, -13.757 },
+				{ -32.296, -12.457 },
+				{ -30, -12 },
+				{
+					0,
+					-12,
+				},
+				{
+					0,
+					14,
+				},
+			}),
+			line(CO, {
+				{ 36, -18 },
+				{ 35.543, -15.704 },
+				{ 34.243, -13.757 },
+				{ 32.296, -12.457 },
+				{ 30, -12 },
+				{ 0, -12 },
+				{
+					0,
+					14,
+				},
+			}),
+		}),
+		Duel = route({
+			line(DO, {
+				{ -56, -20 },
+				{ -55.543, -17.704 },
+				{ -54.243, -15.757 },
+				{ -52.296, -14.457 },
+				{ -50, -14 },
+				{ -14, -14 },
+				{ -11.704, -13.543 },
+				{ -9.757, -12.243 },
+				{ -8.457, -10.296 },
+				{ -8, -8 },
+				{ -8, 7 },
+				{ -8.457, 9.296 },
+				{ -9.757, 11.243 },
+				{ -11.704, 12.543 },
+				{ -14, 13 },
+				{ -44, 13 },
+				{ -46.296, 12.543 },
+				{ -48.243, 11.243 },
+				{ -49.543, 9.296 },
+				{ -50, 7 },
+				{ -50, 4 },
+			}),
+			line(DO, {
+				{ 56, -20 },
+				{ 55.543, -17.704 },
+				{ 54.243, -15.757 },
+				{ 52.296, -14.457 },
+				{ 50, -14 },
+				{ 14, -14 },
+				{ 11.704, -13.543 },
+				{ 9.757, -12.243 },
+				{ 8.457, -10.296 },
+				{ 8, -8 },
+				{ 8, 7 },
+				{ 8.457, 9.296 },
+				{ 9.757, 11.243 },
+				{ 11.704, 12.543 },
+				{ 14, 13 },
+				{ 44, 13 },
+				{ 46.296, 12.543 },
+				{ 48.243, 11.243 },
+				{ 49.543, 9.296 },
+				{ 50, 7 },
+				{ 50, 4 },
+			}),
+		}),
 	},
 	{
-		Solo = route({ soloPath(9.4) }),
-		Coop = route({ coopPath(-22.35, 19.37), coopPath(22.0, 19.37) }),
-		Duel = route({ duelPath(-1, -22.1), duelPath(1, 21.5) }),
+		-- Infinite Rooms: World 1's way round on straight planks, corners cut by 2 studs.
+		-- (Generated by Assets/Models/Worlds/_v2/InfiniteRooms/map/layouts.py.)
+		Solo = route({
+			line(O, {
+				{ -28, -20 },
+				{ -28, -16 },
+				{ -26, -14 },
+				{ 18, -14 },
+				{ 20, -12 },
+				{ 20, 11 },
+				{ 18, 13 },
+				{ -20, 13 },
+				{ -22, 11 },
+				{ -22, 4 },
+			}),
+		}),
+		Coop = route({
+			line(CO, { { -36, -18 }, { -36, -14 }, { -34, -12 }, { 0, -12 }, { 0, 14.97 } }),
+			line(CO, { { 36, -18 }, { 36, -14 }, { 34, -12 }, { 0, -12 }, { 0, 14.97 } }),
+		}),
+		Duel = route({
+			line(DO, {
+				{ -56, -20 },
+				{ -56, -16 },
+				{ -54, -14 },
+				{ -10, -14 },
+				{ -8, -12 },
+				{ -8, 11 },
+				{ -10, 13 },
+				{ -48, 13 },
+				{ -50, 11 },
+				{ -50, 4 },
+			}),
+			line(DO, {
+				{ 56, -20 },
+				{ 56, -16 },
+				{ 54, -14 },
+				{ 10, -14 },
+				{ 8, -12 },
+				{ 8, 11 },
+				{ 10, 13 },
+				{ 48, 13 },
+				{ 50, 11 },
+				{ 50, 4 },
+			}),
+		}),
+	},
+	-- Spiral Town. Solo and Co-op walk World 1's shape (tunnel -> round the board -> spiral gate; two lanes meeting at the
+	-- same junction). Duel: one upside-down U per seat, in at the bottom left, out at the bottom right.
+	-- (Generated by Assets/Models/Worlds/_v2/W3_SpiralTown/build/layouts.py.)
+	{
+		Solo = route({
+			line(O, {
+				{ -28, -20 },
+				{ -27.706, -18.146 },
+				{ -26.854, -16.473 },
+				{ -25.527, -15.146 },
+				{ -23.854, -14.294 },
+				{ -22, -14 },
+				{ 14, -14 },
+				{ 15.854, -13.706 },
+				{ 17.527, -12.854 },
+				{ 18.854, -11.527 },
+				{ 19.706, -9.854 },
+				{ 20, -8 },
+				{ 20, 7 },
+				{ 19.706, 8.854 },
+				{ 18.854, 10.527 },
+				{ 17.527, 11.854 },
+				{ 15.854, 12.706 },
+				{ 14, 13 },
+				{ -16, 13 },
+				{ -17.854, 12.706 },
+				{ -19.527, 11.854 },
+				{ -20.854, 10.527 },
+				{ -21.706, 8.854 },
+				{ -22, 7 },
+				{ -22, 4 },
+			}),
+		}),
+		Coop = route({
+			line(CO, {
+				{ -36, -18 },
+				{ -35.706, -16.146 },
+				{ -34.854, -14.473 },
+				{ -33.527, -13.146 },
+				{ -31.854, -12.294 },
+				{ -30, -12 },
+				{ 0, -12 },
+				{ 0, 14 },
+			}),
+			line(CO, {
+				{ 36, -18 },
+				{ 35.706, -16.146 },
+				{ 34.854, -14.473 },
+				{ 33.527, -13.146 },
+				{ 31.854, -12.294 },
+				{ 30, -12 },
+				{ 0, -12 },
+				{ 0, 14 },
+			}),
+		}),
+		Duel = route({
+			line(DO, {
+				{ -47, 15 },
+				{ -47, -8 },
+				{ -46.706, -9.854 },
+				{ -45.854, -11.527 },
+				{ -44.527, -12.854 },
+				{ -42.854, -13.706 },
+				{ -41, -14 },
+				{ -15, -14 },
+				{ -13.146, -13.706 },
+				{ -11.473, -12.854 },
+				{ -10.146, -11.527 },
+				{ -9.294, -9.854 },
+				{ -9, -8 },
+				{ -9, 15 },
+			}),
+			line(DO, {
+				{ 9, 15 },
+				{ 9, -8 },
+				{ 9.294, -9.854 },
+				{ 10.146, -11.527 },
+				{ 11.473, -12.854 },
+				{ 13.146, -13.706 },
+				{ 15, -14 },
+				{ 41, -14 },
+				{ 42.854, -13.706 },
+				{ 44.527, -12.854 },
+				{ 45.854, -11.527 },
+				{ 46.706, -9.854 },
+				{ 47, -8 },
+				{ 47, 15 },
+			}),
+		}),
 	},
 }
+worlds[4] = worlds[3] -- Cursed School's paths follow the same lines (its RoutePlan.png)
+for map in Layout.RAID_MAP_X do
+	worlds[map] = worlds[3] -- and so do the raid maps'
+end
+for shape, modes in RaidRoads do
+	for mode, list in modes do
+		for n, road in list do
+			local r = route({ line(O, road.Points) }) :: any
+			r.mode = mode
+			roads[`{mode}/{shape}/{n}`] = r
+		end
+	end
+end
 Layout.PathLength = VIRTUAL_LENGTH
-Layout.CoopJunction = worlds[1].Coop.walked[2] * worlds[1].Coop.scale -- server balance: World 1 values
+Layout.CoopJunction = worlds[1].Coop.walked[COOP_JUNCTION_INDEX] * worlds[1].Coop.scale -- server balance: World 1 values
 Layout.CoopPathLength = VIRTUAL_LENGTH
 
--- The world whose routes Path/PositionAt use (client: set by BoardView per run). Default 1; only 2 selects World 2.
-local activeWorld = 1
 function Layout.SetWorld(world: number?)
-	activeWorld = if world == 2 then 2 else 1
+	activeWorld = Worlds.LayoutOf(world)
 end
 function Layout.World(): number
 	return activeWorld
 end
 
-function Layout.Path(seat: number?, arenaKey: (number | string)?)
-	local r = worlds[activeWorld][arenaOf(arenaKey)]
-	return r.paths[if seat == 2 and r.paths[2] then 2 else 1]
+-- Client: the raid stands at a stop with these roads (nil = no travelling raid); first and second = the roads that whatever only knows a seat
+-- uses (effects that draw along "the lane").
+local stop: { [number]: any }? = nil
+function Layout.SetStop(mode: string?, shape: string?, first: number?, second: number?)
+	stop = if mode and shape
+		then { roads[`{mode}/{shape}/{first or 1}`], roads[`{mode}/{shape}/{second or first or 1}`] }
+		else nil
+end
+
+local function routeOf(seat: number?, arenaKey: (number | string)?, world: number?): (any, any)
+	local road = roads[arenaKey] or (stop and world == nil and stop[if seat == 2 then 2 else 1])
+	if road then
+		return road, road.paths[1]
+	end
+	local r = worlds[world or activeWorld][arenaOf(arenaKey)]
+	return r, r.paths[if seat == 2 and r.paths[2] then 2 else 1]
+end
+
+function Layout.Path(seat: number?, arenaKey: (number | string)?, world: number?)
+	local _, points = routeOf(seat, arenaKey, world)
+	return points
 end
 
 -- World position at `dist` balance studs along the path, clamped to [0, PathLength].
-function Layout.PositionAt(dist: number, seat: number?, arenaKey: (number | string)?): Vector3
-	local waypoints = Layout.Path(seat, arenaKey)
-	local r = worlds[activeWorld][arenaOf(arenaKey)]
+function Layout.PositionAt(dist: number, seat: number?, arenaKey: (number | string)?, world: number?): Vector3
+	local r, waypoints = routeOf(seat, arenaKey, world)
 	local walked, scale = r.walked, r.scale
 	if dist ~= dist or dist <= 0 then
 		return waypoints[1]
@@ -194,50 +490,76 @@ function Layout.PositionAt(dist: number, seat: number?, arenaKey: (number | stri
 	return waypoints[#waypoints]
 end
 
--- Where a player's body may walk during a run: the courtyard inside the seawalls, as X/Z limits around ORIGIN
--- (measured by raycasting each map's solid floor, then kept inside its narrowest rows). CameraController clamps the body to it.
+-- Where a player's body may walk during a run, as X/Z limits around ORIGIN (CameraController clamps the body to it).
+-- MaxX keeps the whole body on screen at the bottom corners of a 16:10 window.
 Layout.WalkBounds = table.freeze({
-	Solo = table.freeze({ MinX = -23, MaxX = 23, MinZ = -16, MaxZ = 18 }),
-	Coop = table.freeze({ MinX = -24, MaxX = 25, MinZ = -26, MaxZ = 26 }),
-	Duel = table.freeze({ MinX = -24, MaxX = 25, MinZ = -26, MaxZ = 26 }),
+	Solo = table.freeze({ MinX = -30, MaxX = 30, MinZ = -17, MaxZ = 16 }),
+	Coop = table.freeze({ MinX = -40, MaxX = 40, MinZ = -17, MaxZ = 16 }),
+	Duel = table.freeze({ MinX = -54, MaxX = 54, MinZ = -17, MaxZ = 16 }),
 })
+-- World 2 (Infinite Rooms): the deck inside its rails.
+local W2_BOUNDS = table.freeze({
+	Solo = table.freeze({ MinX = -30, MaxX = 30, MinZ = -17, MaxZ = 16 }),
+	Coop = table.freeze({ MinX = -40, MaxX = 40, MinZ = -17, MaxZ = 16 }),
+	Duel = table.freeze({ MinX = -54, MaxX = 54, MinZ = -17, MaxZ = 16 }),
+})
+-- World 3 (Spiral Town): the street between the back row, the garden / shrine sides and the foreground roofs.
+local W3_BOUNDS = table.freeze({
+	Solo = table.freeze({ MinX = -25, MaxX = 25, MinZ = -18.5, MaxZ = 16 }),
+	Coop = table.freeze({ MinX = -40, MaxX = 40, MinZ = -18.5, MaxZ = 16 }),
+	Duel = table.freeze({ MinX = -52, MaxX = 52, MinZ = -18.5, MaxZ = 16 }),
+})
+-- World 4 (Cursed School): the yard between the class wings, the garden walls and the foreground roofs.
+local W4_BOUNDS = table.freeze({
+	Solo = table.freeze({ MinX = -25, MaxX = 25, MinZ = -17.5, MaxZ = 16 }),
+	Coop = table.freeze({ MinX = -40, MaxX = 40, MinZ = -17, MaxZ = 16 }),
+	Duel = table.freeze({ MinX = -52, MaxX = 52, MinZ = -18.5, MaxZ = 16 }),
+})
+local BOUNDS = { Layout.WalkBounds, W2_BOUNDS, W3_BOUNDS, W4_BOUNDS }
+for map in Layout.RAID_MAP_X do
+	BOUNDS[map] = W4_BOUNDS -- the same yard
+end
+function Layout.BoundsFor(arenaKey: (number | string)?, world: number?)
+	return (BOUNDS[world or activeWorld] or W2_BOUNDS)[arenaOf(arenaKey)]
+end
 
--- Fixed top-down-ish views framing each map's route and board (tuned for phones: 844x390 and 667x375).
-Layout.Camera = table.freeze({
-	Position = O + Vector3.new(0.1, 44.9, 19.9), -- ~65 degrees down (was ~74), a little further back; slid so the dice board sits at screen centre
-	LookAt = O + Vector3.new(0.1, 3.2, 0.5),
-	FieldOfView = 55,
-})
+-- Fixed top-down-ish views framing each map's route, board and back wall (tuned for phones: 844x390 and 667x375). Both seats of a
+-- mode see the same side-by-side map from the south.
+local function view(origin: Vector3, height: number, back: number, lookZ: number, fov: number)
+	return table.freeze({
+		Position = origin + Vector3.new(0, height, back),
+		LookAt = origin + Vector3.new(0, 3.2, lookZ),
+		FieldOfView = fov,
+	})
+end
+local views = {
+	table.freeze({ Solo = view(O, 46, 32, -5, 54), Coop = view(CO, 56, 38, -4, 54), Duel = view(DO, 68, 44, -3.5, 56) }),
+	table.freeze({ Solo = view(O, 45, 33, -5, 54), Coop = view(CO, 55, 40, -4, 54), Duel = view(DO, 67, 46, -3.5, 56) }),
+	table.freeze({ Solo = view(O, 45, 33, -5, 54), Coop = view(CO, 55, 40, -4, 54), Duel = view(DO, 66, 47, -4, 56) }),
+}
+views[4] = views[3]
+for map in Layout.RAID_MAP_X do
+	views[map] = views[3]
+end
+-- The travelling boards: a boss can stand on the road behind the board, so the view is wider and higher (his head under the call-out ribbon).
+views[7] = table.freeze({ Solo = view(O, 45, 33, -8, 58), Coop = view(CO, 55, 40, -6, 56), Duel = views[3].Duel })
+views[8] = views[7]
+Layout.Camera = views[1].Solo
 
-Layout.CoopCamera = table.freeze({
-	Position = CO + Vector3.new(-1, 67.5, 35), -- ~65 degrees down, like Solo; further back, aimed toward the player's side
-	LookAt = CO + Vector3.new(-1, 3.2, 5),
-	FieldOfView = 56,
-})
-
--- Co-op: seat 2 uses CoopCamera (own board at the bottom); seat 1 gets the same view turned 180 degrees about the
--- map's centre, so every player sees their own board near the bottom of the screen.
-local coopCamera1 = table.freeze({
-	Position = CO + Vector3.new(1, 67.5, -35),
-	LookAt = CO + Vector3.new(1, 3.2, -5),
-	FieldOfView = 56,
-})
+function Layout.CameraFor(arenaKey: (number | string)?, _seat: number?, world: number?)
+	return (views[world or activeWorld] or views[1])[arenaOf(arenaKey)]
+end
 function Layout.CoopCameraFor(seat: number?)
-	return if seat == 1 then coopCamera1 else Layout.CoopCamera
+	return Layout.CameraFor("Coop", seat)
 end
 
--- Yaw (radians) to turn dice by so their faces read upright for a viewer on `seat`: the seat-1 camera in co-op
--- and duel looks along +z, the opposite of the default view. The uploaded models face the other way, so every die
--- carries one extra half turn (owner 2026-11-27: Solo showed the top designs upside down).
-function Layout.DiceYaw(arenaKey: (number | string)?, seat: number?): number
-	return (if arenaOf(arenaKey) ~= "Solo" and seat == 1 then math.pi else 0) + math.pi
+-- Yaw (radians) to turn dice by so their faces read upright: the uploaded models face away from the camera.
+function Layout.DiceYaw(_arenaKey: (number | string)?, _seat: number?): number
+	return math.pi
 end
 
--- Duel cameras: a player's own board is at the bottom of the screen. Seat 2 sits on the +z side looking toward -z,
--- seat 1 is the same view turned 180 degrees about the map's centre. Both boards, both routes and both portals stay
--- inside the screen at 844x390 and 667x375 (checked with perspective projection, margins >= 0.15 of half-screen).
 function Layout.DuelCamera(seat: number?)
-	return Layout.CoopCameraFor(if seat == 2 then 2 else 1) -- both 2-player modes share the co-op views
+	return Layout.CameraFor("Duel", seat)
 end
 
 return table.freeze(Layout)

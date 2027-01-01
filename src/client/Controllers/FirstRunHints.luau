@@ -1,51 +1,47 @@
--- First-ever run hints (everything but the pointed-at button, arrow and card is darkened): SUMMON, the first merge, the hearts. Shown only while the profile has never
--- finished a run (snapshot RunsPlayed == 0); each hint leaves for good once its action is done.
+-- First-match onboarding (only the first SUMMON darkens everything but its button; the merge step lights the two dice and drags a finger
+-- from one to the other; the later ones only point, with the fight in full view): the ordered steps of OnboardingSteps (summon,
+-- merge, again, hearts, speed, cast), and in the first run a reminder to keep summoning. Shown only while the profile's Onboarded flag is false; a skip X ends it, and finishing or skipping
+-- the first merge tells the server (FinishOnboarding) so it never shows again, in Solo, Co-op or Duel.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local TextService = game:GetService("TextService")
 
+local BoardView = require(script.Parent.BoardView)
+local EnemyView = require(script.Parent.EnemyView)
 local Chrome = require(script.Parent.Bag.Chrome)
 local NetClient = require(script.Parent.NetClient)
 local Parts = require(script.Parent.Bag.Parts)
 local UiKit = require(script.Parent.UiKit)
+local Spotlight = require(script.Parent.Spotlight)
+local OnboardingSteps = require(script.Parent.OnboardingSteps)
 local SharedSprites = require(script.Parent.SharedSprites)
 
-local SUMMONS_TO_TEACH = 2
-local HEARTS_AFTER, HEARTS_FOR = 4, 5 -- seconds into the first wave, then how long the hearts hint stays
+local ENEMY_GAP = 6 -- seconds the cast hint stays up with an empty lane: it blinked between spawns and in the 4 s between waves
 
 local FirstRunHints = {}
 
 local function onScreen(obj: GuiObject?): boolean
-	return obj ~= nil and obj:IsDescendantOf(game) and obj.AbsoluteSize.X > 0 and obj.Visible
+	if obj == nil or not obj:IsDescendantOf(game) or obj.AbsoluteSize.X <= 0 then
+		return false
+	end
+	local o: Instance? = obj
+	while o and o:IsA("GuiObject") do -- a hidden group hides what is in it (the 2x cell in the speed pill)
+		if not o.Visible then
+			return false
+		end
+		o = o.Parent
+	end
+	return true
 end
 
--- (hint text, target name or nil) for the snapshot, or nil for no hint. `state.waveAt` times the hearts hint.
-function FirstRunHints.Pick(snap: any, state: any, now: number): (string?, string?)
-	if type(snap) ~= "table" or snap.Phase ~= "Playing" or snap.Mode == "Duel" or snap.RunsPlayed ~= 0 then
-		state.waveAt = nil
-		return nil, nil
-	end
-	if (snap.Summons or 0) < SUMMONS_TO_TEACH then
-		return "Tap SUMMON to add dice to your board!", "Summon"
-	elseif (snap.Merges or 0) < 1 then
-		return "Drag a die onto a matching die to merge!", nil
-	end
-	if (snap.Wave or 0) >= 1 and not state.heartsDone then
-		state.waveAt = state.waveAt or now
-		local age = now - state.waveAt
-		if age >= HEARTS_AFTER + HEARTS_FOR then
-			state.heartsDone = true
-		elseif age >= HEARTS_AFTER then
-			return "Don't let enemies through!", "Hearts"
+-- The first visible Hud object called `name` (a deck has one Cast star per die: point at one that can be pressed).
+local function findVisible(root: Instance, name: string): Instance?
+	for _, o in root:GetDescendants() do
+		if o.Name == name and o:IsA("GuiObject") and onScreen(o) and o:GetAttribute("CanTap") ~= false then
+			return o
 		end
 	end
-	local speed = snap.Speed -- after the hearts: point at the speed button until the player has pressed it
-	if type(speed) == "table" then
-		state.speedDone = state.speedDone or speed.Mine == true
-		if state.heartsDone and not state.speedDone then
-			return "Tap to play at 2x speed!", "Speed"
-		end
-	end
-	return nil, nil
+	return root:FindFirstChild(name, true)
 end
 
 function FirstRunHints.Start()
@@ -66,33 +62,14 @@ function FirstRunHints.Start()
 		ScreenInsets = Enum.ScreenInsets.None,
 		Enabled = false,
 	}, Players.LocalPlayer:WaitForChild("PlayerGui"))
-	local bars = {}
-	for i = 1, 4 do
-		bars[i] = UiKit.make("Frame", {
-			BackgroundColor3 = Color3.new(0, 0, 0),
-			BackgroundTransparency = 0.3,
-			BorderSizePixel = 0,
-			Visible = false,
-			ZIndex = 1,
-		}, dimGui)
-	end
-	local function dim(target: GuiObject?, block: boolean)
-		dimGui.Enabled = target ~= nil
-		if not target then
-			return
-		end
-		local p, s = target.AbsolutePosition - dimGui.AbsolutePosition, target.AbsoluteSize
-		local x0, y0 = math.floor(p.X - 6), math.floor(p.Y - 6)
-		local x1, y1 = math.ceil(p.X + s.X + 6), math.ceil(p.Y + s.Y + 6)
-		local w, M = dimGui.AbsoluteSize.X, 4000
-		bars[1].Position, bars[1].Size = UDim2.fromOffset(-M, -M), UDim2.fromOffset(w + 2 * M, y0 + M)
-		bars[2].Position, bars[2].Size = UDim2.fromOffset(-M, y1), UDim2.fromOffset(w + 2 * M, M * 2)
-		bars[3].Position, bars[3].Size = UDim2.fromOffset(-M, y0), UDim2.fromOffset(x0 + M, y1 - y0)
-		bars[4].Position, bars[4].Size = UDim2.fromOffset(x1, y0), UDim2.fromOffset(M * 2, y1 - y0)
-		for _, b in bars do
-			b.Visible, b.Active = true, block -- the short hearts hint only darkens; SUMMON also swallows stray taps
-		end
-	end
+	local sp = Spotlight.new({
+		DimParent = dimGui,
+		ArrowParent = gui,
+		Transparency = 0.3,
+		DimZ = 1,
+		Block = false,
+		Name = "Dim",
+	})
 	local card = Chrome.panel(gui, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 0.78),
@@ -106,29 +83,74 @@ function FirstRunHints.Start()
 		TextSize = 24,
 		TextWrapped = true, -- long hints take two lines instead of being cut off
 		TextTruncate = Enum.TextTruncate.None,
+		TextScaled = true, -- the card is sized for the English line: a longer translation shrinks or wraps inside it
 	})
-	local arrow = UiKit.make("ImageLabel", { -- the menu arrow art points right; Rotation 90 points it down
+	local textMax = UiKit.make("UITextSizeConstraint", { MinTextSize = 9 }, text)
+	local arrow = sp.Arrow
+	local hand = UiKit.make("ImageLabel", {
+		Name = "Finger",
 		BackgroundTransparency = 1,
-		Image = SharedSprites.MenuArrowRight.Image,
-		ImageColor3 = Color3.fromRGB(255, 40, 40),
-		ScaleType = Enum.ScaleType.Fit,
-		Rotation = 90,
-		AnchorPoint = Vector2.new(0.5, 1),
-		Size = UDim2.fromOffset(48, 48),
 		Visible = false,
 		ZIndex = 5,
 	}, gui)
 
-	local state = {}
+	local state, nudgeState, idleState = {}, {}, {}
+	local step: any = nil
+	local nudge = false -- no step, but a pair has waited: only the finger
+	local enemyAt = -math.huge -- os.clock() an enemy was last on the lane
+	local skip = UiKit.make("ImageButton", {
+		Name = "Skip",
+		BackgroundTransparency = 1,
+		Image = SharedSprites.CloseX.Image,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 66), -- under the top bar
+		Size = UDim2.fromOffset(52, 52),
+		ZIndex = 6,
+	}, gui)
+	skip.Activated:Connect(function()
+		state.skipped = true
+	end)
 	local current: string?, targetName: string? = nil, nil
 	local cTarget: GuiObject?, cGeo: GuiObject?, cTop: Instance? = nil, nil, nil
 	local resolvedName: string?, resolvedAt, hotAt = nil, 0, 0
 	local hotArt: { GuiObject } = {}
+	-- the finger presses on one die, drags to its match, lifts, over and over
+	local function drag(phone: boolean)
+		local camera = workspace.CurrentCamera
+		local from, to = BoardView.GuidePair()
+		if not (camera and from and to) then
+			return
+		end
+		local a, b = camera:WorldToScreenPoint(from), camera:WorldToScreenPoint(to)
+		local t = os.clock() % 2.1
+		local k = math.clamp(t - 0.6, 0, 1)
+		local at = Vector2.new(a.X, a.Y):Lerp(Vector2.new(b.X, b.Y), k * k * (3 - 2 * k)) - gui.AbsolutePosition
+		local fade = if t < 0.4 then t / 0.4 else math.clamp((1.9 - t) / 0.3, 0, 1)
+		local art = if t >= 0.4 and t < 1.6 then SharedSprites.FingerPress else SharedSprites.Finger
+		local width = if phone then 60 else 96
+		hand.Image, hand.AnchorPoint = art.Image, art.Tip -- the fingertip sits on the die
+		hand.Size = UDim2.fromOffset(width, width * art.Size.Y / art.Size.X)
+		hand.Position = UDim2.fromOffset(at.X, at.Y)
+		hand.ImageTransparency = 1 - fade
+		hand.Visible = fade > 0
+	end
 	local function place()
+		hand.Visible = false
 		local phone = gui.AbsoluteSize.Y < 500 -- small screens: a smaller card and arrow
-		local cw, ch = if phone then 230 else 440, if phone then 30 else 56
-		card.Size = UDim2.fromOffset(cw, ch)
-		text.TextSize = if phone then 12 else 22
+		card.Visible, skip.Visible = not nudge, not nudge and (step == nil or step.Id ~= "Hold") -- a standing match has no way past the star
+		if nudge then
+			sp:Hide()
+			dimGui.Enabled = false
+			drag(phone)
+			return
+		end
+		local function fit(size: number, height: number): number -- the card is as wide as its one line of text
+			local width = TextService:GetTextSize(text.Text, size, text.Font, Vector2.new(10000, 10000)).X + 40
+			textMax.MaxTextSize = size
+			card.Size = UDim2.fromOffset(width, height)
+			return width
+		end
+		local cw = fit(if phone then 15 else 22, if phone then 36 else 52)
 		arrow.Size = if phone then UDim2.fromOffset(28, 28) else UDim2.fromOffset(40, 40)
 		-- AbsolutePosition is in screen space; Position on our cards is relative to this gui
 		local off = -gui.AbsolutePosition
@@ -137,7 +159,12 @@ function FirstRunHints.Start()
 		if resolvedName ~= targetName or (cTarget and cTarget.Parent == nil) or now - resolvedAt >= 0.25 then
 			resolvedAt, resolvedName = now, targetName
 			local hudRoot = Players.LocalPlayer.PlayerGui:FindFirstChild("Hud")
-			cTarget = if hudRoot and targetName then hudRoot:FindFirstChild(targetName, true) else nil
+			local from = if hudRoot
+					and step
+					and step.Id == "Hold" -- that star and no other
+				then hudRoot:FindFirstChild("DieTile_" .. tostring(NetClient.Last.Lent), true)
+				else hudRoot
+			cTarget = if from and targetName then findVisible(from, targetName) else nil
 			cGeo = if cTarget then cTarget:FindFirstChild("Face", true) or cTarget else nil
 			cTop = if cTarget then cTarget:FindFirstAncestor("Top") else nil
 		end
@@ -145,39 +172,36 @@ function FirstRunHints.Start()
 		if target and onScreen(target) then
 			local geo = cGeo or target -- the drawn face, not the taller hit box
 			local p, s = geo.AbsolutePosition + off, geo.AbsoluteSize
-			local bob = math.sin(os.clock() * 6) * 6
-			dim(geo, targetName ~= "Hearts") -- the short timed hearts hint only darkens; the others also swallow stray taps
+			local top = p.Y < gui.AbsoluteSize.Y * 0.35 -- a target at the top (the hearts): the arrow hangs below it, pointing up
+			dimGui.Enabled = step ~= nil and (step.Id == "Summon" or step.Id == "Hold") -- mid-fight the target is only pointed at: nothing is dark or blocked
+			sp:Show(geo, {
+				Arrow = if top then "up" else "down",
+				Gap = if top then 2 else 4,
+				Pad = 6,
+				Block = dimGui.Enabled, -- the first SUMMON also swallows stray taps
+			})
 			local cx = math.clamp(p.X + s.X / 2, cw / 2 + 8, math.max(cw / 2 + 8, gui.AbsoluteSize.X - cw / 2 - 8))
-			arrow.Visible = true
-			if p.Y < gui.AbsoluteSize.Y * 0.35 then -- a target at the top (the hearts): the card goes under it, never over it
+			if top then -- the card goes under it, never over it
 				-- compact so it doesn't cover the top HUD / lane below the hearts
-				cw = if phone then 200 else 280
-				card.Size = UDim2.fromOffset(cw, if phone then 28 else 38)
-				text.TextSize = if phone then 12 else 16
-				cx = math.clamp(p.X + s.X / 2, cw / 2 + 8, math.max(cw / 2 + 8, gui.AbsoluteSize.X - cw / 2 - 8))
+				cw = fit(if phone then 14 else 17, if phone then 32 else 40)
+				-- 72: the skip X in the top right corner
+				cx = math.clamp(p.X + s.X / 2, cw / 2 + 8, math.max(cw / 2 + 8, gui.AbsoluteSize.X - cw / 2 - 72))
 				-- clear the whole top HUD (bar + wave track), not just the hearts frame
 				local topHud = cTop
 				local below = if topHud then topHud.AbsolutePosition.Y + off.Y + topHud.AbsoluteSize.Y else p.Y + s.Y
-				-- the arrow hangs above the hearts, pointing down at them: right under the bar it read as pointing at the enemy track
-				-- a target at the very top has no room above it (the arrow was clamped onto it): the arrow hangs BELOW it, pointing up
-				arrow.Rotation = -90
-				arrow.AnchorPoint = Vector2.new(0.5, 0)
-				arrow.Position = UDim2.fromOffset(p.X + s.X / 2, p.Y + s.Y + 2 - bob)
 				card.AnchorPoint = Vector2.new(0.5, 0)
 				card.Position = UDim2.fromOffset(cx, math.max(below, p.Y + s.Y + 2 + arrow.AbsoluteSize.Y) + 4)
 			else
-				arrow.Rotation = 90
-				arrow.AnchorPoint = Vector2.new(0.5, 1)
-				arrow.Position = UDim2.fromOffset(p.X + s.X / 2, p.Y - 4 + bob)
 				card.AnchorPoint = Vector2.new(0.5, 1)
 				card.Position = UDim2.fromOffset(cx, math.max(80, p.Y - 4 - arrow.AbsoluteSize.Y))
 			end
 		else
-			arrow.Visible = false
-			dim(nil, false)
+			sp:Hide()
+			dimGui.Enabled = false
 			card.AnchorPoint = Vector2.new(0.5, 1)
-			local bottom = gui.AbsoluteSize.Y * 0.78
-			-- right above the hotbar (dice slots / SUMMON, whichever sits higher)
+			local middle = gui.AbsoluteSize.X / 2
+			-- right above the hotbar (dice slots / SUMMON, whichever sits higher). On a phone those stand left and right: the card then
+			-- goes to the bottom edge between them, never over the board's top row and the very dice it talks about.
 			if now - hotAt >= 0.25 then -- the Hud scan is cached; only the cheap Y reads below run per frame
 				hotAt = now
 				table.clear(hotArt)
@@ -189,7 +213,7 @@ function FirstRunHints.Start()
 							o:IsA("GuiObject")
 							and (
 								(o.Name == "Face" and o.Parent and o.Parent.Name == "Summon")
-								or (o.Name == "Art" and o.Parent and string.sub(o.Parent.Name, 1, 8) == "PowerUp_")
+								or (o.Name == "Art" and o.Parent and string.sub(o.Parent.Name, 1, 8) == "DieTile_")
 							)
 						then
 							table.insert(hotArt, o)
@@ -199,18 +223,49 @@ function FirstRunHints.Start()
 			end
 			local top = math.huge
 			for _, o in hotArt do
-				if o.Parent and onScreen(o) then
+				local x = o.AbsolutePosition.X + off.X
+				if o.Parent and onScreen(o) and x < middle + cw / 2 and x + o.AbsoluteSize.X > middle - cw / 2 then
 					top = math.min(top, o.AbsolutePosition.Y + off.Y)
 				end
 			end
-			if top < math.huge then
-				bottom = top - 6
+			card.Position = UDim2.fromOffset(middle, math.min(top, gui.AbsoluteSize.Y) - 6)
+			if step and step.Id == "Merge" then
+				drag(phone)
 			end
-			card.Position = UDim2.fromOffset(gui.AbsoluteSize.X / 2, bottom)
 		end
 	end
 	local function refresh()
-		local msg, name = FirstRunHints.Pick(NetClient.Last, state, os.clock())
+		local picked, save = OnboardingSteps.Pick(NetClient.Last, state, os.clock())
+		if save and not state.sending then
+			state.sending = true
+			task.spawn(function()
+				local ok = NetClient.Request("FinishOnboarding")
+				if ok then
+					state.sent = true
+				else
+					task.wait(5)
+				end
+				state.sending = false
+			end)
+		end
+		if EnemyView.Any() then
+			enemyAt = os.clock()
+		end
+		if picked and picked.Id == "Cast" and os.clock() - enemyAt > ENEMY_GAP then
+			picked = nil -- a cast needs a target: the star would refuse the press
+		end
+		if
+			OnboardingSteps.IsIdle(NetClient.Last, idleState, os.clock())
+			and not state.skipped
+			and (picked == nil or picked.Timed or picked.Id == "Cast")
+		then
+			picked = OnboardingSteps.Idle -- losing the run matters more than hearts, speed or a cast
+		end
+		if NetClient.Last and NetClient.Last.CastHold then
+			picked = OnboardingSteps.Hold
+		end
+		step = picked
+		local msg, name = if picked then picked.Text else nil, if picked then picked.Target else nil
 		if msg ~= current then
 			current = msg
 			if msg then
@@ -218,7 +273,11 @@ function FirstRunHints.Start()
 			end
 		end
 		targetName = name
-		gui.Enabled = msg ~= nil
+		nudge = OnboardingSteps.Nudge(NetClient.Last, nudgeState, os.clock())
+			and picked == nil
+			and not BoardView.IsDragging()
+		BoardView.SetGuide(nudge or (picked ~= nil and picked.Id == "Merge"), "FirstRun")
+		gui.Enabled = msg ~= nil or nudge
 		if not gui.Enabled then
 			dimGui.Enabled = false
 		end

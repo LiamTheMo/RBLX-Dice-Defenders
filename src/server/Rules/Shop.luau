@@ -1,31 +1,27 @@
--- The Shop rules (docs/_archive/MVP.md "Shop"). Pure, no yields. Buy: a Gold or Gems offer for the Buy remote, ONE Rewards.Apply
+-- The Shop rules (docs/GDD.md). Pure, no yields. Buy: a Gold or Gems offer for the Buy remote, ONE Rewards.Apply
 -- bundle (the price as a negative counter plus the grant), then Purchases. Receipt/Process: a Robux offer granted by a
 -- Marketplace receipt, exactly once per PurchaseId (Profile.Receipts, newest Config/Shop.MaxReceipts). Prices and grants
 -- come from Config/Shop: the client sends only an offer id.
 local DiceConfig = require(script.Parent.Parent.Config.Dice)
+local Inventory = require(script.Parent.Parent.Config.Inventory)
 local ShopConfig = require(script.Parent.Parent.Config.Shop)
+local Pass = require(script.Parent.Pass)
 local Rating = require(script.Parent.Rating)
 local Rewards = require(script.Parent.Rewards)
 
 local Balance = require(script.Parent.Parent.Config.Balance)
 
-local bossOnly = {}
-for _, id in Balance.BossDice do
-	bossOnly[id] = true
-end
-
 local Shop = {}
 
 Shop.MAX_RECEIPT_ID = 64 -- bytes of a stored PurchaseId
 Shop.Rng = Random.new() -- the random die of a RandomDie offer; tests swap it
-Shop.Now = os.time -- the clock RollPotion adds to; tests swap it
 
--- Every die a RandomDie offer can give: `rarity`, no boss drops, sorted (a seeded Rng is repeatable). The draw is uniform over
+-- Every die a RandomDie offer can give: `rarity`, no boss or raid drops, sorted (a seeded Rng is repeatable). The draw is uniform over
 -- this list, so each die's odds are 1 / #list: the Catalog publishes the list for the odds disclosure.
 local function randomPool(rarity: string): { string }
 	local ids = {}
 	for id, d in DiceConfig.Types do
-		if d.rarity == rarity and not bossOnly[id] then -- boss-drop Mythics never come from a bundle
+		if d.rarity == rarity and not Balance.DropOnly[id] then -- boss and raid dice never come from a bundle
 			table.insert(ids, id)
 		end
 	end
@@ -65,6 +61,10 @@ local function pay(profile, offer, price: number?): (boolean, string?, any?)
 			bundle.Gems = offer.DoubleFallbackGems -- nothing left to double (a replay, a refused settle): the charge is compensated
 		end
 	end
+	if offer.Pass then
+		local owed = Pass.Owed(profile, offer.Pass)
+		bundle.Gems = if owed > 0 then owed else nil
+	end
 	if price then
 		bundle[offer.Currency] = -price
 	end
@@ -74,12 +74,14 @@ local function pay(profile, offer, price: number?): (boolean, string?, any?)
 	if offer.RandomDie then
 		bundle.Dice = { [randomDie(offer.RandomDie)] = 1 }
 	end
-	local ok, code = Rewards.Apply(profile, bundle)
-	if ok and offer.RollPotion then
-		profile.RollPotionUntil = math.max(profile.RollPotionUntil, Shop.Now()) + offer.RollPotion -- potions stack their time
+	for kind in Inventory.PotionOf do
+		if offer[kind] then
+			Rewards.AddPotion(bundle, kind, offer[kind])
+		end
 	end
-	if ok and offer.TabletPotion then
-		profile.TabletPotionUntil = math.max(profile.TabletPotionUntil, Shop.Now()) + offer.TabletPotion
+	local ok, code = Rewards.Apply(profile, bundle)
+	if ok and offer.Pass then
+		Pass.Give(profile, offer.Pass)
 	end
 	if ok and offer.DrRestore then
 		Rating.Restore(profile.Rating) -- a no-op when the compensation above replaced it

@@ -2,9 +2,9 @@
 -- Registry for the new dice's impact styles. Empty until the per-die tasks add entries; merged into
 -- RarityStyles.Styles by ONE line at the end of RarityStyles.luau (NewDiceStyles.merge).
 --
--- Entry shape (key = die id, e.g. "C08"): the same table RarityStyles' local style() returns, built with the
+-- Entry shape (key = die id, e.g. "C14"): the same table RarityStyles' local style() returns, built with the
 -- builder passed to merge:
---   Registry.C08 = function(style, curve)  -- called by merge with RarityStyles' style() and curve()
+--   Registry.C14 = function(style, curve)  -- called by merge with RarityStyles' style() and curve()
 --       local s = style("<profile>", "Name", "Shape", "mainHex", "streakHex", "ringHex", "accentHex", "flashHex")
 --       return s
 --   end
@@ -24,11 +24,11 @@ NewDiceStyles.profiles = {} :: { [string]: { [string]: any } }
 NewDiceStyles.Registry = {} :: { [string]: (any, any) -> { [string]: any } }
 
 -- Group modules (one require line each, appended here; every group fills .profiles / .Registry):
-require(script.Parent.NewDice.StylesCommons).register(NewDiceStyles) -- C08 Anvil, C09 Wager, C10 Shackle, C11 Blast
-require(script.Parent.NewDice.StylesRares).register(NewDiceStyles) -- R06 Hex, R07 Tithe
-require(script.Parent.NewDice.StylesLegendaries).register(NewDiceStyles) -- L07 Sunder, L08 Overgrowth, L09 Nexus, L10 Prism, L11 Vault
-require(script.Parent.NewDice.StylesEpics).register(NewDiceStyles) -- E11 Reaper, E12 Tether, E13 Mint, E14 Surge
-require(script.Parent.NewDice.StylesMythicSecret).register(NewDiceStyles) -- M02 Eclipse, S02 Doomsday
+require(script.Parent.NewDice.StylesCommons).register(NewDiceStyles) -- C14 Anvil, C15 Wager, XC10 Shackle, XC11 Blast
+require(script.Parent.NewDice.StylesRares).register(NewDiceStyles) -- R01 Hex, R02 Tithe
+require(script.Parent.NewDice.StylesLegendaries).register(NewDiceStyles) -- XL07 Sunder, XL08 Overgrowth, XL09 Nexus, XL10 Prism, XL11 Vault
+require(script.Parent.NewDice.StylesEpics).register(NewDiceStyles) -- E11 Reaper, XE12 Tether, XE13 Mint, XE14 Surge
+require(script.Parent.NewDice.StylesMythicSecret).register(NewDiceStyles) -- XM02 Eclipse, XS02 Doomsday
 
 function NewDiceStyles.merge(styles: { [string]: any }, profiles: { [string]: any }, style: any, curve: any)
 	for id, profile in NewDiceStyles.profiles do

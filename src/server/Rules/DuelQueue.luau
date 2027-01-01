@@ -11,10 +11,13 @@
 --   1. matches the live queue entries (any server may do it; the atomic Claim decides who wins a race),
 --   2. picks up the tickets of THIS server's searching players and teleports them to the reserved server,
 --   3. retries teleports that failed,
---   4. after Config.BotAfterSeconds claims the player's own entry and teleports the lone human to a reserved server
+--   A pair with a player in a public server with room (Entry.Home = its JobId) meets THERE: the ticket names that server (JobId), its own
+--   player stays, the other one joins it, and "Start" goes out once both are in. No private server is made. A pair without such a
+--   home, and only that, still meets in a reserved server.
+--   4. a lone human with a Home gets a "LocalBot" where they are. Without one: after Config.BotAfterSeconds claims the player's own entry and teleports the lone human to a reserved server
 --      with a bot descriptor. Every degraded path (store down, no reserve, no ticket for too long) ends in a
 --      "LocalBot" event: the Duel then runs in this very server.
--- Poll returns events: { Kind = "Matched" | "LocalBot" | "Expired", UserId, Player, Bot? }.
+-- Poll returns events: { Kind = "Matched" | "LocalBot" | "Expired", UserId, Player, Bot? } and { Kind = "Start", Players, DR }.
 
 local Bots = require(script.Parent.Parent.Config.Bots)
 local Config = require(script.Parent.Parent.Config.Matchmaking)
@@ -45,6 +48,9 @@ export type Options = {
 	placeId: number,
 	newMatchId: () -> string,
 	shouldStop: (() -> boolean)?, -- polled between Poll steps (server shutdown): the round ends early
+	jobId: string?, -- this server
+	home: (() -> string?)?, -- this server's JobId while it is public and has room for a guest and their match
+	here: ((userId: number) -> any)?, -- the player, once they are in this server and loaded
 	localOnly: boolean?, -- Studio: never touch the stores or teleport; the bot Duel runs in this server
 }
 
@@ -58,6 +64,13 @@ function DuelQueue.new(options: Options)
 		_rng = options.rng,
 		_placeId = options.placeId,
 		_newMatchId = options.newMatchId,
+		_jobId = options.jobId,
+		_home = options.home or function()
+			return nil
+		end,
+		_here = options.here or function()
+			return nil
+		end,
 		_shouldStop = options.shouldStop or function()
 			return false
 		end,
@@ -88,6 +101,7 @@ local function validTicket(value: any, userId: number): boolean
 		or type(value.PlaceId) ~= "number"
 		or type(value.CreatedAt) ~= "number"
 		or type(value.Players) ~= "table"
+		or (value.JobId ~= nil and type(value.JobId) ~= "string")
 	then
 		return false
 	end
@@ -111,6 +125,7 @@ function DuelQueue:Enqueue(player: any, info: { DR: number, Recent: any?, IsAdmi
 		Matchmaker.QueueEntry(userId, info.DR, rank.Index, info.Recent or {}, info.IsAdmin == true, now, info.Fresh)
 	local named: any = entry -- the pairing server needs the display name for the ticket
 	named.Name = player.DisplayName or player.Name or "Player"
+	named.Home = self._home()
 	self._cancelled[userId] = nil
 	local state = { Player = player, Since = now, Entry = entry, Local = self._localOnly, Gone = nil, Pending = nil }
 	self._searching[userId] = state -- registered before the yielding Set, so a second Enqueue is a no-op
@@ -225,7 +240,11 @@ function DuelQueue:_pair(a, b, now: number): string
 		return if cancelledF then goneFirst else goneSecond
 	end
 	local claimedA, claimedB = if aFirst then claimedF else claimedS, if aFirst then claimedS else claimedF
-	local okR, code, serverId = self._teleport:ReserveServer(self._placeId)
+	local home = claimedA.Home or claimedB.Home
+	local okR, code, serverId = true, "", nil
+	if home == nil then
+		okR, code, serverId = self._teleport:ReserveServer(self._placeId)
+	end
 	if not okR then
 		self:_putBack(claimedA, now)
 		self:_putBack(claimedB, now)
@@ -236,7 +255,8 @@ function DuelQueue:_pair(a, b, now: number): string
 		players[1], players[2] = players[2], players[1] -- seat order is a coin flip
 	end
 	local ticket = Matchmaker.Ticket(self._newMatchId(), code, self._placeId, players, now)
-	if not self:_publishRoom(serverId, Matchmaker.TeleportData(ticket)) then
+	ticket.JobId = home
+	if home == nil and not self:_publishRoom(serverId, Matchmaker.TeleportData(ticket)) then
 		self:_putBack(claimedA, now)
 		self:_putBack(claimedB, now)
 		return "Failed"
@@ -333,6 +353,34 @@ function DuelQueue:_pickUpTickets(now: number, events)
 	end
 end
 
+-- A ticket for a public server. Its own players wait there for the guest, a guest is sent there once; whoever is still waiting after
+-- Config.GuestSeconds plays a bot where they are.
+function DuelQueue:_meetAtHome(state, pending, now: number, events)
+	local ticket = pending.Ticket
+	if ticket.JobId == self._jobId then
+		local players, dr = {}, {}
+		for index, info in ticket.Players do
+			players[index], dr[index] = self._here(info.UserId), info.DR
+		end
+		if players[1] and players[2] then
+			for _, info in ticket.Players do
+				self._searching[info.UserId] = nil
+			end
+			table.insert(events, { Kind = "Start", Players = players, DR = dr })
+			return
+		end
+	elseif not pending.Sent then
+		pending.Sent = self._teleport:TeleportToInstance(state.Player, ticket.PlaceId, ticket.JobId, pending.Data, true)
+		if not pending.Sent then
+			self:_localBot(state, events) -- that server closed or filled up
+			return
+		end
+	end
+	if now - pending.At >= Config.GuestSeconds then
+		self:_localBot(state, events)
+	end
+end
+
 function DuelQueue:_sendPending(now: number, events)
 	for _, userId in ids(self._searching) do
 		local state = self._searching[userId]
@@ -341,6 +389,8 @@ function DuelQueue:_sendPending(now: number, events)
 			if Matchmaker.IsExpired(pending.At, now, Config.MatchTtlSeconds) then
 				self._searching[userId] = nil -- never left (teleport failed for good): searching is over
 				table.insert(events, { Kind = "Expired", UserId = userId, Player = state.Player })
+			elseif pending.Ticket.JobId then
+				self:_meetAtHome(state, pending, now, events)
 			elseif not pending.Sent then
 				local ok = self._teleport:TeleportPlayerToReserved(
 					state.Player,
@@ -405,7 +455,9 @@ function DuelQueue:_botFallback(now: number, events)
 				if seen and present ~= nil then
 					ok, claimed = self._queue:Claim(key(userId))
 				end
-				if ok and claimed ~= nil then
+				if ok and claimed ~= nil and state.Entry.Home then
+					self:_localBot(state, events) -- a public server: nobody has to travel to meet a bot
+				elseif ok and claimed ~= nil then
 					-- Own entry claimed: nobody else can pair this human any more.
 					local bot = self:_makeBot(state.Entry)
 					local reserved, code, serverId = self._teleport:ReserveServer(self._placeId)

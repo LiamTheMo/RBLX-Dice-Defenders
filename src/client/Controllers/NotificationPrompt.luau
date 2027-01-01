@@ -1,4 +1,5 @@
--- Asks the player once per session to opt in to this experience's out-of-game notifications once Meta has loaded. The platform decides whether the prompt can show at all
+-- Asks the player once per session to opt in to this experience's out-of-game notifications, in the lobby and only after a finished
+-- run (never over a new player's first screen). The platform decides whether the prompt can show at all
 -- (age, already opted in, asked too recently) and owns the dialog; sending notifications is a separate server step.
 local ExperienceNotificationService = game:GetService("ExperienceNotificationService")
 
@@ -17,8 +18,8 @@ local function ask()
 end
 
 function NotificationPrompt.Start()
-	NetClient.Meta:Connect(function(meta)
-		if asked or type(meta) ~= "table" then
+	NetClient.State:Connect(function(snap)
+		if asked or (snap.Phase ~= "Lobby" and snap.Phase ~= "Ended") or (snap.RunsPlayed or 0) < 1 then
 			return
 		end
 		asked = true

@@ -65,6 +65,25 @@ function Traits.Reroll(profile: any, id: any, rng: any): (boolean, string?)
 	return true, trait.Id
 end
 
+Traits.AUTO = 5 -- rolls per auto-reroll request: fast on any ping, and letting go of the button overshoots by no more
+
+-- `stops` "" rolls once. ",Id,Id," (auto-reroll) rolls up to AUTO times and ends at the first trait it names, so a wanted trait is
+-- never rolled over. Returns (true, "Id,Id") in roll order (the last one is on the die), or Reroll's refusal if nothing was rolled.
+function Traits.RerollMany(profile: any, id: any, rng: any, stops: string): (boolean, string?)
+	local got = {}
+	repeat
+		local ok, result = Traits.Reroll(profile, id, rng)
+		if not ok then
+			if #got == 0 then
+				return false, result
+			end
+			break -- out of crystals part way: keep what was paid for
+		end
+		table.insert(got, result)
+	until stops == "" or #got >= Traits.AUTO or string.find(stops, `,{result},`, 1, true) ~= nil
+	return true, table.concat(got, ",")
+end
+
 -- Swap the active trait with the stored slot without changing either trait.
 function Traits.Swap(profile: any, id: any, active: string, stored: string): (boolean, string?)
 	if type(id) ~= "string" or Dice.Types[id] == nil then return false, "UnknownDie" end

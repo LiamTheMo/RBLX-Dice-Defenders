@@ -118,6 +118,8 @@ local LAYER_KEYS = {
 	aim = true,
 	upright = true,
 	flipbook = true,
+	halo = true,
+	pool = true, -- steady ground-light layer: width scaled per ctx.context (IdleRegistry.poolScale)
 }
 local FLIPBOOK_LAYOUTS = { Grid2x2 = true, Grid4x4 = true, Grid8x8 = true }
 local FLIPBOOK_MODES = { Loop = true, OneShot = true, PingPong = true }
@@ -131,7 +133,8 @@ local ORIENTS = {
 	VelocityParallel = true,
 	VelocityPerpendicular = true,
 }
-local BEAT_FIELDS = { dur_ms = true, clip = true, loop = true, layers = true, name = true }
+local BEAT_FIELDS =
+	{ dur_ms = true, impact_ms = true, clip = true, loop = true, layers = true, name = true, flare = true }
 
 ProfileSchema.MAX_BEAT_MS = 35000 -- the longest hold / loop any beat may declare (EmitterLayers.HOLD_MAX_S)
 ProfileSchema.MAX_BURST = 40
@@ -216,6 +219,9 @@ local function validLayer(layer: any, beat: any, seen: { [string]: boolean }): s
 	end
 	if not ProfileSchema.TIERS[layer.tier] then
 		return bad("tier must be full, low or reduced")
+	end
+	if layer.pool ~= nil and not (layer.pool == true and layer.kind == "emitter" and layer.role ~= "SPARKS") then
+		return bad("pool must be true on a RING / GLOW / CORE emitter layer")
 	end
 	if not isInt(layer.start_ms) or layer.start_ms < 0 then
 		return bad("start_ms must be an integer >= 0")
@@ -316,7 +322,7 @@ local function validLayer(layer: any, beat: any, seen: { [string]: boolean }): s
 			return bad(f[1] .. " is not a ParticleEmitter shape name")
 		end
 	end
-	for _, f in { { "size_start", 0, 40 }, { "light_emission", 0, 1 }, { "shape_partial", 0, 1 } } do
+	for _, f in { { "size_start", 0, 40 }, { "halo", 0, 40 }, { "light_emission", 0, 1 }, { "shape_partial", 0, 1 } } do
 		local v = layer[f[1]]
 		if v ~= nil and not (type(v) == "number" and v >= f[2] and v <= f[3]) then
 			return bad(("%s must be a number within %d..%d"):format(f[1], f[2], f[3]))
@@ -416,6 +422,32 @@ local function validBeat(beat: any, where: string, seen: { [string]: boolean }):
 		local err = validLayer(layer, beat, seen)
 		if err then
 			return where .. ": " .. err
+		end
+	end
+	if beat.flare ~= nil then -- periodic idle flare: { every = seconds, beat = beat name | inline layer list }
+		local f = beat.flare
+		if where ~= "idle" or type(f) ~= "table" or type(f.every) ~= "number" then
+			return where .. ": flare is { every, beat } and only on idle"
+		end
+		if type(f.beat) == "string" then
+			if not f.beat:match("^[a-z][a-z0-9_]*$") then
+				return where .. ": flare.beat name is not a beat key"
+			end
+		elseif type(f.beat) == "table" and #f.beat > 0 then
+			local dur = 1
+			for _, l in f.beat do
+				if type(l) == "table" and isInt(l.start_ms) and isInt(l.dur_ms) then
+					dur = math.max(dur, l.start_ms + l.dur_ms)
+				end
+			end
+			for _, layer in f.beat do
+				local err = validLayer(layer, { dur_ms = dur }, seen)
+				if err then
+					return where .. ".flare: " .. err
+				end
+			end
+		else
+			return where .. ": flare.beat must be a beat name or a non-empty layer list"
 		end
 	end
 	return nil

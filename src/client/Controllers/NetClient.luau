@@ -7,7 +7,7 @@
 --   NetClient.Notice           : Signal (text), a display-only server line
 --   NetClient.Broadcast / .Gifted : Signals (text), the banner lines (Controllers/Banner)
 --   NetClient.Invite           : Signal (payload), a Co-op invite { FromUserId, FromName, Seconds }
---   NetClient.SecretRoll       : Signal (dieId), a global Secret-roll announcement
+--   NetClient.SecretRoll       : Signal (dieId, player name or nil), a global Secret-roll announcement
 --   NetClient.Last             : latest State snapshot or nil
 --   NetClient.Request(name, ...) -> (ok, code?)   yields
 --   NetClient.Rejected         : Signal (name, code) on every false result
@@ -22,6 +22,7 @@ local NetClient = {}
 NetClient.State = Signal.new()
 NetClient.Enemies = Signal.new()
 NetClient.Rejected = Signal.new()
+NetClient.Equipped = Signal.new() -- confirmed deck, saved team, cosmetic or title
 NetClient.Meta = Signal.new()
 NetClient.Catalog = Signal.new()
 NetClient.RollResult = Signal.new()
@@ -30,7 +31,8 @@ NetClient.Notice = Signal.new() -- (text): a display-only server line (a claimed
 NetClient.Broadcast = Signal.new() -- (text): an admin announcement for every player (Remotes.Broadcast)
 NetClient.Gifted = Signal.new() -- (text): an admin or global gift just landed (Remotes.Gifted)
 NetClient.Invite = Signal.new() -- (payload { FromUserId, FromName, Seconds }): a friend invited this player to a Co-op party
-NetClient.SecretRoll = Signal.new() -- (dieId): a Secret die was rolled somewhere (global chat line)
+NetClient.Trade = Signal.new() -- (payload { Kind = "Ask" | "Table" | "End", ... }): trading (Remotes.Trade)
+NetClient.SecretRoll = Signal.new() -- (dieId, player name or nil): a Secret die was rolled somewhere (global chat line)
 NetClient.Teleporting = Signal.new() -- (): this player is about to change servers (Remotes.Teleporting)
 NetClient.Last = nil
 NetClient.LastMeta = nil
@@ -45,38 +47,68 @@ local MIN_INTERVAL = {
 	EquipDeck = 0.1,
 	TeamAction = 0.1,
 	ClaimQuest = 0.1,
+	ClaimQuests = 1.0, -- server bucket 1/s, burst 3
 	RedeemCode = 1.0,
 	ClaimCommunity = 1.0,
+	Afk = 2.0, -- server bucket 0.2/s, burst 3
 	ClaimBoardRewards = 1.0,
 	SetWorld = 0.3,
+	StartChallenge = 1.0, -- server bucket 1/s, burst 3
+	StartRaid = 1.0, -- same bucket
+	StartRanger = 1.0, -- same bucket
+	ViewPlayer = 0.5, -- server bucket 2/s, burst 4
 	SaveSettings = 2.0,
 	BagAction = 0.1,
 	Roll = 0.1,
 	Buy = 0.1,
 	UpgradeDie = 0.1,
+	BuyMarket = 0.3, -- server bucket 4/s, burst 6
+	TradeAction = 0.15, -- server bucket 8/s, burst 12
+	EvolveDie = 0.5, -- server bucket 2/s, burst 4
+	RaiseMastery = 0.3, -- server bucket 4/s, burst 6
+	EquipTitle = 0.3, -- server bucket 4/s, burst 6
+	ClaimRefund = 1.0, -- server bucket 1/s, burst 3
+	FinishOnboarding = 1.0, -- server bucket 1/s, burst 3
+	Cast = 0.5, -- server bucket 2/s, burst 4 (Config/Movesets.CastGap is the real gap)
 	TraitReroll = 0.1,
 	TraitSwap = 0.1,
-	PowerUp = 0.1,
 	AdminAction = 1.0,
 	AdminGift = 1.0,
 	AdminAnnounce = 1.0,
 	AdminRoll = 0.5,
 	AdminBoss = 0.5,
-	CoopReady = 0.1,
+	Spectate = 0.5,
 	PartyAction = 0.5,
 	QueueDuel = 1.0, -- server bucket 1/s, burst 3
 	SetSpeed = 1.0, -- server bucket 1/s, burst 3
-	WeaponSwing = 0.12, -- server bucket 8/s, burst 10 (the weapon cooldown is checked per weapon)
+	Tap = 0.1, -- server bucket 12/s, burst 15 (the cooldown itself is in Match.Tap)
+	PickRule = 0.5,
+	TurnBoard = 0.5,
+	SendWave = 0.5,
 	Surrender = 1.0, -- server bucket 1/s, burst 2
 	LeaveDuel = 1.0, -- server bucket 1/s, burst 2
 }
 -- Requests of an intent allowed in flight at once (default 1). A slow round trip would otherwise cap a spammed button below
 -- its 10 clicks/s: each upgrade / summon / merge / power-up press is its own action, so a few may overlap (server bucket 10/s, burst 12).
-local MAX_INFLIGHT = { UpgradeDie = 3, Summon = 3, Merge = 3, PowerUp = 3, WeaponSwing = 3 } -- swings overlap on a slow round trip: a dropped one plays but never hits
+local MAX_INFLIGHT = { UpgradeDie = 3, Summon = 3, Merge = 3, Tap = 5 } -- taps overlap on a slow round trip: a dropped one plays but never hits
 local pending = {}
 local seq = 0
 local lastSent = {}
 local functions = {}
+
+-- What a player does inside a match: an admin who looks on at somebody else's (State.Watching) sends none of it.
+local PLAY = {
+	Summon = true,
+	Merge = true,
+	Cast = true,
+	Tap = true,
+	PickRule = true,
+	TurnBoard = true,
+	SendWave = true,
+	SetSpeed = true,
+	Surrender = true,
+	FinishOnboarding = true,
+}
 
 local function reject(name: string, code: string)
 	NetClient.Rejected:Fire(name, code)
@@ -84,6 +116,9 @@ local function reject(name: string, code: string)
 end
 
 function NetClient.Request(name: string, ...): (boolean, string?)
+	if PLAY[name] and NetClient.Last and NetClient.Last.Watching then
+		return false, "Watching"
+	end
 	local remote = functions[name]
 	if remote == nil then
 		return reject(name, "Network")
@@ -106,6 +141,15 @@ function NetClient.Request(name: string, ...): (boolean, string?)
 	if result ~= true then
 		return reject(name, if type(code) == "string" then code else "Rejected")
 	end
+	local action = ...
+	if
+		name == "EquipDeck"
+		or (name == "TeamAction" and action == "Load")
+		or (name == "BagAction" and action == "Equip")
+		or (name == "EquipTitle" and action ~= "")
+	then
+		NetClient.Equipped:Fire()
+	end
 	return true, if type(code) == "string" then code else nil
 end
 
@@ -121,28 +165,44 @@ function NetClient.Start()
 				"EquipDeck",
 				"TeamAction",
 				"ClaimQuest",
+				"ClaimQuests",
 				"RedeemCode",
 				"ClaimCommunity",
+				"Afk",
 				"ClaimBoardRewards",
 				"SetWorld",
+				"StartChallenge",
+				"StartRaid",
+				"StartRanger",
+				"ViewPlayer",
 				"SaveSettings",
 				"BagAction",
 				"Roll",
 				"Buy",
 				"UpgradeDie",
+				"EvolveDie",
+				"BuyMarket",
+				"TradeAction",
+				"RaiseMastery",
+				"EquipTitle",
+				"ClaimRefund",
+				"FinishOnboarding",
+				"Cast",
 				"TraitReroll",
 				"TraitSwap",
-				"PowerUp",
 				"AdminAction",
 				"AdminGift",
 				"AdminAnnounce",
 				"AdminRoll",
 				"AdminBoss",
-				"CoopReady",
+				"Spectate",
 				"PartyAction",
 				"QueueDuel",
 				"SetSpeed",
-				"WeaponSwing",
+				"Tap",
+				"PickRule",
+				"TurnBoard",
+				"SendWave",
 				"Surrender",
 				"LeaveDuel",
 				"LoadingDone",
@@ -177,7 +237,7 @@ function NetClient.Start()
 		end)
 		folder:WaitForChild("Announce").OnClientEvent:Connect(function(data)
 			if type(data) == "table" and type(data.Id) == "string" then
-				NetClient.SecretRoll:Fire(data.Id)
+				NetClient.SecretRoll:Fire(data.Id, if type(data.Name) == "string" then data.Name else nil)
 			end
 		end)
 		folder:WaitForChild("Notice").OnClientEvent:Connect(function(notice)
@@ -194,6 +254,11 @@ function NetClient.Start()
 		end
 		folder:WaitForChild("Teleporting").OnClientEvent:Connect(function()
 			NetClient.Teleporting:Fire()
+		end)
+		folder:WaitForChild("Trade").OnClientEvent:Connect(function(p)
+			if type(p) == "table" then
+				NetClient.Trade:Fire(p)
+			end
 		end)
 		folder:WaitForChild("CoopInvite").OnClientEvent:Connect(function(p)
 			if

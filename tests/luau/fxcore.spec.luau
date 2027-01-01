@@ -42,6 +42,31 @@ test("pool borrows, reuses released items and resets on release", function()
 	expectEq(pool.total(), 2, "no new item created")
 end)
 
+test("pool drops an item whose reset errors or returns false instead of reusing it", function()
+	local bad = false
+	local pool = FxCore.newPool(function()
+		return {}
+	end, function()
+		if bad then
+			error("The Parent property is locked")
+		end
+	end, 2)
+	local a = pool.borrow()
+	bad = true
+	expect(pool.release(a), "release reports ok without throwing")
+	expectEq(pool.free(), 0, "unusable item not kept")
+	expectEq(pool.total(), 0, "total shrinks so a replacement can be made")
+	bad = false
+	expect(pool.borrow() ~= a, "dropped item never comes back")
+	local fp = FxCore.newPool(function()
+		return {}
+	end, function()
+		return false
+	end, 1)
+	fp.release(fp.borrow())
+	expectEq(fp.free(), 0, "false reset drops")
+end)
+
 test("pool caps at max and ignores double or foreign release", function()
 	local pool = counterPool(2)
 	local a, b = pool.borrow(), pool.borrow()

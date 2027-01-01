@@ -1,17 +1,21 @@
 -- Shell: the one window every menu shares (code-drawn chrome, title, close X, tab row, panel slots) plus Fit(). Visual only.
 -- Design px under one UIScale (1672x941 reference, scaled uniformly; phones below UiKit.PHONE_H use the Compact tier).
--- Shell.new(parent, deps) -> shell. deps: fit = () -> { leftReal, bottomTopReal, placeRow? } (required), name (root name, default "Bag"),
+-- Shell.new(parent, deps) -> shell. deps: fit = () -> { leftReal, bottomTopReal, topReal?, placeRow? } (required), name (root name, default "Bag"),
 -- banner = { text } (the title; other banner fields are ignored), free (no left/detail panels: one Slots.Content box),
--- tabW (tabs keep this design-px width, shrunk to leave deps.tabReserve free on phones), tabIconScale. size / popupScale / detail /
+-- z (the root ZIndex, for a window above the HUD; no tabs then), wideTabs (the tab row lines up with the content), tabW (tabs keep this design-px width, shrunk to leave deps.tabReserve free on phones), tabIconScale. size / popupScale / detail /
 -- fullDetail are accepted and ignored: every menu, Codes included, gets the same window.
 -- Fields: Bag (root), Scaled, Window, Banner (invisible title anchor), TabBar (Tab<i>.Row.Icon / .Label), CloseButton, Content, Slots, Compact.
 
+local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 
+local NetClient = require(script.Parent.Parent.NetClient)
 local UiKit = require(script.Parent.Parent.UiKit)
 local Parts = require(script.Parent.Parts)
+local PhoneBox = require(script.Parent.PhoneBox)
 local Chrome = require(script.Parent.Chrome)
 local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
 local Shared = require(script.Parent.Parent.SharedSprites)
@@ -75,12 +79,17 @@ local MIN_SCALE, MAX_SCALE = 0.8, 1.5
 local Shell = {}
 Shell.__index = Shell
 
+local function titleCase(text: string): string -- "LEGENDS OF URUK" -> "Legends of Uruk"
+	return (string.gsub(string.gsub(string.lower(text), "%f[%a]%a", string.upper), " Of ", " of "))
+end
+
 function Shell.new(parent, deps)
 	local self = setmetatable({}, Shell)
+	local Z = deps.z or Z
 	local conns = {}
 	self._conns, self._deps = conns, deps
 	self._tab, self._tabs, self._tabButtons = 0, {}, {}
-	self._onTab, self._onClose = {}, {}
+	self._onTab, self._onClose, self._subs = {}, {}, {}
 
 	local rootName = deps.name or "Bag"
 	local bag = make("Frame", {
@@ -108,7 +117,11 @@ function Shell.new(parent, deps)
 	end
 
 	local windowSnake
-	self.Chrome, windowSnake = Chrome.window(window, Z + 1, if deps.snakeColors then deps.snakeColors elseif deps.rainbow then Chrome.Rainbow else nil)
+	self.Chrome, windowSnake = Chrome.window(
+		window,
+		Z + 1,
+		if deps.snakeColors then deps.snakeColors elseif deps.rainbow then Chrome.Rainbow else nil
+	)
 
 	-- Content: left column (toolbar, grid, footer) + detail panel; free mode: the bare content box only.
 	local free = deps.free
@@ -228,7 +241,7 @@ function Shell.new(parent, deps)
 	self.Banner = banner
 	local titleText = Parts.text(banner, {
 		Name = "Text",
-		Text = string.gsub(string.lower((deps.banner and deps.banner.text) or "Bag"), "%f[%a]%a", string.upper), -- Title Case, as the reference
+		Text = titleCase((deps.banner and deps.banner.text) or "Bag"),
 		TextTruncate = Enum.TextTruncate.None,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -289,20 +302,32 @@ function Shell.new(parent, deps)
 		local phone = size.Y < UiKit.PHONE_H
 		-- Phones show the desktop layout shrunk to fit (no Compact tier, no minimum scale), for every menu.
 		local shrink = phone
-		self.Shrunk = shrink
 		local availW = size.X - 2 * (ins.leftReal + if phone then 8 else 6)
 		local vpad = if phone then 0 else 4 -- the window box may reach the bag row: its bottom margin is transparent
 		local availH = (ins.bottomTopReal - 10 + vpad) * (if phone then 0.86 else 1) -- region [4, bottomTop - 6 + vpad]; phone menus stay shorter, centred
 		local full = if deps.window then setmetatable(deps.window, { __index = TIER.Full }) else TIER.Full -- deps.window: { W, H } of a smaller menu
+		-- Phones: the window (and its close X / ribbon overhang) sits below Roblox's top band, scaled to the rest; a small menu
+		-- (Codes) takes the big menus' scale, as on a PC
+		local pbs, ptop
+		if phone then
+			local bandY, bottomY = (ins.topReal or 0) + PhoneBox.TOP_PAD, ins.bottomTopReal - 8
+			pbs, ptop = PhoneBox.fit(
+				availW,
+				bandY,
+				bottomY,
+				full.W,
+				full.H,
+				PhoneBox.OVER,
+				if deps.window
+					then (PhoneBox.fit(availW, bandY, bottomY, TIER.Full.W, TIER.Full.H, PhoneBox.OVER, MAX_SCALE))
+					else MAX_SCALE
+			)
+		end
 		-- Full tier: the HUD's own uniform design scale (LobbyHud rescale), window at its design rect. Phones: fill the free region.
 		local bs = if shrink
-			then math.min(availW / full.W, availH / full.H, MAX_SCALE)
-			elseif phone
-			then math.clamp(math.min(availW / full.W, availH / full.H), MIN_SCALE, MAX_SCALE)
+			then pbs
+			elseif phone then math.clamp(math.min(availW / full.W, availH / full.H), MIN_SCALE, MAX_SCALE)
 			else math.min(size.X / 1672, size.Y / 941, MAX_SCALE)
-		if phone and deps.window then
-			bs = math.min(bs, 0.7) -- a small menu (Codes) stays small on phones instead of filling the free region
-		end
 		-- Settings UI Scale: Full tier only, es = bs at 100% (design layout below still uses bs)
 		local es = if phone then bs else bs * (SettingsLogic.get("uiScale") / 100)
 		uiScale.Scale = es
@@ -332,7 +357,7 @@ function Shell.new(parent, deps)
 		else
 			winW = 2 * side + gap + leftW + detailW
 		end
-		local contentTop = if self._hideTabs or deps.tight
+		local contentTop = if self._hideTabs
 			then t.hiddenTop
 			elseif free and #self._tabs == 0 then t.freeTop
 			else t.contentTop
@@ -346,7 +371,7 @@ function Shell.new(parent, deps)
 		-- screen the spare height splits evenly; the window is never lower than the bag row's top nor higher than 4 real px.
 		local top
 		if phone then
-			top = 4 + ((ins.bottomTopReal - 8 + vpad) - 4 - hf * bs) / 2
+			top = ptop
 		else
 			top = if deps.window
 				then (size.Y - hf * es) / 2 -- a small menu sits in the middle of the screen
@@ -435,9 +460,10 @@ function Shell.new(parent, deps)
 
 		-- Tabs: equal widths filling the row (or deps.tabW); the label shrinks (>= 15) and the icon drops when narrow.
 		local n = math.max(1, #self._tabs)
-		local barW = winW - 2 * t.tabX
+		local tabX = if deps.wideTabs then t.side else t.tabX -- wideTabs: the row lines up with the panel under it
+		local barW = winW - 2 * tabX
 		local hitH = math.max(t.tabH, minD)
-		tabBar.Position = UDim2.fromOffset(t.tabX, t.tabTop - (hitH - t.tabH) / 2)
+		tabBar.Position = UDim2.fromOffset(tabX, t.tabTop - (hitH - t.tabH) / 2)
 		tabBar.Size = UDim2.fromOffset(barW, hitH)
 		tabBar.UIListLayout.Padding = UDim.new(0, t.tabGap)
 		local equal = (barW - (n - 1) * t.tabGap) / n
@@ -645,7 +671,7 @@ function Shell:HideTabs()
 end
 
 function Shell:SetTitle(text: string)
-	self._titleText.Text = string.gsub(string.lower(text), "%f[%a]%a", string.upper)
+	self._titleText.Text = titleCase(text)
 	self:Fit()
 end
 
@@ -657,8 +683,67 @@ function Shell:OnTab(cb)
 	table.insert(self._onTab, cb)
 end
 
+-- Closes the window when a match starts or the Roblox menu opens; the two connections join the caller's `conns`.
+function Shell:AutoClose(conns: { RBXScriptConnection })
+	table.insert(
+		conns,
+		NetClient.State:Connect(function(snap)
+			if self:IsOpen() and snap.Phase ~= "Lobby" and snap.Phase ~= "Ended" then
+				self:Close()
+			end
+		end)
+	)
+	table.insert(
+		conns,
+		GuiService.MenuOpened:Connect(function()
+			self:Close()
+		end)
+	)
+end
+
 function Shell:OnClose(cb)
 	table.insert(self._onClose, cb)
+end
+
+-- A second window that takes this one's place (menus never pop up over each other): the X or gamepad B brings this one
+-- back, closing this one closes it too. Its Slots.Content is 1068 x 582 design px, or `window` = { W, H } less 44 x 84.
+function Shell:Sub(name: string, title: string, window: any?)
+	local host = self
+	local child = Shell.new(host.Bag.Parent, {
+		fit = host._deps.fit,
+		name = name,
+		free = true,
+		banner = { text = title },
+		window = window,
+		rainbow = host._deps.rainbow,
+		snakeColors = host._deps.snakeColors,
+	})
+	local action = name .. "Back"
+	child.Open = function()
+		if child:IsOpen() then
+			return
+		end
+		host.Scaled.Visible = false
+		Shell.Open(child)
+		ContextActionService:BindActionAtPriority(action, function(_, inputState)
+			if inputState == Enum.UserInputState.Begin then
+				child:Close()
+			end
+			return Enum.ContextActionResult.Sink
+		end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)
+	end
+	child:OnClose(function()
+		ContextActionService:UnbindAction(action)
+		host.Scaled.Visible = true
+		if host:IsOpen() then
+			host:Fit() -- the shared bag row follows the window on screen
+		end
+	end)
+	host:OnClose(function()
+		child:Close()
+	end)
+	table.insert(host._subs, child)
+	return child
 end
 
 function Shell:IsOpen(): boolean
@@ -702,6 +787,10 @@ function Shell:Close()
 end
 
 function Shell:Destroy()
+	for _, child in self._subs do
+		child:Destroy()
+	end
+	table.clear(self._subs)
 	for _, c in self._conns do
 		c:Disconnect()
 	end

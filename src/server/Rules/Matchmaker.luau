@@ -19,6 +19,7 @@ export type Entry = {
 	EnqueuedAt: number,
 	Recent: { Recent },
 	IsAdmin: boolean?,
+	Home: string?, -- JobId of their public server while it can host the Duel (Rules/DuelQueue)
 	Fresh: boolean?, -- the player's very first Duel: a bot at once, never paired with a human
 }
 export type PlayerInfo = { UserId: number, DR: number, RankIndex: number, Rank: string, Name: string }
@@ -28,6 +29,7 @@ export type Ticket = {
 	PlaceId: number,
 	Players: { PlayerInfo },
 	CreatedAt: number,
+	JobId: string?, -- the public server they meet in; ReservedAccessCode is "" then
 }
 
 local function foughtRecently(entry: Entry, otherId: number, now: number): boolean

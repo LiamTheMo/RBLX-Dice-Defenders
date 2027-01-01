@@ -1,19 +1,24 @@
 -- Floating damage numbers and HP text formatting. Presentation only: nothing here feeds back
 -- into damage, rewards or the server. The pure half (Format / newCoalescer) is headless-tested.
 
+local SettingsLogic = require(script.Parent.Parent.Settings.SettingsLogic)
+
 local DamageText = {}
 
-DamageText.MAX_LIVE = 40
-DamageText.WINDOW = 0.15 -- hits on one enemy inside this are summed into one number
-DamageText.LIFE = 0.6
+DamageText.MAX_LIVE = 30
+DamageText.WINDOW = 0.3 -- hits on one enemy inside this are summed into one number
+DamageText.LIFE = 0.75
 DamageText.STILL_LIFE = 0.4 -- reducedMotion: static fade, no drift or pop
 DamageText.DRIFT = 2
 DamageText.POP_FROM, DamageText.POP_TIME = 1.35, 0.12
-DamageText.NORMAL_COLOR = Color3.fromRGB(255, 70, 70)
-DamageText.CRIT_COLOR = Color3.fromRGB(255, 240, 130)
-DamageText.CRIT_STROKE = Color3.fromRGB(255, 70, 10)
+-- White = a hit, orange = an ability, gold with a "!" = a crit. A thick dark outline keeps all three readable on every map.
+DamageText.NORMAL_COLOR = Color3.fromRGB(255, 255, 255)
+DamageText.SKILL_COLOR = Color3.fromRGB(255, 166, 61)
+DamageText.CRIT_COLOR = Color3.fromRGB(255, 232, 77)
+local STROKE = Color3.fromRGB(20, 14, 30)
+local CRIT_STROKE = Color3.fromRGB(120, 22, 0)
 
-local NORMAL_SIZE, CRIT_SIZE = 18, 27 -- crit = 1.5x
+local NORMAL_SIZE, SKILL_SIZE, CRIT_SIZE = 20, 25, 31
 
 local UNITS = { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
 
@@ -34,15 +39,15 @@ end
 
 -- Pure coalescer. Add() sums hits per enemy id; Flush(now, room) returns the numbers due:
 -- an enemy emits at most once per window. Beyond `room` live numbers, due entries are dropped, never queued.
-export type Entry = { id: number, pos: Vector3, damage: number, crit: boolean }
+export type Entry = { id: number, pos: Vector3, damage: number, crit: boolean, skill: boolean }
 
 function DamageText.newCoalescer(window: number?)
 	local gap = window or DamageText.WINDOW
-	local pending = {} -- id -> { pos, damage, crit }
+	local pending = {} -- id -> { pos, damage, crit, skill }
 	local lastEmit = {} -- id -> time
 	local self = {}
 
-	function self.Add(id: number, pos: Vector3, damage: number, crit: boolean?)
+	function self.Add(id: number, pos: Vector3, damage: number, crit: boolean?, skill: boolean?)
 		if type(damage) ~= "number" or damage <= 0 then
 			return
 		end
@@ -50,9 +55,10 @@ function DamageText.newCoalescer(window: number?)
 		if p then
 			p.damage += damage
 			p.crit = p.crit or crit == true
+			p.skill = p.skill or skill == true
 			p.pos = pos
 		else
-			pending[id] = { pos = pos, damage = damage, crit = crit == true }
+			pending[id] = { pos = pos, damage = damage, crit = crit == true, skill = skill == true }
 		end
 	end
 
@@ -64,7 +70,7 @@ function DamageText.newCoalescer(window: number?)
 				pending[id] = nil
 				lastEmit[id] = now
 				if #out < room then
-					table.insert(out, { id = id, pos = p.pos, damage = p.damage, crit = p.crit })
+					table.insert(out, { id = id, pos = p.pos, damage = p.damage, crit = p.crit, skill = p.skill })
 				end
 			end
 		end
@@ -144,12 +150,15 @@ local function show(entry: Entry, reducedMotion: boolean)
 	liveCount += 1
 	local label, stroke = n.label, n.stroke
 	label.Text = DamageText.Format(entry.damage) .. (if entry.crit then "!" else "")
-	label.Font = if entry.crit then Enum.Font.GothamBlack else Enum.Font.GothamBold
-	label.TextSize = if entry.crit then CRIT_SIZE else NORMAL_SIZE
-	label.TextColor3 = if entry.crit then DamageText.CRIT_COLOR else DamageText.NORMAL_COLOR
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = if entry.crit then CRIT_SIZE elseif entry.skill then SKILL_SIZE else NORMAL_SIZE
+	label.TextColor3 = if entry.crit
+		then DamageText.CRIT_COLOR
+		elseif entry.skill then DamageText.SKILL_COLOR
+		else DamageText.NORMAL_COLOR
 	label.TextTransparency = 0
-	stroke.Color = if entry.crit then DamageText.CRIT_STROKE else Color3.fromRGB(25, 0, 0)
-	stroke.Thickness = if entry.crit then 3 else 1.5
+	stroke.Color = if entry.crit then CRIT_STROKE else STROKE
+	stroke.Thickness = if entry.crit then 3 else 2.5
 	stroke.Transparency = 0
 	n.scale.Scale = if entry.crit and not reducedMotion then DamageText.POP_FROM else 1
 	-- alternate sides per enemy instead of random x/z: random offsets made one enemy's numbers hop around
@@ -159,10 +168,11 @@ local function show(entry: Entry, reducedMotion: boolean)
 	n.part.Parent = folder
 end
 
--- worldPos: where the number starts (the enemy's centre). Hits are coalesced, then shown on the next Step.
-function DamageText.Add(id: number, worldPos: Vector3, damage: number?, critical: boolean?)
-	if damage then
-		coalescer.Add(id, worldPos, damage, critical)
+-- worldPos: where the number starts (the enemy's centre), skill = an ability did it. Hits are coalesced, then shown on the next Step.
+function DamageText.Add(id: number, worldPos: Vector3, damage: number?, critical: boolean?, skill: boolean?)
+	local shown = SettingsLogic.get("damageNumbers")
+	if damage and (shown == "All" or (shown == "Crits" and critical)) then
+		coalescer.Add(id, worldPos, damage, critical, skill)
 	end
 end
 

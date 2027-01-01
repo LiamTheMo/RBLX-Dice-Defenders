@@ -8,30 +8,10 @@
 -- (x0, y0, x1, y1) for the left-column card (363x148), the selected card (363x168) and the right preview (372x205).
 
 return {
-	LockCircle = {
-		Image = "rbxassetid://130150348133376",
-		Size = Vector2.new(229, 233),
-		Ink = Rect.new(11, 11, 218, 222),
-	},
-	RewardBanner = {
-		Image = "rbxassetid://96216607192940",
-		Size = Vector2.new(268, 215),
-		Ink = Rect.new(12, 11, 256, 204),
-	},
 	PlayArrow = {
 		Image = "rbxassetid://111030592508089",
 		Size = Vector2.new(183, 214),
 		Ink = Rect.new(11, 11, 172, 203),
-	},
-	ScrollBase = {
-		Image = "rbxassetid://115994531146571",
-		Size = Vector2.new(796, 188),
-		Ink = Rect.new(11, 14, 785, 176),
-	},
-	GemPin = {
-		Image = "rbxassetid://101199843483354",
-		Size = Vector2.new(267, 130),
-		Ink = Rect.new(13, 11, 256, 118),
 	},
 	LaurelL = {
 		Image = "rbxassetid://90850050471758",
@@ -82,25 +62,75 @@ return {
 	-- New-art sprites (Assets/UI/new/play menu/export/Play_<Name>.png, tools/slice_play.py). Whole assets, no slicing; Ink = the whole export.
 	-- Ids are "" until the uploader fills them (the PNG name is in each comment).
 	BannerDice = {
-		Image = "rbxassetid://72655148035053", -- DiceKingdom.png (2026-12-11, v3)
-		Size = Vector2.new(1946, 808), -- the PNG's own pixels: the card crops it with ImageRectSize
-		Ink = Rect.new(0, 0, 1946, 808),
+		Image = "rbxassetid://124722016600947", -- Assets/UI/icons/menus/world1.png (2026-12-18, Rift Dungeon; moderation was Reviewing at upload)
+		Size = Vector2.new(1942, 809), -- the PNG's own pixels: the card crops it with ImageRectSize
+		Ink = Rect.new(0, 0, 1942, 809),
 	}, -- Play_BannerDice.png
 	BannerFrost = {
-		Image = "rbxassetid://100567153508650", -- FrostPeaks.png (2026-12-11)
-		Size = Vector2.new(1944, 809),
-		Ink = Rect.new(0, 0, 1944, 809),
+		Image = "rbxassetid://125045901755523", -- Assets/UI/icons/menus/world2.png
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
 	}, -- Play_BannerFrost.png
 	BannerMagma = {
-		Image = "rbxassetid://111828937545581",
-		Size = Vector2.new(412, 172),
-		Ink = Rect.new(0, 0, 412, 172),
+		Image = "rbxassetid://132455018008470", -- Assets/UI/icons/menus/world3.png (Spiral Town)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
 	}, -- Play_BannerMagma.png
-	BannerShadow = {
-		Image = "rbxassetid://78290290522605",
-		Size = Vector2.new(412, 173),
-		Ink = Rect.new(0, 0, 412, 173),
-	}, -- Play_BannerShadow.png
+	BannerSchool = {
+		Image = "rbxassetid://115800991167682", -- Assets/UI/icons/menus/world4.png (Cursed School)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
+	BannerLobby = {
+		Image = "rbxassetid://78617046226426", -- Assets/UI/icons/menus/lobby.png (Update Log only)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
+	BannerUruk = {
+		Image = "rbxassetid://84085558824562", -- Assets/UI/icon thumbnails/uruk/log-uruk.png (the Odyssey's unlock show, and the Update Log like the next two)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
+	BannerSecrets = {
+		Image = "rbxassetid://85187439960459", -- log-secrets.png
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
+	BannerLapis = {
+		Image = "rbxassetid://121717825128373", -- log-currency.png
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
+	BannerCulling = {
+		Image = "rbxassetid://93949275911511", -- Assets/UI/icons/menus/raid_culling.png (the second raid)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
+	BannerWalls = {
+		Image = "rbxassetid://121117443064728", -- Assets/UI/icons/menus/raid_walls.png (Legends of Uruk)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
+	BannerFlood = {
+		Image = "rbxassetid://91357005980909", -- Assets/UI/icons/menus/raid_flood.png (Legends of Uruk)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
+	BannerShibuya = {
+		Image = "rbxassetid://122632907006050", -- Assets/UI/icons/menus/raid_shibuya.png (the raid)
+		Size = Vector2.new(1942, 809),
+		Ink = Rect.new(0, 0, 1942, 809),
+	},
+	Backdrop = {
+		Image = "rbxassetid://87568797935225",
+		Size = Vector2.new(1536, 1024),
+		Ink = Rect.new(0, 0, 1536, 1024),
+	}, -- Assets/UI/play menu/hub/Play_Backdrop.png (the first page)
+	Platform = {
+		Image = "rbxassetid://134319272010522",
+		Size = Vector2.new(1000, 341),
+		Ink = Rect.new(0, 0, 1000, 341),
+	}, -- Assets/UI/play menu/hub/Play_Platform.png (a team place)
 	Start = { Image = "rbxassetid://137516428251478", Size = Vector2.new(458, 120), Ink = Rect.new(0, 0, 458, 120) }, -- Play_Start.png (green button, play arrow, no text)
 	Crown = { Image = "rbxassetid://136843704207563", Size = Vector2.new(125, 90), Ink = Rect.new(0, 0, 125, 90) }, -- Play_Crown.png
 	StreakFire = {

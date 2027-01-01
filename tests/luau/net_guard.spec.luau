@@ -1,3 +1,4 @@
+-- @release XL02
 -- RemoteGuard: rate limits, exact argument matrix, seq rules, kick threshold,
 -- soft rejects, throwing handlers, cleanup.
 
@@ -6,6 +7,7 @@ local RemoteGuard = require(Server.Infrastructure.RemoteGuard)
 local Balance = require(Server.Config.Balance)
 
 local P = table.pack
+local REGISTRY = #require(game:GetService("ReplicatedStorage").Shared.SettingsDefs).DEFS
 
 -- A SaveSettings patch of n well-formed entries with distinct keys.
 local function entries(n)
@@ -94,6 +96,19 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "Load", NAN),
 			P(1, "Load", 1, 1),
 		},
+		ClaimQuests = {
+			P(),
+			P(1),
+			P(1, "S1"),
+			P(1, {}),
+			P(1, { "" }),
+			P(1, { ("x"):rep(17) }),
+			P(1, { 5 }),
+			P(1, { "S1", "S1" }),
+			P(1, { [2] = "S1" }),
+			P(1, { a = "S1" }),
+			P(1, { "S1" }, 1),
+		},
 		ClaimQuest = {
 			P(),
 			P(1),
@@ -138,7 +153,7 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "shadows"),
 			P(1, 5),
 			P(1, true),
-			P(1, entries(21)), -- more entries than the registry has
+			P(1, entries(REGISTRY + 1)), -- more entries than the registry has
 			P(1, { true }), -- array: a number key
 			P(1, { [1] = true, shadows = true }),
 			P(1, { [true] = true }),
@@ -239,14 +254,90 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, NAN),
 		},
 		TraitReroll = {
-			P(), P(1), P(1, "C01"), P(1, "C01", nil), P(1, "C01", {}, "extra"),
-			P(1, "", ""), P(1, ("x"):rep(9), ""), P(1, "C01", ("x"):rep(33)),
+			P(),
+			P(1),
+			P(1, "C01"),
+			P(1, "C01", ""),
+			P(1, "C01", "", nil),
+			P(1, "C01", {}, ""),
+			P(1, "C01", "", {}),
+			P(1, "", "", ""),
+			P(1, ("x"):rep(9), "", ""),
+			P(1, "C01", ("x"):rep(33), ""),
+			P(1, "C01", "", ("x"):rep(513)),
 		},
 		TraitSwap = {
-			P(), P(1), P(1, "C01", ""), P(1, "C01", "", nil),
-			P(1, "", "", ""), P(1, "C01", {}, ""), P(1, "C01", "", ("x"):rep(33)),
+			P(),
+			P(1),
+			P(1, "C01", ""),
+			P(1, "C01", "", nil),
+			P(1, "", "", ""),
+			P(1, "C01", {}, ""),
+			P(1, "C01", "", ("x"):rep(33)),
 		},
-		PowerUp = {
+		TradeAction = {
+			P(),
+			P(1),
+			P(1, "Ask"),
+			P(1, "Ask", "5"),
+			P(1, "Add", "PotionRoll"),
+			P(1, "Ready", 0),
+			P(1, "Cancel", nil),
+			P(1, "Steal", false),
+		},
+		BuyMarket = {
+			P(),
+			P(1),
+			P(1, "Gold"),
+			P(1, "Gold", "Nope"),
+			P(1, "Nope", "RollPotion"),
+			P(1, "Gold", 5),
+			P(1, "Gold", "RollPotion", 1),
+		},
+		EvolveDie = {
+			P(),
+			P(1),
+			P(1, "L07", "XL02"),
+			P(1, "L07", nil),
+			P(1, nil),
+			P(1, 5),
+			P(1, true),
+			P(1, {}),
+			P(1, ""),
+			P(1, ("x"):rep(9)),
+			P(1, ("x"):rep(4096)),
+			P(1, NAN),
+			P(1, INF),
+		},
+		RaiseMastery = {
+			P(),
+			P(1),
+			P(1, "L07", "XL02"),
+			P(1, "L07", nil),
+			P(1, nil),
+			P(1, 5),
+			P(1, true),
+			P(1, {}),
+			P(1, ""),
+			P(1, ("x"):rep(9)),
+			P(1, ("x"):rep(4096)),
+			P(1, NAN),
+			P(1, INF),
+		},
+		ClaimRefund = { P(), P(1, true), P(1, 1) },
+		FinishOnboarding = { P(), P(1, true), P(1, 1) },
+		EquipTitle = {
+			P(),
+			P(1),
+			P(1, "T01", "T02"),
+			P(1, nil),
+			P(1, 5),
+			P(1, true),
+			P(1, {}),
+			P(1, ("x"):rep(9)),
+			P(1, NAN),
+		},
+		Cast = {
 			P(),
 			P(1),
 			P(1, "C01", "C02"), -- extra arg
@@ -271,12 +362,27 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "Revoke", 123, "Dice", "C01", 2),
 			P(1, "Reset", 123, "", "", 0),
 			P(1, "Tutorial", 123, "", "", 1),
+			P(1, "Stages", 123, "All", "STAGES", 1),
+			P(1, "FirstRun", 123, "All", "FIRSTRUN", 1),
+			P(1, "Level", 123, "Dice", "C01", 0),
+			P(1, "Level", 123, "Dice", "C01", 99),
+			P(1, "Level", 123, "Dice", "Nope", 1),
+			P(1, "Evo", 123, "Dice", "C01", 1), -- a Common never evolves
+			P(1, "Trait", 123, "Nope", "C01", 0),
+			P(1, "Trait", 123, "Echo", "Nope", 0),
 		},
 		AdminRoll = {
 			P(1, 123, "Legendary"),
 			P(1, 123, "Nope", 5),
 			P(1, 123, "Legendary", -1),
 			P(1, "x", "Legendary", 5),
+		},
+		Spectate = {
+			P(1),
+			P(1, "x"),
+			P(1, -1),
+			P(1, 1.5),
+			P(1, 5, 5),
 		},
 		AdminBoss = {
 			P(1, 123, "Boss", "", true, 9),
@@ -313,13 +419,12 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "Gold", "", 5000001),
 			P(1, "Items", "", 5),
 			P(1, "Items", "NoSuchItem", 5),
-			P(1, "Dice", "R01", 11),
+			P(1, "Dice", "R05", 11),
 			P(1, "Dice", "ZZZ", 1),
 			P(1, "Xp", "", 5),
 			P(1, nil, "", 5),
 			P(1, {}, "", 5),
 		},
-		CoopReady = { P(1), P(1, "true"), P(1, true, 2) },
 		PartyAction = {
 			P(1),
 			P(1, "Create"),
@@ -333,13 +438,98 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 			P(1, "Leave", false, 2),
 		},
 		QueueDuel = { P(1), P(1, "true"), P(1, true, 2), P(1, 1), P(1, nil), P(1, {}) },
-		SetSpeed = { P(1), P(1, "true"), P(1, true, 2) },
-		WeaponSwing = { P(), P(1, true), P(1, 1) },
+		SetSpeed = { P(1), P(1, "2"), P(1, true), P(1, 4), P(1, 2, 2) },
+		Tap = {
+			P(),
+			P(1, "Boss"),
+			P(1, "Boss", 0),
+			P(1, "Boss", 1.5),
+			P(1, "Boss", "1"),
+			P(1, "Enemy", 1),
+			P(1, "Boss", 1, 1),
+		},
+		PickRule = { P(), P(1), P(1, 0), P(1, 4), P(1, "1"), P(1, 1, 1) },
+		TurnBoard = { P(), P(1, true), P(1, 1) },
+		SendWave = { P(), P(1, true), P(1, 1) },
 		Surrender = { P(), P(1, true), P(1, 1) },
 		LeaveDuel = { P(), P(1, true), P(1, 1) },
 		ClaimCommunity = { P(), P(1, true), P(1, 1) },
+		Afk = { P(1), P(1, "true"), P(1, 1), P(1, true, 2) },
 		ClaimBoardRewards = { P(), P(1, true), P(1, 1) },
-		SetWorld = { P(), P(1), P(1, 2), P(1, 0, 0), P(1, 3, 0), P(1, 1.5, 0), P(1, "2", 0), P(1, true, 0), P(1, NAN, 0), P(1, 1, 7), P(1, 1, 1.5), P(1, 1, 2, 2) },
+		SetWorld = {
+			P(),
+			P(1),
+			P(1, 2),
+			P(1, 0, 0),
+			P(1, 5, 0),
+			P(1, 1.5, 0),
+			P(1, "2", 0),
+			P(1, true, 0),
+			P(1, NAN, 0),
+			P(1, 1, 7),
+			P(1, 1, 1.5),
+			P(1, 1, 2, 2),
+		},
+		StartChallenge = {
+			P(),
+			P(1),
+			P(1, "Hourly"),
+			P(1, "Hourly", 2),
+			P(1, "Hourly", 1),
+			P(1, "Half", 2),
+			P(1, "Weekly", 2),
+			P(1, "Daily", 0),
+			P(1, "Daily", 4),
+			P(1, "Daily", 1.5),
+			P(1, "Daily", NAN),
+			P(1, 1, 1),
+			P(1, nil, 1),
+			P(1, {}, 1),
+			P(1, "Daily", "1"),
+			P(1, "Daily", 1, 1),
+		},
+		ViewPlayer = {
+			P(),
+			P(1),
+			P(1, 0),
+			P(1, -3),
+			P(1, 1.5),
+			P(1, "5"),
+			P(1, NAN),
+			P(1, {}),
+			P(1, 2 ^ 53 + 2),
+			P(1, 5, 1),
+		},
+		StartRanger = {
+			P(),
+			P(1),
+			P(1, 1),
+			P(1, 0, 1),
+			P(1, 5, 1),
+			P(1, 1, 0),
+			P(1, 1, 4),
+			P(1, 1.5, 1),
+			P(1, 1, 1.5),
+			P(1, "1", 1),
+			P(1, 1, "1"),
+			P(1, NAN, 1),
+			P(1, 1, NAN),
+			P(1, nil, 1),
+			P(1, {}, 1),
+			P(1, 1, 1, 1),
+		},
+		StartRaid = {
+			P(),
+			P(1, 0),
+			P(1, 13),
+			P(1, 1.5),
+			P(1, "1"),
+			P(1, true),
+			P(1, NAN),
+			P(1, nil),
+			P(1, {}),
+			P(1, 1, 1),
+		},
 		LoadingDone = { P(), P(1, true), P(1, 1) },
 		Merge = {
 			P(),
@@ -372,30 +562,46 @@ test("malformed argument matrix: BadArgs, never reaches the handler, seq not con
 		EquipDeck = P(1, { "C01", "C02", "C03", "C04", "C05" }),
 		TeamAction = P(1, "Save", 1),
 		ClaimQuest = P(1, "S1"),
+		ClaimQuests = P(1, { "S1", "DCH" }),
 		RedeemCode = P(1, "WELCOME"),
 		SaveSettings = P(1, { shadows = false }),
 		BagAction = P(1, "Sell", "Fragment", 1),
 		Roll = P(1, "Standard", 1),
 		Buy = P(1, "Frag20"),
 		UpgradeDie = P(1, "C01"),
-		TraitReroll = P(1, "C01", ""),
+		TraitReroll = P(1, "C01", "", ",Apex,"),
 		TraitSwap = P(1, "C01", "", ""),
-		PowerUp = P(1, "C01"),
+		Cast = P(1, "C01"),
+		BuyMarket = P(1, "Gold", "RollPotion"),
+		TradeAction = P(1, "Add", "ShinyM05"),
+		EvolveDie = P(1, "L07"),
+		RaiseMastery = P(1, "L07"),
+		ClaimRefund = P(1),
+		FinishOnboarding = P(1),
+		EquipTitle = P(1, "T01"),
 		AdminAction = P(1, "Give", 123, "Gold", "", 1),
 		AdminRoll = P(1, 123, "Legendary", 5),
 		AdminAnnounce = P(1, "Double gems this weekend!"),
 		AdminGift = P(1, "Gems", "", 5, false),
 		AdminBoss = P(1, 123, "Boss", "GoblinKing", true),
-		CoopReady = P(1, true),
+		Spectate = P(1, 0),
 		PartyAction = P(1, "Join", "ab2cd"),
 		QueueDuel = P(1, true),
-		SetSpeed = P(1, true),
-		WeaponSwing = P(1),
+		SetSpeed = P(1, 3),
+		Tap = P(1, "Boss", 12),
+		PickRule = P(1, 2),
+		TurnBoard = P(1),
+		SendWave = P(1),
 		Surrender = P(1),
 		LeaveDuel = P(1),
 		ClaimCommunity = P(1),
+		Afk = P(1, true),
 		ClaimBoardRewards = P(1),
 		SetWorld = P(1, 2, 3),
+		StartChallenge = P(1, "Daily", 3),
+		StartRaid = P(1, 1),
+		StartRanger = P(1, 1, 1),
+		ViewPlayer = P(1, 5),
 		LoadingDone = P(1),
 	}
 	for name in RemoteGuard.Specs do
@@ -424,7 +630,7 @@ test("AdminAction authorizes the requester independently of the target user ID",
 	local ok, code = env.call({ UserId = 123 }, "AdminAction", 1, "Reset", 855002824, "", "RESET", 0)
 	expect(not ok and code == "Forbidden", "an allowlisted target grants no permission to the requester")
 	expectEq(env.calls, 0, "rejected before the handler")
-	expect(env.call({ UserId = 855002824 }, "AdminAction", 1, "Revoke", 123, "Dice", "R01", 1), "allowlisted requester")
+	expect(env.call({ UserId = 855002824 }, "AdminAction", 1, "Revoke", 123, "Dice", "R05", 1), "allowlisted requester")
 	expectEq(env.calls, 1, "authorized action reaches the handler")
 end)
 
@@ -759,7 +965,7 @@ test("RedeemCode soft codes are not counted and never kick", function()
 	expectEq(#env.kicks, 0, "no kick")
 end)
 
-test("SaveSettings passes the patch through; 21 entries and 1/32-byte keys and values are well formed", function()
+test("SaveSettings passes the patch through; a full patch and 1/32-byte keys and values are well formed", function()
 	local env, owner = make(), {}
 	local got
 	env.handler = function(_, ...)
@@ -770,7 +976,7 @@ test("SaveSettings passes the patch through; 21 entries and 1/32-byte keys and v
 	expect(env.call(owner, "SaveSettings", 1, patch), "ok")
 	expect(got.n == 1 and got[1] == patch, "patch passed unchanged")
 	expect(env.call(owner, "SaveSettings", 2, {}), "empty patch")
-	expect(env.call(owner, "SaveSettings", 3, entries(19)), "19 entries (the registry size)")
+	expect(env.call(owner, "SaveSettings", 3, entries(REGISTRY)), "one entry per setting")
 	expect(
 		env.call(owner, "SaveSettings", 4, { k = ("x"):rep(32), [("k"):rep(32)] = "" }),
 		"1/32-byte keys, 32/0-byte values"
@@ -1060,74 +1266,6 @@ test(
 		for i = 1, Balance.KickThreshold + 5 do
 			kicker.env = nil
 			kicker.call(bad, "UpgradeDie", i, 5)
-		end
-		expectEq(#kicker.kicks, 1, "20 BadArgs kick exactly once")
-	end
-)
-
-test(
-	"PowerUp passes the die id through (1 and 8 bytes); bucket 10/s burst 12; soft codes not counted; seq is shared; NetClient never trips it",
-	function()
-		local limits = Balance.Remotes.PowerUp
-		expect(limits.rate == 10 and limits.burst == 12, "Balance")
-		local env, owner = make(), {}
-		local got
-		env.handler = function(_, ...)
-			got = table.pack(...)
-			return true
-		end
-		local seq = 0
-		local function raw(id)
-			seq += 1
-			return env.guard:Call(owner, "PowerUp", env.handler, seq, id)
-		end
-		expect(raw("C01"), "ok")
-		expect(got.n == 1 and got[1] == "C01", "args passed")
-		expect(raw("x"), "1-byte id")
-		expect(raw(("x"):rep(8)), "8-byte id (NotInDeck is the rule's job)")
-		for _ = 4, 12 do
-			expect(raw("C01"), "rest of the burst")
-		end
-		local ok, code = raw("C01")
-		expect(not ok and code == "RateLimited", "13th in the same instant limited")
-		expectEq(env.guard:Violations(owner), 1, "RateLimited is a hard violation")
-
-		local soft = make()
-		for i, c in { "WrongPhase", "NotInDeck", "MaxTier", "NoMP" } do
-			soft.handler = function()
-				return false, c
-			end
-			local okS, codeS = soft.call(owner, "PowerUp", i, "C01")
-			expect(not okS and codeS == c, "soft " .. c)
-		end
-		expectEq(soft.guard:Violations(owner), 0, "soft codes not counted")
-
-		local seqEnv = make()
-		expect(seqEnv.call(owner, "PowerUp", 5, "C01"), "first")
-		local dup, dupCode = seqEnv.call(owner, "PowerUp", 5, "C01")
-		expect(not dup and dupCode == "BadSeq", "duplicate seq")
-		expect(seqEnv.call(owner, "Roll", 10, "Standard", 1), "Roll seq 10")
-		local older, olderCode = seqEnv.call(owner, "PowerUp", 9, "C01")
-		expect(not older and olderCode == "BadSeq", "PowerUp seq below an earlier Roll seq (out of order)")
-		expectEq(seqEnv.calls, 2, "handler not called for the duplicate or the older seq")
-
-		local source = __sources["StarterPlayer/StarterPlayerScripts/Client/Controllers/NetClient"]
-		local interval = tonumber(string.match(source or "", "\n%s*PowerUp = ([%d%.]+),"))
-		expect(
-			interval ~= nil and interval >= 1 / limits.rate,
-			"NetClient PowerUp interval >= 1/rate: " .. tostring(interval)
-		)
-		local honest, sent = make(), {}
-		for i = 1, 60 do
-			honest.t += interval or 0
-			local okI, codeI = honest.guard:Call(sent, "PowerUp", honest.handler, i, "C01")
-			expect(okI, ("honest send %d (%s)"):format(i, tostring(codeI)))
-		end
-		expectEq(honest.guard:Violations(sent), 0, "honest client never limited")
-
-		local kicker, bad = make(), {}
-		for i = 1, Balance.KickThreshold + 5 do
-			kicker.call(bad, "PowerUp", i, 5)
 		end
 		expectEq(#kicker.kicks, 1, "20 BadArgs kick exactly once")
 	end

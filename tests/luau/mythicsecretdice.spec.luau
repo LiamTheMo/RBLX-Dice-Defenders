@@ -1,4 +1,5 @@
--- Rules/NewDice/MythicSecret: M02 Eclipse (timed damage window) and S02 Doomsday (percent-of-current-hp strike).
+-- @release XM02 XS02
+-- Rules/NewDice/MythicSecret: XM02 Eclipse (timed damage window) and XS02 Doomsday (percent-of-current-hp strike).
 -- Server only: no remote or client input is involved.
 
 local Server = game:GetService("ServerScriptService").Server
@@ -74,24 +75,24 @@ local function boost(state, kind)
 end
 
 test("released ids are drawable data (Display, class rows, loader)", function()
-	for _, id in { "M02", "S02" } do
+	for _, id in { "XM02", "XS02" } do
 		expect(Dice.Types[id] ~= nil and Dice.Pending[id] == nil, id .. " released")
 		expectEq(DiceClasses.View(id, 1).base, Dice.Types[id].base, id .. " class 1 is the plain entry")
 		expect(#DiceClasses.Stats(id, 8) > 0, id .. " bag stats")
 	end
-	expectEq(DiceClasses.View("M02", 9).eclipse.bonus, 0.5, "Eclipse starts at +50%")
-	expectEq(DiceClasses.View("S02", 11).doom.pct, 0.10, "Doomsday starts at 10%")
+	expectEq(DiceClasses.View("XM02", 9).eclipse.bonus, 0.5, "Eclipse starts at +50%")
+	expectEq(DiceClasses.View("XS02", 11).doom.pct, 0.10, "Doomsday starts at 10%")
 end)
 
 test("Eclipse: first window after 15 s, 0.4 s telegraph, 5.0 s window, then a 15 s cycle", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "M02")
+	place(state, 5, "XM02")
 	runFor(state, 15.0)
 	expectEq(#markers(state, "Ec0"), 0, "nothing before the first cycle")
 	runFor(state, 0.2) -- the die's first Timers call is the first step (0.1), so the cycle starts at 15.1
 	local first = markers(state, "Ec0")[1]
-	expect(first ~= nil and first.Id == 0 and first.Damage == 0 and first.Type == "M02", "marker record")
+	expect(first ~= nil and first.Id == 0 and first.Damage == 0 and first.Type == "XM02", "marker record")
 	expectNear(first.Ec0, 15, 0.2, "cycle starts 15 s after the summon")
 	expectNear(first.EcOn - first.Ec0, 0.4, 1e-6, "telegraph 0.4 s")
 	expectNear(first.EcOff - first.EcOn, 5.0, 1e-6, "window 5.0 s")
@@ -111,8 +112,8 @@ end)
 test("Eclipse windows never stack (union, strongest wins) and a sold die ends its window", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "M02")
-	place(state, 6, "M02")
+	place(state, 5, "XM02")
+	place(state, 6, "XM02")
 	runFor(state, 15.9)
 	expectEq(#markers(state, "Ec0"), 2, "each die keeps its own cycle")
 	expectEq(boost(state, "Grunt"), 150, "two Eclipses: still +50%")
@@ -126,12 +127,12 @@ end)
 test("Eclipse boosts real shots only inside the window and flags them", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "M02")
+	place(state, 5, "XM02")
 	addEnemy(state, "Grunt", 1e12)
 	runFor(state, 14.0)
 	local plain
 	for _, rec in state.out.F do
-		if rec.Type == "M02" and rec.Damage > 0 then
+		if rec.Type == "XM02" and rec.Damage > 0 then
 			plain = rec.Damage
 		end
 	end
@@ -146,7 +147,7 @@ test("Eclipse in a Duel only boosts the owner's lane", function()
 	local state = newState()
 	state.mode = "Duel"
 	state.partner = { board = Board.New() }
-	place(state, 5, "M02")
+	place(state, 5, "XM02")
 	state.board[5].eclOn, state.board[5].eclOff, state.board[5].eclBonus, state.board[5].eclBoss = 0, 99, 0.5, 0.25
 	expectEq(MythicSecret.Amount(nil, state, nil, nil, { kind = "Grunt", seat = 1 }, 100, {}), 150, "own lane")
 	expectEq(MythicSecret.Amount(nil, state, nil, nil, { kind = "Grunt", seat = 2 }, 100, {}), 100, "other lane")
@@ -156,7 +157,7 @@ local function doomState(count)
 	local state = { enemies = {}, board = {}, out = { F = {} }, mode = "Solo", playerCount = 1 }
 	local dice = {}
 	for i = 1, count do
-		dice[i] = { type = "S02" }
+		dice[i] = { type = "XS02" }
 		state.board[i] = dice[i]
 	end
 	local env = {
@@ -180,7 +181,7 @@ end
 test("Doomsday strikes every 15th hit for 10% of CURRENT hp (bosses 2.5%), never lethal, never zero", function()
 	local state, dice, env = doomState(1)
 	state.lastNow = 0
-	local ab = Dice.Types.S02
+	local ab = Dice.Types.XS02
 	local die = dice[1]
 	die.hits = 0
 	local grunt, brute, boss = enemy(state, "Grunt", 1000), enemy(state, "Brute", 1000), enemy(state, "Boss", 1000)
@@ -206,7 +207,7 @@ end)
 
 test("Doomsday: at most 3 chunks per enemy per second across dice; unreachable enemies are skipped", function()
 	local state, dice, env = doomState(4)
-	local ab = Dice.Types.S02
+	local ab = Dice.Types.XS02
 	local grunt = enemy(state, "Grunt", 1000)
 	local far = enemy(state, "Grunt", 1000)
 	local function reach(e)
@@ -224,28 +225,28 @@ end)
 test("Doomsday in a match: stamps a strike on the 15th hit and the enemy loses about a tenth", function()
 	local state = newState()
 	openWave(state)
-	place(state, 5, "S02")
+	place(state, 5, "XS02")
 	local die = state.board[5]
 	local e = addEnemy(state, "Boss", 1e12)
-	local every = Dice.Types.S02.doom.every
+	local every = Dice.Types.XS02.doom.every
 	runFor(state, 8)
 	expect(die.hits < every and #markers(state, "Ds") == 0, "no strike before the 15th hit")
 	runFor(state, 12)
 	expect(die.hits >= every, "15 hits reached")
 	local strike = markers(state, "Ds")[1]
-	expect(strike ~= nil and strike.Ds == 1 and strike.Type == "S02", "one strike marker")
+	expect(strike ~= nil and strike.Ds == 1 and strike.Type == "XS02", "one strike marker")
 	expect(strike.Dv ~= nil and #strike.Dv == 1, "Dv names the one victim")
 end)
 
 test("Merge ends Eclipse and Doomsday state; the new die never boosts or strikes", function()
 	local state = newState()
-	place(state, 5, "M02")
-	place(state, 6, "M02")
+	place(state, 5, "XM02")
+	place(state, 6, "XM02")
 	local e = state.board[5]
 	e.eclNext, e.eclOn, e.eclOff, e.eclBonus, e.eclBoss = 1, 0, 1e9, 0.5, 0.2
 	local die = (function()
-		place(state, 7, "S02")
-		place(state, 8, "S02")
+		place(state, 7, "XS02")
+		place(state, 8, "XS02")
 		state.board[7].doomAt = 123
 		Board.Merge(state.board, 8, 7, "C01")
 		return state.board[7]
